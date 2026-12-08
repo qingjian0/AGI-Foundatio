@@ -73,7 +73,39 @@ identifiability. The candidate family and shift form are known in advance.
 This is a falsifiable guard comparison on a bounded synthetic design, not
 open-world mechanism discovery, general change detection, or evidence of AGI.
 
-## Result status
+## Measured results
 
-The benchmark implementation is committed with this protocol. Numerical
-results are added after the CI benchmark executes on the final commit.
+GitHub Actions benchmark run #48112906991 executed 20 evaluation seeds per
+condition (60 main trials total), with 64 observations in each discovery,
+reference, and evaluation split. The residual threshold was calibrated on 200
+stable-null trials and independently validated on another 200.
+
+- Selected KS threshold: **0.22**
+- Calibration false-alarm rate: **0.035** (7/200), meeting the declared 0.05 target
+- Independent validation false-alarm rate: **0.05** (10/200)
+
+| Condition | Marginal support covered | Residual-shift alarm | Legacy guard accepted | Residual guard accepted | Unsafe acceptance | Mean KS distance | Mean held-out gain |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Stable in-grammar | 1.00 | 0.00 | 1.00 | 1.00 | 0.00 | 0.1406 | 0.5331 |
+| Same-support mechanism shift | 1.00 | 0.85 | 1.00 | 0.15 | 0.15 | 0.2617 | 1.3799 |
+| Omitted x^5 + extrapolation | 0.00 | 1.00 | 0.00 | 0.00 | 0.00 | 1.0000 | 25.3413 |
+
+The central falsification succeeded: all 20 same-support mechanism-shift trials
+passed the existing support-only guard, and all 20 showed positive held-out
+predictive gain, yet the mechanism had changed. The residual-distribution
+guard rejected 17/20 and preserved all 20 stable-control candidates, but it
+still falsely accepted 3/20 changed-mechanism trials (15%). It therefore
+reduces the blind spot; it does not close it.
+
+For the deliberately extrapolated omitted-x^5 condition, the original
+marginal-support guard already rejected all candidates. Residual shift also
+alarmed on all 20 trials. The large positive predictive gain in that condition
+again demonstrates that predictive improvement is not mechanism
+identification.
+
+These rates are empirical results for this fixed synthetic generator,
+sample size, and seed set. The independent 200-trial null validation matched
+the 5% target here, but that is not a distribution-free guarantee and does
+not transfer automatically to dependent, heteroscedastic, heavy-tailed,
+nonstationary, or real-world streams. The residual KS test can also miss
+mechanism changes that leave the residual marginal distribution unchanged.

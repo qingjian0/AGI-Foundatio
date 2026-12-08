@@ -7,12 +7,10 @@ not a general causal-change detector.
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
-
 import math
 import random
-
+from collections.abc import Sequence
+from dataclasses import dataclass
 from agi_ai.mechanism_discovery import MechanismCase
 
 
