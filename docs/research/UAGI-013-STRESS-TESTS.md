@@ -65,3 +65,36 @@ four in-grammar features. The support-overlap guard allows a 10% margin around
 the observed discovery range to avoid rejecting ordinary same-range samples
 solely because of finite-sample extrema; deliberate shifted-range tests remain
 outside this margin. A unit test now checks each feature's numeric mapping.
+
+## Default stress results (20 seeds; run #117)
+
+The run used K=2, a 0.25 held-out MSE-gain threshold, 48 discovery and 48
+held-out cases per seed/condition, and 20 trials per strategy in each
+condition (180 strategy-condition trials total).
+
+| Condition | Strategy | Target recall | Positive held-out gain | Guarded acceptance | Support rejection |
+|---|---|---:|---:|---:|---:|
+| Noisy, true term in grammar | Failure-guided | 1.00 | 1.00 | 0.30 | 0.05 |
+| Noisy, true term in grammar | Random | 0.45 | 0.65 | 0.00 | 0.05 |
+| Noisy, true term in grammar | Fixed pool | 0.00 | 0.35 | 0.00 | 0.05 |
+| 10% outlier contamination | Failure-guided | 1.00 | 1.00 | 0.90 | 0.00 |
+| 10% outlier contamination | Random | 0.45 | 0.60 | 0.45 | 0.00 |
+| 10% outlier contamination | Fixed pool | 0.00 | 0.50 | 0.00 | 0.00 |
+| True x^5 term omitted; shifted range | Failure-guided | 0.00 | 1.00 | 0.00 | 1.00 |
+| True x^5 term omitted; shifted range | Random | 0.00 | 0.75 | 0.00 | 1.00 |
+| True x^5 term omitted; shifted range | Fixed pool | 0.00 | 1.00 | 0.00 | 1.00 |
+
+The omitted-mechanism result is the central falsification: all three strategies
+showed positive predictive gain on the shifted held-out range, despite the true
+x^5 mechanism being absent from the grammar. The support-overlap guard rejected
+all such candidates (100% support rejection, 0% acceptance). This is evidence
+that predictive improvement alone is insufficient for mechanism identification.
+It is not proof that the guard detects every form of misspecification: the
+support guard only catches the deliberately shifted input range used here.
+
+The noisy and contaminated results are also conditional on this synthetic
+generator and the fixed random seeds. The guided strategy's higher recall is
+not an open-world claim; its true feature is present in the grammar. Run #117
+passed tests, both benchmark commands, existing smoke checks, and Ruff after
+the UAGI-013 implementation corrections. Final-head validation is tracked
+separately in the current CI run.
