@@ -1,11 +1,11 @@
 """AGI-Foundatio research implementations."""
 
-from .foundation import FoundationModel, PARAMETER_BUDGET
-from .foundation_memory import FoundationMemoryModel, MEMORY_PARAMETER_BUDGET
+from .foundation import PARAMETER_BUDGET, FoundationModel
+from .foundation_memory import MEMORY_PARAMETER_BUDGET, FoundationMemoryModel
 
 __all__ = [
-    "FoundationModel",
-    "FoundationMemoryModel",
-    "PARAMETER_BUDGET",
     "MEMORY_PARAMETER_BUDGET",
+    "PARAMETER_BUDGET",
+    "FoundationMemoryModel",
+    "FoundationModel",
 ]
