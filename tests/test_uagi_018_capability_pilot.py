@@ -4,6 +4,7 @@ import pytest
 import torch
 
 from agi_ai.benchmark import causal_identifiability, validate_suite
+from agi_ai.foundation import FoundationModel
 from agi_ai.uagi_018_capability_pilot import (
     LABEL_CANDIDATES,
     aggregate_seed_results,
@@ -12,7 +13,6 @@ from agi_ai.uagi_018_capability_pilot import (
     score_label_candidates,
     summarize_predictions,
 )
-from agi_ai.foundation import FoundationModel
 
 
 def test_uagi_018_balances_the_five_scenario_labels() -> None:
