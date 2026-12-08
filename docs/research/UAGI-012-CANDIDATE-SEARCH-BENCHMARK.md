@@ -54,3 +54,13 @@ The default benchmark uses seeds 0–19 and K=2. All data and random selection
 are deterministic for a given seed. Tests assert deterministic outputs,
 equal candidate-model scoring budgets, and recovery of each generating term
 by the guided feature-ranking procedure.
+## Running the benchmark
+
+From the repository root:
+
+```bash
+python scripts/run_candidate_search_benchmark.py --seed-count 20 --candidate-budget 2
+```
+
+The command emits JSON summaries for each strategy. CI runs this same default
+configuration so benchmark output is attached to the validation job logs.
