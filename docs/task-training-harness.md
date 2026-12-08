@@ -24,3 +24,19 @@ Use multiple seeds and identical hyperparameter-search budgets for any A/B compa
 - It reports exact match only; calibration, NLL on held-out completions, confidence intervals, compute accounting, and parameter-matched baselines remain future work.
 - Candidate B memory is reset between examples; only within-example context is available.
 - Training and evaluation metrics from one seed must not be interpreted as evidence of general intelligence.
+
+## Multi-seed protocol runner
+
+Run both candidates on five shared seeds with identical task data and optimization
+budgets:
+
+```bash
+python scripts/run_task_experiments.py --steps 100 --batch-size 8 --examples-per-task 128
+```
+
+The runner writes one JSON report and checkpoint per candidate/seed, plus
+`summary.json` with overall and per-task train/OOD means, sample standard
+deviations, and two-sided 95% Student-t intervals (normal approximation above
+31 seeds). One-seed intervals are explicitly marked as not estimable. This is
+a reproducibility and variance-reporting tool, not a substitute for stronger
+baselines or richer task distributions.
