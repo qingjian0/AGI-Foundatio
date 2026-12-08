@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 import torch
 
-from agi_ai.benchmark import causal_identifiability
+from agi_ai.benchmark import causal_identifiability, validate_suite
 from scripts.run_uagi_018_capability_pilot import (
     aggregate_seed_results,
     summarize_predictions,
@@ -13,6 +13,7 @@ from scripts.run_uagi_018_capability_pilot import (
 
 def test_uagi_018_balances_the_five_scenario_labels() -> None:
     examples = causal_identifiability(17, 90, "train")
+    validate_suite(examples)
     counts = {}
     for item in examples:
         name = item.metadata["scenario"]
@@ -28,6 +29,7 @@ def test_uagi_018_balances_the_five_scenario_labels() -> None:
 
 def test_uagi_018_measures_false_attribution_on_abstain_required_cases() -> None:
     examples = causal_identifiability(29, 18, "ood")
+    validate_suite(examples)
     predictions = [
         "EFFECT" if item.target == "ABSTAIN" else item.target
         for item in examples
