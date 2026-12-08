@@ -41,7 +41,8 @@ def delayed_retrieval(
     rng = random.Random(seed)
     result = []
     for index in range(count):
-        key = f"K{index + (10000 if split == 'ood' else 0):04d}"
+        namespace_offset = {"validation": 20_000, "ood": 10_000}.get(split, 0)
+        key = f"K{index + namespace_offset:04d}"
         value = f"V{rng.randrange(100000, 999999)}"
         distractors = [
             f"D{rng.randrange(100000, 999999)}" for _ in range(distractor_count)
@@ -128,7 +129,8 @@ def selective_unknown(seed: int, count: int, split: str) -> list[TaskExample]:
     rng = random.Random(seed)
     result = []
     for index in range(count):
-        entity = f"entity_{index + (50000 if split == 'ood' else 0)}"
+        namespace_offset = {"validation": 25_000, "ood": 50_000}.get(split, 0)
+        entity = f"entity_{index + namespace_offset}"
         known = rng.choice([True, False])
         facts = f"{entity}.color=blue; other.color=red"
         query = f"{entity}.color" if known else f"{entity}.mass"
@@ -169,8 +171,6 @@ def build_suite(
             train.extend(generator(seed + offset, examples_per_task, "train"))
             ood.extend(generator(seed + 1000 + offset, examples_per_task, "ood"))
     return train, ood
-
-
 
 
 def _namespace_low_entropy_prompts(
