@@ -8,6 +8,13 @@
 
 The number 129,600 is an exact count of trainable scalar degrees of freedom in the complete Foundation model. It is not a vocabulary size, a parameter target for one subnetwork, a count of named configuration fields, or a claim that 129,600 values are already useful.
 
+The project has two separate exact-budget levels:
+
+- **Foundation / Core AGI:** exactly 129,600 trainable scalar parameters.
+- **Extended AGI:** exactly 129,600,000 trainable scalar parameters, which is 1,000 times the Foundation budget.
+
+The numeric choice is recorded as design inspiration from *皇极经世书* (Huangji Jingshi Shu). That inspiration does not determine the architecture or demonstrate capability. Foundation candidates A and B are alternative 129,600-parameter designs; the 129,600,000-parameter Extended level is a separate target-only specification documented in [the Extended budget contract](extended-129600000.md). No Extended architecture or checkpoint is currently selected or validated.
+
 The audit must include every value that can be changed by gradient descent, an optimizer, an online update rule, or another learning procedure:
 
 - recurrent and feed-forward weights;
