@@ -13,8 +13,6 @@ from dataclasses import dataclass
 from agi_ai.candidate_search_benchmark import (
     FEATURE_GRAMMAR,
     _explained_residual_energy,
-    _fit_term,
-    _mse,
 )
 from agi_ai.mechanism_discovery import Mechanism, MechanismCase
 
