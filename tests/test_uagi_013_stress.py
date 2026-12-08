@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from agi_ai.uagi_013_stress import run_stress_benchmark
+from agi_ai.mechanism_discovery import MechanismCase
+from agi_ai.uagi_013_stress import _term_value, run_stress_benchmark
 
 
 def test_stress_benchmark_is_deterministic_and_budget_matched() -> None:
@@ -33,3 +34,11 @@ def test_stress_benchmark_validates_configuration() -> None:
         run_stress_benchmark((1,), candidate_budget=3)
     with pytest.raises(ValueError, match="minimum_held_out_gain"):
         run_stress_benchmark((1,), minimum_held_out_gain=-1.0)
+
+
+def test_stress_feature_terms_map_to_their_declared_features() -> None:
+    case = MechanismCase({"c": 2.0}, {"x": 3.0}, 0.0)
+    assert _term_value("context:c", case) == 2.0
+    assert _term_value("intervention:x", case) == 3.0
+    assert _term_value("context:c*intervention:x", case) == 6.0
+    assert _term_value("intervention:x^2", case) == 9.0
