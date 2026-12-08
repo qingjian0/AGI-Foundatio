@@ -33,7 +33,8 @@ def test_a_expanded_exact_budget_core_preservation_and_sparse_gradient() -> None
     loss.backward()
     assert expanded.core.embedding.weight.grad is not None
     assert torch.isfinite(expanded.core.embedding.weight.grad).all()
-    selected = int((expected_state @ expanded.router.t()).argmax(dim=-1).item())
+    route_input = core_reference.embedding(tokens[:, 0])
+    selected = int((route_input @ expanded.router.t()).argmax(dim=-1).item())
     active_up_grad = expanded.experts[selected].up.grad
     assert active_up_grad is not None
     assert torch.isfinite(active_up_grad).all()
