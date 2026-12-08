@@ -5,8 +5,11 @@ The training harness runs either exact-budget candidate on a local UTF-8 text fi
 ## Install
 
 ```bash
-python -m pip install -e ".[dev,train]"
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -e ".[dev]"
 ```
+
+For CUDA or other accelerators, install the matching PyTorch build from the official PyTorch selector instead of the CPU wheel.
 
 ## Run
 
