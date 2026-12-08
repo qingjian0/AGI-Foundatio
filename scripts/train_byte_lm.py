@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Train an exact-budget Foundation candidate on a local UTF-8 text corpus."""
 
 from __future__ import annotations
