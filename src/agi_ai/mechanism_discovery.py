@@ -124,9 +124,12 @@ def evaluate_hypothesis_expansion(
 
     discovery_baseline = score_mechanism(baseline, discovery_cases)
     ranked = sorted(
-        (score_mechanism(candidate, discovery_cases), candidate)
-        for candidate in candidate_pool
-        if candidate.name != baseline.name
+        (
+            (score_mechanism(candidate, discovery_cases), candidate)
+            for candidate in candidate_pool
+            if candidate.name != baseline.name
+        ),
+        key=lambda item: item[0].mean_squared_error,
     )
     if not ranked:
         return ExpansionReport(
