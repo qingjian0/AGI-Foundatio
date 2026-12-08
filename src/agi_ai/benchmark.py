@@ -5,10 +5,10 @@ Every example is a prompt/completion pair encoded as ordinary UTF-8 text.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import json
 import random
-from typing import Iterable
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
 
 
 @dataclass(frozen=True)
