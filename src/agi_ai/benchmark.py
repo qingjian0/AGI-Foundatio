@@ -171,6 +171,45 @@ def build_suite(
     return train, ood
 
 
+
+def build_suite_with_validation(
+    seed: int = 0,
+    examples_per_task: int = 128,
+    retrieval_distractors: int = 8,
+) -> tuple[list[TaskExample], list[TaskExample], list[TaskExample]]:
+    """Build deterministic train/validation/OOD sets with disjoint identities.
+
+    Validation uses the training task distribution and a separate seed and
+    entity namespace. OOD retains the task-family shifts in build_suite.
+    """
+    train, ood = build_suite(seed, examples_per_task, retrieval_distractors)
+    generators = (
+        delayed_retrieval,
+        compositional_rules,
+        causal_intervention,
+        grid_planning,
+        selective_unknown,
+    )
+    validation: list[TaskExample] = []
+    for offset, generator in enumerate(generators):
+        split_seed = seed + 500 + offset
+        if generator is delayed_retrieval:
+            validation.extend(
+                generator(split_seed, examples_per_task, "validation", retrieval_distractors)
+            )
+        else:
+            validation.extend(generator(split_seed, examples_per_task, "validation"))
+    validate_suite(validation)
+
+    prompt_sets = [set(item.prompt for item in split) for split in (train, validation, ood)]
+    if (
+        prompt_sets[0] & prompt_sets[1]
+        or prompt_sets[0] & prompt_sets[2]
+        or prompt_sets[1] & prompt_sets[2]
+    ):
+        raise RuntimeError("train, validation, and OOD prompts must be disjoint")
+    return train, validation, ood
+
 def validate_suite(examples: Iterable[TaskExample]) -> None:
     """Reject malformed or duplicate prompt/target records."""
     seen: set[tuple[str, str]] = set()
