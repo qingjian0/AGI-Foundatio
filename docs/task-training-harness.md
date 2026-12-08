@@ -6,22 +6,25 @@
 
 For each example, the model receives the prompt bytes followed by teacher-forced target-prefix bytes. Cross-entropy is applied only to target positions, including a newline stop byte. No separate task head or learned tokenizer is introduced; all trainable tensors remain inside the exact-budget candidate.
 
-Evaluation uses greedy autoregressive generation until newline or a fixed maximum byte count. It reports exact-match accuracy globally and per task for both the in-distribution and held-out OOD suite.
+Evaluation uses greedy autoregressive generation until the actual newline byte is selected or a fixed maximum byte count is reached. It reports exact-match accuracy globally and per task for train, validation, and held-out OOD splits. Newline-stop rate is measured from the stop token, not inferred from decoded output length.
 
 ## Example
 
 ```bash
 python scripts/train_task_model.py --candidate a --steps 100 --batch-size 8 --seed 17
 python scripts/train_task_model.py --candidate b --steps 100 --batch-size 8 --seed 17
+python scripts/train_task_model.py --candidate a-expanded --task delayed_retrieval --steps 100 --batch-size 4 --seed 17
 ```
 
-Use multiple seeds and identical hyperparameter-search budgets for any A/B comparison. The default single run is a pipeline smoke experiment, not a statistically meaningful comparison.
+Use multiple seeds and identical data/step budgets for A/B comparisons. A-Expanded is a separate 129,600,000-parameter scale tier; compare it with A Core under both data/step-matched and compute-matched protocols. The default single run is a pipeline smoke experiment, not a statistically meaningful comparison.
 
 ## Known limits
 
-- The current generator suite is small and synthetic; the task semantics and splits are documented in `cognitive-benchmark-v0.md`.
+- The current generator suite is small and synthetic; the task semantics and remaining limits are documented in `cognitive-benchmark-v0.md` and `v0-benchmark-audit-and-a-expanded-v0.md`.
+- The current trainer uses deterministic train/validation/OOD splits. Validation uses the training task distribution with disjoint prompts and key/entity namespaces; OOD is reserved for final evaluation. Historical V0 results generated before this change had only train/OOD and must not be retroactively treated as three-way evaluations.
+- A-Expanded V0 retains A Core and adds 10 state-routed sparse experts. It has exactly 129,600,000 trainable parameters; one expert is evaluated per token. This is a prototype, not a validated capability architecture.
 - This harness uses per-example teacher forcing and greedy decoding; it is intentionally simple and may be slow for long prompts.
-- It reports exact match only; calibration, NLL on held-out completions, confidence intervals, compute accounting, and parameter-matched baselines remain future work.
+- It reports exact match and generation diagnostics; calibration, confidence estimates, compute accounting, and broader baseline comparisons remain future work.
 - Candidate B memory is reset between examples; only within-example context is available.
 - Training and evaluation metrics from one seed must not be interpreted as evidence of general intelligence.
 
@@ -35,7 +38,7 @@ python scripts/run_task_experiments.py --steps 100 --batch-size 8 --examples-per
 ```
 
 The runner writes one JSON report and checkpoint per candidate/seed, plus
-`summary.json` with overall and per-task train/OOD means, sample standard
+`summary.json` with overall and per-task train/validation/OOD means, sample standard
 deviations, and two-sided 95% Student-t intervals (normal approximation above
 31 seeds). One-seed intervals are explicitly marked as not estimable. This is
 a reproducibility and variance-reporting tool, not a substitute for stronger
