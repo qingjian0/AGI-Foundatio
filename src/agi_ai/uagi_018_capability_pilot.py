@@ -6,6 +6,7 @@ It reports held-out variable/threshold transfer, selective abstention, and NLL.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -261,6 +262,15 @@ def aggregate_seed_results(results: list[dict[str, Any]], split: str) -> dict[st
     return summary
 
 
+def parameter_fingerprint(model: nn.Module) -> str:
+    """Hash exact parameter bytes to localize initialization/training divergence."""
+    digest = hashlib.sha256()
+    for parameter in model.parameters():
+        raw = parameter.detach().cpu().contiguous().view(torch.uint8).tolist()
+        digest.update(bytes(raw))
+    return digest.hexdigest()
+
+
 def run_seed(
     candidate: str,
     seed: int,
@@ -286,19 +296,26 @@ def run_seed(
     if parameter_count != 129_600:
         raise RuntimeError(f"candidate {candidate} violates exact budget: {parameter_count}")
 
+    initial_parameter_sha256 = parameter_fingerprint(model)
     initial_ood = evaluate_split(model, ood_examples, device, max_new_bytes)
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
     rng = random.Random(seed + 31_337)
     started = time.perf_counter()
     model.train()
-    for _ in range(steps):
+    training_loss_trace: list[float] = []
+    post_first_step_parameter_sha256: str | None = None
+    for step_index in range(steps):
         batch = rng.choices(train_examples, k=batch_size)
         losses = [example_loss(model, item, device) for item in batch]
         loss = torch.stack(losses).mean()
+        training_loss_trace.append(float(loss.detach().cpu()))
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
         optimizer.step()
+        if step_index == 0:
+            post_first_step_parameter_sha256 = parameter_fingerprint(model)
+    final_parameter_sha256 = parameter_fingerprint(model)
     elapsed = time.perf_counter() - started
 
     train_metrics = evaluate_split(model, train_examples, device, max_new_bytes)
@@ -321,6 +338,10 @@ def run_seed(
         "batch_size": batch_size,
         "examples_per_split": examples_per_split,
         "train_seconds": elapsed,
+        "initial_parameter_sha256": initial_parameter_sha256,
+        "post_first_step_parameter_sha256": post_first_step_parameter_sha256,
+        "final_parameter_sha256": final_parameter_sha256,
+        "training_loss_trace": training_loss_trace,
         "initial_ood": initial_ood,
         "always_abstain": always_abstain,
         "train": train_metrics,
