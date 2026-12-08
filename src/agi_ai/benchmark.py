@@ -184,7 +184,10 @@ def _namespace_low_entropy_prompts(
         if item.task in low_entropy_tasks:
             index = counters.get(item.task, 0)
             counters[item.task] = index + 1
-            prompt = f"{item.prompt} <CASE> {namespace_seed}-{index:04d}"
+            prompt = item.prompt.replace(
+                " <ANSWER>",
+                f" <CASE> {namespace_seed}-{index:04d} <ANSWER>",
+            )
             namespaced.append(
                 TaskExample(item.task, item.split, prompt, item.target, item.metadata)
             )
@@ -222,7 +225,9 @@ def build_suite_with_validation(
         else:
             validation.extend(generator(split_seed, examples_per_task, "validation"))
     validation = _namespace_low_entropy_prompts(validation, seed + 500)
+    validate_suite(train)
     validate_suite(validation)
+    validate_suite(ood)
 
     prompt_sets = [set(item.prompt for item in split) for split in (train, validation, ood)]
     if (
