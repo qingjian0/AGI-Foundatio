@@ -40,3 +40,10 @@ A lower training NLL without improved held-out exact match is not a capability g
 Candidate A and B remain alternative exact 129,600-parameter models. The 129,600,000 Extended target is not involved in this pilot. No new trainable heads or parameters are introduced.
 
 Passing this pilot establishes only performance on the declared task family. A follow-up needs different structural causal models, unseen intervention menus, noisy estimates, incomplete hypothesis sets, intervention non-compliance, and comparisons with symbolic and random baselines before stronger claims are warranted.
+
+
+## 5. Trivial abstention control
+
+The report includes an **always-ABSTAIN baseline**. It should achieve zero false-attribution rate on abstention-required cases, but it also has zero selective coverage and fails all cases that require a positive decision. A candidate model must be compared against this baseline: a low false-attribution rate is not sufficient if the model simply refuses every task.
+
+The CI pilot uses two seeds, 20 update steps, and 18 examples per split as an executable small-scale check. Its scores are not a substitute for the larger default protocol (three seeds, 60 steps, and 90 examples per split) or a preregistered capability evaluation.
