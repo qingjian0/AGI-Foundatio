@@ -212,6 +212,7 @@ jobs:
 
 
   multi-example-gain-sweep:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -249,5 +250,47 @@ jobs:
         with:
           name: multi-example-${{ matrix.candidate }}-${{ matrix.recurrent_gain }}-${{ matrix.seed }}
           path: artifacts/multi-example/
+          if-no-files-found: error
+          retention-days: 30
+
+ 
+  memory-window-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        recurrent_gain: ["0.05", "0.1"]
+        seed: [17, 29]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Train candidate B with a full-context memory window
+        run: |
+          python scripts/train_task_model.py \
+            --candidate b \
+            --task delayed_retrieval \
+            --seed ${{ matrix.seed }} \
+            --steps 500 \
+            --batch-size 4 \
+            --examples-per-task 8 \
+            --learning-rate 0.001 \
+            --recurrent-gain ${{ matrix.recurrent_gain }} \
+            --memory-capacity 256 \
+            --max-new-bytes 16 \
+            --checkpoint artifacts/memory-window/candidate-b-gain-${{ matrix.recurrent_gain }}-capacity-256-seed-${{ matrix.seed }}.pt \
+            --report artifacts/memory-window/candidate-b-gain-${{ matrix.recurrent_gain }}-capacity-256-seed-${{ matrix.seed }}.json
+      - name: Upload memory-window report and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-window-b-${{ matrix.recurrent_gain }}-${{ matrix.seed }}
+          path: artifacts/memory-window/
           if-no-files-found: error
           retention-days: 30

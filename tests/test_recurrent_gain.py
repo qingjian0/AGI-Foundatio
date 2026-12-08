@@ -45,3 +45,9 @@ def test_recurrent_gain_changes_dynamics_without_adding_parameters() -> None:
     scaled_logits, _ = scaled(inputs)
     assert not torch.allclose(baseline_logits, scaled_logits)
     assert baseline.count_parameters() == scaled.count_parameters() == 129_600
+
+ 
+def test_memory_capacity_is_runtime_only_and_preserves_parameter_budget() -> None:
+    model = FoundationMemoryModel(memory_capacity=256, recurrent_gain=0.05)
+    assert model.memory_capacity == 256
+    assert model.count_parameters() == 129_600

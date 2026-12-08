@@ -72,3 +72,13 @@ delayed-retrieval pilot for gains 0.05, 0.1, and the exact legacy baseline 1.0,
 using seeds 17 and 29 for both candidates. Train and OOD splits are both
 reported. This tests whether the one-example optimization improvement extends
 beyond memorizing a single prompt; two seeds remain exploratory evidence only.
+
+
+## Memory-window control
+
+Candidate B's FIFO state memory defaults to 128 byte-steps, while the current
+retrieval prompt is 189 bytes. A 128-step window can evict earlier facts before
+the query is processed. The trainer exposes `--memory-capacity` as a
+runtime-only setting, and the paired 256-step check compares B at gains 0.05
+and 0.1 on the same eight-example, two-seed retrieval pilot. The trainable
+parameter count remains exactly 129,600.

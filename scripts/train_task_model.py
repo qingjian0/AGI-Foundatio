@@ -156,6 +156,10 @@ def parse_args() -> argparse.Namespace:
         "--recurrent-gain", type=float, default=1.0,
         help="Fixed non-trainable multiplier on recurrent state and memory paths.",
     )
+    parser.add_argument(
+        "--memory-capacity", type=int, default=128,
+        help="Candidate B FIFO state-memory capacity in byte-steps; runtime-only.",
+    )
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--max-new-bytes", type=int, default=32)
     parser.add_argument("--checkpoint", type=Path, default=Path("task-checkpoint.pt"))
@@ -179,7 +183,10 @@ def main() -> None:
     model: nn.Module = (
         FoundationModel(recurrent_gain=args.recurrent_gain)
         if args.candidate == "a"
-        else FoundationMemoryModel(recurrent_gain=args.recurrent_gain)
+        else FoundationMemoryModel(
+            memory_capacity=args.memory_capacity,
+            recurrent_gain=args.recurrent_gain,
+        )
     )
     model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
@@ -209,6 +216,7 @@ def main() -> None:
         "seed": args.seed,
         "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
         "recurrent_gain": args.recurrent_gain,
+        "memory_capacity": getattr(model, "memory_capacity", None),
         "train_examples": len(train_examples),
         "ood_examples": len(ood_examples),
         "train": train_metrics,
