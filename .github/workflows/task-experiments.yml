@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - research/cognitive-benchmark-v0
+      - research/task-experiments-v0
     paths:
       - "scripts/**"
       - "src/agi_ai/**"
