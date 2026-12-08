@@ -61,3 +61,36 @@ check deterministic reproducibility, metric semantics, and input validation.
 
 This contribution is a measurement harness, not a claim that the monitors have
 passed statistical calibration or that AGI capability has improved.
+
+## Initial measured result (fixed settings; synthetic only)
+
+A 100-trial, 300-observation reproduction with seed `20261208` was run
+using the benchmark's current detector settings:
+CUSUM `target_mean=0, allowance=0.25, threshold=5`; Page-Hinkley
+`delta=0.05, threshold=5`.
+
+| Process | Detector | False-alarm rate | Detection rate | Median delay |
+|---|---|---:|---:|---:|
+| stationary IID | CUSUM | 1.00 | — | — |
+| stationary IID | Page-Hinkley | 1.00 | — | — |
+| abrupt mean shift | CUSUM | 0.95 | 0.05 | 4 |
+| abrupt mean shift | Page-Hinkley | 1.00 | 0.00 | — |
+| gradual mean drift | CUSUM | 0.89 | 0.11 | 35 |
+| gradual mean drift | Page-Hinkley | 1.00 | 0.00 | — |
+| autocorrelated null | CUSUM | 1.00 | — | — |
+| autocorrelated null | Page-Hinkley | 1.00 | — | — |
+| heteroscedastic null | CUSUM | 1.00 | — | — |
+| heteroscedastic null | Page-Hinkley | 1.00 | — | — |
+
+These results are a strong negative finding for these *particular fixed
+settings*: both monitors alarmed in every stationary IID trial within 300
+observations. In the shift scenarios, pre-change alarms dominated, so the
+first-alarm detection rates were correspondingly low. The conditional median
+delay must not be read in isolation (CUSUM's four-observation delay is based
+on only 5% or 11% of trials).
+
+The benchmark therefore does **not** support calling these thresholds
+calibrated. Next work must calibrate thresholds against a declared in-control
+horizon and target false-alarm probability, then evaluate power and delay on
+independent seeds. Dependence-aware calibration is a separate requirement;
+these synthetic results are not universal guarantees.
