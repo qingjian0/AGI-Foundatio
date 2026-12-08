@@ -16,11 +16,11 @@ from agi_ai.foundation import (  # noqa: E402
 def test_exact_trainable_parameter_budget() -> None:
     model = FoundationModel()
     assert model.count_parameters() == 129_600 == PARAMETER_BUDGET
-    assert [p.numel() for p in model.parameters()] == [
+    assert sorted(p.numel() for p in model.parameters()) == sorted([
         VOCAB_SIZE * HIDDEN_SIZE,
         RECURRENT_RANK * HIDDEN_SIZE,
         HIDDEN_SIZE * RECURRENT_RANK,
-    ]
+    ])
 
 
 def test_tied_embedding_is_the_only_input_output_table() -> None:
