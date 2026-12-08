@@ -104,3 +104,10 @@ Candidate A's latest per-seed forced-choice results were 44.4% exact match / 100
 The newer run #172 passed 106 tests, UAGI-012–018 benchmarks, both model training smoke paths, task-training smoke, multi-seed orchestration smoke, artifact upload, and Ruff. One PyTorch environment warning remains because NumPy is not installed in the minimal CI environment.
 
 **Current conclusion remains negative:** the models have not demonstrated robust causal-identifiability capability. The forced-choice signal is unstable, below the always-abstain exact/macro baseline, and has nonzero false attribution. The next stage must first make the evaluation deterministic, then test better-balanced task/objective designs. Do not promote either architecture or claim AGI capability based on these results.
+
+
+## 9. Deterministic execution gate
+
+The pilot now explicitly sets the PyTorch CPU thread count (default one) and enables deterministic-algorithm mode. The report records the PyTorch version, CPU thread count, and deterministic-algorithm setting. A regression test repeats the same one-seed Candidate A experiment twice and requires identical held-out NLL, exact-match, and constrained per-scenario results.
+
+The previous cross-run difference in Candidate A seed 17 is treated as a reproducibility defect until the repeated-seed guard and the pinned CI run demonstrate stability. A passing unit test is only the first gate; the full CI report must still be checked for matching seed-level outputs.
