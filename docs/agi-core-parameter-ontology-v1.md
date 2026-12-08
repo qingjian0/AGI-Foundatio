@@ -166,3 +166,56 @@ Required V0 diagnostics before using it as a serious scale baseline:
 ## 9. Current evidence boundary
 
 The repository currently contains A0, a non-parametric episodic-memory candidate B, and A-Expanded V0 sparse experts. The synthetic benchmark includes narrow retrieval, Boolean-rule, supplied-SCM intervention, obstacle-free grid-path, and selective-unknown tasks. These are useful probes but do not cover the full cognitive loop. A-Cognitive-Core V1 and A-Cognitive-Expanded V1 in this document are proposals awaiting implementation and empirical validation.
+
+
+## 10. A-Cognitive-Core V1 implementation checkpoint (2026-12-08)
+
+A first executable candidate now exists at `src/agi_ai/cognitive_core.py`, exported as
+`agi_ai.ACognitiveCore`. It preserves A0 and has its own exact 129,600 trainable
+parameters. Its tensor-level allocations match the budgets above:
+
+| Owner | Implemented tensors | Exact parameters |
+|---|---|---:|
+| Perception | 128x64 encoder, 128x128 refinement, 48x128 confidence projection | 30,720 |
+| Workspace | 128x128 recurrent update, 128x64 observation skip | 24,576 |
+| Episodic memory | 64x128 query, 64x128 key, 16x128 write gate | 18,432 |
+| World model | 128x128 action-conditioned transition | 16,384 |
+| Reasoning | tied 96x128 analysis/synthesis map | 12,288 |
+| Planning | 8x128 action embeddings, 56x128 seven-horizon score lattice | 8,192 |
+| Value/uncertainty | two 32x128 projections | 8,192 |
+| Metacognition | 64x128 monitor, 16x64 correction down-map, 64x16 correction up-map, 24x24 calibration | 10,816 |
+| **Total** | | **129,600** |
+
+The implementation ties the perception encoder to the observation decoder, so that
+shared tensor is counted once. Runtime episodic memory contains eight 128-dimensional
+slots and has zero trainable parameters. The controller uses content-addressed reads,
+a gated write, and a ring cursor. Its state is explicitly passed between calls.
+
+The executable loop is: feature observation -> perception -> memory retrieval ->
+recurrent workspace update -> tied compositional transform -> prediction-error
+monitoring and local revision -> candidate action scoring -> action-conditioned
+latent transition -> next-observation prediction -> value/uncertainty estimation ->
+episodic write.
+
+Important evidence limits:
+- The input contract is a 64-dimensional floating-point observation feature vector.
+  A raw text tokenizer, image/audio encoder, or multimodal sensor stack is not included.
+- The seven-horizon planning head is a learned action-score lattice, not yet a
+  searched action tree, rollout-based model-predictive controller, or verified planner.
+- The reasoning path is a tied latent composition map, not yet a symbolic theorem
+  prover or demonstrated variable-binding mechanism.
+- Metacognition currently performs prediction-error-driven local correction. It does
+  not yet establish independent contradiction verification, source provenance,
+  autonomous research, or reliable self-modification.
+- This implementation checkpoint is not a training result or an AGI claim.
+
+`tests/test_cognitive_core.py` adds exact-budget/ownership checks, three-step memory
+and prediction checks, and finite nonzero gradient checks for every trainable tensor.
+The multi-step gradient test is intentional: content-addressed memory keys/queries
+cannot be meaningfully gradient-tested while all memory slots are empty or only one
+slot is valid. The test must observe multiple memory writes before assessing those
+paths.
+
+A-Cognitive-Expanded V1 at exactly 129,600,000 parameters remains unimplemented.
+It must preserve these same subsystem contracts and undergo matched measurements
+before the 1000x budget is treated as useful capacity rather than parameter count.
