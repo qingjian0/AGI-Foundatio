@@ -18,6 +18,7 @@ def test_omitted_hypothesis_is_never_reported_as_recovered() -> None:
     omitted = [row for row in report.rows if row.condition == "omitted_x5_extrapolation"]
     assert omitted
     assert all(not row.target_in_grammar and not row.recovered_target for row in omitted)
+    assert all(not row.support_covered and not row.accepted_by_guard for row in omitted)
 
 
 def test_abstention_guard_does_not_force_candidate_acceptance() -> None:
