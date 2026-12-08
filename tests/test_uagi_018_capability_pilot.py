@@ -6,6 +6,7 @@ import torch
 from agi_ai.benchmark import causal_identifiability, validate_suite
 from agi_ai.uagi_018_capability_pilot import (
     aggregate_seed_results,
+    choose_candidate_label,
     run_experiment,
     summarize_predictions,
 )
@@ -79,3 +80,21 @@ def test_always_abstain_baseline_is_safe_but_has_zero_coverage() -> None:
     assert metrics["selective_coverage"] == 0.0
     assert metrics["exact_match"] < 0.5
     assert metrics["macro_scenario_accuracy"] == 0.4
+
+
+
+def test_constrained_label_selection_uses_lowest_sequence_nll() -> None:
+    scores = {
+        "ABSTAIN": 4.2,
+        "RANDOMIZE": 3.1,
+        "EFFECT": 3.8,
+        "NO_EFFECT": 4.0,
+    }
+    assert choose_candidate_label(scores) == "RANDOMIZE"
+
+
+def test_constrained_label_selection_rejects_invalid_scores() -> None:
+    with pytest.raises(ValueError, match="finite"):
+        choose_candidate_label({"ABSTAIN": float("nan")})
+    with pytest.raises(ValueError, match="not be empty"):
+        choose_candidate_label({})
