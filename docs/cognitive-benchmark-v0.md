@@ -24,6 +24,7 @@ The model still consumes UTF-8 bytes. No extra tokenizer, embedding table, or le
 | Delayed retrieval | Retrieve one key/value after eight distractor facts | Unseen key/value identifiers |
 | Compositional rules | Evaluate a Boolean expression from facts | Hold out XOR composed with AND |
 | Causal intervention | Predict unit-level outcome under do(X), holding exogenous U fixed | Intervention value differs from observed X |
+| Causal identifiability | Recognize observational equivalence, choose a discriminating randomized intervention, and abstain when evidence is ambiguous | Rename variables and shift effect thresholds in held-out cases |
 | Grid planning | Produce a shortest path to a goal | Swap grid aspect ratio |
 | Selective unknown | Answer supported facts and abstain on absent attributes | Unseen entity identifiers and missing attribute queries |
 
@@ -31,10 +32,12 @@ The model still consumes UTF-8 bytes. No extra tokenizer, embedding table, or le
 
 1. These generators are intentionally small and deterministic. They test narrow competencies, not general intelligence.
 2. The first retrieval task tests distractor robustness, not unbounded long-term memory or memory consolidation.
-3. The causal task supplies the structural equation and exogenous variable. It tests intervention semantics, not causal discovery or identifiability from observational data.
-4. Grid maps have no obstacles. This tests coordinate planning only; it does not establish search under partial observability or dynamic constraints.
-5. The Boolean OOD split holds out one expression family, but only one expression family is insufficient to establish broad compositional generalization.
-6. The current byte-LM trainer is not yet a task-conditioned supervised trainer. Do not compare model accuracy until a task training/evaluation runner and matched token/compute accounting exist.
+3. The original causal-intervention task supplies the structural equation and exogenous variable. It tests intervention semantics, not causal discovery.
+4. The causal-identifiability task is a bounded paired-world exercise: the hypothesis pair and intervention menu are supplied. It does not discover arbitrary causal graphs or prove that the true world is in the hypothesis set.
+5. Grid maps have no obstacles. This tests coordinate planning only; it does not establish search under partial observability or dynamic constraints.
+6. The Boolean OOD split holds out one expression family, but only one expression family is insufficient to establish broad compositional generalization.
+7. The causal-identifiability OOD split changes variable names and decision thresholds, but remains within a small declared synthetic generator family.
+8. The task-conditioned supervised trainer exists, but the task suite is still a synthetic scaffold. Do not interpret a successful training smoke run as a capability result.
 
 ## Experimental contract before architecture selection
 
