@@ -149,8 +149,14 @@ def test_uagi_018_repeated_seed_run_is_deterministic() -> None:
     }
     first = run_experiment(["a"], [17], **kwargs)
     second = run_experiment(["a"], [17], **kwargs)
-    left = first["results"]["a"]["per_seed"][0]["ood"]
-    right = second["results"]["a"]["per_seed"][0]["ood"]
+    first_seed = first["results"]["a"]["per_seed"][0]
+    second_seed = second["results"]["a"]["per_seed"][0]
+    assert first_seed["initial_parameter_sha256"] == second_seed["initial_parameter_sha256"]
+    assert first_seed["post_first_step_parameter_sha256"] == second_seed["post_first_step_parameter_sha256"]
+    assert first_seed["final_parameter_sha256"] == second_seed["final_parameter_sha256"]
+    assert first_seed["training_loss_trace"] == second_seed["training_loss_trace"]
+    left = first_seed["ood"]
+    right = second_seed["ood"]
     assert left["exact_match"] == right["exact_match"]
     assert left["mean_target_nll"] == right["mean_target_nll"]
     assert left["forced_choice"]["exact_match"] == right["forced_choice"]["exact_match"]
