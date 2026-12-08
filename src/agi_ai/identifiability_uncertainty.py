@@ -5,9 +5,9 @@ finite-sample coverage under independent bounded sampling within each stream.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from itertools import product
 from math import log, sqrt
-from typing import Sequence
 
 from agi_ai.identifiability import (
     calibrate_sensor,
