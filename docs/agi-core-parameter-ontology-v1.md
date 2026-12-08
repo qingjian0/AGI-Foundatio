@@ -135,7 +135,25 @@ Before calling either V1 candidate a useful general-purpose core:
 
 Passing unit tests or a one-step training smoke only proves code paths execute. It does not prove learning, transfer, reasoning, autonomy, or AGI.
 
-## 8. Immediate implementation sequence
+## 8. Audit note: A-Expanded V0 has an initialization-gradient bottleneck
+
+The current V0 implementation zero-initializes each expert's output matrix so its initial function exactly equals A Core. This is useful for a clean functional-preservation test, but it has a measurable optimization consequence:
+
+- On the first task-loss backward pass, the selected expert's output matrix can receive a gradient.
+- Because the expert output is initially zero, the down-projection and router receive zero task-loss gradient through that residual path on that first step.
+- Unselected experts receive no token-level task gradient.
+- The current unit test verifies a finite gradient on the selected expert's output matrix; it does **not** establish first-step router learning, balanced expert utilization, or broad expert coverage.
+
+This is not proof that V0 cannot train: after output weights move away from zero, later gradients can reach earlier layers. It is a reason to measure optimization dynamics rather than infer them from one successful smoke step.
+
+Required V0 diagnostics before using it as a serious scale baseline:
+- Per-step router gradient norm and entropy.
+- Per-expert token load, update count and parameter-gradient norm.
+- Fraction of dead/unselected experts across batches and seeds.
+- Loss and gradient reachability over the first several optimizer steps.
+- Compare exact-core-preserving zero initialization with small nonzero residual initialization and/or an explicit load-balancing auxiliary objective; report whether each changes initial function equivalence.
+
+## 9. Immediate implementation sequence
 
 1. Keep A0 and A-Expanded V0 frozen as baselines.
 2. Define typed latent/state interfaces and a tensor-level parameter registry for A-Cognitive-Core V1.
