@@ -111,3 +111,24 @@ The newer run #172 passed 106 tests, UAGI-012–018 benchmarks, both model train
 The pilot now explicitly sets the PyTorch CPU thread count (default one) and enables deterministic-algorithm mode. The report records the PyTorch version, CPU thread count, and deterministic-algorithm setting. A regression test repeats the same one-seed Candidate A experiment twice and requires identical held-out NLL, exact-match, and constrained per-scenario results.
 
 The previous cross-run difference in Candidate A seed 17 is treated as a reproducibility defect until the repeated-seed guard and the pinned CI run demonstrate stability. A passing unit test is only the first gate; the full CI report must still be checked for matching seed-level outputs.
+
+
+## 10. Pinned deterministic rerun
+
+GitHub Actions run #176 used `cpu_threads=1` and PyTorch deterministic-algorithm mode. The run passed **109 tests**, UAGI-012–018, both model training smoke paths, cognitive-task smoke, multi-seed orchestration smoke, artifact upload, and Ruff. The detailed report is available in the [run #176 Actions artifact](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48131667104).
+
+The pinned run reproduced the same two-seed decision results seen in run #170:
+
+| Evaluation path | Candidate | Exact match | Macro-scenario accuracy | Abstention accuracy | False-attribution rate | Selective coverage |
+|---|---|---:|---:|---:|---:|---:|
+| Free generation | A | 0.0% | 0.0% | 0.0% | 100% | 100% |
+| Free generation | B | 0.0% | 0.0% | 0.0% | 100% | 100% |
+| Constrained label scoring | A | 11.1% | 20.0% | 0.0% | 100% | 100% |
+| Constrained label scoring | B | 27.8% | 30.0% | 50.0% | 50% | 50% |
+| Always-ABSTAIN control | — | 44.4% | 40.0% | 100% | 0.0% | 0.0% |
+
+Candidate A still predicts EFFECT under constrained scoring for all five scenarios in both seeds. Candidate B seed 17 abstains correctly on observational-equivalence and uncertain-effect cases but misses affirmative cases; seed 29 predicts the randomized-effect label and fails both abstention-required cases. Their constrained results remain below the always-ABSTAIN baseline in exact and macro accuracy.
+
+The pinned run matching #170 supports the interpretation that the #172 Candidate A seed-17 divergence was execution-sensitive and is controlled by pinning CPU threading/deterministic algorithms in this pilot. The repeated-run regression test also passes. A separate CI execution with the exact same pinned configuration is still required to establish cross-run reproducibility; one pinned run alone is not a broad guarantee.
+
+The main capability conclusion remains unchanged: **neither candidate demonstrates robust causal-identifiability capability.** Candidate B's lower target NLL reflects better byte-sequence fitting, not sufficient causal decision performance.
