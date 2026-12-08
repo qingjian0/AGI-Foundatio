@@ -69,3 +69,54 @@ error, and real-world data remain untested.
 
 Measured results will be added after the CI benchmark, with calibration and
 validation denominators and family-wise false-alarm rates for each regime.
+
+
+## Measured results
+
+GitHub Actions run #48119753891 used 20 main seeds, 64 observations per
+split, and 200 calibration plus 200 independent validation trials for each
+of the three nuisance regimes. The test suite reported 90 passed.
+
+| Matched null regime | Calibration naïve union rate | Calibration family-wise rate | Validation marginal KS | Validation conditional residual | Validation joint-input TV | Validation naïve union | Validation family-wise |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| IID | 12.5% | 4.5% | 2.5% | 8.5% | 3.0% | 13.0% | 3.5% |
+| Heteroscedastic | 11.5% | 5.0% | 3.5% | 7.0% | 2.0% | 11.5% | 3.5% |
+| AR(1), coefficient 0.65 | 10.0% | 4.5% | 7.5% | 2.5% | 3.0% | 11.5% | 5.0% |
+
+The naïve union rate is the fraction of trials in which any individually
+calibrated detector fires. The family-wise rate uses the standardized maximum
+statistic calibrated on the same joint null trials. In this run, the observed
+naïve union rate ranged from 10.0% to 12.5% in calibration and 11.5% to 13.0%
+in independent validation. Family-wise calibration ranged from 4.5% to 5.0%;
+independent validation ranged from 3.5% to 5.0%. The individual 5% detectors
+did not each validate at exactly 5% in every regime (for example, conditional
+residual validation was 8.5% in the IID regime and marginal KS was 7.5% in
+the dependent regime). The result supports joint calibration for the
+declared generator, not exact finite-sample control in all environments.
+
+| Main condition | Marginal KS alarm | Conditional alarm | Joint-input alarm | Naïve union alarm | Family-wise alarm |
+|---|---:|---:|---:|---:|---:|
+| Stable IID null | 5% | 0% | 0% | 5% | 0% |
+| Stable heteroscedastic null | 10% | 5% | 0% | 10% | 5% |
+| Stable dependent-noise null | 5% | 0% | 0% | 5% | 0% |
+| Latent confounder composition shift | 0% | 100% | 0% | 100% | 100% |
+| Mechanism interaction shift | 0% | 100% | 0% | 100% | 100% |
+| Joint covariate shift | 0% | 0% | 100% | 100% | 100% |
+
+The latent-confounder and mechanism-interaction rows have exactly identical
+observed score vectors in all 20 paired seeds: marginal KS 0, conditional
+residual score 1/3, and joint-input TV 0. Both trigger an alarm in every trial.
+This is not a success at causal identification; it is a constructive
+non-identifiability result. With the latent variable unobserved, these
+observational diagnostics cannot decide whether the cause was a shift in
+latent confounder composition or a direct mechanism interaction.
+
+The joint-covariate condition has unchanged response rule and marginal input
+ranges, but joint-input TV is 0.5 and alarms in every trial. This is a
+distribution-shift alert, not evidence that the response mechanism changed.
+
+Validation rates are sample proportions from 200 trials. They are not
+confidence guarantees. The family-wise procedure covers these three declared
+statistics and the matched synthetic nulls only; additional tests, data
+dependence, distribution mixtures, model selection, or real-world streams
+would require a new calibration design.
