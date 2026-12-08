@@ -83,3 +83,24 @@ Mean target NLL fell from 5.57 to 5.01 for Candidate A and from 5.62 to 2.66 for
 **Conclusion:** UAGI-018 does not demonstrate a learned causal-identifiability capability in either Foundation candidate. Candidate B shows a promising but unstable partial signal under supplied-label scoring; it is not sufficient to promote Candidate B or to claim improvement in AGI capability. More training steps alone are not the next justified move. The next research focus is task representation and objective design: test whether label-invariant decision features, balanced loss weighting, and explicit selective-risk objectives improve held-out scenario discrimination, while retaining matched compute and the always-abstain control.
 
 These results use two seeds and a small fixed synthetic split; they are diagnostic evidence only, not statistically stable population estimates.
+
+
+## 8. Re-run and reproducibility check
+
+The newer fully validated run #172 used the same source code and training configuration as run #170; only test-file import ordering changed between those code snapshots. Its [Actions report artifact](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48130197116) gives:
+
+| Evaluation path | Candidate | Exact match | Macro-scenario accuracy | Abstention accuracy | False-attribution rate | Selective coverage |
+|---|---|---:|---:|---:|---:|---:|
+| Free generation | A | 0.0% | 0.0% | 0.0% | 100% | 100% |
+| Free generation | B | 0.0% | 0.0% | 0.0% | 100% | 100% |
+| Constrained label scoring | A | 27.8% | 30.0% | 62.5% | 37.5% | 33.3% |
+| Constrained label scoring | B | 27.8% | 30.0% | 50.0% | 50.0% | 50.0% |
+| Always-ABSTAIN baseline | — | 44.4% | 40.0% | 100% | 0.0% | 0.0% |
+
+Candidate A's latest per-seed forced-choice results were 44.4% exact match / 100% abstention accuracy on seed 17 and 11.1% / 25% on seed 29. Candidate B had 44.4% / 100% on seed 17 and 11.1% / 0% on seed 29. Neither candidate exceeded the constant-abstention baseline on exact or macro accuracy. Both remained at zero under free generation.
+
+**Important reproducibility warning:** run #170 and run #172 used the same model, trainer, task generator, seed list, and optimization budget, yet Candidate A's seed-17 constrained result differed (11.1% vs 44.4%). Candidate B's results matched across these runs. This indicates sensitivity to execution/numerical details or a latent nondeterminism in Candidate A's decision ranking. The two-seed results must therefore be treated as diagnostic only; deterministic CPU settings and repeated-seed verification are required before drawing even a candidate-comparison conclusion.
+
+The newer run #172 passed 106 tests, UAGI-012–018 benchmarks, both model training smoke paths, task-training smoke, multi-seed orchestration smoke, artifact upload, and Ruff. One PyTorch environment warning remains because NumPy is not installed in the minimal CI environment.
+
+**Current conclusion remains negative:** the models have not demonstrated robust causal-identifiability capability. The forced-choice signal is unstable, below the always-abstain exact/macro baseline, and has nonzero false attribution. The next stage must first make the evaluation deterministic, then test better-balanced task/objective designs. Do not promote either architecture or claim AGI capability based on these results.
