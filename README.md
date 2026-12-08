@@ -40,7 +40,10 @@ See [parameter accounting and promotion contract](docs/foundation-129600.md).
 
 - `src/agi_ai/foundation.py`: Candidate A.
 - `src/agi_ai/foundation_memory.py`: Candidate B.
-- `src/agi_ai/benchmark.py`: deterministic cognitive task generators.
+- `src/agi_ai/benchmark.py`: deterministic cognitive task generators, including causal-identifiability tasks.
+- `src/agi_ai/training.py`: shared byte-level teacher-forcing loss and autoregressive decoding.
+- `src/agi_ai/uagi_018_capability_pilot.py`: matched-budget causal-identifiability training and evaluation pilot.
+- `scripts/run_uagi_018_capability_pilot.py`: UAGI-018 CLI entrypoint.
 - `scripts/train_task_model.py`: task-conditioned supervised trainer and greedy exact-match evaluator.
 - `scripts/train_byte_lm.py`: local byte-level language-model training harness for either candidate.
 - `tests/`: parameter, forward-path, gradient, streaming, memory, and benchmark protocol tests.
