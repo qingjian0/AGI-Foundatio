@@ -11,6 +11,7 @@ import math
 import random
 from collections.abc import Sequence
 from dataclasses import dataclass
+
 from agi_ai.mechanism_discovery import MechanismCase
 
 
