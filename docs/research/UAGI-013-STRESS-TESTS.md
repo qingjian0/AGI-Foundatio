@@ -56,3 +56,7 @@ labels and the actual `FeatureTerm.name` values, which produced an empty
 candidate list. The identifiers were corrected; the corrected head is being
 revalidated. Do not use the earlier failing run as evidence of benchmark
 validity.
+The first corrected stress run completed all 71 tests, both benchmark commands,
+and all existing smoke checks. Ruff then identified two unused imports in the
+new stress module; those imports have been removed and the final head is being
+re-run through CI.
