@@ -1,3 +1,4 @@
+# ruff: noqa: I001
 """Minimal one-example overfit probe for the byte-model training path.
 
 This is an optimization/alignment sanity check, not a cognitive benchmark.
@@ -13,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import torch  # noqa: E402
+import torch
 from torch import nn  # noqa: E402
 
 from agi_ai.benchmark import TaskExample  # noqa: E402
