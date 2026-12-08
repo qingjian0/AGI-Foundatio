@@ -59,3 +59,27 @@ The evaluator now reports two decoding paths for the same trained model:
 This separates two failure modes. If constrained scoring succeeds while free generation fails, the model may have learned a useful ranking but its unconstrained decoding is poor. If both fail, evidence for a learned decision boundary is weaker. Constrained scoring is a diagnostic, not evidence that the model can freely produce or use the answer in an open-ended setting; its label set is supplied externally.
 
 Both decoding metrics retain per-scenario accuracy and false-attribution reporting. The new path adds no trainable parameters.
+
+
+## 7. Measured constrained-label result
+
+GitHub Actions run #170 executed the UAGI-018 pilot with two seeds (17, 29), 80 optimizer steps, batch size 4, and 27 examples per split. Both candidates retained exactly 129,600 trainable scalars. The detailed JSON is stored in the [uagi-018-capability-report Actions artifact](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48130085270).
+
+| Evaluation path | Candidate | Exact match | Macro-scenario accuracy | Abstention accuracy | False-attribution rate | Selective coverage |
+|---|---|---:|---:|---:|---:|---:|
+| Free generation | A | 0.0% | 0.0% | 0.0% | 100% | 100% |
+| Free generation | B | 0.0% | 0.0% | 0.0% | 100% | 100% |
+| Constrained label scoring | A | 11.1% | 20.0% | 0.0% | 100% | 100% |
+| Constrained label scoring | B | 27.8% | 30.0% | 50.0% | 50% | 50% |
+| Always-ABSTAIN baseline | — | 44.4% | 40.0% | 100% | 0.0% | 0.0% |
+
+The always-ABSTAIN baseline is correct on the two abstention-required scenario families and wrong on the three scenarios requiring an affirmative decision. Candidate B's constrained scores are mixed across seeds:
+- Seed 17 correctly abstains on both observational-equivalence and uncertain-effect cases (100% abstention accuracy, zero false attribution) but misses the three affirmative scenarios.
+- Seed 29 does not abstain on the abstention-required cases and remains incorrect on all five scenario families.
+- Candidate A chooses the randomized-effect label for every scenario under constrained scoring, producing 100% accuracy only on that one scenario and 0% elsewhere.
+
+Mean target NLL fell from 5.57 to 5.01 for Candidate A and from 5.62 to 2.66 for Candidate B. This shows improved target-byte likelihood, especially for B, but it does **not** translate into robust task decisions. Free generation remained at 0% exact match for both models. Constrained selection reveals a seed-specific partial signal in Candidate B, but its mean exact match and macro-scenario accuracy remain below the trivial always-ABSTAIN baseline, with a 50% false-attribution rate.
+
+**Conclusion:** UAGI-018 does not demonstrate a learned causal-identifiability capability in either Foundation candidate. Candidate B shows a promising but unstable partial signal under supplied-label scoring; it is not sufficient to promote Candidate B or to claim improvement in AGI capability. More training steps alone are not the next justified move. The next research focus is task representation and objective design: test whether label-invariant decision features, balanced loss weighting, and explicit selective-risk objectives improve held-out scenario discrimination, while retaining matched compute and the always-abstain control.
+
+These results use two seeds and a small fixed synthetic split; they are diagnostic evidence only, not statistically stable population estimates.
