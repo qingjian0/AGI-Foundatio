@@ -14,7 +14,6 @@ from dataclasses import dataclass
 
 from agi_ai.mechanism_discovery import MechanismCase
 
-
 CONDITIONS = (
     "stable_in_grammar",
     "same_support_mechanism_shift",
