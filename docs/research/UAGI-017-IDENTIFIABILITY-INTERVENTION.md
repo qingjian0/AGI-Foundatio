@@ -56,3 +56,20 @@ The result is falsified for this generator if randomized assignment fails to sep
 UAGI-017 is presently a hand-specified research utility, not a learned capability in Candidate A or Candidate B. Its code does not change either exact trainable-parameter count. A learned intervention policy must fit within the chosen budget, compare against this deterministic baseline, include calibration and abstention tests, and generalize to held-out causal structures.
 
 Passing this synthetic benchmark is evidence about the stated generator only, not proof of general causal reasoning or AGI.
+
+
+## 8. Measured synthetic result
+
+GitHub Actions run #135 validated the standalone UAGI-017 implementation with 20 seeds, two causal worlds per seed, and 128 observations per world (40 strategy/world trials per strategy).
+
+| Strategy | Resolved rate | Accuracy among resolved trials | Abstention rate | False-attribution rate |
+|---|---:|---:|---:|---:|
+| Maximum predicted disagreement | 95% | 100% | 5% | 0% |
+| Random action | 35% | 100% | 65% | 0% |
+| Observe only | 0% | Not defined (no resolved trials) | 100% | 0% |
+
+The active policy resolved more cases than random action selection in this fixed generator. Its 5% abstention rate is intentional: finite-sample intervals overlapped the decision threshold in two paired world-trials. The observe-only baseline abstained on every case rather than inventing a causal explanation.
+
+The result supports the value of active intervention **for this declared hypothesis pair and generator only**. The 100% resolved accuracy is not evidence of real-world causal-discovery accuracy, and the 95% resolution rate is not a universal expected performance guarantee. Out-of-hypothesis-set cases, intervention non-compliance, measurement error, continuous variables, and multiple hidden confounders remain untested.
+
+The same commit passed 97 repository tests, the UAGI-017 benchmark, both model smoke-training paths, the cognitive-task smoke paths, the multi-seed orchestration smoke, and Ruff. The CI emitted one environment warning because NumPy is absent from the minimal dependency set; no validation step failed.
