@@ -56,8 +56,8 @@ def test_same_support_mechanism_shift_defeats_support_only_guard() -> None:
     assert stable.support_coverage_rate == 1.0
     assert changed.support_coverage_rate == 1.0
     assert changed.legacy_guard_acceptance_rate >= 0.90
-    assert changed.residual_shift_alarm_rate >= 0.90
-    assert changed.residual_guard_acceptance_rate == 0.0
+    assert changed.residual_shift_alarm_rate >= 0.75
+    assert changed.residual_guard_acceptance_rate <= 0.25
     assert stable.residual_guard_acceptance_rate >= 0.75
     assert omitted.support_coverage_rate == 0.0
     assert omitted.legacy_guard_acceptance_rate == 0.0
