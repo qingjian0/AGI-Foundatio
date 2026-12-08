@@ -46,4 +46,4 @@ Passing this pilot establishes only performance on the declared task family. A f
 
 The report includes an **always-ABSTAIN baseline**. It should achieve zero false-attribution rate on abstention-required cases, but it also has zero selective coverage and fails all cases that require a positive decision. A candidate model must be compared against this baseline: a low false-attribution rate is not sufficient if the model simply refuses every task.
 
-The CI pilot uses two seeds, 20 update steps, and 18 examples per split as an executable small-scale check. Its scores are not a substitute for the larger default protocol (three seeds, 60 steps, and 90 examples per split) or a preregistered capability evaluation.
+The CI pilot uses two seeds, 80 update steps, a batch size of 4, and 27 examples per split (about 12 training exposures per example). This is a still-small but substantive supervised pilot; it is not a substitute for the larger default protocol (three seeds, 60 steps, and 90 examples per split) or a preregistered capability evaluation.
