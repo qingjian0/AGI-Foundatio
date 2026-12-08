@@ -7,6 +7,7 @@ low-rank recurrent factors. No biases or hidden trainable state are used.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import torch
@@ -19,18 +20,21 @@ PARAMETER_BUDGET = 129_600
 
 
 class FoundationModel(nn.Module):
-    """A 360-state byte model with a rank-52 recurrent update.
+    """A 360-state byte model with a rank-52 recurrent update and fixed gain.
 
     For row-vector state h and byte b:
-        h' = tanh(E[b] + h + (h B^T) A^T)
+        h' = tanh(E[b] + g * (h + (h B^T) A^T))
         logits = h' E^T
 
     E is shared between input lookup and output projection. A and B are
     the only other trainable tensors. The initial state is fixed zero.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, recurrent_gain: float = 1.0) -> None:
         super().__init__()
+        if not math.isfinite(recurrent_gain) or not 0.0 <= recurrent_gain <= 1.0:
+            raise ValueError("recurrent_gain must be finite and in [0, 1]")
+        self.recurrent_gain = float(recurrent_gain)
         self.embedding = nn.Embedding(VOCAB_SIZE, HIDDEN_SIZE)
         self.recurrent_down = nn.Parameter(torch.empty(RECURRENT_RANK, HIDDEN_SIZE))
         self.recurrent_up = nn.Parameter(torch.empty(HIDDEN_SIZE, RECURRENT_RANK))
@@ -66,6 +70,7 @@ class FoundationModel(nn.Module):
             "parameters": rows,
             "tied_input_output_embedding": True,
             "external_pretrained_components": False,
+            "recurrent_gain": self.recurrent_gain,
         }
 
     def forward(self, input_ids: Tensor, state: Tensor | None = None) -> tuple[Tensor, Tensor]:
@@ -88,7 +93,7 @@ class FoundationModel(nn.Module):
             token_embedding = self.embedding(token_ids)
             low_rank_state = state @ self.recurrent_down.t()
             recurrent_delta = low_rank_state @ self.recurrent_up.t()
-            state = torch.tanh(token_embedding + state + recurrent_delta)
+            state = torch.tanh(token_embedding + self.recurrent_gain * (state + recurrent_delta))
             outputs.append(state @ self.embedding.weight.t())
 
         if not outputs:

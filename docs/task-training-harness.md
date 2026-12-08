@@ -53,3 +53,13 @@ For controlled single-family experiments, pass `--task delayed_retrieval`
 (or another registered task name) to `scripts/train_task_model.py`. This
 isolates optimization and generation behavior; it does not measure cross-task
 generalization.
+
+
+## Parameter-neutral recurrent-gain ablation
+
+The candidates accept `--recurrent-gain`, a fixed runtime multiplier applied to
+recurrent state and (for candidate B) memory-read contributions. It is a
+non-trainable hyperparameter and does not alter the 129,600 trainable-scalar
+budget. The workflow sweeps 0.05, 0.1, 0.2, and 1.0 on the same one-example
+long-context retrieval task and seed. This isolates recurrent saturation/gain
+sensitivity; it is a diagnostic, not a generalization benchmark.

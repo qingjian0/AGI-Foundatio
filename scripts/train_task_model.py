@@ -152,6 +152,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--examples-per-task", type=int, default=128)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument(
+        "--recurrent-gain", type=float, default=1.0,
+        help="Fixed non-trainable multiplier on recurrent state and memory paths.",
+    )
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--max-new-bytes", type=int, default=32)
     parser.add_argument("--checkpoint", type=Path, default=Path("task-checkpoint.pt"))
@@ -172,7 +176,11 @@ def main() -> None:
         ood_examples = [item for item in ood_examples if item.task == args.task]
     if not train_examples or not ood_examples:
         raise SystemExit("the selected task produced an empty train or OOD split")
-    model: nn.Module = FoundationModel() if args.candidate == "a" else FoundationMemoryModel()
+    model: nn.Module = (
+        FoundationModel(recurrent_gain=args.recurrent_gain)
+        if args.candidate == "a"
+        else FoundationMemoryModel(recurrent_gain=args.recurrent_gain)
+    )
     model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     started = time.perf_counter()
@@ -200,6 +208,7 @@ def main() -> None:
         "candidate": args.candidate,
         "seed": args.seed,
         "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
+        "recurrent_gain": args.recurrent_gain,
         "train_examples": len(train_examples),
         "ood_examples": len(ood_examples),
         "train": train_metrics,

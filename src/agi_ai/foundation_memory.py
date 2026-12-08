@@ -33,11 +33,18 @@ class FoundationMemoryModel(nn.Module):
     content addressing. The new hidden state is appended to a FIFO memory.
     """
 
-    def __init__(self, memory_capacity: int = MEMORY_CAPACITY) -> None:
+    def __init__(
+        self,
+        memory_capacity: int = MEMORY_CAPACITY,
+        recurrent_gain: float = 1.0,
+    ) -> None:
         super().__init__()
+        if not math.isfinite(recurrent_gain) or not 0.0 <= recurrent_gain <= 1.0:
+            raise ValueError("recurrent_gain must be finite and in [0, 1]")
         if memory_capacity < 1:
             raise ValueError("memory_capacity must be positive")
         self.memory_capacity = memory_capacity
+        self.recurrent_gain = float(recurrent_gain)
         self.embedding = nn.Embedding(MEMORY_VOCAB_SIZE, MEMORY_HIDDEN_SIZE)
         self.recurrent = nn.Parameter(torch.empty(MEMORY_HIDDEN_SIZE, MEMORY_HIDDEN_SIZE))
         self.query = nn.Parameter(torch.empty(MEMORY_KEY_SIZE, MEMORY_HIDDEN_SIZE))
@@ -75,6 +82,7 @@ class FoundationMemoryModel(nn.Module):
             "tied_input_output_embedding": True,
             "external_pretrained_components": False,
             "memory_capacity": self.memory_capacity,
+            "recurrent_gain": self.recurrent_gain,
         }
 
     def _read_memory(self, state: Tensor, memory: Tensor) -> Tensor:
@@ -119,7 +127,10 @@ class FoundationMemoryModel(nn.Module):
         for token_ids in input_ids.unbind(dim=1):
             retrieved = self._read_memory(state, memory)
             token_embedding = self.embedding(token_ids)
-            state = torch.tanh(token_embedding + state + state @ self.recurrent.t() + retrieved)
+            state = torch.tanh(
+                token_embedding
+                + self.recurrent_gain * (state + state @ self.recurrent.t() + retrieved)
+            )
             outputs.append(state @ self.embedding.weight.t())
             memory = torch.cat((memory, state.unsqueeze(1)), dim=1)
             if memory.shape[1] > self.memory_capacity:
