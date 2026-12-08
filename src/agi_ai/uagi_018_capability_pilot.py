@@ -338,9 +338,14 @@ def main() -> None:
                 "initial_ood_exact_match": value["initial_ood"]["exact_match"]["mean"],
                 "ood_exact_match": value["ood"]["exact_match"]["mean"],
                 "ood_macro_accuracy": value["ood"]["macro_scenario_accuracy"]["mean"],
+                "initial_target_nll": value["initial_ood"]["mean_target_nll"]["mean"],
+                "trained_target_nll": value["ood"]["mean_target_nll"]["mean"],
+                "target_nll_change": (
+                    value["ood"]["mean_target_nll"]["mean"]
+                    - value["initial_ood"]["mean_target_nll"]["mean"]
+                ),
                 "false_attribution_rate": value["ood"]["false_attribution_rate"]["mean"],
                 "selective_coverage": value["ood"]["selective_coverage"]["mean"],
-                "mean_target_nll": value["ood"]["mean_target_nll"]["mean"],
                 "ood_per_scenario_accuracy": {
                     name: scenario["mean"]
                     for name, scenario in value["ood"]["per_scenario"].items()
