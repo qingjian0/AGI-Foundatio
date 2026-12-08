@@ -23,10 +23,17 @@ def test_exact_trainable_parameter_budget() -> None:
     ]
 
 
-def test_input_output_embedding_is_tied() -> None:
+def test_tied_embedding_is_the_only_input_output_table() -> None:
     model = FoundationModel()
-    assert model.embedding.weight.data_ptr() == model.embedding.weight.data_ptr()
+    manifest = model.parameter_manifest()
+    assert manifest["tied_input_output_embedding"] is True
+    assert [row["id"] for row in manifest["parameters"]] == [
+        "recurrent_down", "recurrent_up", "embedding.weight"
+    ] or {row["id"] for row in manifest["parameters"]} == {
+        "recurrent_down", "recurrent_up", "embedding.weight"
+    }
     assert len(list(model.parameters())) == 3
+    assert not hasattr(model, "output_projection")
 
 
 def test_forward_shapes_and_finite_values() -> None:
