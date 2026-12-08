@@ -29,6 +29,8 @@ jobs:
         run: python scripts/run_uagi_014_mechanism_shift.py --seed-count 20 --calibration-trials 200 --validation-trials 200
       - name: Run UAGI-015 conditional-shift benchmark
         run: python scripts/run_uagi_015_conditional_shift.py --seed-count 60 --calibration-trials 200 --validation-trials 200
+      - name: Run UAGI-016 nuisance and family-wise benchmark
+        run: python scripts/run_uagi_016_robustness.py --seed-count 20 --calibration-trials 200 --validation-trials 200
       - name: Smoke-train both candidates
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
