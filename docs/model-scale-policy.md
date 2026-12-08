@@ -116,6 +116,6 @@ Only consider 1B after A-Expanded identifies measured bottlenecks that additiona
 ## 8. Evidence and non-claims
 
 - 129,600 is the user's intended foundational A budget; this is a design decision, not evidence that this parameterization is an optimal or sufficient AGI core.
-- 129.6M is the intended A-derived expansion target. A first sparse-expert implementation exists on PR #3's `research/task-experiments-v0` branch and its initial core-preservation/gradient tests passed CI on commit `692313c`; it is not yet substantively trained or evaluated for generalization.
+- 129.6M is the intended A-derived expansion target. A first sparse-expert implementation exists on PR #3's `research/task-experiments-v0` branch and its initial core-preservation/gradient tests passed CI on commit `692313c`, and a one-step A-Expanded training smoke passed on commit `aaa1a9d` (one step only; OOD exact-match 0.0). A paired A Core/A-Expanded orchestration smoke is awaiting CI on commit `8385dc3`; the model is not yet substantively trained or evaluated for generalization.
 - A parameter count alone proves neither capability nor general intelligence.
 - Any result must distinguish runnable code, passing tests, trained checkpoint, measured task performance, OOD transfer, and independent capability validation.
