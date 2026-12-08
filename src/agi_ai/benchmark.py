@@ -229,7 +229,7 @@ def build_suite_with_validation(
     validate_suite(validation)
     validate_suite(ood)
 
-    prompt_sets = [set(item.prompt for item in split) for split in (train, validation, ood)]
+    prompt_sets = [{item.prompt for item in split} for split in (train, validation, ood)]
     if (
         prompt_sets[0] & prompt_sets[1]
         or prompt_sets[0] & prompt_sets[2]
