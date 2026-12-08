@@ -1,0 +1,33 @@
+from __future__ import annotations
+
+import torch
+
+from agi_ai.benchmark import TaskExample
+from agi_ai.foundation import FoundationModel
+from scripts.train_task_model import evaluate, example_loss, generate
+
+
+def test_task_loss_scores_completion_and_backpropagates() -> None:
+    model = FoundationModel()
+    item = TaskExample("tiny", "train", "<QUERY> 1+1 <ANSWER>", "2", {})
+    loss = example_loss(model, item, torch.device("cpu"))
+    assert torch.isfinite(loss)
+    loss.backward()
+    assert model.embedding.weight.grad is not None
+
+
+def test_generation_returns_utf8_string() -> None:
+    model = FoundationModel()
+    result = generate(model, "<ANSWER>", torch.device("cpu"), max_new_bytes=3)
+    assert isinstance(result, str)
+
+
+def test_evaluation_reports_task_and_global_accuracy() -> None:
+    model = FoundationModel()
+    examples = [
+        TaskExample("one", "ood", "<ANSWER>", "x", {}),
+        TaskExample("two", "ood", "<ANSWER>", "y", {}),
+    ]
+    result = evaluate(model, examples, torch.device("cpu"), max_new_bytes=1)
+    assert result["total"] == 2
+    assert set(result["per_task"]) == {"one", "two"}
