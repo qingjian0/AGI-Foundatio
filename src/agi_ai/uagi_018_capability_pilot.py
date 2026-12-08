@@ -313,6 +313,14 @@ def aggregate_baseline(results: list[dict[str, Any]]) -> dict[str, Any]:
     return summary
 
 
+def configure_determinism(*, cpu_threads: int = 1, deterministic: bool = True) -> None:
+    """Pin CPU threading and PyTorch deterministic-kernel behavior for reproducible pilots."""
+    if cpu_threads < 1:
+        raise ValueError("cpu_threads must be positive")
+    torch.set_num_threads(cpu_threads)
+    torch.use_deterministic_algorithms(deterministic)
+
+
 def run_experiment(
     candidates: list[str],
     seeds: list[int],
@@ -324,7 +332,10 @@ def run_experiment(
     max_new_bytes: int,
     device: torch.device,
     checkpoint_dir: Path | None = None,
+    cpu_threads: int = 1,
+    deterministic: bool = True,
 ) -> dict[str, Any]:
+    configure_determinism(cpu_threads=cpu_threads, deterministic=deterministic)
     if not candidates or any(item not in {"a", "b"} for item in candidates):
         raise ValueError("candidates must contain a and/or b")
     if not seeds or len(set(seeds)) != len(seeds):
@@ -357,6 +368,9 @@ def run_experiment(
         "examples_per_split": examples_per_split,
         "learning_rate": learning_rate,
         "device": str(device),
+        "cpu_threads": torch.get_num_threads(),
+        "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+        "torch_version": torch.__version__,
         "budget_per_candidate": 129_600,
         "warning": (
             "Synthetic bounded-task pilot. It does not establish general causal reasoning "
@@ -390,6 +404,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--max-new-bytes", type=int, default=16)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--cpu-threads", type=int, default=1)
     parser.add_argument("--report", type=Path, default=Path("experiments/uagi-018/report.json"))
     parser.add_argument("--checkpoint-dir", type=Path)
     return parser.parse_args()
@@ -401,7 +416,8 @@ def main() -> None:
         args.candidates, args.seeds, steps=args.steps, batch_size=args.batch_size,
         examples_per_split=args.examples_per_split, learning_rate=args.learning_rate,
         max_new_bytes=args.max_new_bytes, device=torch.device(args.device),
-        checkpoint_dir=args.checkpoint_dir,
+        checkpoint_dir=args.checkpoint_dir, cpu_threads=args.cpu_threads,
+        deterministic=True,
     )
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2), encoding="utf-8")
