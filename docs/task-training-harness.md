@@ -91,3 +91,11 @@ The default remains eight, preserving the original V0 suite. The push workflow
 adds a paired two-distractor pilot with the same keys, values, seeds, and
 training budget. This separates basic key/value selection from the longer
 context and larger interference load of the original task.
+
+
+## Single-fact retrieval control
+
+The next difficulty rung removes distractors entirely while keeping eight
+independent key/value pairs and the same two seeds. If this fails, the issue is
+not merely long-context interference: the model has not learned to condition
+its answer on which fact is queried.
