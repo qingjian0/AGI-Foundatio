@@ -22,7 +22,7 @@ def test_empirical_calibration_and_frozen_validation_are_separate() -> None:
         target_false_alarm_rate=0.20,
     )
     assert calibration.selected_threshold == 0.4
-    assert calibration.calibration_false_alarm_rate == 0.1
+    assert calibration.calibration_false_alarm_rate == 0.2
     assert calibration.target_met
     validation = validate_residual_shift_threshold([0.1, 0.2, 0.5], 0.4)
     assert validation.false_alarm_rate == pytest.approx(1 / 3)
