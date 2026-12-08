@@ -16,7 +16,7 @@ mechanism is absent from the declared grammar?
   absent from the candidate grammar, with held-out intervention magnitudes
   outside the discovery range.
 
-Each seed/condition uses 48 discovery and 48 held-out cases. All strategies
+Each seed/condition uses 48 discovery and 48 held-out cases. In-grammar conditions use independent samples from the same intervention range; the omitted-mechanism condition deliberately shifts held-out intervention magnitudes outside the discovery range. All strategies
 receive the same K candidate fits. The contaminated condition uses a fixed
 five-iteration Huber-like weighted fit; other conditions use least squares.
 Randomness is deterministic per seed and condition.
@@ -24,14 +24,14 @@ Randomness is deterministic per seed and condition.
 ## Strategies and guard
 
 The benchmark compares residual-energy guided ranking, random grammar-term
-sampling, and a fixed main-effect pool. A candidate is accepted only if it
-first improves the discovery score and then improves the held-out score by a
-caller-declared minimum margin. Held-out data is not used to select terms or
+sampling, and a fixed main-effect pool. A candidate is accepted only if it first improves the discovery score, the
+held-out intervention values remain within the observed discovery support, and
+the held-out score improves by a caller-declared minimum margin. Held-out data is not used to select terms or
 fit coefficients; it is used once as a validation gate.
 
 The benchmark separately reports whether the true term is in the grammar,
-whether it was recovered, discovery admission, positive held-out gain, guarded
-acceptance, and false acceptance. An omitted true term is never counted as
+whether it was recovered, discovery admission, positive held-out gain, support
+overlap, guarded acceptance, and false acceptance. An omitted true term is never counted as
 recovered, even if a proxy feature improves prediction.
 
 ## Important limits
