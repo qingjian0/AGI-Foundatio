@@ -97,7 +97,7 @@ Required metrics include training and validation loss, exact match where appropr
 
 ## 6. Current evidence and limitations
 
-Existing repository work reports a negative five-seed V0 pilot with zero train and OOD exact-match across its tested tasks, alongside narrow one-example optimization results that do not transfer OOD. Recurrent-gain sensitivity and hidden-state saturation have been identified as mechanisms to investigate. These findings motivate diagnostics; they do not prove either model family is incapable.
+Existing repository work reports a negative five-seed V0 pilot with zero train and OOD exact-match across its tested tasks, alongside narrow one-example optimization results that do not transfer OOD. Recurrent-gain sensitivity and hidden-state saturation have been identified as mechanisms to investigate. These findings motivate diagnostics; they do not prove either model family is incapable. The current trainer now builds deterministic, prompt-disjoint train/validation/OOD splits and reports all three separately; the original five-seed V0 pilot predates that three-way protocol.
 
 The existing A Core is a low-rank recurrent byte-model prototype. It does not yet constitute a complete AGI system. A-Expanded now has an implemented sparse top-1 expert prototype and a parameter-count/core-preservation test on PR #3's branch; its one-step training smoke is queued for CI validation, while substantive training, multi-seed evaluation, and OOD comparison remain pending.
 
