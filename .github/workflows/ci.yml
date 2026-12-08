@@ -21,5 +21,10 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Run tests
         run: python -m pytest
+      - name: Smoke-train both candidates
+        run: |
+          python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
+          python scripts/train_byte_lm.py --candidate a --text /tmp/foundation-smoke.txt --steps 1 --sequence-length 8 --batch-size 2 --log-every 1 --checkpoint /tmp/candidate-a.pt
+          python scripts/train_byte_lm.py --candidate b --text /tmp/foundation-smoke.txt --steps 1 --sequence-length 8 --batch-size 2 --log-every 1 --checkpoint /tmp/candidate-b.pt
       - name: Lint
         run: ruff check .
