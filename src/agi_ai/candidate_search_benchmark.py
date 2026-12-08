@@ -242,6 +242,7 @@ def run_candidate_search_benchmark(
                         discovery_admission=admitted,
                         false_admission=admitted and not improved,
                     )
+                )
 
     summaries = tuple(
         _summarize(strategy, [row for row in rows if row.strategy == strategy])
