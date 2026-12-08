@@ -1,0 +1,50 @@
+# UAGI-013 — Noise, contamination, and hypothesis-space failure
+
+## Research question
+
+Can the bounded candidate-search pipeline remain calibrated when observations
+are noisy, a minority of outcomes are contaminated by outliers, or the true
+mechanism is absent from the declared grammar?
+
+## Conditions
+
+- `noisy_in_grammar`: context/intervention interaction with Gaussian noise
+  (standard deviation 0.35).
+- `contaminated_in_grammar`: squared intervention effect with Gaussian noise
+  (standard deviation 0.15) and 10% additive outliers of magnitude 5.
+- `omitted_x5_extrapolation`: fifth-power intervention mechanism, deliberately
+  absent from the candidate grammar, with held-out intervention magnitudes
+  outside the discovery range.
+
+Each seed/condition uses 48 discovery and 48 held-out cases. All strategies
+receive the same K candidate fits. The contaminated condition uses a fixed
+five-iteration Huber-like weighted fit; other conditions use least squares.
+Randomness is deterministic per seed and condition.
+
+## Strategies and guard
+
+The benchmark compares residual-energy guided ranking, random grammar-term
+sampling, and a fixed main-effect pool. A candidate is accepted only if it
+first improves the discovery score and then improves the held-out score by a
+caller-declared minimum margin. Held-out data is not used to select terms or
+fit coefficients; it is used once as a validation gate.
+
+The benchmark separately reports whether the true term is in the grammar,
+whether it was recovered, discovery admission, positive held-out gain, guarded
+acceptance, and false acceptance. An omitted true term is never counted as
+recovered, even if a proxy feature improves prediction.
+
+## Important limits
+
+This is a controlled synthetic stress test. The fixed held-out gate is an
+evaluation protocol, not a deployable guarantee: repeated tuning against the
+same held-out split would leak information. A positive predictive gain does not
+prove causal identification. The finite grammar and known synthetic data do
+not demonstrate open-ended discovery. Results should be interpreted by
+condition and across seeds, not pooled into a single success rate.
+
+## Reproduction
+
+```bash
+python scripts/run_uagi_013_stress.py --seed-count 20 --candidate-budget 2
+```
