@@ -20,7 +20,7 @@ from torch import nn
 from agi_ai.benchmark import TaskExample, causal_identifiability, validate_suite
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
-from scripts.train_task_model import example_loss, generate
+from agi_ai.training import example_loss, generate
 
 def summarize_predictions(
     examples: list[TaskExample], predictions: list[str], losses: list[float]
