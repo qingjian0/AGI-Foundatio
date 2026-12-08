@@ -46,3 +46,40 @@ jobs:
           path: artifacts/task-v0/
           if-no-files-found: error
           retention-days: 30
+
+  single-task-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [a, b]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Overfit diagnostic on delayed retrieval
+        run: |
+          python scripts/train_task_model.py \
+            --candidate ${{ matrix.candidate }} \
+            --task delayed_retrieval \
+            --seed 17 \
+            --steps 200 \
+            --batch-size 4 \
+            --examples-per-task 8 \
+            --max-new-bytes 16 \
+            --checkpoint artifacts/diagnostic/candidate-${{ matrix.candidate }}.pt \
+            --report artifacts/diagnostic/candidate-${{ matrix.candidate }}.json
+      - name: Upload diagnostic reports and checkpoints
+        uses: actions/upload-artifact@v4
+        with:
+          name: delayed-retrieval-diagnostic-${{ matrix.candidate }}
+          path: artifacts/diagnostic/
+          if-no-files-found: error
+          retention-days: 30
