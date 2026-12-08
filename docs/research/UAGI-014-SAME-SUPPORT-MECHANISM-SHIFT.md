@@ -40,8 +40,7 @@ The benchmark defaults to 20 evaluation seeds, 200 calibration trials,
 deterministic and synthetic. Run it with:
 
 \`\`\`bash
-python scripts/run_uagi_014_mechanism_shift.py \\
-  --seed-count 20 --calibration-trials 200 --validation-trials 200
+python scripts/run_uagi_014_mechanism_shift.py --seed-count 20 --calibration-trials 200 --validation-trials 200
 \`\`\`
 
 ## Metrics
