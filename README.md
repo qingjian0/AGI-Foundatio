@@ -28,12 +28,17 @@ Neither candidate is selected or validated as generally intelligent. The first r
 
 See [parameter accounting and promotion contract](docs/foundation-129600.md).
 
+## Cognitive benchmark scaffold
+
+[Benchmark V0](docs/cognitive-benchmark-v0.md) adds deterministic prompt/completion generators for delayed retrieval, held-out Boolean composition, explicit causal interventions, grid path planning, and selective unknown answers. It is a synthetic task scaffold only; no model has yet been trained or scored on it. The current byte-LM trainer is not a task-conditioned supervised trainer.
+
 ## Implementation
 
 - `src/agi_ai/foundation.py`: Candidate A.
 - `src/agi_ai/foundation_memory.py`: Candidate B.
+- `src/agi_ai/benchmark.py`: deterministic cognitive task generators.
 - `scripts/train_byte_lm.py`: local byte-level training harness for either candidate.
-- `tests/`: parameter, forward-path, gradient, streaming, and memory contract tests.
+- `tests/`: parameter, forward-path, gradient, streaming, memory, and benchmark protocol tests.
 - `.github/workflows/ci.yml`: automated test and lint checks.
 
 Install a PyTorch build appropriate for your OS and accelerator first. For CPU-only Linux, use `python -m pip install torch --index-url https://download.pytorch.org/whl/cpu`; then install the project tooling with `python -m pip install -e ".[dev]"`. For GPU training, select the matching PyTorch wheel from the official PyTorch installation selector.
@@ -49,4 +54,4 @@ Install a PyTorch build appropriate for your OS and accelerator first. For CPU-o
 
 ## Current status
 
-Candidate A and B have runnable PyTorch forward paths, exact-budget assertions, and initial contract tests. The local training harness is implemented. CI is being used to validate the exact repository revision. No trained checkpoint, benchmark result, or AGI capability is claimed.
+Candidate A and B have runnable PyTorch forward paths, exact-budget assertions, and initial contract tests. The local byte-LM training harness and first synthetic benchmark scaffold are implemented. No trained checkpoint, benchmark result, or AGI capability is claimed.
