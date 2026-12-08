@@ -21,16 +21,16 @@ def test_intervals_cover_known_synthetic_rates() -> None:
 
 def test_small_samples_produce_wider_intervals() -> None:
     small = estimate_identifiability_intervals(
-        [1] * 6 + [0] * 4,
-        [1] * 5 + [0] * 5,
-        [1] * 9 + [0],
-        [1] + [0] * 9,
+        [1] * 12 + [0] * 8,
+        [1] * 10 + [0] * 10,
+        [1] * 18 + [0] * 2,
+        [1] * 2 + [0] * 18,
     )
     large = estimate_identifiability_intervals(
-        [1] * 60 + [0] * 40,
-        [1] * 50 + [0] * 50,
-        [1] * 90 + [0] * 10,
-        [1] * 10 + [0] * 90,
+        [1] * 120 + [0] * 80,
+        [1] * 100 + [0] * 100,
+        [1] * 180 + [0] * 20,
+        [1] * 20 + [0] * 180,
     )
     small_width = (
         small["execution_probability_interval"][1]
@@ -44,12 +44,14 @@ def test_small_samples_produce_wider_intervals() -> None:
 
 
 def test_uncertainty_that_erases_sensor_separation_is_rejected() -> None:
+    # The point estimate is identifiable, but the small calibration sample
+    # leaves enough uncertainty for an uninformative sensor.
     with pytest.raises(ValueError, match="includes zero sensor separation"):
         estimate_identifiability_intervals(
             [1, 0],
             [1, 0],
-            [1, 0],
-            [1, 0],
+            [1, 1, 1, 0],
+            [1, 0, 0, 0],
         )
 
 
@@ -58,7 +60,7 @@ def test_invalid_confidence_level_is_rejected() -> None:
         estimate_identifiability_intervals(
             [1, 0],
             [1, 0],
-            [1, 0],
-            [0, 1],
+            [1, 1, 1, 0],
+            [1, 0, 0, 0],
             confidence_level=1.0,
         )
