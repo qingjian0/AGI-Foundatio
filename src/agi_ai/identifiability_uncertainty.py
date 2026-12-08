@@ -1,14 +1,12 @@
 """Finite-sample uncertainty bounds for binary latent-rate identification.
 
-The intervals use four Wilson score intervals with a Bonferroni correction.
-Their joint coverage is at least the requested level under independent,
-stationary Bernoulli sampling for each of the four observed/calibration rates.
+Four Hoeffding bounds with a Bonferroni allocation provide simultaneous
+finite-sample coverage under independent bounded sampling within each stream.
 """
 from __future__ import annotations
 
 from itertools import product
-from math import sqrt
-from statistics import NormalDist
+from math import log, sqrt
 from typing import Sequence
 
 from agi_ai.identifiability import (
@@ -17,24 +15,21 @@ from agi_ai.identifiability import (
 )
 
 
-def _wilson_interval(values: Sequence[int], z_score: float, name: str) -> tuple[float, float]:
-    """Return a two-sided Wilson score interval for a binary sample."""
+def _hoeffding_interval(
+    values: Sequence[int], failure_probability: float, name: str
+) -> tuple[float, float]:
+    """Return a two-sided Hoeffding interval for the mean of binary samples."""
     if not values:
         raise ValueError(f"{name} must contain at least one observation")
     if any(value not in (0, 1) for value in values):
         raise ValueError(f"{name} must contain only binary values 0 or 1")
+    if not 0.0 < failure_probability < 1.0:
+        raise ValueError("failure_probability must be in (0, 1)")
 
     trials = len(values)
     rate = sum(values) / trials
-    z_squared = z_score * z_score
-    denominator = 1.0 + z_squared / trials
-    center = (rate + z_squared / (2.0 * trials)) / denominator
-    margin = (
-        z_score
-        * sqrt(rate * (1.0 - rate) / trials + z_squared / (4.0 * trials * trials))
-        / denominator
-    )
-    return max(0.0, center - margin), min(1.0, center + margin)
+    radius = sqrt(log(2.0 / failure_probability) / (2.0 * trials))
+    return max(0.0, rate - radius), min(1.0, rate + radius)
 
 
 def _execution_probability_bounds(
@@ -45,8 +40,6 @@ def _execution_probability_bounds(
     """Propagate a rectangular uncertainty set through p=(z-beta)/(alpha-beta)."""
     alpha_low, alpha_high = alpha_interval
     beta_low, beta_high = beta_interval
-    sensor_low, sensor_high = sensor_interval
-
     denominator_low = alpha_low - beta_high
     denominator_high = alpha_high - beta_low
     if denominator_low <= 0.0 <= denominator_high:
@@ -77,16 +70,16 @@ def estimate_identifiability_intervals(
     confidence_level: float = 0.95,
     min_sensor_separation: float = 0.05,
 ) -> dict[str, float | int | str | tuple[float, float]]:
-    """Estimate p/q and conservative simultaneous confidence intervals.
+    """Estimate p/q and conservative simultaneous finite-sample bounds.
 
-    Four marginal rates are uncertain: sensor sensitivity alpha, false-positive
+    Four marginal means are bounded: sensor sensitivity alpha, false-positive
     rate beta, observed sensor-positive rate z, and outcome-success rate y.
-    Bonferroni-adjusted Wilson intervals form a simultaneous rectangle. The
-    rectangle is propagated through p=(z-beta)/(alpha-beta), then q=y/p.
-    Physical parameter bounds [0, 1] are intersected only after checking that
-    the uncertainty region overlaps the model's feasible parameter space.
+    Hoeffding bounds with a Bonferroni error allocation form a simultaneous
+    rectangle. The rectangle is propagated through p=(z-beta)/(alpha-beta),
+    then q=y/p. The bounds are conservative and distribution-free for
+    independent samples in [0, 1] within each stream.
 
-    This is not valid for serially correlated observations or calibration drift.
+    This guarantee does not cover serially dependent observations or drift.
     """
     if not 0.0 < confidence_level < 1.0:
         raise ValueError("confidence_level must be in (0, 1)")
@@ -99,17 +92,19 @@ def estimate_identifiability_intervals(
         min_sensor_separation=min_sensor_separation,
     )
 
-    # Four intervals share the total error budget by the union bound.
-    marginal_tail_probability = (1.0 - confidence_level) / 8.0
-    z_score = NormalDist().inv_cdf(1.0 - marginal_tail_probability)
-
-    alpha_interval = _wilson_interval(known_on, z_score, "known_on")
-    beta_interval = _wilson_interval(known_off, z_score, "known_off")
-    sensor_interval = _wilson_interval(
-        sensor_observations, z_score, "sensor_observations"
+    # A union bound across four streams gives joint coverage >= confidence_level.
+    marginal_failure_probability = (1.0 - confidence_level) / 4.0
+    alpha_interval = _hoeffding_interval(
+        known_on, marginal_failure_probability, "known_on"
     )
-    outcome_interval = _wilson_interval(
-        outcome_observations, z_score, "outcome_observations"
+    beta_interval = _hoeffding_interval(
+        known_off, marginal_failure_probability, "known_off"
+    )
+    sensor_interval = _hoeffding_interval(
+        sensor_observations, marginal_failure_probability, "sensor_observations"
+    )
+    outcome_interval = _hoeffding_interval(
+        outcome_observations, marginal_failure_probability, "outcome_observations"
     )
 
     execution_interval = _execution_probability_bounds(
@@ -128,7 +123,7 @@ def estimate_identifiability_intervals(
         raise ValueError("uncertainty region has no physically valid environment response rate")
 
     return {
-        "method": "Bonferroni-adjusted Wilson intervals with conservative ratio propagation",
+        "method": "Bonferroni-Hoeffding bounds with conservative ratio propagation",
         "confidence_level": confidence_level,
         "execution_probability": float(point["execution_probability"]),
         "execution_probability_interval": execution_interval,
