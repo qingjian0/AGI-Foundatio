@@ -15,9 +15,9 @@ import torch
 from torch import Tensor, nn
 
 from agi_ai.benchmark import TaskExample, build_suite
+from agi_ai.expanded import AExpandedModel
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
-from agi_ai.expanded import AExpandedModel
 
 
 def _encode(text: str, device: torch.device) -> Tensor:
