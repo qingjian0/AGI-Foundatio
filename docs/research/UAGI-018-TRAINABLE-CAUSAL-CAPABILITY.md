@@ -132,3 +132,25 @@ Candidate A still predicts EFFECT under constrained scoring for all five scenari
 The pinned run matching #170 supports the interpretation that the #172 Candidate A seed-17 divergence was execution-sensitive and is controlled by pinning CPU threading/deterministic algorithms in this pilot. The repeated-run regression test also passes. A separate CI execution with the exact same pinned configuration is still required to establish cross-run reproducibility; one pinned run alone is not a broad guarantee.
 
 The main capability conclusion remains unchanged: **neither candidate demonstrates robust causal-identifiability capability.** Candidate B's lower target NLL reflects better byte-sequence fitting, not sufficient causal decision performance.
+
+## 11. Cross-run numerical sensitivity persists
+
+A further comparison of three pinned runs (#175, #176, #177) shows that the repeated-in-process test is not sufficient to guarantee cross-run reproducibility:
+
+| Run | CPU threads | Deterministic algorithms | Candidate A forced exact match | Candidate A seed-17 forced exact | Candidate B forced exact match |
+|---|---:|---|---:|---:|---:|
+| #175 | 1 | enabled | 27.8% | 44.4% | 27.8% |
+| #176 | 1 | enabled | 11.1% | 11.1% | 27.8% |
+| #177 | 1 | enabled | 27.8% | 44.4% | 27.8% |
+
+All three reports used the same Candidate A/B source blobs, same UAGI-018 script, PyTorch 2.15.0+cpu, same two seeds, and same 80-step/batch-4/27-example protocol. Candidate B's per-seed results were unchanged across all three reports; Candidate A's seed-17 label ranking changed between runs #175/#177 and #176.
+
+This demonstrates that one CPU thread and PyTorch deterministic-algorithm mode stabilize the repeated-seed test within one process, but do not yet guarantee bitwise or decision-level reproducibility across separate hosted runners. Candidate A is numerically sensitive near one or more constrained-label decision boundaries, or the runner environments differ in floating-point execution details. The repository currently does not record enough CPU capability / host detail to distinguish those explanations.
+
+**Required follow-up before architecture selection:**
+1. Record CPU capability, processor model, Python/PyTorch build, intra-op and inter-op thread counts, and backend settings with each report.
+2. Record the best-vs-second-best constrained-label NLL margin per example; very small margins would expose decision-boundary instability.
+3. Repeat the same candidate/seed on one pinned runner/container and compare raw score vectors, not just final labels.
+4. Do not use these two-seed scores to rank Candidate A and B until cross-run decision stability is demonstrated.
+
+The repeated-in-process regression remains useful and passes, but it must not be presented as proof of cross-run determinism.
