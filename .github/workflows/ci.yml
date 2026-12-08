@@ -35,7 +35,7 @@ jobs:
         run: python scripts/run_uagi_017_identifiability.py --seed-count 20 --sample-count 128
       - name: Run UAGI-018 matched-budget causal capability pilot
         run: |
-          python scripts/run_uagi_018_capability_pilot.py --candidates a b --seeds 17 29 --steps 20 --batch-size 2 --examples-per-split 18 --max-new-bytes 16 --report /tmp/uagi-018/report.json
+          python scripts/run_uagi_018_capability_pilot.py --candidates a b --seeds 17 29 --steps 80 --batch-size 4 --examples-per-split 27 --max-new-bytes 16 --report /tmp/uagi-018/report.json
       - name: Smoke-train both candidates
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
