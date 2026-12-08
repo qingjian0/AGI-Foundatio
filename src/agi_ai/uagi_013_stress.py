@@ -19,7 +19,7 @@ from agi_ai.candidate_search_benchmark import (
 from agi_ai.mechanism_discovery import Mechanism, MechanismCase
 
 STRATEGIES = ("failure_guided", "random", "fixed_pool")
-FIXED_POOL_NAMES = {"context", "intervention"}
+FIXED_POOL_NAMES = {"context:c", "intervention:x"}
 
 
 @dataclass(frozen=True)
