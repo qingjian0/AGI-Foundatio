@@ -135,6 +135,7 @@ def main() -> None:
         summary["candidates"][candidate] = {
             "trainable_parameters": parameter_counts.pop(),
             "train": aggregate(reports, "train"),
+            "validation": aggregate(reports, "validation"),
             "ood": aggregate(reports, "ood"),
             "per_seed": reports,
         }
@@ -153,7 +154,11 @@ def main() -> None:
     print(json.dumps({
         "summary": str(summary_path),
         "results": {
-            name: {"ood": result["ood"], "train": result["train"]}
+            name: {
+                "train": result["train"],
+                "validation": result["validation"],
+                "ood": result["ood"],
+            }
             for name, result in summary["candidates"].items()
         },
     }), flush=True)
