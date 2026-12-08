@@ -1,71 +1,121 @@
-# Model Scale Policy: 0.1B Foundation and 1B Extended
+# A Core and Expansion Research Policy
 
-**Decision:** The primary model-size roadmap uses a 0.1B Foundation model and a 1B Extended model.
+**User's intended direction:** preserve the original 129,600-parameter A as the AGI core foundation, then derive a 129,600,000-parameter (1.296 亿) expanded model from it.
 
-## 1. Canonical size definitions
+This document records the intended research direction. It does not claim that A is already a validated AGI core or that the expanded architecture has been implemented.
 
-| Stage | Target | Exact scalar count | Meaning |
-|---|---:|---:|---|
-| Foundation | 0.1B | 100,000,000 | First full-scale baseline |
-| Extended | 1B | 1,000,000,000 | Ten-times-larger capacity tier |
+## 1. Canonical parameter tiers
 
-Here, B means decimal billion (10^9). These are target counts of unique trainable model parameters, not disk size, optimizer-state size, FLOPs, or active parameters per token. The implementation must report both total unique trainable parameters and, where applicable, active parameters per forward pass.
+| Tier | Exact unique trainable parameters | Meaning |
+|---|---:|---|
+| A Core | 129,600 | Original A core prototype and its core computational mechanism |
+| A-Expanded | 129,600,000 | A-derived expanded model; exactly 1,000 times the A Core total |
+| Large-scale successor | 1,000,000,000 | A possible later tier, justified only by measured bottlenecks |
 
-## 2. Role of the existing 129,600-parameter work
+Decimal unit conversion:
+- 129,600 = 12.96 万.
+- 129,600,000 = 1.296 亿 = 129.6M = 0.1296B.
+- 1,000,000,000 = 10 亿 = 1B.
+- 1.296 亿 is not exactly 0.1B (1 亿); do not conflate the two.
 
-The existing Candidate A and Candidate B code is retained as a micro-prototype tier:
+For the A-Expanded target:
+- retained A-core budget: 129,600;
+- additional expansion budget: 129,470,400;
+- total: 129,600,000.
 
-- 129,600 = 0.0001296B = 0.01296% of the 0.1B target.
-- It is useful for testing recurrence, memory mechanics, parameter accounting, and experimental tooling.
-- It is not the 0.1B Foundation model, and results at this scale do not establish that the same architecture will work at 0.1B or 1B.
-- Preserve the prototype and its historical experiment records; do not silently relabel its parameter count.
+All counts mean unique trainable model scalars. Optimizer state, gradients, activations, runtime memory, and frozen external assets are reported separately.
 
-## 3. Parameter accounting contract
+## 2. What A currently is
 
-Count every unique trainable scalar in the model, including embeddings, recurrent and feed-forward weights, biases, normalization parameters, learned initial states, gates, adapters, routing, memory, modality encoders, and prediction heads.
+The current Candidate A implementation has:
+- E: 256 × 360 = 92,160 parameters, tied between byte input embedding and output projection;
+- B: 52 × 360 = 18,720 parameters;
+- A: 360 × 52 = 18,720 parameters;
+- total: exactly 129,600.
 
-A shared tensor is counted once only when all consumers use the same underlying trainable storage. Copies, frozen pretrained assets, external models, tokenizer parameters, and remote services must be disclosed separately; they must not be hidden inside the claimed model budget. Optimizer moments, gradients, activations, KV/cache state, and runtime memory are not model parameters.
+Its recurrent update is:
 
-For each release candidate, publish:
-- exact unique trainable parameter count and per-component breakdown;
-- architecture/configuration and parameter-registry artifact;
-- active-parameter count if conditional execution is used;
-- training tokens/examples, data provenance, compute, optimizer, seeds, and checkpoint lineage;
-- inference FLOPs, memory, latency, and throughput on named hardware.
+\[
+h_{t+1}=\tanh(E[x_t]+h_t+(h_tB^T)A^T).
+\]
 
-The target should be exact where the architecture is designed around a fixed budget. If a practical implementation differs, state the actual count and deviation; never round an implementation into compliance.
+This is an executable low-rank recurrent byte-model hypothesis. It currently has no separate learned long-term memory, object-binding system, causal world model, planner, or modality-specific perception stack. These functions must be designed and tested; they cannot be assumed to emerge merely because the parameter budget grows.
 
-## 4. Promotion gates
+Candidate B remains a same-budget research comparator. It is not a replacement for the user's A-core direction.
 
-### Foundation 0.1B
+## 3. Expansion hypotheses to compare
 
-Do not call the 0.1B model implemented until all of the following exist:
-1. A complete architecture and machine-readable parameter registry.
-2. An automated audit proving the unique trainable scalar count.
-3. A local, reproducible end-to-end training and checkpoint-resume path.
-4. Training/evaluation splits that prevent leakage and include held-out compositions and domains.
-5. Multiple-seed results, uncertainty, matched baselines, and component ablations.
-6. Tests for learning, memory, compositional reasoning, causal intervention, planning, uncertainty, language grounding, and continual adaptation.
-7. Resource measurements on explicitly named hardware.
+Do not commit to a single expansion topology before testing these alternatives:
 
-### Extended 1B
+### H1 — Core-preserving peripheral modules
+Keep A's core transition as a stable, identifiable path. Add trainable modules for memory, retrieval, relational/object binding, causal/world modeling, planning, language processing, and modality interfaces. Specify how each module reads from and writes to the shared state, and how it is trained.
 
-The 1B tier must not be a blind parameter multiplication. Before promotion:
-1. Identify measured 0.1B bottlenecks that additional capacity could plausibly address.
-2. State hypotheses about which components scale and why.
-3. Compare 1B against 0.1B with controlled data and compute budgets, plus a separately reported scale-up regime if useful.
-4. Test whether gains generalize to held-out task families and domains.
-5. Include scaling ablations so improvements are not incorrectly attributed to parameter count when they arise from more data, compute, or tuning.
+### H2 — A-derived specialized recurrent experts
+Use A-shaped or A-derived recurrent units as independently trainable specialists. Add a router or deterministic dispatch mechanism and test sparse activation. Account for router parameters, expert parameters, load balancing, communication, and active parameters. Simple replication is only a control: duplicated units do not automatically become useful specialists.
 
-## 5. Capability is not parameter count
+### H3 — Hierarchical and multi-timescale A
+Retain a shared A-like transition while adding distinct fast, working, episodic, and slow/consolidated state paths, plus controlled recurrent computation depth. Test stability, interference, credit assignment, and long-horizon retrieval.
 
-The 0.1B and 1B labels specify engineering scale targets only. Neither parameter count, fluent output, benchmark score, passing tests, nor a trained checkpoint alone demonstrates AGI. Generality requires robust transfer to genuinely held-out domains, adaptation to changing mechanisms, calibrated uncertainty, and reproducible independent evaluation.
+### H4 — Hybrid expansion
+Combine a preserved A core with a small number of specialized recurrent experts and hierarchical memory/planning paths. This is a promising hypothesis, not a selected architecture.
 
-## 6. Immediate implementation sequence
+## 4. Core-preservation semantics are an open decision
 
-1. Preserve and baseline the 129,600-parameter prototypes.
-2. Specify the 0.1B architecture by explicit components and parameter allocation.
-3. Build the parameter registry and exact-count tests before large-scale training.
-4. Implement and validate the 0.1B training/evaluation pipeline.
-5. Run controlled experiments and publish evidence before designing the 1B expansion.
-6. Allocate the 1B budget based on observed bottlenecks, not arbitrary width multipliers.
+Compare at least these variants:
+1. **Frozen anchor:** original A parameters remain unchanged; expansion learns around them. Strong preservation, but the core cannot adapt.
+2. **Jointly trainable core:** initialize from A and allow continued updates. More flexible, but may cause catastrophic drift; retain checkpoint/regularization controls.
+3. **Anchor plus adaptive copy:** keep a frozen A reference and a trainable A-derived copy. Supports comparison and adaptation, but uses extra parameters and may duplicate computation.
+4. **Shared core with specialized adapters/experts:** retain one shared A mechanism and add separately counted trainable specializations.
+
+Measure function preservation on a fixed probe suite before and after expansion, as well as downstream capability. Do not use parameter-name similarity as evidence that the original computation was preserved.
+
+## 5. Parameter accounting and allocation
+
+The A-Expanded registry must sum exactly to 129,600,000 unique trainable scalars. Start with a component budget proposal, but treat it as a hypothesis and revise it using evidence. Every embedding, bias, normalization term, gate, router, adapter, memory projection, modality encoder, and prediction head counts.
+
+Publish:
+- core tensors and whether they are frozen/shared/copied/trainable;
+- added modules and tensor-level shapes;
+- unique and active parameters;
+- actual storage-sharing checks;
+- forward-path and gradient coverage;
+- FLOPs, activation/cache memory, throughput, and hardware;
+- training data, compute, seeds, and checkpoint lineage.
+
+Do not count a tied tensor twice. Do not hide external pretrained models or learned tokenizers outside the registry.
+
+## 6. Research and promotion gates
+
+### A Core gate
+- Verify exact 129,600 parameter count and gradients.
+- Establish reproducible training and evaluation.
+- Measure sequence learning, memory, compositional generalization, causal intervention, planning, calibration, and OOD behavior.
+- Compare with parameter-matched recurrent, GRU, MLP, symbolic, and memory baselines.
+- Establish known strengths and failure modes; passing implementation tests is not capability proof.
+
+### A-Expanded gate
+- Start from a documented A checkpoint or explicitly state that only the architecture, not learned knowledge, is inherited.
+- Test frozen-anchor, joint-training, copy, and adapter/expert variants.
+- Use matched data and compute controls to separate parameter-count gains from more data, training steps, and inference compute.
+- Run component ablations and multiple seeds.
+- Demonstrate that the expanded model retains core probe behavior and improves held-out tasks, rather than merely increasing training-set fit.
+- Test long-horizon memory, multi-step reasoning, causal/world-model adaptation, planning, cross-domain transfer, and continual learning.
+
+### 1B successor gate
+Only consider 1B after A-Expanded identifies measured bottlenecks that additional capacity can plausibly solve. A 1B model should be an evidence-based descendant, not a blind 10× enlargement.
+
+## 7. Immediate next experiments
+
+1. Freeze the A Core source and a deterministic checkpoint/probe protocol as the reference baseline.
+2. Audit and reproduce current A results before any expansion.
+3. Implement small-scale H1/H2/H3 prototypes under matched compute and parameter budgets.
+4. Compare core-preservation variants on the same held-out probe suite.
+5. Select the best-supported topology, then produce a tensor-level 129.6M parameter allocation.
+6. Build the A-Expanded parameter registry and automated exact-count test before full training.
+
+## 8. Evidence and non-claims
+
+- 129,600 is the user's intended foundational A budget; this is a design decision, not evidence that this parameterization is an optimal or sufficient AGI core.
+- 129.6M is the intended A-derived expansion target; it is not yet an implemented or trained model.
+- A parameter count alone proves neither capability nor general intelligence.
+- Any result must distinguish runnable code, passing tests, trained checkpoint, measured task performance, OOD transfer, and independent capability validation.
