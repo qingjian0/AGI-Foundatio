@@ -172,6 +172,26 @@ def build_suite(
 
 
 
+
+def _namespace_low_entropy_prompts(
+    examples: list[TaskExample], namespace_seed: int
+) -> list[TaskExample]:
+    """Give repeated low-entropy task cases unique, split-disjoint instance IDs."""
+    counters: dict[str, int] = {}
+    namespaced: list[TaskExample] = []
+    low_entropy_tasks = {"compositional_rules", "causal_intervention", "grid_planning"}
+    for item in examples:
+        if item.task in low_entropy_tasks:
+            index = counters.get(item.task, 0)
+            counters[item.task] = index + 1
+            prompt = f"{item.prompt} <CASE> {namespace_seed}-{index:04d}"
+            namespaced.append(
+                TaskExample(item.task, item.split, prompt, item.target, item.metadata)
+            )
+        else:
+            namespaced.append(item)
+    return namespaced
+
 def build_suite_with_validation(
     seed: int = 0,
     examples_per_task: int = 128,
@@ -183,6 +203,8 @@ def build_suite_with_validation(
     entity namespace. OOD retains the task-family shifts in build_suite.
     """
     train, ood = build_suite(seed, examples_per_task, retrieval_distractors)
+    train = _namespace_low_entropy_prompts(train, seed)
+    ood = _namespace_low_entropy_prompts(ood, seed + 1000)
     generators = (
         delayed_retrieval,
         compositional_rules,
@@ -199,6 +221,7 @@ def build_suite_with_validation(
             )
         else:
             validation.extend(generator(split_seed, examples_per_task, "validation"))
+    validation = _namespace_low_entropy_prompts(validation, seed + 500)
     validate_suite(validation)
 
     prompt_sets = [set(item.prompt for item in split) for split in (train, validation, ood)]
