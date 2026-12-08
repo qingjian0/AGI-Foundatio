@@ -14,7 +14,7 @@ from pathlib import Path
 import torch
 from torch import Tensor, nn
 
-from agi_ai.benchmark import TaskExample, build_suite
+from agi_ai.benchmark import TaskExample, build_suite_with_validation
 from agi_ai.expanded import AExpandedModel
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
@@ -195,16 +195,17 @@ def main() -> None:
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
-    train_examples, ood_examples = build_suite(
+    train_examples, validation_examples, ood_examples = build_suite_with_validation(
         args.seed,
         args.examples_per_task,
         retrieval_distractors=args.retrieval_distractors,
     )
     if args.task:
         train_examples = [item for item in train_examples if item.task == args.task]
+        validation_examples = [item for item in validation_examples if item.task == args.task]
         ood_examples = [item for item in ood_examples if item.task == args.task]
-    if not train_examples or not ood_examples:
-        raise SystemExit("the selected task produced an empty train or OOD split")
+    if not train_examples or not validation_examples or not ood_examples:
+        raise SystemExit("the selected task produced an empty train, validation, or OOD split")
     if args.candidate == "a":
         model: nn.Module = FoundationModel(recurrent_gain=args.recurrent_gain)
     elif args.candidate == "b":
@@ -236,6 +237,7 @@ def main() -> None:
             }), flush=True)
 
     train_metrics = evaluate(model, train_examples, device, args.max_new_bytes)
+    validation_metrics = evaluate(model, validation_examples, device, args.max_new_bytes)
     ood_metrics = evaluate(model, ood_examples, device, args.max_new_bytes)
     report = {
         "candidate": args.candidate,
@@ -245,8 +247,10 @@ def main() -> None:
         "memory_capacity": getattr(model, "memory_capacity", None),
         "retrieval_distractors": args.retrieval_distractors,
         "train_examples": len(train_examples),
+        "validation_examples": len(validation_examples),
         "ood_examples": len(ood_examples),
         "train": train_metrics,
+        "validation": validation_metrics,
         "ood": ood_metrics,
         "elapsed_seconds": time.perf_counter() - started,
         "warning": "Single-seed synthetic pilot; not evidence of general intelligence.",
