@@ -4,7 +4,7 @@ import pytest
 import torch
 
 from agi_ai.benchmark import causal_identifiability, validate_suite
-from scripts.run_uagi_018_capability_pilot import (
+from agi_ai.uagi_018_capability_pilot import (
     aggregate_seed_results,
     run_experiment,
     summarize_predictions,
