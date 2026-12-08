@@ -66,3 +66,16 @@ def test_uagi_018_rejects_unbalanced_protocols() -> None:
             ["a"], [17], steps=1, batch_size=1, examples_per_split=10,
             learning_rate=3e-4, max_new_bytes=16, device=torch.device("cpu"),
         )
+
+
+
+def test_always_abstain_baseline_is_safe_but_has_zero_coverage() -> None:
+    examples = causal_identifiability(43, 90, "ood")
+    metrics = summarize_predictions(
+        examples, ["ABSTAIN"] * len(examples), [0.0] * len(examples)
+    )
+    assert metrics["false_attribution_rate"] == 0.0
+    assert metrics["abstention_accuracy"] == 1.0
+    assert metrics["selective_coverage"] == 0.0
+    assert metrics["exact_match"] < 0.5
+    assert metrics["macro_scenario_accuracy"] == 0.4
