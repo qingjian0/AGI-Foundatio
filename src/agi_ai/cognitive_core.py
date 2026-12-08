@@ -363,9 +363,11 @@ class ACognitiveCore(nn.Module):
             raise ValueError("runtime memory validity shape is invalid")
         if not 0 <= state.cursor < MEMORY_SLOTS:
             raise ValueError("runtime memory cursor is out of range")
-        if state.previous_prediction is not None:
-            if state.previous_prediction.shape != observation.shape:
-                raise ValueError("previous prediction shape does not match observation")
+        if (
+            state.previous_prediction is not None
+            and state.previous_prediction.shape != observation.shape
+        ):
+            raise ValueError("previous prediction shape does not match observation")
 
         if state.previous_prediction is None:
             prediction_error = torch.zeros_like(observation)
