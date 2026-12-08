@@ -47,3 +47,15 @@ Passing this pilot establishes only performance on the declared task family. A f
 The report includes an **always-ABSTAIN baseline**. It should achieve zero false-attribution rate on abstention-required cases, but it also has zero selective coverage and fails all cases that require a positive decision. A candidate model must be compared against this baseline: a low false-attribution rate is not sufficient if the model simply refuses every task.
 
 The CI pilot uses two seeds, 80 update steps, a batch size of 4, and 27 examples per split (about 12 training exposures per example). This is a still-small but substantive supervised pilot; it is not a substitute for the larger default protocol (three seeds, 60 steps, and 90 examples per split) or a preregistered capability evaluation.
+
+
+## 6. Constrained-label diagnostic
+
+The evaluator now reports two decoding paths for the same trained model:
+
+- **Free generation:** greedily generate arbitrary bytes until newline or the byte limit, then require an exact label match.
+- **Constrained label scoring:** score the four legal labels (ABSTAIN, RANDOMIZE, EFFECT, NO_EFFECT) by their teacher-forced conditional byte-sequence NLL and choose the lowest-NLL label.
+
+This separates two failure modes. If constrained scoring succeeds while free generation fails, the model may have learned a useful ranking but its unconstrained decoding is poor. If both fail, evidence for a learned decision boundary is weaker. Constrained scoring is a diagnostic, not evidence that the model can freely produce or use the answer in an open-ended setting; its label set is supplied externally.
+
+Both decoding metrics retain per-scenario accuracy and false-attribution reporting. The new path adds no trainable parameters.
