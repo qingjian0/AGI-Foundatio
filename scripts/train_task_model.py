@@ -68,27 +68,94 @@ def evaluate(
     """Return exact-match accuracy by task and overall."""
     model.eval()
     totals: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    similarities: dict[str, list[float]] = defaultdict(list)
+    first_byte: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    generated_lengths: dict[str, list[int]] = defaultdict(list)
+    stopped: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    samples: dict[str, list[dict[str, str]]] = defaultdict(list)
     for example in examples:
         prediction = generate(model, example.prompt, device, max_new_bytes)
         totals[example.task][1] += 1
         totals[example.task][0] += int(prediction == example.target)
+        similarities[example.task].append(_edit_similarity(example.target, prediction))
+        expected_bytes = example.target.encode("utf-8")
+        predicted_bytes = prediction.encode("utf-8")
+        first_byte[example.task][1] += int(bool(expected_bytes))
+        first_byte[example.task][0] += int(
+            bool(expected_bytes) and bool(predicted_bytes)
+            and expected_bytes[0] == predicted_bytes[0]
+        )
+        generated_lengths[example.task].append(len(predicted_bytes))
+        stopped[example.task][1] += 1
+        stopped[example.task][0] += int(len(predicted_bytes) < max_new_bytes)
+        if len(samples[example.task]) < 3:
+            samples[example.task].append({
+                "prompt": example.prompt[:240],
+                "expected": example.target,
+                "predicted": prediction,
+            })
     per_task = {
-        task: {"correct": correct, "total": total, "accuracy": correct / total}
+        task: {
+            "correct": correct,
+            "total": total,
+            "accuracy": correct / total,
+            "mean_edit_similarity": sum(similarities[task]) / total,
+            "first_byte_accuracy": (
+                first_byte[task][0] / first_byte[task][1]
+                if first_byte[task][1] else 0.0
+            ),
+            "mean_generated_bytes": sum(generated_lengths[task]) / total,
+            "newline_stop_rate": stopped[task][0] / stopped[task][1],
+            "samples": samples[task],
+        }
         for task, (correct, total) in sorted(totals.items())
     }
     correct = sum(values[0] for values in totals.values())
     total = sum(values[1] for values in totals.values())
-    return {"exact_match": correct / total if total else 0.0, "correct": correct, "total": total, "per_task": per_task}
+    return {
+        "exact_match": correct / total if total else 0.0,
+        "correct": correct,
+        "total": total,
+        "per_task": per_task,
+    }
+
+
+def _edit_similarity(expected: str, actual: str) -> float:
+    """Return normalized Levenshtein similarity for short generated answers."""
+    previous = list(range(len(actual) + 1))
+    for row, expected_byte in enumerate(expected, start=1):
+        current = [row]
+        for column, actual_byte in enumerate(actual, start=1):
+            current.append(min(
+                current[-1] + 1,
+                previous[column] + 1,
+                previous[column - 1] + (expected_byte != actual_byte),
+            ))
+        previous = current
+    denominator = max(len(expected), len(actual), 1)
+    return 1.0 - previous[-1] / denominator
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", choices=("a", "b"), required=True)
+    parser.add_argument(
+        "--task",
+        choices=(
+            "delayed_retrieval", "compositional_rules", "causal_intervention",
+            "grid_planning", "selective_unknown",
+        ),
+        help="Optionally isolate one task family for controlled overfit diagnostics.",
+    )
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--examples-per-task", type=int, default=128)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument(
+        "--recurrent-gain", type=float, default=1.0,
+        help="Fixed non-trainable multiplier on recurrent state and memory paths.",
+    )
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--max-new-bytes", type=int, default=32)
     parser.add_argument("--checkpoint", type=Path, default=Path("task-checkpoint.pt"))
@@ -104,7 +171,16 @@ def main() -> None:
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
     train_examples, ood_examples = build_suite(args.seed, args.examples_per_task)
-    model: nn.Module = FoundationModel() if args.candidate == "a" else FoundationMemoryModel()
+    if args.task:
+        train_examples = [item for item in train_examples if item.task == args.task]
+        ood_examples = [item for item in ood_examples if item.task == args.task]
+    if not train_examples or not ood_examples:
+        raise SystemExit("the selected task produced an empty train or OOD split")
+    model: nn.Module = (
+        FoundationModel(recurrent_gain=args.recurrent_gain)
+        if args.candidate == "a"
+        else FoundationMemoryModel(recurrent_gain=args.recurrent_gain)
+    )
     model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     started = time.perf_counter()
@@ -132,6 +208,7 @@ def main() -> None:
         "candidate": args.candidate,
         "seed": args.seed,
         "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
+        "recurrent_gain": args.recurrent_gain,
         "train_examples": len(train_examples),
         "ood_examples": len(ood_examples),
         "train": train_metrics,

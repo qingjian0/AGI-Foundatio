@@ -148,7 +148,13 @@ def main() -> None:
 
     summary_path = args.output_dir / "summary.json"
     summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(json.dumps({"summary": str(summary_path)}), flush=True)
+    print(json.dumps({
+        "summary": str(summary_path),
+        "results": {
+            name: {"ood": result["ood"], "train": result["train"]}
+            for name, result in summary["candidates"].items()
+        },
+    }), flush=True)
 
 
 if __name__ == "__main__":
