@@ -110,28 +110,35 @@ def _make_cases(
     return cases
 
 
-def _fit_term(
+def _explained_residual_energy(
     term: FeatureTerm,
     discovery_cases: Sequence[MechanismCase],
-) -> tuple[Mechanism, float, float]:
+) -> float:
     values = [_feature_value(term, case) for case in discovery_cases]
     residuals = [float(case.outcome) for case in discovery_cases]
     denominator = sum(value * value for value in values)
     if denominator <= 1e-15:
-        coefficient = 0.0
-        explained = 0.0
-    else:
-        numerator = sum(value * residual for value, residual in zip(values, residuals))
-        coefficient = numerator / denominator
-        explained = numerator * numerator / denominator
+        return 0.0
+    numerator = sum(value * residual for value, residual in zip(values, residuals))
+    return numerator * numerator / denominator
+
+
+def _fit_term(
+    term: FeatureTerm,
+    discovery_cases: Sequence[MechanismCase],
+) -> tuple[Mechanism, float]:
+    values = [_feature_value(term, case) for case in discovery_cases]
+    residuals = [float(case.outcome) for case in discovery_cases]
+    denominator = sum(value * value for value in values)
+    numerator = sum(value * residual for value, residual in zip(values, residuals))
+    coefficient = numerator / denominator if denominator > 1e-15 else 0.0
 
     def predict(context, intervention, *, _term=term, _coefficient=coefficient):
         case = MechanismCase(context, intervention, 0.0)
         return _coefficient * _feature_value(_term, case)
 
     candidate = Mechanism(f"candidate[{term.name}]", predict)
-    discovery_mse = _mse(candidate, discovery_cases)
-    return candidate, discovery_mse, explained
+    return candidate, _mse(candidate, discovery_cases)
 
 
 def _summarize(
@@ -196,13 +203,9 @@ def run_candidate_search_benchmark(
             baseline_discovery = _mse(incumbent, discovery_cases)
             baseline_held_out = _mse(incumbent, held_out_cases)
 
-            fitted = {
-                term.name: _fit_term(term, discovery_cases)
-                for term in FEATURE_GRAMMAR
-            }
             guided_terms = sorted(
                 FEATURE_GRAMMAR,
-                key=lambda term: fitted[term.name][2],
+                key=lambda term: _explained_residual_energy(term, discovery_cases),
                 reverse=True,
             )[:candidate_budget]
             random_rng = random.Random(task_seed ^ 0x5EEDC0DE)
@@ -215,9 +218,10 @@ def run_candidate_search_benchmark(
                 ("fixed_pool", fixed_terms, candidate_budget),
             )
             for strategy, terms, scanned in selections:
-                candidates = [fitted[term.name] for term in terms]
-                selected = min(candidates, key=lambda item: item[1])
-                selected_model, selected_discovery, _ = selected
+                candidates = [_fit_term(term, discovery_cases) for term in terms]
+                selected_model, selected_discovery = min(
+                    candidates, key=lambda item: item[1]
+                )
                 selected_held_out = _mse(selected_model, held_out_cases)
                 admitted = selected_discovery < baseline_discovery - 1e-12
                 improved = baseline_held_out - selected_held_out > 1e-12
