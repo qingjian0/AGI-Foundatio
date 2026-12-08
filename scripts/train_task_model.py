@@ -150,6 +150,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--examples-per-task", type=int, default=128)
+    parser.add_argument(
+        "--retrieval-distractors", type=int, default=8,
+        help="Number of irrelevant facts in delayed-retrieval prompts.",
+    )
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument(
@@ -171,10 +175,16 @@ def main() -> None:
     args = parse_args()
     if min(args.steps, args.batch_size, args.examples_per_task, args.max_new_bytes) < 1:
         raise SystemExit("steps, batch-size, examples-per-task, and max-new-bytes must be positive")
+    if args.retrieval_distractors < 0:
+        raise SystemExit("retrieval-distractors must be non-negative")
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
-    train_examples, ood_examples = build_suite(args.seed, args.examples_per_task)
+    train_examples, ood_examples = build_suite(
+        args.seed,
+        args.examples_per_task,
+        retrieval_distractors=args.retrieval_distractors,
+    )
     if args.task:
         train_examples = [item for item in train_examples if item.task == args.task]
         ood_examples = [item for item in ood_examples if item.task == args.task]
@@ -217,6 +227,7 @@ def main() -> None:
         "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
         "recurrent_gain": args.recurrent_gain,
         "memory_capacity": getattr(model, "memory_capacity", None),
+        "retrieval_distractors": args.retrieval_distractors,
         "train_examples": len(train_examples),
         "ood_examples": len(ood_examples),
         "train": train_metrics,

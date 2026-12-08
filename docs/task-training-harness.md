@@ -82,3 +82,12 @@ the query is processed. The trainer exposes `--memory-capacity` as a
 runtime-only setting, and the paired 256-step check compares B at gains 0.05
 and 0.1 on the same eight-example, two-seed retrieval pilot. The trainable
 parameter count remains exactly 129,600.
+
+
+## Retrieval difficulty ladder
+
+The delayed-retrieval generator now accepts a controlled distractor count.
+The default remains eight, preserving the original V0 suite. The push workflow
+adds a paired two-distractor pilot with the same keys, values, seeds, and
+training budget. This separates basic key/value selection from the longer
+context and larger interference load of the original task.

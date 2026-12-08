@@ -29,14 +29,23 @@ def _example(task: str, split: str, prompt: str, target: str, **metadata: str) -
     return TaskExample(task, split, prompt, target, metadata)
 
 
-def delayed_retrieval(seed: int, count: int, split: str) -> list[TaskExample]:
-    """Remember a key/value across distractors; eval uses unseen key/value pairs."""
+def delayed_retrieval(
+    seed: int,
+    count: int,
+    split: str,
+    distractor_count: int = 8,
+) -> list[TaskExample]:
+    """Remember a key/value across a controlled number of distractors."""
+    if distractor_count < 0:
+        raise ValueError("distractor_count must be non-negative")
     rng = random.Random(seed)
     result = []
     for index in range(count):
         key = f"K{index + (10000 if split == 'ood' else 0):04d}"
         value = f"V{rng.randrange(100000, 999999)}"
-        distractors = [f"D{rng.randrange(100000, 999999)}" for _ in range(8)]
+        distractors = [
+            f"D{rng.randrange(100000, 999999)}" for _ in range(distractor_count)
+        ]
         facts = [f"{key}={value}", *(f"noise{n}={v}" for n, v in enumerate(distractors))]
         rng.shuffle(facts)
         prompt = (
@@ -129,10 +138,16 @@ def selective_unknown(seed: int, count: int, split: str) -> list[TaskExample]:
     return result
 
 
-def build_suite(seed: int = 0, examples_per_task: int = 128) -> tuple[list[TaskExample], list[TaskExample]]:
+def build_suite(
+    seed: int = 0,
+    examples_per_task: int = 128,
+    retrieval_distractors: int = 8,
+) -> tuple[list[TaskExample], list[TaskExample]]:
     """Build deterministic train/OOD splits with task-family-specific shift."""
     if examples_per_task < 1:
         raise ValueError("examples_per_task must be positive")
+    if retrieval_distractors < 0:
+        raise ValueError("retrieval_distractors must be non-negative")
     generators = (
         delayed_retrieval,
         compositional_rules,
@@ -143,8 +158,16 @@ def build_suite(seed: int = 0, examples_per_task: int = 128) -> tuple[list[TaskE
     train: list[TaskExample] = []
     ood: list[TaskExample] = []
     for offset, generator in enumerate(generators):
-        train.extend(generator(seed + offset, examples_per_task, "train"))
-        ood.extend(generator(seed + 1000 + offset, examples_per_task, "ood"))
+        if generator is delayed_retrieval:
+            train.extend(
+                generator(seed + offset, examples_per_task, "train", retrieval_distractors)
+            )
+            ood.extend(
+                generator(seed + 1000 + offset, examples_per_task, "ood", retrieval_distractors)
+            )
+        else:
+            train.extend(generator(seed + offset, examples_per_task, "train"))
+            ood.extend(generator(seed + 1000 + offset, examples_per_task, "ood"))
     return train, ood
 
 

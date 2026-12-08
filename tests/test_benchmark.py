@@ -62,3 +62,17 @@ def test_validation_rejects_malformed_answer_marker() -> None:
 
     with pytest.raises(ValueError):
         validate_suite([TaskExample("x", "train", "no marker", "yes", {})])
+
+
+def test_retrieval_distractor_count_is_configurable() -> None:
+    train, ood = build_suite(seed=17, examples_per_task=2, retrieval_distractors=2)
+    train_retrieval = [item for item in train if item.task == "delayed_retrieval"]
+    ood_retrieval = [item for item in ood if item.task == "delayed_retrieval"]
+    assert len(train_retrieval) == len(ood_retrieval) == 2
+    assert all(item.prompt.count("noise") == 2 for item in train_retrieval + ood_retrieval)
+    assert all(len(item.prompt.encode("utf-8")) < 128 for item in train_retrieval + ood_retrieval)
+
+
+def test_negative_retrieval_distractor_count_is_rejected() -> None:
+    with pytest.raises(ValueError, match="distractors"):
+        build_suite(seed=17, examples_per_task=1, retrieval_distractors=-1)
