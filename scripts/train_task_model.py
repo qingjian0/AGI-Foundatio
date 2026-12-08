@@ -37,17 +37,24 @@ def example_loss(model: nn.Module, example: TaskExample, device: torch.device) -
 
 
 @torch.no_grad()
-def generate(model: nn.Module, prompt: str, device: torch.device, max_new_bytes: int = 32) -> str:
-    """Greedy autoregressive completion; newline is the explicit stop byte."""
+def _generate_with_status(
+    model: nn.Module,
+    prompt: str,
+    device: torch.device,
+    max_new_bytes: int = 32,
+) -> tuple[str, bool]:
+    """Return a greedy completion and whether newline explicitly stopped it."""
     inputs = _encode(prompt, device).unsqueeze(0)
     result = model(inputs)
     logits = result[0][:, -1, :]
     state = result[1]
     memory = result[2] if len(result) == 3 else None
     generated: list[int] = []
+    stopped_by_newline = False
     for _ in range(max_new_bytes):
         token = int(logits.argmax(dim=-1).item())
         if token == 10:
+            stopped_by_newline = True
             break
         generated.append(token)
         next_input = torch.tensor([[token]], dtype=torch.long, device=device)
@@ -56,8 +63,13 @@ def generate(model: nn.Module, prompt: str, device: torch.device, max_new_bytes:
         else:
             logits, state, memory = model(next_input, state=state, memory=memory)
         logits = logits[:, -1, :]
-    return bytes(generated).decode("utf-8", errors="replace")
+    return bytes(generated).decode("utf-8", errors="replace"), stopped_by_newline
 
+
+@torch.no_grad()
+def generate(model: nn.Module, prompt: str, device: torch.device, max_new_bytes: int = 32) -> str:
+    """Greedy autoregressive completion; newline is the explicit stop byte."""
+    return _generate_with_status(model, prompt, device, max_new_bytes)[0]
 
 @torch.no_grad()
 def evaluate(
@@ -75,7 +87,9 @@ def evaluate(
     stopped: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     samples: dict[str, list[dict[str, str]]] = defaultdict(list)
     for example in examples:
-        prediction = generate(model, example.prompt, device, max_new_bytes)
+        prediction, stopped_by_newline = _generate_with_status(
+            model, example.prompt, device, max_new_bytes
+        )
         totals[example.task][1] += 1
         totals[example.task][0] += int(prediction == example.target)
         similarities[example.task].append(_edit_similarity(example.target, prediction))
@@ -88,7 +102,7 @@ def evaluate(
         )
         generated_lengths[example.task].append(len(predicted_bytes))
         stopped[example.task][1] += 1
-        stopped[example.task][0] += int(len(predicted_bytes) < max_new_bytes)
+        stopped[example.task][0] += int(stopped_by_newline)
         if len(samples[example.task]) < 3:
             samples[example.task].append({
                 "prompt": example.prompt[:240],
