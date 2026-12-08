@@ -12,7 +12,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import torch
-from torch import nn
+from torch import Tensor, nn
 
 from agi_ai.benchmark import TaskExample, build_suite
 from agi_ai.foundation import FoundationModel
