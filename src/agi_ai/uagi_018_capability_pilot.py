@@ -22,6 +22,7 @@ from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
 from agi_ai.training import example_loss, generate
 
+
 def summarize_predictions(
     examples: list[TaskExample], predictions: list[str], losses: list[float]
 ) -> dict[str, Any]:
