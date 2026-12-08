@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import pytest
 
+from agi_ai.mechanism_discovery import MechanismCase
 from agi_ai.uagi_015_conditional_shift import (
     _calibrate_score_threshold,
     _conditional_residual_score,
     _joint_input_total_variation,
     run_uagi_015_benchmark,
 )
-from agi_ai.mechanism_discovery import MechanismCase
 
 
 def test_calibration_reports_unmet_target_without_claiming_success() -> None:
@@ -43,20 +43,17 @@ def test_joint_total_variation_detects_recombined_inputs_with_same_marginals() -
 def test_conditional_cell_score_detects_interaction_hidden_from_marginal() -> None:
     stable = [
         MechanismCase({"c": c}, {"x": x}, c + noise)
-        for c, x, noise in [
-            (-1.0, -1.0, 0.5),
-            (-1.0, 1.0, -0.5),
-            (1.0, -1.0, -0.5),
-            (1.0, 1.0, 0.5),
-        ]
+        for c, x in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)]
+        for noise in (-0.5, 0.5)
     ]
     shifted = [
         MechanismCase(
             {"c": c}, {"x": x}, c + 0.5 * c * x
         )
         for c, x in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)]
+        for _ in range(2)
     ]
-    assert _conditional_residual_score(stable) == 0.5
+    assert _conditional_residual_score(stable) == 0.0
     assert _conditional_residual_score(shifted) == 0.5
 
 

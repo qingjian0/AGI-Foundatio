@@ -474,14 +474,14 @@ def run_uagi_015_benchmark(
     )
 
     rows: list[ConditionalMechanismTrial] = []
-    for seed in normalized_seeds:
+    for seed_index, seed in enumerate(normalized_seeds):
         trial_seed = 505_000_000 + seed * 10_007
         discovery = _make_stable_split(trial_seed + 11, sample_count)
         reference = _make_stable_split(trial_seed + 12, sample_count)
-        if seed % 3 == 0:
+        if seed_index % len(CONDITIONS) == 0:
             condition = "stable_control"
             evaluation = _make_stable_split(trial_seed + 13, sample_count)
-        elif seed % 3 == 1:
+        elif seed_index % len(CONDITIONS) == 1:
             condition = "conditional_interaction_shift"
             evaluation = _make_interaction_shift_split(
                 trial_seed + 13, sample_count
