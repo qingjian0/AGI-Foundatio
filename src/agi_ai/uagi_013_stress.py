@@ -207,8 +207,10 @@ def run_stress_benchmark(
                 admitted = discovery_score < baseline_discovery - 1e-12
                 accepted = admitted and gain >= minimum_held_out_gain
                 target_name = (
-                    "interaction" if condition.name == "noisy_in_grammar"
-                    else "square" if condition.name == "contaminated_in_grammar"
+                    "context:c*intervention:x"
+                    if condition.name == "noisy_in_grammar"
+                    else "intervention:x^2"
+                    if condition.name == "contaminated_in_grammar"
                     else "x^5"
                 )
                 target_present = not condition.omitted_truth
