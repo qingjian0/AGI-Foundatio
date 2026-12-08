@@ -145,9 +145,8 @@ def main() -> None:
     }
     if "a" in counts and "b" in counts and counts["a"] != counts["b"]:
         raise ValueError(f"A/B comparator budgets are not matched: {counts}")
-    if "a" in counts and "a-expanded" in counts:
-        if counts["a-expanded"] != 1000 * counts["a"]:
-            raise ValueError(f"A-Expanded must be exactly 1000x A Core: {counts}")
+    if "a" in counts and "a-expanded" in counts and counts["a-expanded"] != 1000 * counts["a"]:
+        raise ValueError(f"A-Expanded must be exactly 1000x A Core: {counts}")
 
     summary_path = args.output_dir / "summary.json"
     summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
