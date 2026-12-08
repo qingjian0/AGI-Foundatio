@@ -327,12 +327,24 @@ def main() -> None:
     args.report.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({
         "report": str(args.report),
+        "always_abstain_baseline": {
+            "ood_exact_match": report["baselines"]["always_abstain"]["exact_match"]["mean"],
+            "ood_macro_accuracy": report["baselines"]["always_abstain"]["macro_scenario_accuracy"]["mean"],
+            "false_attribution_rate": report["baselines"]["always_abstain"]["false_attribution_rate"]["mean"],
+            "selective_coverage": report["baselines"]["always_abstain"]["selective_coverage"]["mean"],
+        },
         "results": {
             candidate: {
+                "initial_ood_exact_match": value["initial_ood"]["exact_match"]["mean"],
                 "ood_exact_match": value["ood"]["exact_match"]["mean"],
                 "ood_macro_accuracy": value["ood"]["macro_scenario_accuracy"]["mean"],
                 "false_attribution_rate": value["ood"]["false_attribution_rate"]["mean"],
+                "selective_coverage": value["ood"]["selective_coverage"]["mean"],
                 "mean_target_nll": value["ood"]["mean_target_nll"]["mean"],
+                "ood_per_scenario_accuracy": {
+                    name: scenario["mean"]
+                    for name, scenario in value["ood"]["per_scenario"].items()
+                },
             }
             for candidate, value in report["results"].items()
         },
