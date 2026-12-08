@@ -36,6 +36,13 @@ jobs:
       - name: Run UAGI-018 matched-budget causal capability pilot
         run: |
           python scripts/run_uagi_018_capability_pilot.py --candidates a b --seeds 17 29 --steps 80 --batch-size 4 --examples-per-split 27 --max-new-bytes 16 --report /tmp/uagi-018/report.json
+      - name: Upload UAGI-018 detailed report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi-018-capability-report
+          path: /tmp/uagi-018/report.json
+          if-no-files-found: ignore
       - name: Smoke-train both candidates
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
