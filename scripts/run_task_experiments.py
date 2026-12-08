@@ -27,7 +27,7 @@ _T975 = {
 }
 
 
-def summarize(values: list[float]) -> dict[str, float | int]:
+def summarize(values: list[float]) -> dict[str, float | int | str]:
     """Summarize independent seed scores with a two-sided 95% t interval."""
     if not values:
         raise ValueError("at least one seed score is required")
@@ -54,8 +54,12 @@ def aggregate(reports: list[dict[str, Any]], split: str) -> dict[str, Any]:
         raise ValueError("at least one report is required")
     global_scores = [float(report[split]["exact_match"]) for report in reports]
     task_names = sorted(reports[0][split]["per_task"])
+    if any(sorted(report[split]["per_task"]) != task_names for report in reports):
+        raise ValueError("task sets differ between seed reports")
     per_task = {
-        task: summarize([float(report[split]["per_task"][task]["accuracy"]) for report in reports])
+        task: summarize(
+            [float(report[split]["per_task"][task]["accuracy"]) for report in reports]
+        )
         for task in task_names
     }
     return {"overall": summarize(global_scores), "per_task": per_task}
@@ -125,11 +129,22 @@ def main() -> None:
                 "ood_exact_match": reports[-1]["ood"]["exact_match"],
             }), flush=True)
 
+        parameter_counts = {int(report["trainable_parameters"]) for report in reports}
+        if len(parameter_counts) != 1:
+            raise ValueError(f"candidate {candidate} parameter count changed across seeds")
         summary["candidates"][candidate] = {
+            "trainable_parameters": parameter_counts.pop(),
             "train": aggregate(reports, "train"),
             "ood": aggregate(reports, "ood"),
             "per_seed": reports,
         }
+
+    if len(summary["candidates"]) == 2:
+        budgets = {
+            result["trainable_parameters"] for result in summary["candidates"].values()
+        }
+        if len(budgets) != 1:
+            raise ValueError(f"candidate parameter budgets are not matched: {sorted(budgets)}")
 
     summary_path = args.output_dir / "summary.json"
     summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
