@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import random
 import statistics
-from dataclasses import asdict, dataclass
 from collections.abc import Callable
+from dataclasses import asdict, dataclass
 
 from agi_ai.active_exploration import CUSUM, PageHinkley
 
