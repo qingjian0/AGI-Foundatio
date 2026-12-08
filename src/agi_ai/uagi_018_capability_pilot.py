@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
 import statistics
 import time
@@ -114,7 +115,7 @@ def choose_candidate_label(scores: dict[str, float]) -> str:
     """Return the lowest-NLL legal label with deterministic tie-breaking."""
     if not scores:
         raise ValueError("candidate scores must not be empty")
-    if any(not torch.isfinite(torch.tensor(value)) for value in scores.values()):
+    if any(not math.isfinite(value) for value in scores.values()):
         raise ValueError("candidate scores must be finite")
     return min(scores, key=lambda label: (scores[label], label))
 
