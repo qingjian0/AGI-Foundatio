@@ -178,6 +178,10 @@ def run_seed(
 
     train_metrics = evaluate_split(model, train_examples, device, max_new_bytes)
     ood_metrics = evaluate_split(model, ood_examples, device, max_new_bytes)
+    always_abstain = summarize_predictions(
+        ood_examples, ["ABSTAIN"] * len(ood_examples), [0.0] * len(ood_examples)
+    )
+    always_abstain.pop("mean_target_nll")
     if checkpoint_dir is not None:
         checkpoint_dir.mkdir(parents=True, exist_ok=True)
         torch.save(
@@ -193,9 +197,39 @@ def run_seed(
         "examples_per_split": examples_per_split,
         "train_seconds": elapsed,
         "initial_ood": initial_ood,
+        "always_abstain": always_abstain,
         "train": train_metrics,
         "ood": ood_metrics,
     }
+
+
+def aggregate_baseline(results: list[dict[str, Any]]) -> dict[str, Any]:
+    if not results:
+        raise ValueError("at least one baseline result is required")
+    metric_names = (
+        "exact_match",
+        "macro_scenario_accuracy",
+        "abstention_accuracy",
+        "false_attribution_rate",
+        "selective_coverage",
+        "selective_accuracy",
+    )
+    summary: dict[str, Any] = {
+        metric: _mean_std_ci([float(row["always_abstain"][metric]) for row in results])
+        for metric in metric_names
+    }
+    scenario_names = sorted(results[0]["always_abstain"]["per_scenario"])
+    summary["per_scenario"] = {
+        scenario: _mean_std_ci([
+            float(row["always_abstain"]["per_scenario"][scenario]["accuracy"])
+            for row in results
+        ])
+        for scenario in scenario_names
+    }
+    summary["interpretation"] = (
+        "Constant ABSTAIN baseline: safe on abstention-required cases but has zero coverage."
+    )
+    return summary
 
 
 def run_experiment(
@@ -247,6 +281,9 @@ def run_experiment(
             "Synthetic bounded-task pilot. It does not establish general causal reasoning "
             "or AGI. The reported intervals summarize seed variation, not population guarantees."
         ),
+        "baselines": {
+            "always_abstain": aggregate_baseline(next(iter(results.values())))
+        },
         "results": {
             candidate: {
                 "trainable_parameters": rows[0]["trainable_parameters"],
