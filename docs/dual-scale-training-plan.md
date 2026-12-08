@@ -44,7 +44,7 @@ Candidate B remains a parameter-matched comparator at 129,600 parameters; it is 
 5. Validate forward shapes, gradients, parameter counts, checkpoint round trips, and deterministic small-batch overfit before large runs.
 6. Train only after the architecture passes the contract tests. Report memory use, throughput, tokens, optimizer steps, wall time, and hardware.
 
-The expanded architecture is a hypothesis until implemented and tested. The 1.296 亿 parameter count alone is not evidence of improved reasoning or generality.
+The expanded architecture is a hypothesis until implemented and tested. A first executable sparse-expert A-Expanded V0 prototype now exists on PR #3 branch `research/task-experiments-v0` (source commit `5b2277d`; current branch head at this update is tracked separately). Its manifest is designed to total exactly 129,600,000 parameters and its tests verify initial A Core function preservation and active-expert gradient flow. The tests and Ruff validation passed on commit `692313c`. A one-step A-Expanded training smoke command has since been added to CI, but that newer workflow run is not yet confirmed. No learning-performance or generalization result is claimed. The 1.296 亿 parameter count alone is not evidence of improved reasoning or generality.
 
 ## 4. Shared training and evaluation contract
 
@@ -99,7 +99,7 @@ Required metrics include training and validation loss, exact match where appropr
 
 Existing repository work reports a negative five-seed V0 pilot with zero train and OOD exact-match across its tested tasks, alongside narrow one-example optimization results that do not transfer OOD. Recurrent-gain sensitivity and hidden-state saturation have been identified as mechanisms to investigate. These findings motivate diagnostics; they do not prove either model family is incapable.
 
-The existing A Core is a low-rank recurrent byte-model prototype. It does not yet constitute a complete AGI system. A-Expanded architecture and training remain pending until implementation, parameter audit, and experiment artifacts exist.
+The existing A Core is a low-rank recurrent byte-model prototype. It does not yet constitute a complete AGI system. A-Expanded now has an implemented sparse top-1 expert prototype and a parameter-count/core-preservation test on PR #3's branch; its one-step training smoke is queued for CI validation, while substantive training, multi-seed evaluation, and OOD comparison remain pending.
 
 ## 7. Reporting rules
 
