@@ -4,7 +4,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from agi_ai.foundation_memory import (  # noqa: E402
+from agi_ai.foundation_memory import (
     MEMORY_HIDDEN_SIZE,
     MEMORY_KEY_SIZE,
     MEMORY_PARAMETER_BUDGET,
