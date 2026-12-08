@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+import pytest
+import torch
+
+from agi_ai.benchmark import causal_identifiability
+from scripts.run_uagi_018_capability_pilot import (
+    aggregate_seed_results,
+    summarize_predictions,
+    run_experiment,
+)
+
+
+def test_uagi_018_balances_the_five_scenario_labels() -> None:
+    examples = causal_identifiability(17, 90, "train")
+    counts = {}
+    for item in examples:
+        name = item.metadata["scenario"]
+        counts[name] = counts.get(name, 0) + 1
+    assert counts == {
+        "observational_equivalence": 30,
+        "discriminating_intervention": 30,
+        "randomized_effect": 10,
+        "no_detectable_effect": 10,
+        "uncertain_effect": 10,
+    }
+
+
+def test_uagi_018_measures_false_attribution_on_abstain_required_cases() -> None:
+    examples = causal_identifiability(29, 18, "ood")
+    predictions = [
+        "EFFECT" if item.target == "ABSTAIN" else item.target
+        for item in examples
+    ]
+    metrics = summarize_predictions(examples, predictions, [1.0] * len(examples))
+    assert metrics["false_attribution_rate"] == 1.0
+    assert metrics["abstention_accuracy"] == 0.0
+    assert metrics["exact_match"] < 1.0
+
+
+def test_uagi_018_aggregation_reports_seed_dispersion() -> None:
+    results = [
+        {"ood": {
+            "exact_match": score,
+            "macro_scenario_accuracy": score,
+            "abstention_accuracy": score,
+            "false_attribution_rate": 1.0 - score,
+            "selective_coverage": score,
+            "selective_accuracy": score,
+            "mean_target_nll": 1.0 + score,
+            "per_scenario": {"one": {"accuracy": score}},
+        }}
+        for score in (0.25, 0.75)
+    ]
+    summary = aggregate_seed_results(results, "ood")
+    assert summary["exact_match"]["mean"] == 0.5
+    assert summary["exact_match"]["sample_std"] > 0.0
+    assert summary["per_scenario"]["one"]["n"] == 2
+
+
+def test_uagi_018_rejects_unbalanced_protocols() -> None:
+    with pytest.raises(ValueError, match="multiple of 9"):
+        run_experiment(
+            ["a"], [17], steps=1, batch_size=1, examples_per_split=10,
+            learning_rate=3e-4, max_new_bytes=16, device=torch.device("cpu"),
+        )
