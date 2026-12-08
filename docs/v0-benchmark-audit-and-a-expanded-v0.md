@@ -1,0 +1,47 @@
+# V0 Benchmark Audit and V1 Corrections
+
+**Scope:** static audit of the task generator and training/evaluation code on the task-experiments branch. This is a design review, not a new model-performance result.
+
+## Findings that affect interpretation
+
+1. **No independent validation split.** The harness builds train and OOD sets only. OOD is used as the only held-out evaluation, so there is no separate validation set for model selection, early stopping, or hyperparameter tuning.
+2. **Grid planning is not obstacle planning.** The current grid task has no obstacles and emits a fixed horizontal-then-vertical shortest path. The OOD shift changes the grid dimensions, not obstacle topology or action constraints.
+3. **Compositional rules use one training expression.** Training examples instantiate `AND(OR(A,B),C)` while OOD uses `XOR(AND(A,B),C)`. This tests transfer to a different expression under a narrow grammar, not broad rule induction across varied training compositions.
+4. **Causal task has a deliberate intervention shift.** Training always asks `do(X=1)`; OOD uses `do(X=1-X_observed)`, including `do(X=0)`. Report this as intervention-value generalization under a supplied SCM, not causal discovery.
+5. **Delayed retrieval is a copying and context-retention probe.** Keys and values are generated synthetically. The OOD key namespace changes, and distractors can be shuffled. This does not test natural-language memory or semantic retrieval.
+6. **Candidate B's default memory can truncate prompts.** Its FIFO stores at most 128 hidden states, while retrieval prompts can exceed that length. A capacity-256 control is useful, but memory capacity must be reported as runtime state, not trainable parameters.
+7. **Stop diagnostics must observe the stop token.** Inferring newline termination from decoded output length is fragile. The trainer now records whether the newline byte was actually selected; capped generations count as non-terminated.
+8. **The benchmark's target-only teacher-forcing loss and greedy exact-match are different measurements.** Low teacher-forced loss does not guarantee exact-match generation. Keep both, alongside per-task diagnostics.
+
+## V1 benchmark requirements
+
+- Add a deterministic validation split generated from disjoint seeds and entity/key namespaces; do not tune on OOD.
+- Add obstacle maps with reachable and unreachable goals, varied start/goal positions, and path verification by a separate reference solver.
+- Vary Boolean expressions and rule families within training, then hold out compositions/operators systematically. Include train-distribution and compositional OOD partitions.
+- Separate causal prediction, intervention generalization, hidden-variable inference, and mechanism-shift tasks. Include cases where observational data are non-identifying and the correct response is uncertainty or a request for intervention.
+- Sweep retrieval length, distractor count, fact position, and memory capacity; include controls for prompts shorter than the memory window.
+- Report exact-match, target loss, first-byte accuracy, actual newline-stop rate, truncation rate, generated length, per-task results, and multi-seed uncertainty.
+- Preserve task generator versions and serialized examples so results can be reproduced exactly.
+
+## A-Expanded V0 architecture contract
+
+The first executable A-Expanded hypothesis uses the original A Core plus a state-routed sparse expert bank:
+
+- A Core: 129,600 parameters.
+- Router: 10 × 360 = 3,600 parameters.
+- Nine experts of width 17,982 and one expert of width 17,977.
+- Each expert has bias-free matrices [width, 360] and [360, width].
+- Expert total: 129,466,800 parameters.
+- Added total: 129,470,400 parameters.
+- A-Expanded total: exactly 129,600,000 parameters.
+
+The router selects one expert per token using top-1 routing with a straight-through softmax gate. Only the selected expert is evaluated for that token. Expert output matrices are zero-initialized, so the initial A-Expanded function should match the A Core exactly; the expansion can then learn residual corrections. This creates a falsifiable sparse-expansion baseline, not a claim that ten experts correspond to ten cognitive faculties.
+
+The model manifest reports total and component counts. Tests must verify exact count, initial function equivalence, finite active-expert gradients, and checkpoint compatibility before any long training. Compute cost, active parameters, memory, throughput, and wall time must be reported separately from total parameter count.
+
+## Required next experiments
+
+1. Run A Core and A-Expanded on a one-byte optimization sanity task to verify the expanded path can learn.
+2. Run short retrieval examples below and above B's memory capacity; compare capacities 128 and 256.
+3. Compare A Core and A-Expanded on the same small task, seeds, data, and optimizer steps before launching expensive multi-seed runs.
+4. Only then run a controlled multi-seed experiment with validation-based model selection and untouched OOD evaluation.
