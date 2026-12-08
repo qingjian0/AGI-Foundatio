@@ -36,7 +36,7 @@ See [parameter accounting and promotion contract](docs/foundation-129600.md).
 - `tests/`: parameter, forward-path, gradient, streaming, and memory contract tests.
 - `.github/workflows/ci.yml`: automated test and lint checks.
 
-Install the development and training dependencies with `python -m pip install -e ".[dev,train]"`.
+Install a PyTorch build appropriate for your OS and accelerator first. For CPU-only Linux, use `python -m pip install torch --index-url https://download.pytorch.org/whl/cpu`; then install the project tooling with `python -m pip install -e ".[dev]"`. For GPU training, select the matching PyTorch wheel from the official PyTorch installation selector.
 
 ## Research rules
 
