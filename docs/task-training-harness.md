@@ -63,3 +63,12 @@ non-trainable hyperparameter and does not alter the 129,600 trainable-scalar
 budget. The workflow sweeps 0.05, 0.1, 0.2, and 1.0 on the same one-example
 long-context retrieval task and seed. This isolates recurrent saturation/gain
 sensitivity; it is a diagnostic, not a generalization benchmark.
+
+
+## Eight-example recurrent-gain check
+
+After the one-example gain probe, the push workflow runs a paired eight-example
+delayed-retrieval pilot for gains 0.05, 0.1, and the exact legacy baseline 1.0,
+using seeds 17 and 29 for both candidates. Train and OOD splits are both
+reported. This tests whether the one-example optimization improvement extends
+beyond memorizing a single prompt; two seeds remain exploratory evidence only.
