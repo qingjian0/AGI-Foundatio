@@ -4,7 +4,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from agi_ai.foundation import (  # noqa: E402
+from agi_ai.foundation import (
     HIDDEN_SIZE,
     PARAMETER_BUDGET,
     RECURRENT_RANK,
