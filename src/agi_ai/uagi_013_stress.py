@@ -46,6 +46,7 @@ class StressTrial:
     recovered_target: bool
     discovery_admission: bool
     held_out_gain: float
+    support_covered: bool
     accepted_by_guard: bool
     false_acceptance: bool
 
@@ -59,6 +60,7 @@ class StressSummary:
     discovery_admission_rate: float
     held_out_positive_gain_rate: float
     guarded_acceptance_rate: float
+    support_rejection_rate: float
     false_acceptance_rate: float
 
 
@@ -92,7 +94,7 @@ def _make_split(
     cases = []
     for _ in range(count):
         c = rng.uniform(-1.0, 1.0)
-        if held_out:
+        if held_out and condition.omitted_truth:
             x = rng.choice((-1.0, 1.0)) * rng.uniform(1.25, 1.9)
         else:
             x = rng.uniform(-1.0, 1.0)
@@ -203,7 +205,17 @@ def run_stress_benchmark(
                 held_score = _score(selected, held_out, robust=robust_fit)
                 gain = baseline_held - held_score
                 admitted = discovery_score < baseline_discovery - 1e-12
-                accepted = admitted and gain >= minimum_held_out_gain
+                observed_min = min(float(case.intervention["x"]) for case in discovery)
+                observed_max = max(float(case.intervention["x"]) for case in discovery)
+                support_covered = all(
+                    observed_min <= float(case.intervention["x"]) <= observed_max
+                    for case in held_out
+                )
+                accepted = (
+                    admitted
+                    and support_covered
+                    and gain >= minimum_held_out_gain
+                )
                 target_name = (
                     "context:c*intervention:x"
                     if condition.name == "noisy_in_grammar"
@@ -217,8 +229,8 @@ def run_stress_benchmark(
                     StressTrial(
                         seed, condition.name, strategy, candidate_budget,
                         tuple(term.name for term in terms), target_present,
-                        recovered, admitted, gain, accepted,
-                        accepted and (condition.omitted_truth or gain <= 0.0),
+                        recovered, admitted, gain, support_covered, accepted,
+                        accepted and condition.omitted_truth,
                     )
                 )
 
@@ -241,6 +253,7 @@ def run_stress_benchmark(
                     admissions / count,
                     sum(row.held_out_gain > 0 for row in subset) / count,
                     accepted / count,
+                    sum(not row.support_covered for row in subset) / count,
                     (
                         sum(row.false_acceptance for row in subset) / accepted
                         if accepted else 0.0
