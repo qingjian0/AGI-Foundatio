@@ -74,6 +74,52 @@ def summarize_predictions(
 
 
 @torch.no_grad()
+def score_label_candidates(
+    model: nn.Module, prompt: str, device: torch.device
+) -> dict[str, float]:
+    """Score each legal answer by its conditional byte-sequence negative log-likelihood."""
+    prompt_ids = torch.tensor(
+        list(prompt.encode("utf-8")), dtype=torch.long, device=device
+    ).unsqueeze(0)
+    if prompt_ids.shape[1] == 0:
+        raise ValueError("prompt must be non-empty")
+    initial = model(prompt_ids)
+    initial_logits = initial[0][:, -1, :]
+    initial_state = initial[1]
+    initial_memory = initial[2] if len(initial) == 3 else None
+    scores: dict[str, float] = {}
+
+    for label in LABEL_CANDIDATES:
+        target_ids = list((label + "\n").encode("utf-8"))
+        logits = initial_logits
+        state = initial_state
+        memory = initial_memory
+        total_nll = 0.0
+        for index, token_id in enumerate(target_ids):
+            total_nll -= float(torch.log_softmax(logits, dim=-1)[0, token_id].cpu())
+            if index + 1 < len(target_ids):
+                next_input = torch.tensor([[token_id]], dtype=torch.long, device=device)
+                if memory is None:
+                    next_logits, state = model(next_input, state=state)
+                else:
+                    next_logits, state, memory = model(
+                        next_input, state=state, memory=memory
+                    )
+                logits = next_logits[:, -1, :]
+        scores[label] = total_nll
+    return scores
+
+
+def choose_candidate_label(scores: dict[str, float]) -> str:
+    """Return the lowest-NLL legal label with deterministic tie-breaking."""
+    if not scores:
+        raise ValueError("candidate scores must not be empty")
+    if any(not torch.isfinite(torch.tensor(value)) for value in scores.values()):
+        raise ValueError("candidate scores must be finite")
+    return min(scores, key=lambda label: (scores[label], label))
+
+
+@torch.no_grad()
 def evaluate_split(
     model: nn.Module,
     examples: list[TaskExample],
@@ -85,11 +131,19 @@ def evaluate_split(
         generate(model, item.prompt, device, max_new_bytes=max_new_bytes)
         for item in examples
     ]
+    forced_predictions = [
+        choose_candidate_label(score_label_candidates(model, item.prompt, device))
+        for item in examples
+    ]
     losses = [
         float(example_loss(model, item, device).detach().cpu())
         for item in examples
     ]
-    return summarize_predictions(examples, predictions, losses)
+    metrics = summarize_predictions(examples, predictions, losses)
+    metrics["forced_choice"] = summarize_predictions(
+        examples, forced_predictions, losses
+    )
+    return metrics
 
 
 def _mean_std_ci(
@@ -127,6 +181,29 @@ def aggregate_seed_results(results: list[dict[str, Any]], split: str) -> dict[st
         summary[metric] = _mean_std_ci(
             values, upper_bound=None if metric == "mean_target_nll" else 1.0
         )
+    forced_metric_names = (
+        "exact_match",
+        "macro_scenario_accuracy",
+        "abstention_accuracy",
+        "false_attribution_rate",
+        "selective_coverage",
+        "selective_accuracy",
+        "mean_target_nll",
+    )
+    summary["forced_choice"] = {
+        metric: _mean_std_ci([
+            float(row[split]["forced_choice"][metric]) for row in results
+        ], upper_bound=None if metric == "mean_target_nll" else 1.0)
+        for metric in forced_metric_names
+    }
+    forced_scenarios = sorted(results[0][split]["forced_choice"]["per_scenario"])
+    summary["forced_choice"]["per_scenario"] = {
+        scenario: _mean_std_ci([
+            float(row[split]["forced_choice"]["per_scenario"][scenario]["accuracy"])
+            for row in results
+        ])
+        for scenario in forced_scenarios
+    }
     scenario_names = sorted(results[0][split]["per_scenario"])
     summary["per_scenario"] = {}
     for scenario in scenario_names:
@@ -349,6 +426,13 @@ def main() -> None:
                 "ood_per_scenario_accuracy": {
                     name: scenario["mean"]
                     for name, scenario in value["ood"]["per_scenario"].items()
+                },
+                "forced_choice_ood_exact_match": value["ood"]["forced_choice"]["exact_match"]["mean"],
+                "forced_choice_ood_macro_accuracy": value["ood"]["forced_choice"]["macro_scenario_accuracy"]["mean"],
+                "forced_choice_false_attribution_rate": value["ood"]["forced_choice"]["false_attribution_rate"]["mean"],
+                "forced_choice_per_scenario_accuracy": {
+                    name: scenario["mean"]
+                    for name, scenario in value["ood"]["forced_choice"]["per_scenario"].items()
                 },
             }
             for candidate, value in report["results"].items()
