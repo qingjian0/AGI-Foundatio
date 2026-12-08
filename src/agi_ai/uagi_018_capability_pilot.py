@@ -266,7 +266,7 @@ def parameter_fingerprint(model: nn.Module) -> str:
     """Hash exact parameter bytes to localize initialization/training divergence."""
     digest = hashlib.sha256()
     for parameter in model.parameters():
-        raw = parameter.detach().cpu().contiguous().view(torch.uint8).tolist()
+        raw = parameter.detach().cpu().contiguous().view(torch.uint8).reshape(-1).tolist()
         digest.update(bytes(raw))
     return digest.hexdigest()
 
