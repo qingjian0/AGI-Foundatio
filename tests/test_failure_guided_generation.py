@@ -41,7 +41,7 @@ def test_generator_rejects_invalid_threshold_and_empty_data() -> None:
     base = Mechanism("base", lambda context, intervention: 0.0)
     with pytest.raises(ValueError, match="discovery"):
         generate_residual_candidates(base, [], [FeatureTerm("intervention", "x")])
-    with pytest.raises(ValueError, match="threshold"):
+    with pytest.raises(ValueError, match="minimum_residual_correlation"):
         generate_residual_candidates(
             base, [MechanismCase({}, {"x": 1.0}, 1.0)],
             [FeatureTerm("intervention", "x")], minimum_residual_correlation=2.0,
