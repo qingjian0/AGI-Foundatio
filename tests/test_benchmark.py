@@ -96,7 +96,7 @@ def test_three_way_suite_is_deterministic_balanced_and_disjoint() -> None:
     assert {item.split for item in train_a} == {"train"}
     assert {item.split for item in validation_a} == {"validation"}
     assert {item.split for item in ood_a} == {"ood"}
-    prompt_sets = [set(item.prompt for item in split) for split in (train_a, validation_a, ood_a)]
+    prompt_sets = [{item.prompt for item in split} for split in (train_a, validation_a, ood_a)]
     assert not (prompt_sets[0] & prompt_sets[1])
     assert not (prompt_sets[0] & prompt_sets[2])
     assert not (prompt_sets[1] & prompt_sets[2])
