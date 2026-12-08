@@ -6,27 +6,33 @@ Research program for a native, general-purpose intelligence architecture, built 
 
 Build toward a system that can learn from experience, form and revise internal representations, reason causally and logically, plan, use language, transfer knowledge across domains, maintain memory, and improve through controlled self-experimentation. The target is local-first execution. No architecture, parameter count, fluent output, unit test, or narrow benchmark is treated as evidence of AGI by itself.
 
-## Version ladder
+## Model scale ladder
 
-| Version | Role | Release rule |
-|---|---|---|
-| **Foundation** | Exactly 129,600 trainable scalar parameters; complete-core research baseline | Exact parameter audit, executable training path, and capability tests pass |
-| **Extended** | Expand capacity or computational operators where Foundation demonstrates bottlenecks | Improvements survive matched-budget and ablation tests |
-| **General** | Cross-domain learning, transfer, continual adaptation, and autonomous task acquisition | Held-out domains and task families pass preregistered thresholds |
-| **Complete** | Integrated learning, reasoning, planning, language, memory, and self-improvement | Independent, reproducible evaluation; no single benchmark substitutes for generality |
+The project's primary model-size targets are now:
 
-The 129,600 figure is the exact trainable-parameter budget of Foundation, not a claim that a trained model already exists.
+| Stage | Target trainable parameters | Role | Release rule |
+|---|---:|---|---|
+| **Foundation** | **0.1B = 100,000,000** | Primary baseline; integrated core learning, representation, reasoning, planning, language, and memory | Exact parameter audit, executable end-to-end training, reproducible capability evaluation |
+| **Extended** | **1B = 1,000,000,000** | Higher-capacity model for richer memory, deeper reasoning, broader data, and cross-domain transfer | Demonstrated gains over 0.1B under controlled data/compute comparisons and ablations |
+| **General** | Based on 1B; scale further only with evidence | Cross-domain learning, transfer, continual adaptation, and autonomous task acquisition | Held-out domains and task families pass preregistered thresholds |
+| **Complete** | Capability-defined; not parameter-count-defined | Integrated learning, reasoning, planning, language, memory, and self-improvement | Independent, reproducible evaluation; no single benchmark substitutes for generality |
+
+Parameter counts refer to unique trainable model scalars. Shared tensors are counted once only when the same storage is used in forward and backward computation. Optimizer states, activations, caches, frozen external assets, and runtime memory are reported separately. See [model scale policy](docs/model-scale-policy.md).
+
+### Legacy micro-prototype
+
+The existing **129,600-parameter** Candidate A/B implementations are retained as lightweight architecture and experiment prototypes. They are not the new Foundation-scale model and must not be described as 0.1B models. Their results may inform design choices, but every proposed scaling step must be re-audited and re-evaluated at the target scale.
 
 ## Foundation research candidates
 
-Two executable parameterizations now satisfy the same exact scalar budget:
+Two executable micro-prototype parameterizations are documented:
 
 - [Candidate A](docs/foundation-candidate-a.md): 360-dimensional recurrent state, tied 256-byte embedding/output table, rank-52 recurrent update.
 - [Candidate B](docs/foundation-candidate-b.md): 240-dimensional recurrent state, tied 256-byte embedding/output table, full-rank recurrent transition, and content-addressed episodic state memory.
 
-Neither candidate is selected or validated as generally intelligent. The first research decision is an empirical A/B comparison under matched data, compute, seeds, and baselines. Candidate A/B are byte-level research models, not complete multimodal systems.
+Neither candidate is selected or validated as generally intelligent. They are small research probes, not direct 0.1B architecture specifications. Any scaled successor must preserve explicit parameter accounting and be compared under matched data, compute, seeds, and baselines.
 
-See [parameter accounting and promotion contract](docs/foundation-129600.md).
+See [legacy 129,600-parameter prototype contract](docs/foundation-129600.md).
 
 ## Cognitive benchmark scaffold
 
@@ -38,8 +44,8 @@ See [parameter accounting and promotion contract](docs/foundation-129600.md).
 
 ## Implementation
 
-- `src/agi_ai/foundation.py`: Candidate A.
-- `src/agi_ai/foundation_memory.py`: Candidate B.
+- `src/agi_ai/foundation.py`: Candidate A micro-prototype.
+- `src/agi_ai/foundation_memory.py`: Candidate B micro-prototype.
 - `src/agi_ai/benchmark.py`: deterministic cognitive task generators.
 - `scripts/train_task_model.py`: task-conditioned supervised trainer and greedy exact-match evaluator.
 - `scripts/train_byte_lm.py`: local byte-level language-model training harness for either candidate.
@@ -56,7 +62,8 @@ Install a PyTorch build appropriate for your OS and accelerator first. For CPU-o
 4. Distinguish design hypothesis, runnable implementation, trained checkpoint, passing test, and demonstrated capability.
 5. Use held-out compositions, domains, environments, interventions, counterfactuals, and mechanism shifts; include parameter-matched baselines, ablations, multiple seeds, and uncertainty.
 6. Performance targets (including local deployment, TTFT, and sustained single-request throughput) are engineering goals until measured on named hardware and workloads.
+7. A larger parameter budget is a capacity allowance, not evidence of better reasoning or general intelligence. Report parameters, training compute, inference compute, data exposure, and measured capabilities separately.
 
 ## Current status
 
-Candidate A and B have runnable PyTorch forward paths, exact-budget assertions, and initial contract tests. The local byte-LM harness, first synthetic benchmark scaffold, and task-conditioned supervised training/evaluation harness are implemented. CI smoke tests exercise both task-training paths; these are pipeline checks, not trained capability results. No benchmark performance or AGI capability is claimed.
+Candidate A and B have runnable PyTorch forward paths, exact 129,600-parameter assertions, and initial contract tests. The local byte-LM harness, first synthetic benchmark scaffold, and task-conditioned supervised training/evaluation harness are implemented. CI smoke tests exercise both task-training paths; these are pipeline checks, not trained capability results. The 0.1B and 1B target architectures, training runs, and capability results are not yet implemented or established. No benchmark performance or AGI capability is claimed.
