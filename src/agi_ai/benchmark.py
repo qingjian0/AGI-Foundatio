@@ -276,6 +276,7 @@ def causal_identifiability(seed: int, count: int, split: str) -> list[TaskExampl
                 "otherwise ABSTAIN. <ASK> classify <ANSWER>"
             )
 
+        prompt = f"<CASE> {index:04d} " + prompt
         result.append(
             _example(
                 "causal_identifiability", split, prompt, target,
