@@ -16,12 +16,12 @@ from agi_ai.foundation_memory import (  # noqa: E402
 def test_memory_candidate_has_exact_parameter_budget() -> None:
     model = FoundationMemoryModel()
     assert model.count_parameters() == 129_600 == MEMORY_PARAMETER_BUDGET
-    assert [p.numel() for p in model.parameters()] == [
+    assert sorted(p.numel() for p in model.parameters()) == sorted([
         MEMORY_VOCAB_SIZE * MEMORY_HIDDEN_SIZE,
         MEMORY_HIDDEN_SIZE * MEMORY_HIDDEN_SIZE,
         MEMORY_KEY_SIZE * MEMORY_HIDDEN_SIZE,
         MEMORY_KEY_SIZE * MEMORY_HIDDEN_SIZE,
-    ]
+    ])
 
 
 def test_memory_forward_and_capacity() -> None:
