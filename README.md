@@ -37,7 +37,8 @@ See [parameter accounting and promotion contract](docs/foundation-129600.md).
 - `src/agi_ai/foundation.py`: Candidate A.
 - `src/agi_ai/foundation_memory.py`: Candidate B.
 - `src/agi_ai/benchmark.py`: deterministic cognitive task generators.
-- `scripts/train_byte_lm.py`: local byte-level training harness for either candidate.
+- `scripts/train_task_model.py`: task-conditioned supervised trainer and greedy exact-match evaluator.
+- `scripts/train_byte_lm.py`: local byte-level language-model training harness for either candidate.
 - `tests/`: parameter, forward-path, gradient, streaming, memory, and benchmark protocol tests.
 - `.github/workflows/ci.yml`: automated test and lint checks.
 
@@ -54,4 +55,4 @@ Install a PyTorch build appropriate for your OS and accelerator first. For CPU-o
 
 ## Current status
 
-Candidate A and B have runnable PyTorch forward paths, exact-budget assertions, and initial contract tests. The local byte-LM training harness and first synthetic benchmark scaffold are implemented. No trained checkpoint, benchmark result, or AGI capability is claimed.
+Candidate A and B have runnable PyTorch forward paths, exact-budget assertions, and initial contract tests. The local byte-LM harness, first synthetic benchmark scaffold, and task-conditioned supervised training/evaluation harness are implemented. CI smoke tests exercise both task-training paths; these are pipeline checks, not trained capability results. No benchmark performance or AGI capability is claimed.
