@@ -21,33 +21,16 @@ Frozen constants, deterministic algorithms, and externally supplied data are not
 
 A tied parameter is counted once only if the exact same storage is used by all consumers and gradients/update rules accumulate into that shared storage. Copies initialized to the same values are separate parameters.
 
-## 2. Candidate parameterization
+## 2. Candidate parameterizations
 
-The first candidate is a single shared recurrent parameter bank:
+The original single 360 × 360 matrix proposal was rejected as an incomplete specification: it did not account for trainable input/output encoding or an explicit memory path. Two more complete byte-level candidates now each satisfy the exact budget:
 
-\[
-\Theta \in \mathbb{R}^{360\times360}, \qquad |\Theta|=360\cdot360=129{,}600.
-\]
+- Candidate A: a 256 × 360 tied byte embedding/output table plus 52 × 360 and 360 × 52 low-rank recurrent factors.
+- Candidate B: a 256 × 240 tied byte embedding/output table, a 240 × 240 full-rank recurrent transition, and two 22 × 240 query/key projections for associative episodic memory.
 
-This candidate avoids arbitrary fixed allocations such as assigning a separate quota to each named cognitive module. Cognitive operations would instead be implemented as different, explicitly specified computational views over shared state and shared parameters.
+See [Candidate A](foundation-candidate-a.md) and [Candidate B](foundation-candidate-b.md) for equations, implementation details, and falsification plans. Neither is accepted as the Foundation architecture until direct matched-budget experiments decide between them or reject both.
 
-A minimal recurrent form to investigate is:
-
-\[
-h_{t+1}=F_{\Theta}(h_t,\,e_t,\,a_t,\,m_t),
-\]
-
-where:
-
-- \(h_t\) is the 360-dimensional working cognitive state;
-- \(e_t\) is the encoded current observation or language input;
-- \(a_t\) is the current action, query, or internal operation;
-- \(m_t\) is retrieved memory/context;
-- \(F_{\Theta}\) is the complete, deterministic computational graph using the shared trainable bank.
-
-This equation is a research placeholder, not a complete implementation. In particular, input encoding, action representation, memory addressing, output decoding, normalization, gating, and state initialization must be specified. If any of these introduce trainable scalars, those scalars must come out of the 129,600 budget. If they are frozen or algorithmic, their construction, limitations, and compute cost must be disclosed.
-
-The candidate is rejected or revised if the shared bank cannot support stable learning, distinguish required cognitive operations, or provide useful native language behaviour under the exact budget. A 360 × 360 matrix is not privileged merely because its arithmetic matches the requested count.
+The shared-state hypothesis remains important, but exact arithmetic alone does not justify an architecture. Input/output pathways, memory, all trainable parameters, and runtime state must be explicit. Any additional trainable scalar must be included in the same 129,600 budget.
 
 ## 3. Complete-core coverage contract
 
