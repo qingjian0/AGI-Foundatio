@@ -65,6 +65,12 @@ def test_uagi_018_aggregation_reports_seed_dispersion() -> None:
                 "mean_target_nll": 1.0 + score,
                 "per_scenario": {"one": {"accuracy": score}},
             },
+            "forced_choice_margin": {
+                "mean_margin_nats": score,
+                "median_margin_nats": score,
+                "minimum_margin_nats": score,
+                "near_tie_fraction_below_1e3_nats": 1.0 - score,
+            },
         }}
         for score in (0.25, 0.75)
     ]
@@ -74,6 +80,8 @@ def test_uagi_018_aggregation_reports_seed_dispersion() -> None:
     assert summary["per_scenario"]["one"]["n"] == 2
     assert summary["forced_choice"]["exact_match"]["mean"] == 0.5
     assert summary["forced_choice"]["per_scenario"]["one"]["n"] == 2
+    assert summary["forced_choice_margin"]["mean_margin_nats"]["mean"] == 0.5
+    assert summary["forced_choice_margin"]["near_tie_fraction_below_1e3_nats"]["mean"] == 0.5
 
 
 def test_uagi_018_rejects_unbalanced_protocols() -> None:
