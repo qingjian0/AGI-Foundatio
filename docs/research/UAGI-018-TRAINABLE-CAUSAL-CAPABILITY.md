@@ -145,12 +145,28 @@ A further comparison of three pinned runs (#175, #176, #177) shows that the repe
 
 All three reports used the same Candidate A/B source blobs, same UAGI-018 script, PyTorch 2.15.0+cpu, same two seeds, and same 80-step/batch-4/27-example protocol. Candidate B's per-seed results were unchanged across all three reports; Candidate A's seed-17 label ranking changed between runs #175/#177 and #176.
 
-This demonstrates that one CPU thread and PyTorch deterministic-algorithm mode stabilize the repeated-seed test within one process, but do not yet guarantee bitwise or decision-level reproducibility across separate hosted runners. Candidate A is numerically sensitive near one or more constrained-label decision boundaries, or the runner environments differ in floating-point execution details. The repository currently does not record enough CPU capability / host detail to distinguish those explanations.
+This demonstrates that one CPU thread and PyTorch deterministic-algorithm mode stabilize the repeated-seed test within one process, but do not yet guarantee bitwise or decision-level reproducibility across separate hosted runners. The cause remains unresolved. Importantly, the #182 margin diagnostics do **not** support the initial near-tie hypothesis: Candidate A's OOD best-vs-runner-up margins were all comfortably above 1e-3 nats (mean 2.96, minimum across the two seed summaries 0.91; near-tie fraction 0%). Thus, a simple tiny decision-margin explanation is not supported by the available report.
 
 **Required follow-up before architecture selection:**
-1. Record CPU capability, processor model, Python/PyTorch build, intra-op and inter-op thread counts, and backend settings with each report.
-2. Record the best-vs-second-best constrained-label NLL margin per example; very small margins would expose decision-boundary instability.
-3. Repeat the same candidate/seed on one pinned runner/container and compare raw score vectors, not just final labels.
-4. Do not use these two-seed scores to rank Candidate A and B until cross-run decision stability is demonstrated.
+1. Record exact parameter fingerprints immediately after initialization, after the first optimizer step, and after final training.
+2. Record the per-step training-loss trace so the first point of divergence can be localized.
+3. Compare raw candidate-label score vectors on the same held-out examples across independent runners.
+4. Do not use these two-seed scores to rank Candidate A and B until the discrepancy is explained and reproducibility is demonstrated.
 
 The repeated-in-process regression remains useful and passes, but it must not be presented as proof of cross-run determinism.
+
+
+## 12. Score-margin evidence and divergence localization
+
+The #182 artifact records the execution environment as Python 3.11.18, PyTorch 2.15.0+cpu, x86_64, AVX2, four visible CPUs, one intra-op thread, four inter-op threads, deterministic algorithms enabled, and float32 matmul precision set to highest. The processor model string is unavailable in this hosted environment.
+
+The measured Candidate A OOD constrained-label margins were mean 2.96 nats, median 2.11 nats, and minimum 1.91 nats when aggregated across seeds; the smallest per-seed minimum was 0.91 nats. Candidate B's aggregate mean margin was 1.78 nats. Neither candidate had any OOD example with a best-vs-runner-up margin below 1e-3 nats. Candidate A's cross-run decision change therefore cannot currently be attributed to near-tied candidate scores.
+
+The #182 outcome (two seeds, 27 OOD examples per seed) was:
+- Candidate A: constrained exact match 27.8%, macro-scenario accuracy 30.0%, false-attribution rate 37.5%, selective coverage 33.3%.
+- Candidate B: constrained exact match 27.8%, macro-scenario accuracy 30.0%, false-attribution rate 50.0%, selective coverage 50.0%.
+- Always-ABSTAIN control: exact match 44.4%, macro-scenario accuracy 40.0%, false-attribution rate 0%, selective coverage 0%.
+
+Both models still underperform the conservative control on exact and macro accuracy. Free generation remains 0% exact match for both. No capability claim is warranted.
+
+To localize the unexplained #176 divergence, the pilot now stores SHA-256 fingerprints of model parameters after initialization, after the first optimizer step, and after final training, plus the complete per-step training-loss trace. The repeated-seed regression now asserts equality of all three fingerprints and the loss trace. These measurements will distinguish initialization drift from optimizer/training drift before any explanation is accepted.
