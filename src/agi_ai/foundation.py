@@ -93,7 +93,15 @@ class FoundationModel(nn.Module):
             token_embedding = self.embedding(token_ids)
             low_rank_state = state @ self.recurrent_down.t()
             recurrent_delta = low_rank_state @ self.recurrent_up.t()
-            state = torch.tanh(token_embedding + self.recurrent_gain * (state + recurrent_delta))
+            if self.recurrent_gain == 1.0:
+                # Preserve the historical baseline operation order exactly.
+                state = torch.tanh(token_embedding + state + recurrent_delta)
+            else:
+                state = torch.tanh(
+                    token_embedding
+                    + self.recurrent_gain * state
+                    + self.recurrent_gain * recurrent_delta
+                )
             outputs.append(state @ self.embedding.weight.t())
 
         if not outputs:

@@ -127,10 +127,17 @@ class FoundationMemoryModel(nn.Module):
         for token_ids in input_ids.unbind(dim=1):
             retrieved = self._read_memory(state, memory)
             token_embedding = self.embedding(token_ids)
-            state = torch.tanh(
-                token_embedding
-                + self.recurrent_gain * (state + state @ self.recurrent.t() + retrieved)
-            )
+            recurrent_delta = state @ self.recurrent.t()
+            if self.recurrent_gain == 1.0:
+                # Preserve the historical baseline operation order exactly.
+                state = torch.tanh(token_embedding + state + recurrent_delta + retrieved)
+            else:
+                state = torch.tanh(
+                    token_embedding
+                    + self.recurrent_gain * state
+                    + self.recurrent_gain * recurrent_delta
+                    + self.recurrent_gain * retrieved
+                )
             outputs.append(state @ self.embedding.weight.t())
             memory = torch.cat((memory, state.unsqueeze(1)), dim=1)
             if memory.shape[1] > self.memory_capacity:
