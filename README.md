@@ -32,6 +32,10 @@ See [parameter accounting and promotion contract](docs/foundation-129600.md).
 
 [Benchmark V0](docs/cognitive-benchmark-v0.md) adds deterministic prompt/completion generators for delayed retrieval, held-out Boolean composition, explicit causal interventions, grid path planning, and selective unknown answers. It is a synthetic task scaffold only; no model has yet been trained or scored on it. The current byte-LM trainer is not a task-conditioned supervised trainer.
 
+## Research continuity
+
+- [Research context transfer and UAGI-001/002 record (2026-12-08)](docs/research/CONTEXT-TRANSFER-2026-12-08.md): consolidated research decisions, mathematical assumptions, simulation results, limitations, open questions, and next experiments.
+
 ## Implementation
 
 - `src/agi_ai/foundation.py`: Candidate A.
