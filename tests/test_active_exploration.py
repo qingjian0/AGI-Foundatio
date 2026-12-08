@@ -96,7 +96,7 @@ def test_counterexample_search_is_bounded_and_reproducible() -> None:
     found = generate_counterexamples(
         list(range(10)),
         predict=lambda value: value % 2,
-        evaluate=lambda value: 1 if value in (3, 5, 7) else 0,
+        evaluate=lambda value: 1 if value in (2, 5, 7) else 0,
         max_results=2,
     )
     assert [item.candidate for item in found] == [1, 2]
