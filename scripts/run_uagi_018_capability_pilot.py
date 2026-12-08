@@ -22,9 +22,6 @@ from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
 from scripts.train_task_model import example_loss, generate
 
-ABSTAIN_SCENARIOS = {"observational_equivalence", "uncertain_effect"}
-
-
 def summarize_predictions(
     examples: list[TaskExample], predictions: list[str], losses: list[float]
 ) -> dict[str, Any]:
@@ -94,7 +91,9 @@ def evaluate_split(
     return summarize_predictions(examples, predictions, losses)
 
 
-def _mean_std_ci(values: list[float]) -> dict[str, float | int]:
+def _mean_std_ci(
+    values: list[float], *, upper_bound: float | None = 1.0
+) -> dict[str, float | int]:
     if not values:
         raise ValueError("cannot aggregate an empty result set")
     average = statistics.fmean(values)
@@ -105,7 +104,7 @@ def _mean_std_ci(values: list[float]) -> dict[str, float | int]:
         "mean": average,
         "sample_std": std,
         "ci95_low": max(0.0, average - margin),
-        "ci95_high": min(1.0, average + margin),
+        "ci95_high": average + margin if upper_bound is None else min(upper_bound, average + margin),
     }
 
 
@@ -124,7 +123,9 @@ def aggregate_seed_results(results: list[dict[str, Any]], split: str) -> dict[st
     summary: dict[str, Any] = {}
     for metric in metric_names:
         values = [float(row[split][metric]) for row in results]
-        summary[metric] = _mean_std_ci(values)
+        summary[metric] = _mean_std_ci(
+            values, upper_bound=None if metric == "mean_target_nll" else 1.0
+        )
     scenario_names = sorted(results[0][split]["per_scenario"])
     summary["per_scenario"] = {}
     for scenario in scenario_names:
