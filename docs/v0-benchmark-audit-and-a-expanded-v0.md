@@ -4,7 +4,7 @@
 
 ## Findings that affect interpretation
 
-1. **No independent validation split.** The harness builds train and OOD sets only. OOD is used as the only held-out evaluation, so there is no separate validation set for model selection, early stopping, or hyperparameter tuning.
+1. **Validation split added after the original V0 pilot.** The original harness built train and OOD only. The current trainer now builds a separate deterministic validation split with disjoint prompts and key/entity namespaces, while keeping OOD untouched. Earlier V0 results remain based on the old two-way protocol and should not be retroactively relabeled.
 2. **Grid planning is not obstacle planning.** The current grid task has no obstacles and emits a fixed horizontal-then-vertical shortest path. The OOD shift changes the grid dimensions, not obstacle topology or action constraints.
 3. **Compositional rules use one training expression.** Training examples instantiate `AND(OR(A,B),C)` while OOD uses `XOR(AND(A,B),C)`. This tests transfer to a different expression under a narrow grammar, not broad rule induction across varied training compositions.
 4. **Causal task has a deliberate intervention shift.** Training always asks `do(X=1)`; OOD uses `do(X=1-X_observed)`, including `do(X=0)`. Report this as intervention-value generalization under a supplied SCM, not causal discovery.
@@ -15,7 +15,7 @@
 
 ## V1 benchmark requirements
 
-- Add a deterministic validation split generated from disjoint seeds and entity/key namespaces; do not tune on OOD.
+- [x] Add a deterministic validation split generated from disjoint seeds and entity/key namespaces; do not tune on OOD.
 - Add obstacle maps with reachable and unreachable goals, varied start/goal positions, and path verification by a separate reference solver.
 - Vary Boolean expressions and rule families within training, then hold out compositions/operators systematically. Include train-distribution and compositional OOD partitions.
 - Separate causal prediction, intervention generalization, hidden-variable inference, and mechanism-shift tasks. Include cases where observational data are non-identifying and the correct response is uncertainty or a request for intervention.
