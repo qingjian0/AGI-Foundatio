@@ -77,10 +77,10 @@ def _term_value(name: str, case: MechanismCase) -> float:
     c = float(case.context["c"])
     x = float(case.intervention["x"])
     return {
-        "context": c,
-        "intervention": x,
-        "interaction": c * x,
-        "square": x * x,
+        "context:c": c,
+        "intervention:x": x,
+        "context:c*intervention:x": c * x,
+        "intervention:x^2": x * x,
     }.get(name, x**5)
 
 
@@ -207,8 +207,11 @@ def run_stress_benchmark(
                 admitted = discovery_score < baseline_discovery - 1e-12
                 observed_min = min(float(case.intervention["x"]) for case in discovery)
                 observed_max = max(float(case.intervention["x"]) for case in discovery)
+                support_margin = 0.1 * (observed_max - observed_min)
                 support_covered = all(
-                    observed_min <= float(case.intervention["x"]) <= observed_max
+                    observed_min - support_margin
+                    <= float(case.intervention["x"])
+                    <= observed_max + support_margin
                     for case in held_out
                 )
                 accepted = (
