@@ -17,6 +17,7 @@ from torch import Tensor, nn
 from agi_ai.benchmark import TaskExample, build_suite
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
+from agi_ai.expanded import AExpandedModel
 
 
 def _encode(text: str, device: torch.device) -> Tensor:
@@ -138,7 +139,7 @@ def _edit_similarity(expected: str, actual: str) -> float:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", choices=("a", "b"), required=True)
+    parser.add_argument("--candidate", choices=("a", "b", "a-expanded"), required=True)
     parser.add_argument(
         "--task",
         choices=(
@@ -190,14 +191,15 @@ def main() -> None:
         ood_examples = [item for item in ood_examples if item.task == args.task]
     if not train_examples or not ood_examples:
         raise SystemExit("the selected task produced an empty train or OOD split")
-    model: nn.Module = (
-        FoundationModel(recurrent_gain=args.recurrent_gain)
-        if args.candidate == "a"
-        else FoundationMemoryModel(
+    if args.candidate == "a":
+        model: nn.Module = FoundationModel(recurrent_gain=args.recurrent_gain)
+    elif args.candidate == "b":
+        model = FoundationMemoryModel(
             memory_capacity=args.memory_capacity,
             recurrent_gain=args.recurrent_gain,
         )
-    )
+    else:
+        model = AExpandedModel(recurrent_gain=args.recurrent_gain)
     model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     started = time.perf_counter()
