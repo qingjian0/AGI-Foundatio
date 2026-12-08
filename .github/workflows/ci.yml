@@ -15,8 +15,10 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - name: Install package and research dependencies
-        run: python -m pip install -e ".[dev,train]"
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install package and development dependencies
+        run: python -m pip install -e ".[dev]"
       - name: Run tests
         run: python -m pytest
       - name: Lint
