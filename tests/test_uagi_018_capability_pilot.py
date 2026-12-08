@@ -5,11 +5,14 @@ import torch
 
 from agi_ai.benchmark import causal_identifiability, validate_suite
 from agi_ai.uagi_018_capability_pilot import (
+    LABEL_CANDIDATES,
     aggregate_seed_results,
     choose_candidate_label,
     run_experiment,
+    score_label_candidates,
     summarize_predictions,
 )
+from agi_ai.foundation import FoundationModel
 
 
 def test_uagi_018_balances_the_five_scenario_labels() -> None:
@@ -110,3 +113,15 @@ def test_constrained_label_selection_rejects_invalid_scores() -> None:
         choose_candidate_label({"ABSTAIN": float("nan")})
     with pytest.raises(ValueError, match="not be empty"):
         choose_candidate_label({})
+
+
+
+def test_constrained_label_scoring_runs_model_forward_for_all_legal_labels() -> None:
+    model = FoundationModel()
+    scores = score_label_candidates(
+        model, "<ASK> classify the evidence <ANSWER>", torch.device("cpu")
+    )
+    assert set(scores) == set(LABEL_CANDIDATES)
+    assert len(scores) == 4
+    assert all(torch.isfinite(torch.tensor(value)) for value in scores.values())
+    assert choose_candidate_label(scores) in LABEL_CANDIDATES
