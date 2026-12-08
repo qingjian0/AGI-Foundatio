@@ -11,11 +11,11 @@ Build toward a system that can learn from experience, form and revise internal r
 | Version | Role | Release rule |
 |---|---|---|
 | **Foundation** | Exactly 129,600 trainable scalar parameters; complete-core research baseline | Exact parameter audit, executable training path, and capability tests pass |
-| **Extended** | Expand capacity or computational operators where Foundation demonstrates bottlenecks | Improvements survive matched-budget and ablation tests |
+| **Extended** | Exactly 129,600,000 trainable scalar parameters (1,000× Foundation); architecture not yet selected | Exact parameter audit, matched-budget baselines, scaling and ablation tests pass |
 | **General** | Cross-domain learning, transfer, continual adaptation, and autonomous task acquisition | Held-out domains and task families pass preregistered thresholds |
 | **Complete** | Integrated learning, reasoning, planning, language, memory, and self-improvement | Independent, reproducible evaluation; no single benchmark substitutes for generality |
 
-The 129,600 figure is the exact trainable-parameter budget of Foundation, not a claim that a trained model already exists.
+The two project parameter targets are **129,600** trainable scalars for Foundation and **129,600,000** for Extended (exactly 1,000× Foundation). The numeric choice is inspired by the project's stated reference to *皇极经世书* (Huangji Jingshi Shu). This is a design inspiration, not evidence that a particular architecture or capability follows from the numbers. The Foundation budget has two unselected candidate parameterizations; the Extended budget is currently a target-only contract with no selected architecture or trained checkpoint. Neither number is a claim that a capable model already exists.
 
 ## Foundation research candidates
 
@@ -30,7 +30,7 @@ See [parameter accounting and promotion contract](docs/foundation-129600.md).
 
 ## Cognitive benchmark scaffold
 
-[Benchmark V0](docs/cognitive-benchmark-v0.md) adds deterministic prompt/completion generators for delayed retrieval, held-out Boolean composition, explicit causal interventions, grid path planning, and selective unknown answers. It is a synthetic task scaffold only; no model has yet been trained or scored on it. The current byte-LM trainer is not a task-conditioned supervised trainer.
+[Benchmark V0](docs/cognitive-benchmark-v0.md) includes deterministic prompt/completion generators for delayed retrieval, held-out Boolean composition, explicit causal interventions, causal identifiability, grid path planning, and selective unknown answers. A task-conditioned supervised trainer and multi-seed runner are implemented. Current one-step CI smoke runs verify pipeline execution only; they do not constitute a controlled capability evaluation or establish AGI.
 
 ## Research continuity
 
