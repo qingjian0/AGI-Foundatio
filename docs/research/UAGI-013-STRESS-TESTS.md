@@ -48,3 +48,11 @@ condition and across seeds, not pooled into a single success rate.
 ```bash
 python scripts/run_uagi_013_stress.py --seed-count 20 --candidate-budget 2
 ```
+## Validation note
+
+The fixed baseline pool uses the exact grammar identifiers `context:c` and
+`intervention:x`. An initial CI run exposed a mismatch between shorthand
+labels and the actual `FeatureTerm.name` values, which produced an empty
+candidate list. The identifiers were corrected; the corrected head is being
+revalidated. Do not use the earlier failing run as evidence of benchmark
+validity.
