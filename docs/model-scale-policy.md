@@ -111,11 +111,11 @@ Only consider 1B after A-Expanded identifies measured bottlenecks that additiona
 3. Implement small-scale H1/H2/H3 prototypes under matched compute and parameter budgets.
 4. Compare core-preservation variants on the same held-out probe suite.
 5. Select the best-supported topology, then produce a tensor-level 129.6M parameter allocation.
-6. Build the A-Expanded parameter registry and automated exact-count test before full training.
+6. Build and maintain the A-Expanded parameter registry and automated exact-count test; the first sparse-expert prototype and exact-count test now exist on PR #3's `research/task-experiments-v0` branch. Validate its one-step training smoke before larger runs.
 
 ## 8. Evidence and non-claims
 
 - 129,600 is the user's intended foundational A budget; this is a design decision, not evidence that this parameterization is an optimal or sufficient AGI core.
-- 129.6M is the intended A-derived expansion target; it is not yet an implemented or trained model.
+- 129.6M is the intended A-derived expansion target. A first sparse-expert implementation exists on PR #3's `research/task-experiments-v0` branch and its initial core-preservation/gradient tests passed CI on commit `692313c`; it is not yet substantively trained or evaluated for generalization.
 - A parameter count alone proves neither capability nor general intelligence.
 - Any result must distinguish runnable code, passing tests, trained checkpoint, measured task performance, OOD transfer, and independent capability validation.
