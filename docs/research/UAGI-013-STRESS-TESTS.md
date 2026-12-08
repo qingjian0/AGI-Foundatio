@@ -60,3 +60,8 @@ The first corrected stress run completed all 71 tests, both benchmark commands,
 and all existing smoke checks. Ruff then identified two unused imports in the
 new stress module; those imports have been removed and the final head is being
 re-run through CI.
+The stress implementation uses exact `FeatureTerm.name` identifiers for all
+four in-grammar features. The support-overlap guard allows a 10% margin around
+the observed discovery range to avoid rejecting ordinary same-range samples
+solely because of finite-sample extrema; deliberate shifted-range tests remain
+outside this margin. A unit test now checks each feature's numeric mapping.
