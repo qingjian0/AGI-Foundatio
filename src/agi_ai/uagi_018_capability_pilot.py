@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import platform
 import random
 import statistics
 import time
@@ -134,10 +135,37 @@ def evaluate_split(
         generate(model, item.prompt, device, max_new_bytes=max_new_bytes)
         for item in examples
     ]
-    forced_predictions = [
-        choose_candidate_label(score_label_candidates(model, item.prompt, device))
+    score_rows = [
+        score_label_candidates(model, item.prompt, device)
         for item in examples
     ]
+    forced_predictions = [choose_candidate_label(scores) for scores in score_rows]
+    ordered_scores = [
+        sorted(scores.items(), key=lambda item: (item[1], item[0]))
+        for scores in score_rows
+    ]
+    score_details = [
+        {
+            "scenario": item.metadata["scenario"],
+            "target": item.target,
+            "best_label": labels[0][0],
+            "best_nll": labels[0][1],
+            "runner_up_label": labels[1][0],
+            "runner_up_nll": labels[1][1],
+            "margin_nats": labels[1][1] - labels[0][1],
+            "label_nll": scores,
+        }
+        for item, labels, scores in zip(examples, ordered_scores, score_rows)
+    ]
+    margins = [item["margin_nats"] for item in score_details]
+    margin_summary = {
+        "mean_margin_nats": statistics.fmean(margins),
+        "median_margin_nats": statistics.median(margins),
+        "minimum_margin_nats": min(margins),
+        "near_tie_fraction_below_1e3_nats": (
+            sum(value < 1e-3 for value in margins) / len(margins)
+        ),
+    }
     losses = [
         float(example_loss(model, item, device).detach().cpu())
         for item in examples
@@ -146,6 +174,8 @@ def evaluate_split(
     metrics["forced_choice"] = summarize_predictions(
         examples, forced_predictions, losses
     )
+    metrics["forced_choice_margin"] = margin_summary
+    metrics["forced_choice_score_details"] = score_details
     return metrics
 
 
@@ -206,6 +236,19 @@ def aggregate_seed_results(results: list[dict[str, Any]], split: str) -> dict[st
             for row in results
         ])
         for scenario in forced_scenarios
+    }
+    margin_fields = (
+        "mean_margin_nats",
+        "median_margin_nats",
+        "minimum_margin_nats",
+        "near_tie_fraction_below_1e3_nats",
+    )
+    summary["forced_choice_margin"] = {
+        metric: _mean_std_ci(
+            [float(row[split]["forced_choice_margin"][metric]) for row in results],
+            upper_bound=None if metric != "near_tie_fraction_below_1e3_nats" else 1.0,
+        )
+        for metric in margin_fields
     }
     scenario_names = sorted(results[0][split]["per_scenario"])
     summary["per_scenario"] = {}
@@ -318,6 +361,9 @@ def configure_determinism(*, cpu_threads: int = 1, deterministic: bool = True) -
     if cpu_threads < 1:
         raise ValueError("cpu_threads must be positive")
     torch.set_num_threads(cpu_threads)
+    torch.set_float32_matmul_precision("highest")
+    torch.backends.mkldnn.deterministic = True
+    torch.backends.mkldnn.allow_tf32 = False
     torch.use_deterministic_algorithms(deterministic)
 
 
@@ -368,8 +414,18 @@ def run_experiment(
         "examples_per_split": examples_per_split,
         "learning_rate": learning_rate,
         "device": str(device),
+        "python_version": platform.python_version(),
+        "platform_machine": platform.machine(),
+        "platform_processor": platform.processor(),
+        "cpu_capability": torch.backends.cpu.get_cpu_capability(),
+        "cpu_count": __import__("os").cpu_count(),
         "cpu_threads": torch.get_num_threads(),
+        "cpu_interop_threads": torch.get_num_interop_threads(),
         "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+        "float32_matmul_precision": torch.get_float32_matmul_precision(),
+        "mkldnn_enabled": torch.backends.mkldnn.enabled,
+        "mkldnn_deterministic": torch.backends.mkldnn.deterministic,
+        "mkldnn_allow_tf32": torch.backends.mkldnn.allow_tf32,
         "torch_version": torch.__version__,
         "budget_per_candidate": 129_600,
         "warning": (
@@ -453,6 +509,9 @@ def main() -> None:
                     name: scenario["mean"]
                     for name, scenario in value["ood"]["forced_choice"]["per_scenario"].items()
                 },
+                "forced_choice_margin_mean_nats": value["ood"]["forced_choice_margin"]["mean_margin_nats"]["mean"],
+                "forced_choice_margin_min_nats": value["ood"]["forced_choice_margin"]["minimum_margin_nats"]["mean"],
+                "forced_choice_near_tie_fraction": value["ood"]["forced_choice_margin"]["near_tie_fraction_below_1e3_nats"]["mean"],
             }
             for candidate, value in report["results"].items()
         },
