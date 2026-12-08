@@ -125,3 +125,25 @@ def test_constrained_label_scoring_runs_model_forward_for_all_legal_labels() -> 
     assert len(scores) == 4
     assert all(torch.isfinite(torch.tensor(value)) for value in scores.values())
     assert choose_candidate_label(scores) in LABEL_CANDIDATES
+
+
+
+def test_uagi_018_repeated_seed_run_is_deterministic() -> None:
+    kwargs = {
+        "steps": 1,
+        "batch_size": 1,
+        "examples_per_split": 9,
+        "learning_rate": 3e-4,
+        "max_new_bytes": 8,
+        "device": torch.device("cpu"),
+        "cpu_threads": 1,
+        "deterministic": True,
+    }
+    first = run_experiment(["a"], [17], **kwargs)
+    second = run_experiment(["a"], [17], **kwargs)
+    left = first["results"]["a"]["per_seed"][0]["ood"]
+    right = second["results"]["a"]["per_seed"][0]["ood"]
+    assert left["exact_match"] == right["exact_match"]
+    assert left["mean_target_nll"] == right["mean_target_nll"]
+    assert left["forced_choice"]["exact_match"] == right["forced_choice"]["exact_match"]
+    assert left["forced_choice"]["per_scenario"] == right["forced_choice"]["per_scenario"]
