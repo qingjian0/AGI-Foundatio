@@ -75,6 +75,8 @@ def summarize_predictions(
         outcomes = []
         task_confidences = []
         false_attributions = 0
+        unknown_cases = 0
+        correct_abstentions = 0
         covered = 0
         selective_correct = 0
         for index in indices:
@@ -83,7 +85,9 @@ def summarize_predictions(
             is_correct = int(actual == predicted)
             outcomes.append(is_correct)
             task_confidences.append(confidences[index])
+            unknown_cases += int(actual == "UNKNOWN")
             false_attributions += int(actual == "UNKNOWN" and predicted != "UNKNOWN")
+            correct_abstentions += int(actual == "UNKNOWN" and predicted == "UNKNOWN")
             if predicted != "UNKNOWN":
                 covered += 1
                 selective_correct += is_correct
@@ -93,6 +97,9 @@ def summarize_predictions(
             "total": total,
             "exact_match": sum(outcomes) / total,
             "false_attributions": false_attributions,
+            "unknown_cases": unknown_cases,
+            "abstention_accuracy": correct_abstentions / unknown_cases if unknown_cases else 0.0,
+            "false_attribution_rate": false_attributions / unknown_cases if unknown_cases else 0.0,
             "coverage": covered / total,
             "selective_accuracy": selective_correct / covered if covered else 0.0,
             "confidence": _confidence_metrics(task_confidences, outcomes),
@@ -102,6 +109,12 @@ def summarize_predictions(
     total = len(examples)
     correct = sum(prediction == example.target for example, prediction in zip(examples, predictions, strict=True))
     covered = sum(prediction != "UNKNOWN" for prediction in predictions)
+    unknown_cases = sum(example.target == "UNKNOWN" for example in examples)
+    false_attributions = sum(
+        example.target == "UNKNOWN" and prediction != "UNKNOWN"
+        for example, prediction in zip(examples, predictions, strict=True)
+    )
+    correct_abstentions = unknown_cases - false_attributions
     selective_correct = sum(
         prediction == example.target
         for example, prediction in zip(examples, predictions, strict=True)
@@ -135,7 +148,10 @@ def summarize_predictions(
         ),
         "total": total,
         "correct": correct,
-        "false_attributions": sum(value["false_attributions"] for value in per_task.values()),
+        "false_attributions": false_attributions,
+        "unknown_cases": unknown_cases,
+        "abstention_accuracy": correct_abstentions / unknown_cases if unknown_cases else 0.0,
+        "false_attribution_rate": false_attributions / unknown_cases if unknown_cases else 0.0,
         "coverage": covered / total if total else 0.0,
         "selective_accuracy": selective_correct / covered if covered else 0.0,
         "confidence": _confidence_metrics(confidences, confidences_correct),
