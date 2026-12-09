@@ -1,6 +1,6 @@
 # UAGI-027 — Observation-Only Belief-State World Model
 
-**Status:** observation-history interface, finite-history predictive baseline, topology-disjoint dataset generator, and reactive/history lookup evaluator implemented. GitHub Actions run 48265996204 passed the full test, legacy smoke, UAGI-025 smoke, UAGI-027 dataset/evaluator smoke, and lint workflow. No posterior belief filter or neural recurrent model is implemented.
+**Status:** observation-history interface, finite-history predictive baseline, topology-disjoint dataset generator, and reactive/history lookup evaluator implemented. GitHub Actions run 48266871358 passed the full test, legacy smoke, UAGI-025 smoke, UAGI-027 dataset/evaluator smoke, and lint workflow. No posterior belief filter or neural recurrent model is implemented.
 **Parent:** UAGI-026 executable world-model prototype.
 **Research question:** can an agent infer and update a useful predictive state over hidden world conditions from observation/action history alone, then use it for calibrated prediction and planning in unseen layouts?
 
@@ -130,3 +130,20 @@ Use at least 20 seeds for final comparative claims. Smoke tests may use fewer se
 ## 10. Scope boundary
 
 UAGI-027 is a partial-observability and predictive-state research increment. It is not a claim of general world understanding, causal discovery, multimodal perception, or AGI. Neural world models, object-centric representations, counterfactual planning, and continual mechanism reuse remain subsequent research increments.
+
+## 11. Controlled OOD lookup smoke results
+
+GitHub Actions run 48266871358 evaluated generator v2 with one seed, two worlds per split, and up to 16 steps per world (32 examples per split). Results are exact-context lookup baselines, not learned-model results.
+
+| Split | Reactive coverage | Reactive overall accuracy | Finite-history coverage | Finite-history overall accuracy |
+|---|---:|---:|---:|---:|
+| Train | 1.0000 | 0.9375 | 1.0000 | 1.0000 |
+| Dev | 0.1250 | 0.1250 | 0.0000 | 0.0000 |
+| Test | 0.2188 | 0.1250 | 0.0000 | 0.0000 |
+| OOD size | 0.5313 | 0.4063 | 0.0625 | 0.0625 |
+| OOD density | 0.0625 | 0.0313 | 0.0313 | 0.0313 |
+| OOD combined | 0.0313 | 0.0313 | 0.0000 | 0.0000 |
+
+The reactive lookup baseline generalizes only where a held-out observation/action context happens to match a training context. The finite-history lookup memorizes training histories and has almost no held-out coverage. The higher OOD-size score is therefore a coverage artifact in a tiny sample, not evidence that larger maps are easier. Increase the number of independent worlds and seeds before interpreting these differences.
+
+The controlled OOD axes are: size shift (8x8 with 5 obstacles, approximately matching train density), density shift (6x6 with 9 obstacles), and combined shift (8x8 with 16 obstacles).
