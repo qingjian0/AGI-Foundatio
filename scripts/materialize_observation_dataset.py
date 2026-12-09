@@ -225,7 +225,7 @@ def materialize_observation_dataset(
                 action = rng.choice(ACTIONS)
                 transition = world.step(state, action)
                 example_id = _sha256(
-                    f"{split}:{topology_id}:{world_index}:{step_index}".encode("utf-8")
+                    f"{split}:{topology_id}:{world_index}:{step_index}".encode()
                 )[:24]
                 records.append({
                     "example_id": example_id,
