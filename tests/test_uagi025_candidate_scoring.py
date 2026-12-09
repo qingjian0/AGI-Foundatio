@@ -20,10 +20,10 @@ class _Tokenizer:
     ):
         if text == "prompt ":
             ids = [1, 2, 5]
-        elif text == "prompt A\\n":
+        elif text == "prompt A\n":
             # The last prompt token merges with the first answer token.
             ids = [1, 2, 9, 6]
-        elif text == "prompt B\\n":
+        elif text == "prompt B\n":
             ids = [1, 2, 5, 4, 6]
         else:
             raise ValueError(f"unexpected tokenization input: {text!r}")
