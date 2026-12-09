@@ -207,12 +207,49 @@ def selective_unknown(seed: int, count: int, split: str) -> list[TaskExample]:
     return result
 
 
+def sequential_transition(seed: int, count: int, split: str) -> list[TaskExample]:
+    """Track a finite-state counter through action sequences; OOD length is held out."""
+    rng = random.Random(seed)
+    operations = ("INC", "DEC", "XOR1", "DOUBLE")
+    result = []
+    for index in range(count):
+        state = rng.randrange(16)
+        initial = state
+        length = 6 + (index % 3) if split == "ood" else 2 + (index % 3)
+        sequence = [rng.choice(operations) for _ in range(length)]
+        for operation in sequence:
+            if operation == "INC":
+                state = (state + 1) % 16
+            elif operation == "DEC":
+                state = (state - 1) % 16
+            elif operation == "XOR1":
+                state ^= 1
+            else:
+                state = (state * 2) % 16
+        prompt = (
+            f"<STATE> counter={initial} mod=16 "
+            f"<ACTIONS> {';'.join(sequence)} "
+            "<QUERY> final counter after all actions <ANSWER>"
+        )
+        result.append(
+            _example(
+                "sequential_transition",
+                split,
+                prompt,
+                str(state),
+                sequence_length=str(length),
+            )
+        )
+    return result
+
+
 GENERATORS = (
     delayed_retrieval,
     compositional_rules,
     causal_intervention,
     grid_planning,
     selective_unknown,
+    sequential_transition,
 )
 
 
