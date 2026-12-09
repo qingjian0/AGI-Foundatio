@@ -4,8 +4,6 @@ This checks metadata shape and traceability fields; it does not determine whethe
 a license grants the intended rights. The release gate performs the stricter
 verified-status check after human review.
 """
-from __future__ import annotations
-
 import argparse
 import datetime
 import json
