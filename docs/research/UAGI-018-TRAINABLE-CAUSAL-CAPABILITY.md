@@ -190,3 +190,45 @@ This report is the baseline for a second independent CI execution. Matching init
 Run #186's environment reports PyTorch 2.15.0+cpu, Python 3.11.18, x86_64, AVX512, four visible CPUs, one intra-op thread, two inter-op threads, deterministic algorithms enabled, and highest float32 matmul precision. This differs from the earlier #182 runner's reported AVX2/four inter-op threads, so environment matching must be considered in the cross-run comparison.
 
 The capability outcome remains negative. Run #186 reports Candidate A and B constrained OOD exact match of 11.1% each, macro-scenario accuracy 20.0% each, and false-attribution rate 100% each; the always-ABSTAIN baseline remains at 44.4% exact match, 40.0% macro accuracy, and zero false attribution. Free-generation exact match remains 0% for both candidates. No candidate is selected.
+
+
+## 14. Run #187: independent fingerprint comparison
+
+GitHub Actions run [#187](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48212999279) completed successfully on commit `8a75e9d50debe18f547a4e11fe5017e6ea0fe92f`. Tests, UAGI-012–018 benchmarks, the matched-budget pilot, report artifact upload, smoke paths, and Ruff passed. The run used the same declared pilot protocol and seeds as #186: PyTorch 2.15.0+cpu, Python 3.11.18, x86_64, AVX512, one intra-op thread, two inter-op threads, deterministic algorithms enabled, highest float32 matmul precision.
+
+### First divergence by checkpoint
+
+| Candidate | Seed | Init hash vs #186 | First-step hash vs #186 | Final hash vs #186 |
+|---|---:|---|---|---|
+| A | 17 | **MATCH** | DIFFER | DIFFER |
+| A | 29 | **MATCH** | DIFFER | DIFFER |
+| B | 17 | DIFFER | DIFFER | DIFFER |
+| B | 29 | DIFFER | DIFFER | DIFFER |
+
+For Candidate A, both initialization hashes match #186 exactly, but both first-step hashes differ. This localizes the observed divergence to after model initialization and no later than the first optimizer update. The current instrumentation does not distinguish first minibatch identity, forward/backward numerical behavior, gradient clipping, or optimizer update as the specific cause. Candidate B already differs at initialization, so its divergence begins earlier in the recorded path.
+
+The runner metadata is not identical to #186's predecessor #182: #187 reports AVX512 and two inter-op threads, while #182 reported AVX2 and four inter-op threads. This is a plausible environment confounder, not a demonstrated root cause. Deterministic-algorithm mode alone does not establish cross-machine bitwise reproducibility.
+
+### #187 capability outcome
+
+| Evaluation path | Candidate | Exact match | Macro-scenario accuracy | False-attribution rate | Selective coverage |
+|---|---|---:|---:|---:|---:|
+| Free generation | A | 0.0% | 0.0% | 100% | 100% |
+| Free generation | B | 0.0% | 0.0% | 100% | 100% |
+| Constrained label scoring | A | 27.8% | 30.0% | 50.0% | 50.0% |
+| Constrained label scoring | B | 27.8% | 30.0% | 50.0% | 50.0% |
+| Always-ABSTAIN control | — | 44.4% | 40.0% | 0.0% | 0.0% |
+
+Per seed, both candidates scored 44.4% exact / 40.0% macro / 0% false attribution on seed 17, and 11.1% exact / 20.0% macro / 100% false attribution on seed 29. These aggregate to 27.8% exact and 30.0% macro, below the always-ABSTAIN control. Free generation remains at 0% exact match and 100% false attribution.
+
+The #187 result is not a stable replication of #186's constrained-label outcome (11.1% exact and 20.0% macro for both candidates). It confirms cross-run instability rather than resolving it. Candidate A's initialization match but first-step mismatch is the strongest current localization evidence; Candidate B's initialization mismatch requires a separate explanation. No near-tie explanation is supported by the #182 margin evidence.
+
+### Next reproducibility experiment
+
+1. Capture and compare the exact sampled first minibatch IDs, per-example first-step losses, gradient norms before/after clipping, and optimizer-state hashes.
+2. Add a CPU-environment fingerprint (PyTorch build, CPU capability, thread settings, relevant backend flags) to every report.
+3. Where possible, run paired independent jobs on the same runner class and paired jobs on different runner classes; do not attribute the effect to AVX512/AVX2 without this controlled comparison.
+4. Preserve both raw sequence NLL and length-normalized label score as separate diagnostics. Length normalization is not a substitute for sequence probability and must not silently replace the primary scoring rule.
+5. Keep candidate selection blocked until independent-run decision behavior is explained.
+
+The #187 run passes the software validation pipeline, but the scientific result remains negative: neither 129,600-parameter candidate demonstrates robust causal-identifiability capability, and neither beats the conservative baseline on exact or macro accuracy.
