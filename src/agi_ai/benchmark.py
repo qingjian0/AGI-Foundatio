@@ -215,6 +215,7 @@ def sequential_transition(seed: int, count: int, split: str) -> list[TaskExample
     for index in range(count):
         state = rng.randrange(16)
         initial = state
+        state_name = f"counter_{rng.randrange(1_000_000_000)}"
         length = 6 + (index % 3) if split == "ood" else 2 + (index % 3)
         sequence = [rng.choice(operations) for _ in range(length)]
         for operation in sequence:
@@ -227,9 +228,9 @@ def sequential_transition(seed: int, count: int, split: str) -> list[TaskExample
             else:
                 state = (state * 2) % 16
         prompt = (
-            f"<STATE> counter={initial} mod=16 "
+            f"<STATE> {state_name}={initial} mod=16 "
             f"<ACTIONS> {';'.join(sequence)} "
-            "<QUERY> final counter after all actions <ANSWER>"
+            f"<QUERY> final value of {state_name} after all actions <ANSWER>"
         )
         result.append(
             _example(
