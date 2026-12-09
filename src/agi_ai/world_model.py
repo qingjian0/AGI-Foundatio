@@ -247,6 +247,32 @@ class TabularWorldModel:
         return sum(self._visits.values())
 
 
+def evaluate_transition_model(
+    model: TabularWorldModel,
+    transitions: list[Transition],
+) -> dict[str, float | int]:
+    """Measure held-out one-step prediction accuracy and model coverage."""
+    if not transitions:
+        raise ValueError("transitions must be non-empty")
+    known = 0
+    correct = 0
+    confidence_sum = 0.0
+    for transition in transitions:
+        prediction = model.predict(transition.previous, transition.action)
+        if prediction is None:
+            continue
+        known += 1
+        correct += int(prediction.next_state == transition.next_state)
+        confidence_sum += prediction.confidence
+    return {
+        "examples": len(transitions),
+        "known_predictions": known,
+        "coverage": known / len(transitions),
+        "accuracy_on_known": correct / known if known else 0.0,
+        "mean_confidence_on_known": confidence_sum / known if known else 0.0,
+    }
+
+
 def random_rollout(
     world: GridWorld,
     start: WorldState,
