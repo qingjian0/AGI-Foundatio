@@ -11,8 +11,8 @@ from collections import defaultdict
 from pathlib import Path
 
 from scripts.evaluate_hf_uagi025 import load_partition
-from scripts.uagi025_candidates import candidate_set
 from scripts.uagi025_candidate_scoring import rank_candidates, score_candidate_nlls
+from scripts.uagi025_candidates import candidate_set
 
 
 def parse_args() -> argparse.Namespace:
