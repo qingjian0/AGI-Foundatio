@@ -34,11 +34,14 @@ It provides:
 - prediction confidence from transition frequencies;
 - uncertainty score, equal to 1 for unseen state-action pairs;
 - least-observed-action exploration;
-- breadth-first planning over known transitions only.
+- breadth-first planning over known transitions only;
+- held-out one-step prediction accuracy reported separately from model coverage.
 
 This is an interpretable baseline, not a scalable learned world model. It establishes the contracts needed to compare later neural predictors and latent-state models.
 
 ## 4. Validation protocol
+
+**Important limitation:** the tabular predictor currently learns from full simulator state labels and should be scoped to one world specification. The local observation API exposes partial observations, but belief-state inference and observation-only model learning are not yet implemented.
 
 Tests cover:
 - key/door/goal dynamics;
