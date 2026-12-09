@@ -25,7 +25,7 @@ def test_materialization_is_deterministic_and_hashes_files(tmp_path) -> None:
     assert a == b
     assert (first / "train.jsonl").read_bytes() == (second / "train.jsonl").read_bytes()
     assert a["split_counts"] == {"dev": 0, "ood": 1, "test": 0, "train": 1}
-    for split, details in a["splits"].items():
+    for details in a["splits"].values():
         import hashlib
 
         payload = (first / details["file"]).read_bytes()
