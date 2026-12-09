@@ -192,6 +192,37 @@ jobs:
           retention-days: 30
 
 
+
+  a-expanded-route-gradient-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Measure routing balance and first/second-step gradient flow
+        run: |
+          python scripts/diagnose_a_expanded.py \
+            --seed 17 \
+            --batch-size 2 \
+            --sequence-length 8 \
+            --report artifacts/a-expanded/route-gradient-diagnostic.json
+      - name: Upload A-Expanded diagnostic report
+        uses: actions/upload-artifact@v4
+        with:
+          name: a-expanded-route-gradient-diagnostic
+          path: artifacts/a-expanded/
+          if-no-files-found: error
+          retention-days: 30
+
   validation:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -342,6 +373,7 @@ jobs:
 
  
   single-fact-retrieval-gain-sweep:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
