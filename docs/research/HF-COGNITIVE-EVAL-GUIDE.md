@@ -55,3 +55,9 @@ python scripts/evaluate_hf_uagi025.py \
 ## 6. 解释边界
 
 UAGI-025 是六类合成任务的窄域操作性评测，不是通用智能证明。严格 exact match、归一化 exact match、OOD 表现和各任务结果必须分别报告；单一聚合分数不能替代原始逐样本结果。
+
+## 7. Automated pinned baseline pilot
+
+The workflow `.github/workflows/uagi025-hf-baseline.yml` runs frozen zero-shot evaluation on three pinned 100M–150M base checkpoints (SmolLM2-135M, AMD-Llama-135M and GPT-2) for dev/test/OOD, then uploads the raw generations and summaries as artifacts. The exact revisions, parameter counts, licenses, sample size and interpretation limits are recorded in `docs/research/UAGI-025-BASELINE-COHORT-2026-12-09.md`.
+
+This is a one-seed, eight-examples-per-task-per-split pipeline pilot, not a leaderboard. It validates execution and exposes task-level behavior; it cannot support a top-20% claim. GPT-X3-150M remains pending custom architecture loading validation.
