@@ -11,7 +11,7 @@ from pathlib import Path
 
 from agi_ai.benchmark import TaskExample, build_partitioned_suite
 
-GENERATOR_VERSION = "uagi-025-dataset-v1"
+GENERATOR_VERSION = "uagi-025-dataset-v2"
 VALID_SPLITS = {"train", "dev", "test", "ood"}
 
 
