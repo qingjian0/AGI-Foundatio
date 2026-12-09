@@ -31,3 +31,12 @@ Two seeds per candidate were inspected from the UAGI-018 report:
 Both candidates scored 0% train and OOD exact match. A's state is prompt-dependent across distinct examples, but output sensitivity to small same-length edits is very weak. B exhibits near-identical final states and output distributions across prompts. This suggests different failure signatures, not successful task learning.
 
 The JS implementation now clamps tiny negative floating-point roundoff to zero; mathematically JS divergence is non-negative.
+
+
+## Training-objective cross-check from the same artifact
+
+The UAGI-018 run also shows why target NLL must not be interpreted as task success:
+- Candidate A final train target NLL was 4.50 (seed 17) and 5.52 (seed 29), with very large and unstable pre-clipping gradient norms.
+- Candidate B final train target NLL was about 2.65 for both seeds, and its training loss fell from about 5.5–5.7 to 2.43–2.65. Despite this, train and OOD exact match remained 0%, while final states were nearly identical across prompts.
+
+Candidate B therefore learned something about the target-byte distribution or output prior, but the available measurements do not show that it learned prompt-conditioned task decisions. UAGI-023 component ablations are intended to test which pathway supports the low target NLL. A separate target-prior control is required before attributing the loss reduction to task-relevant learning.
