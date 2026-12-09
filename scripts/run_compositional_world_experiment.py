@@ -66,7 +66,7 @@ def run_seed(seed: int, train_fraction: float = 0.75) -> dict[str, typing.Any]:
     }
 
 
-def run_experiment(seeds: list[int], train_fraction: float = 0.75) -> dict[str, Any]:
+def run_experiment(seeds: list[int], train_fraction: float = 0.75) -> dict[str, typing.Any]:
     if not seeds:
         raise ValueError("at least one seed is required")
     results = [run_seed(seed, train_fraction) for seed in seeds]
