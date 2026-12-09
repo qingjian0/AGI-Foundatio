@@ -283,7 +283,7 @@ def optimizer_state_fingerprint(optimizer: torch.optim.Optimizer) -> str:
                 if isinstance(value, torch.Tensor):
                     digest.update(str(value.dtype).encode("ascii"))
                     digest.update(str(tuple(value.shape)).encode("ascii"))
-                    raw = value.detach().cpu().contiguous().view(torch.uint8).reshape(-1).tolist()
+                    raw = value.detach().cpu().contiguous().reshape(-1).view(torch.uint8).tolist()
                     digest.update(bytes(raw))
                 else:
                     digest.update(json.dumps(value, sort_keys=True).encode("utf-8"))
