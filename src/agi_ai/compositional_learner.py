@@ -14,17 +14,28 @@ from agi_ai.compositional_world import WorldState
 
 @dataclass(frozen=True)
 class _MechanismHypothesis:
-    """One conjunctive precondition and a Boolean effect."""
+    """One conjunctive precondition and a Boolean effect, or an explicit no-op."""
 
-    preconditions: tuple[tuple[str, bool], ...]
-    effect: bool
+    preconditions: tuple[tuple[str, bool], ...] = ()
+    effect: bool = False
+    no_op: bool = False
 
     def applies(self, state: WorldState) -> bool:
+        if self.no_op:
+            return False
         values = state.as_dict()
         return all(values[name] == value for name, value in self.preconditions)
 
     def predict(self, state: WorldState, variable: str) -> bool:
-        return self.effect if self.applies(state) else state.get(variable)
+        if self.no_op or not self.applies(state):
+            return state.get(variable)
+        return self.effect
+
+    @property
+    def complexity(self) -> int:
+        # Explicit persistence is the zero-complexity default; learned rules
+        # pay one unit for the mechanism plus one per literal in its precondition.
+        return 0 if self.no_op else 1 + len(self.preconditions)
 
 
 @dataclass(frozen=True)
@@ -34,11 +45,11 @@ class _Observation:
 
 
 class OnlineMechanismLearner:
-    """Learn trigger-conditioned local mechanisms with conservative prediction.
+    """Learn trigger-conditioned local mechanisms with an MDL-style prior.
 
-    Each trigger/output pair maintains a version space of conjunction rules.
-    Predictions are emitted only when every surviving hypothesis agrees.
-    This deliberately favors abstention over unsupported extrapolation.
+    Each trigger/output pair maintains a version space of conjunctive rules.
+    Prediction uses only the minimum-complexity consistent hypotheses and
+    abstains if those equally preferred hypotheses disagree.
     """
 
     def __init__(self, variables: tuple[str, ...]) -> None:
@@ -49,7 +60,8 @@ class OnlineMechanismLearner:
         self._hypotheses: dict[str, dict[str, set[_MechanismHypothesis]]] = {}
 
     def _candidate_space(self, variable: str) -> set[_MechanismHypothesis]:
-        # The output variable is excluded from its own input conjunction.
+        # The output variable is excluded because mechanisms update the output
+        # only when their precondition holds; otherwise the value persists.
         inputs = tuple(name for name in self.variables if name != variable)
         candidates = {
             _MechanismHypothesis(
@@ -63,14 +75,7 @@ class OnlineMechanismLearner:
             for pattern in product((None, False, True), repeat=len(inputs))
             for effect in (False, True)
         }
-        # No-op is represented by a contradictory precondition that can never
-        # match a valid Boolean state, preserving it until evidence requires change.
-        candidates.add(
-            _MechanismHypothesis(
-                ((self.variables[0], False), (self.variables[0], True)),
-                False,
-            )
-        )
+        candidates.add(_MechanismHypothesis(no_op=True))
         return candidates
 
     def _ensure_trigger(self, trigger: str) -> None:
@@ -106,16 +111,25 @@ class OnlineMechanismLearner:
             }
             self._hypotheses[trigger][variable] = survivors
 
+    def _preferred_hypotheses(
+        self, trigger: str, variable: str
+    ) -> set[_MechanismHypothesis]:
+        survivors = self._hypotheses[trigger][variable]
+        if not survivors:
+            return set()
+        minimum = min(item.complexity for item in survivors)
+        return {item for item in survivors if item.complexity == minimum}
+
     def predict(self, state: WorldState, trigger: str) -> WorldState | None:
-        """Predict only if all remaining hypotheses agree on every variable."""
+        """Predict if all minimum-complexity hypotheses agree on every variable."""
         if set(state.as_dict()) != set(self.variables):
             raise ValueError("state schema does not match learner")
         self._ensure_trigger(trigger)
         predicted: dict[str, bool] = {}
         for variable in self.variables:
+            hypotheses = self._preferred_hypotheses(trigger, variable)
             outputs = {
-                hypothesis.predict(state, variable)
-                for hypothesis in self._hypotheses[trigger][variable]
+                hypothesis.predict(state, variable) for hypothesis in hypotheses
             }
             if len(outputs) != 1:
                 return None
