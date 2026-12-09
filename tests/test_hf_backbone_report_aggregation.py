@@ -51,8 +51,8 @@ def test_collect_reports_joins_smoke_and_cognitive_runs(tmp_path: Path) -> None:
     assert model["seed_count"] == 1
     assert model["mean_tokens_per_second"] == 15.0
     assert model["mean_train_macro_exact_match"] == 0.7
-    assert model["mean_ood_macro_exact_match"] == 0.3
-    assert model["mean_ood_gap"] == 0.39999999999999997
+    assert round(model["mean_ood_macro_exact_match"], 8) == 0.3
+    assert round(model["mean_ood_gap"], 8) == 0.4
 
 
 def test_collect_reports_keeps_missing_metrics_as_none(tmp_path: Path) -> None:
