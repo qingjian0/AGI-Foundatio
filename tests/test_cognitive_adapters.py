@@ -63,3 +63,15 @@ def test_adapter_requires_reset_when_batch_or_device_changes() -> None:
     adapter.reset(1, "cpu")
     with pytest.raises(ValueError, match="batch size changed"):
         adapter.forward_tokens(torch.zeros((2, 1), dtype=torch.long))
+
+
+
+def test_adapter_counts_actual_model_forward_tokens_across_resets() -> None:
+    adapter = CandidateAAdapter().eval()
+    adapter.reset(1, "cpu")
+    adapter.forward_tokens(torch.zeros((1, 3), dtype=torch.long))
+    adapter.reset(1, "cpu")
+    adapter.forward_tokens(torch.zeros((1, 2), dtype=torch.long))
+
+    assert adapter.model_forward_tokens == 5
+    assert adapter.model_forward_calls == 2
