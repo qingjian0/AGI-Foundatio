@@ -154,31 +154,30 @@ def grid_planning(seed: int, count: int, split: str) -> list[TaskExample]:
         while goal_local == start_local:
             goal_local = (rng.randrange(width), rng.randrange(height))
 
-        # Preserve one Manhattan route, then sample obstacles outside it.
-        guaranteed_route = {start_local}
-        cursor = start_local
-        while cursor[0] != goal_local[0]:
-            cursor = (
-                cursor[0] + (1 if goal_local[0] > cursor[0] else -1),
-                cursor[1],
-            )
-            guaranteed_route.add(cursor)
-        while cursor[1] != goal_local[1]:
-            cursor = (
-                cursor[0],
-                cursor[1] + (1 if goal_local[1] > cursor[1] else -1),
-            )
-            guaranteed_route.add(cursor)
         candidates = [
             (x, y)
             for x in range(width)
             for y in range(height)
-            if (x, y) not in guaranteed_route
+            if (x, y) not in {start_local, goal_local}
         ]
-        obstacles = set(rng.sample(candidates, min(obstacle_count, len(candidates))))
-        path = _shortest_grid_path(
-            start_local, goal_local, width, height, obstacles
-        )
+        path = ""
+        obstacles: set[tuple[int, int]] = set()
+        for _ in range(64):
+            obstacles = set(
+                rng.sample(candidates, min(obstacle_count, len(candidates)))
+            )
+            try:
+                path = _shortest_grid_path(
+                    start_local, goal_local, width, height, obstacles
+                )
+                break
+            except ValueError:
+                continue
+        if not path:
+            obstacles = set()
+            path = _shortest_grid_path(
+                start_local, goal_local, width, height, obstacles
+            )
         start = (origin[0] + start_local[0], origin[1] + start_local[1])
         goal = (origin[0] + goal_local[0], origin[1] + goal_local[1])
         obstacle_text = "|".join(
