@@ -33,7 +33,7 @@ jobs:
             revision: 9a224a07b9b0210299d8c19b9e694ac56ed3ba1d
             tokenizer: amd/AMD-Llama-135m
             tokenizer_revision: 9a224a07b9b0210299d8c19b9e694ac56ed3ba1d
-          - label: GPT2-124M-actual-137M
+          - label: GPT2-124M
             model: openai-community/gpt2
             revision: 607a30d783dfa663caf39e06633721c8d4cfcd7e
             tokenizer: openai-community/gpt2
