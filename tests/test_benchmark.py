@@ -2,21 +2,39 @@ from __future__ import annotations
 
 import pytest
 
-from agi_ai.benchmark import build_suite, serialize_example, validate_suite
+from agi_ai.benchmark import (
+    TaskExample,
+    build_partitioned_suite,
+    build_suite,
+    serialize_example,
+    validate_suite,
+)
 
 
 def test_suite_is_deterministic_and_balanced() -> None:
-    train_a, ood_a = build_suite(seed=17, examples_per_task=12)
-    train_b, ood_b = build_suite(seed=17, examples_per_task=12)
-    assert train_a == train_b
-    assert ood_a == ood_b
-    assert len(train_a) == len(ood_a) == 60
-    assert {item.split for item in train_a} == {"train"}
-    assert {item.split for item in ood_a} == {"ood"}
+    a = build_partitioned_suite(seed=17, examples_per_task=12)
+    b = build_partitioned_suite(seed=17, examples_per_task=12)
+    assert a == b
+    assert set(a) == {"train", "dev", "test", "ood"}
+    assert all(len(items) == 60 for items in a.values())
+    for split, items in a.items():
+        assert {item.split for item in items} == {split}
 
 
-def test_all_task_families_are_present() -> None:
-    train, ood = build_suite(examples_per_task=2)
+def test_splits_have_disjoint_prompts_and_example_ids() -> None:
+    partitions = build_partitioned_suite(seed=31, examples_per_task=20)
+    prompt_sets = {
+        split: {(item.task, item.prompt) for item in items}
+        for split, items in partitions.items()
+    }
+    for left, left_items in prompt_sets.items():
+        for right, right_items in prompt_sets.items():
+            if left < right:
+                assert left_items.isdisjoint(right_items)
+
+
+def test_all_task_families_are_present_in_every_split() -> None:
+    partitions = build_partitioned_suite(examples_per_task=2)
     expected = {
         "delayed_retrieval",
         "compositional_rules",
@@ -24,41 +42,60 @@ def test_all_task_families_are_present() -> None:
         "grid_planning",
         "selective_unknown",
     }
-    assert {item.task for item in train} == expected
-    assert {item.task for item in ood} == expected
+    for items in partitions.values():
+        assert {item.task for item in items} == expected
 
 
-def test_causal_targets_follow_intervention_not_observation() -> None:
-    _, ood = build_suite(seed=4, examples_per_task=20)
-    causal = [item for item in ood if item.task == "causal_intervention"]
-    for item in causal:
-        u = int(item.metadata["exogenous_u"])
-        intervention = 1 - int(item.metadata["observed_x"])
-        assert item.target == str(intervention & u)
+def test_causal_targets_follow_split_specific_equations() -> None:
+    partitions = build_partitioned_suite(seed=4, examples_per_task=20)
+    for split, examples in partitions.items():
+        causal = [item for item in examples if item.task == "causal_intervention"]
+        for item in causal:
+            u = int(item.metadata["exogenous_u"])
+            x = int(item.metadata["observed_x"])
+            if split == "ood":
+                assert item.target == str((1 - x) ^ u)
+            elif item.metadata["equation"].startswith("AND"):
+                assert item.target == str(1 & u)
+            else:
+                assert item.target == str(1 | u)
 
 
-def test_ood_composition_is_a_held_out_rule_family() -> None:
-    train, ood = build_suite(seed=9, examples_per_task=8)
-    train_prompts = [item.prompt for item in train if item.task == "compositional_rules"]
-    ood_prompts = [item.prompt for item in ood if item.task == "compositional_rules"]
-    assert all("AND(OR(A,B),C)" in prompt for prompt in train_prompts)
-    assert all("XOR(AND(A,B),C)" in prompt for prompt in ood_prompts)
+def test_ood_composition_uses_held_out_four_variable_rule() -> None:
+    partitions = build_partitioned_suite(seed=9, examples_per_task=8)
+    train = [item.prompt for item in partitions["train"] if item.task == "compositional_rules"]
+    ood = [item.prompt for item in partitions["ood"] if item.task == "compositional_rules"]
+    assert all("AND(OR(" in prompt and "XOR(" in prompt for prompt in train)
+    assert all("XOR(AND(" in prompt and "OR(" in prompt for prompt in ood)
+
+
+def test_ood_grid_uses_larger_size_range() -> None:
+    partitions = build_partitioned_suite(seed=7, examples_per_task=8)
+    train = [item.prompt for item in partitions["train"] if item.task == "grid_planning"]
+    ood = [item.prompt for item in partitions["ood"] if item.task == "grid_planning"]
+    assert all(int(prompt.split("width=")[1].split(";")[0]) < 11 for prompt in train)
+    assert all(int(prompt.split("width=")[1].split(";")[0]) >= 8 for prompt in ood)
+
+
+def test_backward_compatible_train_ood_suite() -> None:
+    train, ood = build_suite(seed=5, examples_per_task=3)
+    assert len(train) == len(ood) == 15
+    assert {item.split for item in train} == {"train"}
+    assert {item.split for item in ood} == {"ood"}
 
 
 def test_serialization_is_stable_jsonl() -> None:
-    train, _ = build_suite(seed=1, examples_per_task=1)
-    record = serialize_example(train[0])
+    partitions = build_partitioned_suite(seed=1, examples_per_task=1)
+    record = serialize_example(partitions["train"][0])
     assert '"task"' in record
     assert '"prompt"' in record
 
 
 def test_invalid_suite_size_is_rejected() -> None:
     with pytest.raises(ValueError):
-        build_suite(examples_per_task=0)
+        build_partitioned_suite(examples_per_task=0)
 
 
 def test_validation_rejects_malformed_answer_marker() -> None:
-    from agi_ai.benchmark import TaskExample
-
     with pytest.raises(ValueError):
         validate_suite([TaskExample("x", "train", "no marker", "yes", {})])
