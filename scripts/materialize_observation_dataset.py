@@ -11,9 +11,24 @@ from typing import Any
 
 from agi_ai.world_model import ACTIONS, Coordinate, GridWorld, Observation, WorldSpec
 
-GENERATOR_VERSION = "uagi-027-observation-dataset-v1"
-SPLITS = ("train", "dev", "test", "ood")
-_SPLIT_OFFSETS = {"train": 0, "dev": 100_003, "test": 200_003, "ood": 300_007}
+GENERATOR_VERSION = "uagi-027-observation-dataset-v2"
+SPLIT_CONFIG = {
+    "train": (6, 6, 3),
+    "dev": (6, 6, 3),
+    "test": (6, 6, 3),
+    "ood_size": (8, 8, 3),
+    "ood_density": (6, 6, 9),
+    "ood_combined": (8, 8, 9),
+}
+SPLITS = tuple(SPLIT_CONFIG)
+_SPLIT_OFFSETS = {
+    "train": 0,
+    "dev": 100_003,
+    "test": 200_003,
+    "ood_size": 300_007,
+    "ood_density": 400_009,
+    "ood_combined": 500_009,
+}
 
 
 def _sha256(payload: bytes) -> str:
@@ -138,8 +153,7 @@ def _split_world_specs(
     result: dict[str, list[tuple[str, WorldSpec]]] = {}
     seen_topologies: set[str] = set()
     for split in SPLITS:
-        width, height = (8, 8) if split == "ood" else (6, 6)
-        obstacle_count = 9 if split == "ood" else 3
+        width, height, obstacle_count = SPLIT_CONFIG[split]
         worlds: list[tuple[str, WorldSpec]] = []
         for index in range(worlds_per_split):
             spec = None
@@ -286,9 +300,11 @@ def materialize_observation_dataset(
             "and hidden state are supervision or evaluator metadata, never agent inputs."
         ),
         "split_policy": (
-            "Independent deterministic world generation; OOD uses 8x8 maps and 9 static "
-            "obstacles, while train/dev/test use 6x6 maps and 3 static obstacles. "
-            "Topology hashes are disjoint across all splits."
+            "Independent deterministic world generation. Train/dev/test use 6x6 maps and 3 "
+            "static obstacles. ood_size uses 8x8 maps with 3 obstacles; ood_density "
+            "uses 6x6 maps with 9 obstacles; ood_combined uses 8x8 maps with 9 "
+            "obstacles. This separates size and density shifts. Topology hashes are "
+            "disjoint across all splits."
         ),
     }
     manifest_payload = (
