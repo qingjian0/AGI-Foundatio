@@ -62,7 +62,25 @@ def aggregate(reports: list[dict[str, Any]], split: str) -> dict[str, Any]:
         )
         for task in task_names
     }
-    return {"overall": summarize(global_scores), "per_task": per_task}
+    teacher_forced = summarize([
+        float(report[split]["teacher_forced"]["byte_accuracy"]) for report in reports
+    ])
+    positions = sorted(reports[0][split]["teacher_forced"]["per_position"])
+    if any(sorted(report[split]["teacher_forced"]["per_position"]) != positions for report in reports):
+        raise ValueError("teacher-forced target positions differ between seed reports")
+    per_position = {
+        position: summarize([
+            float(report[split]["teacher_forced"]["per_position"][position]["accuracy"])
+            for report in reports
+        ])
+        for position in positions
+    }
+    return {
+        "overall": summarize(global_scores),
+        "per_task": per_task,
+        "teacher_forced_byte_accuracy": teacher_forced,
+        "teacher_forced_per_position": per_position,
+    }
 
 
 def parse_args() -> argparse.Namespace:
