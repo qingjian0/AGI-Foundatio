@@ -1,28 +1,57 @@
 # Hugging Face 认知任务统一评测
 
-本适配器把 AGI-Foundatio 的合成认知任务集直接交给 Hugging Face Transformers 因果语言模型，统一保存逐样本输出和分任务 exact-match 指标。
+本指南区分旧版 smoke evaluator 与 UAGI-025 v2 冻结零样本评测。用于竞争基准的外部基座模型必须使用后者；旧版 `evaluate_hf_cognitive.py` 调用 legacy `build_suite()`，不得与 UAGI-025 v2 内部训练结果混排。
 
-## CPU / 免费 GPU 运行
+## 1. 生成并固定 UAGI-025 v2 数据
+
+在包含 UAGI-025 代码的工作树（PR #14 分支或其后续集成分支）执行：
 
 ```bash
-python -m pip install torch transformers accelerate safetensors
-python -m scripts.evaluate_hf_cognitive --model pythia --device auto --seed 17 --examples-per-task 64 --max-new-tokens 32
-python scripts/evaluate_hf_cognitive.py --model gpt-x3 --device auto --seed 17 --examples-per-task 64 --max-new-tokens 32 --trust-remote-code
+python scripts/materialize_cognitive_dataset.py --output-dir artifacts/uagi025/seed-17 --seed 17 --examples-per-task 64
 ```
 
-GPU 环境中 `--device auto` 会使用可见 CUDA 设备；没有 GPU 时会回退 CPU。建议先用 8 个样本/任务完成短测，再扩大到 64 或 128。
+该命令生成 `train.jsonl`、`dev.jsonl`、`test.jsonl`、`ood.jsonl` 和 `manifest.json`。manifest 记录 generator version、seed、每个 split 的样本数和 SHA-256。外部模型评测只读取 dev/test/ood；train 不用于零样本打分。
 
-## 输出
+## 2. 冻结零样本评测
 
-- `results/hf-cognitive/<model>-seed-<seed>.jsonl`：每条样本的 split、task、prompt、target、prediction、exact_match 和 metadata。
-- `results/hf-cognitive/<model>-seed-<seed>-summary.json`：模型 revision、tokenizer、设备、dtype、耗时和分任务指标。
+`scripts/evaluate_hf_uagi025.py` 直接读取 v2 JSONL，不训练模型、不更新权重。必须指定不可变模型 commit SHA：
 
-训练集与 OOD 集由 `agi_ai.benchmark.build_suite` 生成，使用相同 seed。报告分别列出 `train/<task>` 和 `ood/<task>`，不能把训练集分数当成泛化能力。
+```bash
+python scripts/evaluate_hf_uagi025.py \
+  --model HuggingFaceTB/SmolLM2-135M \
+  --revision <MODEL_COMMIT_SHA> \
+  --tokenizer HuggingFaceTB/SmolLM2-135M \
+  --tokenizer-revision <TOKENIZER_COMMIT_SHA> \
+  --data-dir artifacts/uagi025/seed-17 \
+  --split test \
+  --device auto \
+  --max-new-tokens 32
+```
 
-## 当前适配范围
+对同一模型分别运行 `--split dev`、`test`、`ood`。不同模型必须使用相同的 dataset manifest/split hash、prompt、生成 token 上限和 decoding 配置。每个模型的 tokenizer 及其 revision 单独记录；若模型架构必须使用自定义代码，显式传入 `--trust-remote-code` 并在 cohort manifest 中记录。
 
-当前适配器使用 Transformers `AutoModelForCausalLM`，支持 Pythia、GPT-X3、RWKV-7、Falcon-H1 等对应架构的 Transformers 加载路径。Mamba-3 SISO/MIMO 需要专用 `mamba_ssm` 加载器，暂不纳入此适配器，继续使用 `benchmark_hf_backbones.py` 做独立加载兼容性验证。
+## 3. 输出与评分
 
-## 解释边界
+- JSONL 保存 example ID、原始生成、解码预测、target、task、split 和逐样本分数。
+- summary 保存模型与 tokenizer commit、实际参数数、数据生成版本、split SHA-256、设备/dtype、运行时间及分任务结果。
+- `strict_exact_match` 保留精确答案判据；`normalized_exact_match` 只统一大小写和连续空白，不删除标点或改写答案值。
+- 不同 tokenizer 的 tokenization 不影响数据集输入文本一致性，但会影响模型实际 token 长度；后续正式排行榜必须另外报告输入 token 数和上下文截断情况。
+- 每个 seed 的数据目录和原始 JSONL 结果都必须归档，不得只保存均值。
 
-这是合成任务的窄域精确匹配评测。不同模型 tokenizer、提示格式、生成长度和模型卡训练数据可能影响分数。至少使用 3 个 seed，并同时报告分任务结果、训练/OOD 差距、弃权率或无效输出；不得把单一 exact-match 分数解释为 AGI 证据。
+## 4. 赛道隔离
+
+本脚本结果属于 `frozen_zero_shot_base`。不得与以下结果直接合并排名：
+
+- UAGI-025 B0-B4 内部训练/适配实验；
+- full-model 或 PEFT task-adaptation；
+- from-scratch 架构训练；
+- instruction-tuned/chat 模型；
+- 不同语言任务集合或不同参数 cohort。
+
+## 5. 旧版 evaluator 的定位
+
+`scripts/evaluate_hf_cognitive.py` 仅保留为历史 smoke/兼容性入口，仍使用 legacy `build_suite()`，不可作为 v2 leaderboard 的外部基线。统一评测迁移完成后再决定是否删除旧入口。
+
+## 6. 解释边界
+
+UAGI-025 是六类合成任务的窄域操作性评测，不是通用智能证明。严格 exact match、归一化 exact match、OOD 表现和各任务结果必须分别报告；单一聚合分数不能替代原始逐样本结果。
