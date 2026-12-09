@@ -55,7 +55,10 @@ class StatefulCognitiveAdapter(nn.Module):
             logits, self._state, counts = self.model(
                 input_ids, state=self._state, return_routing=True
             )
-            self._routing_counts = counts if self._routing_counts is None else self._routing_counts + counts
+            if self._routing_counts is None:
+                self._routing_counts = counts
+            else:
+                self._routing_counts = self._routing_counts + counts
         else:
             logits, self._state = self.model(input_ids, state=self._state)
         return logits
@@ -91,16 +94,26 @@ class StatefulCognitiveAdapter(nn.Module):
         entropy = -(probabilities[positive] * probabilities[positive].log()).sum()
         return {
             "routing_tokens": total / max(1, self.model.top_k),
-            "dead_expert_fraction": float((counts == 0).to(torch.float64).mean().item()),
+            "dead_expert_fraction": float(
+                (counts == 0).to(torch.float64).mean().item()
+            ),
             "routing_load_entropy": float(entropy.item()),
         }
 
     def state_snapshot(self) -> dict[str, Any]:
         """Return shapes only; do not expose mutable internal state tensors."""
         return {
-            "state_shape": None if self._state is None else tuple(self._state.shape),
-            "memory_shape": None if self._memory is None else tuple(self._memory.shape),
-            "routing_counts": None if self._routing_counts is None else self._routing_counts.detach().cpu().tolist(),
+            "state_shape": (
+                None if self._state is None else tuple(self._state.shape)
+            ),
+            "memory_shape": (
+                None if self._memory is None else tuple(self._memory.shape)
+            ),
+            "routing_counts": (
+                None
+                if self._routing_counts is None
+                else self._routing_counts.detach().cpu().tolist()
+            ),
         }
 
 
