@@ -14,3 +14,9 @@ def test_qwen_base_is_registered_as_multilingual_scale_reference() -> None:
 def test_base_model_registry_keeps_instruction_and_base_ids_distinct() -> None:
     assert "Qwen/Qwen2.5-0.5B" in MODELS.values()
     assert "Qwen/Qwen2.5-0.5B-Instruct" not in MODELS.values()
+
+
+def test_smollm2_intermediate_checkpoint_is_registered() -> None:
+    assert MODELS["smollm2-135m-intermediate"] == (
+        "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints"
+    )
