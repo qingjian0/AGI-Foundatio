@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from agi_ai.benchmark import TaskExample
+from agi_ai.benchmark import TaskExample, build_partitioned_suite
 from scripts.materialize_cognitive_dataset import materialize_dataset
 
 
@@ -59,6 +59,27 @@ def test_example_ids_are_stable_and_split_metadata_is_not_prompt(tmp_path) -> No
 def test_exact_and_normalized_duplicates_are_rejected(tmp_path, examples) -> None:
     with pytest.raises(ValueError, match="duplicate"):
         materialize_dataset(examples, tmp_path, seed=0)
+
+
+def test_materialize_partitioned_suite_writes_all_splits_without_leakage(tmp_path) -> None:
+    partitions = build_partitioned_suite(seed=42, examples_per_task=3)
+    examples = [item for split_items in partitions.values() for item in split_items]
+    manifest = materialize_dataset(examples, tmp_path, seed=42)
+
+    assert manifest["split_counts"] == {
+        "dev": 15,
+        "ood": 15,
+        "test": 15,
+        "train": 15,
+    }
+    for split in ("train", "dev", "test", "ood"):
+        rows = [
+            json.loads(line)
+            for line in (tmp_path / f"{split}.jsonl").read_text(encoding="utf-8").splitlines()
+        ]
+        assert len(rows) == 15
+        assert all(row["split"] == split for row in rows)
+        assert all(row["split"] not in row["prompt"] for row in rows)
 
 
 def test_incomplete_or_invalid_split_metadata_is_rejected(tmp_path) -> None:
