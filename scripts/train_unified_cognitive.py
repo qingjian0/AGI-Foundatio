@@ -107,7 +107,7 @@ def objective_loss(
     if objective == "B3":
         return ranking + 0.5 * generation
 
-    probabilities = torch.softmax(scores.detach(), dim=0)
+    probabilities = torch.softmax(scores, dim=0)
     confidence = probabilities[0]
     brier = (confidence - 1.0).square()
     return ranking + 0.5 * generation + 0.1 * brier
@@ -118,8 +118,10 @@ def balanced_batches(
     batch_size: int,
     steps: int,
     seed: int,
+    *,
+    scenario_balanced: bool = True,
 ) -> tuple[list[list[TaskExample]], int]:
-    """Cycle through per-task shuffled queues; never sample with replacement."""
+    """Cycle through shuffled queues; never sample with replacement."""
     rng = random.Random(seed)
     by_task: dict[str, list[TaskExample]] = defaultdict(list)
     for item in examples:
@@ -133,20 +135,31 @@ def balanced_batches(
         rng.shuffle(queues[task])
 
     tasks = sorted(queues)
+    global_queue = list(examples)
+    rng.shuffle(global_queue)
+    global_position = 0
     batches: list[list[TaskExample]] = []
     exposure = 0
     task_cursor = 0
     for _ in range(steps):
         batch = []
         while len(batch) < batch_size:
-            task = tasks[task_cursor % len(tasks)]
-            task_cursor += 1
-            if positions[task] >= len(queues[task]):
-                queues[task] = list(by_task[task])
-                rng.shuffle(queues[task])
-                positions[task] = 0
-            item = queues[task][positions[task]]
-            positions[task] += 1
+            if scenario_balanced:
+                task = tasks[task_cursor % len(tasks)]
+                task_cursor += 1
+                if positions[task] >= len(queues[task]):
+                    queues[task] = list(by_task[task])
+                    rng.shuffle(queues[task])
+                    positions[task] = 0
+                item = queues[task][positions[task]]
+                positions[task] += 1
+            else:
+                if global_position >= len(global_queue):
+                    global_queue = list(examples)
+                    rng.shuffle(global_queue)
+                    global_position = 0
+                item = global_queue[global_position]
+                global_position += 1
             batch.append(item)
             exposure += len(item.prompt.encode("utf-8")) + len(item.target.encode("utf-8")) + 1
         batches.append(batch)
@@ -178,7 +191,11 @@ def train(args: argparse.Namespace) -> dict[str, object]:
         raise ValueError("train split is empty")
 
     batches, planned_exposure = balanced_batches(
-        train_examples, args.batch_size, args.steps, args.seed
+        train_examples,
+        args.batch_size,
+        args.steps,
+        args.seed,
+        scenario_balanced=args.objective != "B0",
     )
     adapter = make_adapter(args.model).to(device)
     optimizer = torch.optim.AdamW(adapter.parameters(), lr=args.learning_rate)
