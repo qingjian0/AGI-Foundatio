@@ -62,7 +62,7 @@ Known data limitations:
 
 Candidate ranking uses length-normalized target NLL. Candidate labels are task-shaped; the gold answer is ranked against deterministic negatives. B0 samples from a shuffled global queue; B1–B4 cycle through task queues. Sampling avoids replacement until each queue is exhausted and then reshuffles.
 
-The trainer records updates, optimizer, parameter counts, planned/observed prompt-and-target byte exposure, and routing-metric scope. Paired model runs with the same seed/objective use the same materialized data and sampling order.
+The trainer records updates, optimizer, parameter counts, planned/observed gold-example byte exposure, exact model-forward token/call counts (including repeated candidate scoring), PyTorch-profiler matmul FLOP estimates, elapsed training time, and CUDA peak allocated memory when applicable. Profiler FLOPs cover supported matmul/addmm operators only; they omit some elementwise, embedding lookup, optimizer, and kernel work, so they are a lower-bound diagnostic rather than total hardware FLOPs. Cross-run comparisons require the same PyTorch/profiler and hardware setup. Paired model runs with the same seed/objective use the same materialized data and sampling order.
 
 **B4 limitation:** the training Brier term is a confidence-training surrogate, not proof of calibrated probabilities. Calibration is assessed separately on held-out data.
 
@@ -111,7 +111,7 @@ For paired comparisons, hold constant:
 - batch size, update count, and target/input byte exposure;
 - evaluation examples and decoding limits.
 
-The current runner matches update count and data exposure. It does not yet enforce a measured FLOPs-matched budget. Active parameter count is not a compute proxy. FLOPs, hardware time, inference latency, peak memory, and per-expert gradient norms require dedicated measurements; UAGI-024's dense/sparse systems benchmark remains the separate systems-comparison path.
+The current runner matches update count and gold-example byte exposure. Training reports now include exact model-forward token/call counts, profiler-supported matmul FLOPs, elapsed time, and CUDA peak allocated memory. It does not yet enforce a measured FLOPs-matched budget; profiler estimates omit some operations and are not total FLOPs. Inference latency, end-to-end peak memory, and per-expert gradient norms still require dedicated measurements. Active parameter count is not a compute proxy; UAGI-024's dense/sparse systems benchmark remains the separate systems-comparison path.
 
 ## 8. CI validation status
 
