@@ -8,6 +8,7 @@ on:
       - "scripts/uagi025_candidate_scoring.py"
       - "scripts/uagi025_candidates.py"
       - "scripts/aggregate_uagi025_candidate_runs.py"
+      - "scripts/audit_uagi025_candidate_parity.py"
       - ".github/workflows/uagi025-candidate-ranking.yml"
   workflow_dispatch:
 
@@ -106,6 +107,11 @@ jobs:
           pattern: uagi025-candidate-ranking-*
           path: artifacts/candidate-runs
           merge-multiple: false
+      - name: Audit cross-model dataset parity
+        run: |
+          python -m scripts.audit_uagi025_candidate_parity \\
+            --input-dir artifacts/candidate-runs \\
+            --output results/uagi025-candidate-ranking/dataset-parity-audit.json
       - name: Aggregate model/split results across seeds
         run: |
           python -m scripts.aggregate_uagi025_candidate_runs \
@@ -115,6 +121,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: uagi025-candidate-ranking-aggregate
-          path: results/uagi025-candidate-ranking/aggregate-seed-results.json
+          path: |
+            results/uagi025-candidate-ranking/aggregate-seed-results.json
+            results/uagi025-candidate-ranking/dataset-parity-audit.json
           if-no-files-found: error
           retention-days: 30
