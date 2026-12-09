@@ -123,4 +123,4 @@ def test_joint_belief_benchmark_reports_exact_model_update() -> None:
     report = evaluate_joint_belief()
     assert report["metrics"]["map_model"] == "A"
     assert report["metrics"]["map_model_probability"] == pytest.approx(0.8)
-    assert report["metrics"]["state_entropy_nats"] == pytest.approx(0.0)
+    assert report["metrics"]["final_state_entropy_nats"] == pytest.approx(0.0)
