@@ -120,3 +120,13 @@ def test_gridworld_filter_rejects_invalid_initial_location() -> None:
     )
     with pytest.raises(ValueError, match="obstacle"):
         build_gridworld_belief_filter(world, initial_position=(1, 1))
+
+
+def test_hidden_phase_benchmark_resolves_both_initial_phases() -> None:
+    from scripts.evaluate_belief_filter import evaluate_hidden_phase_filter
+
+    report = evaluate_hidden_phase_filter()
+    assert report["metrics"]["final_phase_accuracy"] == 1.0
+    assert report["metrics"]["mean_probability_on_true_phase"] == 1.0
+    assert report["metrics"]["mean_final_belief_entropy_nats"] == pytest.approx(0.0)
+    assert report["metrics"]["initial_belief_entropy_nats"] == pytest.approx(math.log(2))
