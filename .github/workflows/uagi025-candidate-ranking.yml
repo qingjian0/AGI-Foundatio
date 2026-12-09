@@ -63,7 +63,7 @@ jobs:
           TOKENIZER_REVISION: ${{ matrix.tokenizer_revision }}
         run: |
           for split in dev test ood; do
-            python scripts/evaluate_hf_uagi025_candidates.py \
+            python -m scripts.evaluate_hf_uagi025_candidates \
               --model "$MODEL_ID" \
               --revision "$MODEL_REVISION" \
               --tokenizer "$TOKENIZER_ID" \
