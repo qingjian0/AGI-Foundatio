@@ -131,8 +131,8 @@ def run_comparison(
     learning_rate: float = 3e-4,
 ) -> dict[str, Any]:
     """Run dense and sparse controls with a matched total parameter budget."""
-    if min(batch_size, sequence_length, iterations) < 1 or warmup < 0:
-        raise ValueError("batch-size, sequence-length, iterations must be positive; warmup non-negative")
+    if batch_size < 1 or sequence_length < 2 or iterations < 1 or warmup < 0:
+        raise ValueError("batch-size and iterations must be positive, sequence-length >= 2, warmup non-negative")
     device = torch.device(device_name)
     results = [
         benchmark_model(name, seed, device, batch_size, sequence_length, warmup, iterations, learning_rate)
