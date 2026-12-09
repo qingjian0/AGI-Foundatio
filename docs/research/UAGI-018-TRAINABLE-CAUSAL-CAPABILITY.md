@@ -270,3 +270,33 @@ The #188 OOD outcome exactly matches #186: Candidate A constrained exact 11.1%, 
 The next code revision adds per-parameter initialization SHA-256 values and the complete per-step pre-clipping gradient-norm trace. This will determine whether a future Candidate B initialization mismatch is localized to its orthogonally initialized recurrent tensor or another tensor, and whether Candidate A's very large first-step gradients persist or vary over training. This is evidence gathering; it does not yet justify changing the initializer or optimizer.
 
 The scientific conclusion remains negative. Exact replay of #186/#188 establishes reproducibility for those two runs, not a guarantee across all hosted runners. The #187 discrepancy remains an unresolved anomaly, and neither candidate demonstrates robust causal-identifiability capability.
+
+
+## 17. Runs #149/#150: per-tensor initialization and gradient-norm trace
+
+The expanded diagnostics passed in both [run #149](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48214944368) and [run #150](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48215001721). Both runs have identical per-tensor initialization hashes, first-batch indices, first-step losses, gradient-norm traces, optimizer-state fingerprints, parameter fingerprints, and 80-step loss traces for every candidate/seed. This confirms reproducibility within this second observed execution cluster.
+
+However, #149/#150 reproduce the #187 cluster rather than the #186/#188 cluster: Candidate A seed 17 has 44.4% constrained exact match (rather than 11.1%), Candidate B seed 17 has 44.4% (rather than 44.4% in #186, note the candidate B exact metric coincides while its parameter fingerprint differs), and Candidate B initialization fingerprints differ from #186/#188. More generally, the full parameter/training fingerprints differ between the two clusters even where headline metrics coincide. Thus two exact-replay clusters now exist, and one isolated run is not enough to establish a universal deterministic path.
+
+### Per-tensor hashes
+
+The new report records separate initialization hashes for each named tensor. Candidate A tensors are `embedding.weight`, `recurrent_down`, and `recurrent_up`. Candidate B tensors are `embedding.weight`, `recurrent`, `query`, and `key`. Candidate B's `recurrent` tensor is initialized with `nn.init.orthogonal_` (QR-based orthogonal initialization); the other tensors use normal or Xavier initialization. This makes the orthogonal initializer a concrete candidate for targeted testing, but the available old reports do not contain per-tensor hashes, so it is not yet proven to be the tensor responsible for the #186/#187 difference.
+
+### Gradient-norm findings in #150
+
+The report records the pre-clipping global gradient norm for every optimizer step. Summary:
+
+| Candidate / seed | Median norm | Maximum norm | Steps above 1,000 | Steps above 1,000,000 |
+|---|---:|---:|---:|---:|
+| A / 17 | 6,698.72 | 586,958,592 | 53/80 | 17/80 |
+| A / 29 | 1,198.60 | 46,556,164,096 | 40/80 | 20/80 |
+| B / 17 | 2.97 | 455.31 | 0/80 | 0/80 |
+| B / 29 | 3.19 | 7,590.46 | 1/80 | 0/80 |
+
+Candidate A therefore has a substantial gradient-scale problem under this protocol: all 80 steps exceed the clipping threshold of 1 for both seeds, and many exceed it by several orders of magnitude. Candidate B is materially better scaled, though it also clips frequently and has an occasional large spike. This is a strong measured optimization-stability signal, not proof that gradient scale alone explains the OOD decision changes.
+
+#149/#150 headline metrics: both candidates have 27.8% constrained OOD exact match, 30.0% macro accuracy, and 50% false-attribution rate; free-generation exact match remains 0%. Both remain below always-ABSTAIN (44.4% exact, 40.0% macro, 0% false attribution). Neither is selected.
+
+### Next controlled ablation (UAGI-019)
+
+Keep the 129,600-parameter budget and task/evaluation protocol fixed. Compare the current initialization against predeclared recurrent-gain variants for Candidate A and scaled orthogonal recurrent initialization for Candidate B. Record spectral/operator norms, per-step gradient norms, clipping frequency, and OOD metrics. Run the same seeds and multiple independent CI executions. Treat each initialization change as a training ablation, not as an architecture upgrade, and do not select a variant on training loss alone.
