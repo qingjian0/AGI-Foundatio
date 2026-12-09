@@ -1,6 +1,6 @@
 # UAGI-027 — Observation-Only Belief-State World Model
 
-**Status:** observation-history interface, finite-history predictive baseline, topology-disjoint dataset generator, and reactive/history lookup evaluator implemented. GitHub Actions run 48265675650 passed the full test, smoke, and lint workflow. No posterior belief filter or neural recurrent model is implemented.
+**Status:** observation-history interface, finite-history predictive baseline, topology-disjoint dataset generator, and reactive/history lookup evaluator implemented. GitHub Actions run 48265996204 passed the full test, legacy smoke, UAGI-025 smoke, UAGI-027 dataset/evaluator smoke, and lint workflow. No posterior belief filter or neural recurrent model is implemented.
 **Parent:** UAGI-026 executable world-model prototype.
 **Research question:** can an agent infer and update a useful predictive state over hidden world conditions from observation/action history alone, then use it for calibrated prediction and planning in unseen layouts?
 
@@ -81,9 +81,11 @@ A model may be uncertain or abstain when multiple hidden states remain observati
 
 ## 7. Observation dataset and current implementation tests
 
-Dataset generator: scripts/materialize_observation_dataset.py. It writes train/dev/test/OOD agent-input JSONL files and separate evaluator-label JSONL files. Train/dev/test use 6x6 maps with 3 static obstacles; OOD uses 8x8 maps with 9 static obstacles. It records topology hashes and file SHA-256 values and rejects topology overlap across splits. The agent-input object contains only observation/action history and the queried action; hidden phase, full state, and topology identifiers are held in separate evaluator-label records.
+Dataset generator: scripts/materialize_observation_dataset.py. It writes train/dev/test/OOD agent-input JSONL files and separate evaluator-label JSONL files. Train/dev/test use 6x6 maps with 3 static obstacles. OOD is split into independent size shift (8x8, 3 obstacles), density shift (6x6, 9 obstacles), and combined shift (8x8, 9 obstacles). It records topology hashes and file SHA-256 values and rejects topology overlap across splits. The agent-input object contains only observation/action history and the queried action; hidden phase, full state, and topology identifiers are held in separate evaluator-label records.
 
-Baseline evaluator: scripts/evaluate_observation_dataset.py. It trains two empirical lookup baselines using train split only: reactive (current observation + action) and finite-history (bounded observation/action/reward/done history + action). It reports coverage, overall accuracy, accuracy on covered examples, and mean confidence on covered examples separately for train/dev/test/OOD. These are lookup baselines, not learned latent-state inference or a scientific capability result.
+Baseline evaluator: scripts/evaluate_observation_dataset.py. It trains two empirical lookup baselines using train split only: reactive (current observation + action) and finite-history (bounded observation/action/reward/done history + action). It reports coverage, overall accuracy, accuracy on covered examples, and mean confidence on covered examples separately for train/dev/test and each OOD shift. These are lookup baselines, not learned latent-state inference or a scientific capability result.
+
+Initial smoke evaluation on one seed and 32 examples per split found reactive lookup overall accuracy of 0.9375 train, 0.125 dev, 0.125 test, and 0.40625 combined OOD; finite-history lookup achieved 1.0 train, zero dev/test, and 0.0625 combined OOD. The original OOD setting changed both map size and obstacle density, so it is retained only as a preliminary combined-shift smoke result; v2 separates these axes.
 
 
 The initial test suite covers:
