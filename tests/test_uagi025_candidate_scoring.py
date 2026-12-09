@@ -12,11 +12,23 @@ class _Tokenizer:
     pad_token_id = 0
     eos_token_id = 0
 
-    def __call__(self, text: str, return_tensors: str | None = None, add_special_tokens: bool = True):
-        if text == "prompt":
-            return {"input_ids": torch.tensor([[1, 2]])}
-        token = 3 if text.startswith("A") else 4
-        return {"input_ids": [token]}
+    def __call__(
+        self,
+        text: str,
+        return_tensors: str | None = None,
+        add_special_tokens: bool = True,
+    ):
+        if text == "prompt ":
+            ids = [1, 2, 5]
+        elif text == "prompt A\\n":
+            ids = [1, 2, 5, 3, 6]
+        elif text == "prompt B\\n":
+            ids = [1, 2, 5, 4, 6]
+        else:
+            raise ValueError(f"unexpected tokenization input: {text!r}")
+        if return_tensors == "pt":
+            return {"input_ids": torch.tensor([ids])}
+        return {"input_ids": ids}
 
 
 class _Model:
@@ -25,8 +37,8 @@ class _Model:
 
     def __call__(self, input_ids: torch.Tensor, attention_mask: torch.Tensor):
         logits = torch.zeros((*input_ids.shape, 8), dtype=torch.float32)
-        logits[:, 1, 3] = 5.0
-        logits[:, 1, 4] = 1.0
+        logits[:, 2, 3] = 5.0
+        logits[:, 2, 4] = 1.0
         return SimpleNamespace(logits=logits)
 
 
