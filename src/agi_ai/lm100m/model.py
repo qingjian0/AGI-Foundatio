@@ -49,7 +49,7 @@ def expected_parameter_count(config: LMConfig) -> int:
     swiglu = 3 * h * f + (2 * f + h if bias else 0)
     norms_per_layer = 2 * h
     final_norm = h
-    lm_head = 0 if config.tie_embeddings else v * h + (v if bias else 0)
+    lm_head = 0 if config.tie_embeddings else v * h
     return embedding + layers * (attention + swiglu + norms_per_layer) + final_norm + lm_head
 
 
