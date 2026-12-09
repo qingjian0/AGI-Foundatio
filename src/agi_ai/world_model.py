@@ -117,9 +117,7 @@ class GridWorld:
         for dy in range(-radius, radius + 1):
             for dx in range(-radius, radius + 1):
                 cell = (state.x + dx, state.y + dy)
-                if not self.spec.in_bounds(cell):
-                    tile = 1
-                elif cell in self.spec.static_obstacles:
+                if not self.spec.in_bounds(cell) or cell in self.spec.static_obstacles:
                     tile = 1
                 elif cell == moving:
                     tile = 2
