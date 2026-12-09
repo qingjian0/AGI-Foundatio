@@ -9,7 +9,6 @@ from typing import Any
 from agi_ai.observation_model import (
     AgentEvent,
     HistoryLookupModel,
-    ObservationHistory,
     ObservationLookupModel,
 )
 from agi_ai.world_model import Observation
@@ -129,8 +128,8 @@ def evaluate_observation_dataset(data_dir: str | Path) -> dict[str, Any]:
     return {
         "benchmark": "UAGI-027 observation-only lookup baseline",
         "training_examples": len(train_records),
-        "reactive_unique_contexts": reactive.transition_count(),
-        "history_unique_contexts": history_model.transition_count(),
+        "reactive_training_transitions": reactive.transition_count(),
+        "history_training_transitions": history_model.transition_count(),
         "splits": results,
         "interpretation": (
             "Lookup baselines measure exact-context coverage and prediction on "
