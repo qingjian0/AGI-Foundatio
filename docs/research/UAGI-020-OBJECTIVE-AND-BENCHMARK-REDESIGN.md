@@ -2,7 +2,7 @@
 
 **Status:** protocol specification; implementation and validation pending.  
 **Parent evidence:** UAGI-018 and UAGI-019 reports on `research/uagi-006-mainline`.  
-**Parameter scales:** evaluate both 129,600 (12.96万) and 129,600,000 (1.296亿) trainable parameters. The large tier is exactly 1,000× the small tier. Neither tier is presumed superior; no architecture is promoted by scale alone.
+**Parameter scales:** evaluate four tiers: 129,600 (12.96万), 1,296,000 (129.6万), 129,600,000 (1.296亿), and 1,296,000,000 (12.96亿) trainable parameters. Relative to the existing small tier, these are 1×, 10×, 1,000×, and 10,000×. Neither larger tiers nor scale alone are presumed superior.
 
 ## 1. Decision from UAGI-019
 
@@ -40,7 +40,7 @@ The experiment must answer three separate questions:
 
 ## 4. Experimental arms
 
-Run the objective comparison at two explicitly reported parameter scales: 129,600 and 129,600,000 trainable parameters. Within each scale, B0–B4 must share the same model family, tokenizer, data splits, seeds, optimizer-update count, and training protocol. Keep the existing 129,600-parameter Candidate A/B results as the small-tier reference. Construct a capacity-scaled 129,600,000-parameter counterpart from the same audited model family; document every width/depth/memory change and count all trainable parameters, including embeddings, recurrent blocks, output heads, and auxiliary modules. Do not compare a small model from one family with a large model from an unrelated family and attribute the difference to scale.
+Run the objective comparison across four explicitly reported parameter scales: 129,600, 1,296,000, 129,600,000, and 1,296,000,000 trainable parameters. Within each scale, B0–B4 must share the same model family, tokenizer, data splits, seeds, optimizer-update count, and training protocol. Keep the existing 129,600-parameter Candidate A/B results as the small-tier reference. Construct capacity-scaled counterparts at 1,296,000, 129,600,000, and 1,296,000,000 parameters from the same audited model family; document every width/depth/memory change and count all trainable parameters, including embeddings, recurrent blocks, output heads, and auxiliary modules. Do not compare a small model from one family with a large model from an unrelated family and attribute the difference to scale.
 
 | Arm | Objective / sampling | Purpose |
 |---|---|---|
@@ -55,9 +55,11 @@ No arm may use test labels for threshold tuning. Calibration parameters and deci
 ### Parameter-scale factorial
 
 Treat parameter count as a preregistered experimental factor, not an informal follow-up:
-- **S (small):** exactly 129,600 trainable parameters (12.96万), preserving the existing candidate budget.
-- **L (large):** exactly 129,600,000 trainable parameters (1.296亿), exactly 1,000× S.
-- Cross each scale with the objective arms B0–B4 where implementation and compute permit. Report missing cells explicitly; do not silently substitute a different objective or architecture.
+- **S (12.96万):** exactly 129,600 trainable parameters, preserving the existing candidate budget (1×).
+- **M (129.6万):** exactly 1,296,000 trainable parameters (10× S).
+- **L (1.296亿):** exactly 129,600,000 trainable parameters (1,000× S).
+- **XL (12.96亿):** exactly 1,296,000,000 trainable parameters (10,000× S).
+- Cross each of the four scales with objective arms B0–B4 where implementation and compute permit. Report missing cells explicitly; do not silently substitute a different objective or architecture. Treat the full 4×5 matrix as the target design, but stage execution by scale and publish resource estimates before launching expensive tiers.
 - Keep data, split definitions, evaluation cases, seed list, and optimizer-update count paired across scales. Report both update-matched results and measured compute (FLOPs or a clearly documented proxy), wall time, peak memory, and token/byte exposure. Because equal updates do not imply equal compute, add a compute-matched comparison where feasible and label it separately.
 - Report parameter counts from the instantiated model, not nominal configuration values. Add a test asserting the exact count for both tiers and fail closed if the large model is outside a preregistered tolerance; the target is exact count.
 - Keep optimizer, schedule, regularization, and batch-size choices explicit. If a setting must differ for numerical or memory reasons, document it as a confound and run a controlled sensitivity comparison.
@@ -156,8 +158,8 @@ A negative result should lead to a representation audit or a change in task form
 2. Audit the existing model family and define a capacity-scaling recipe with exact parameter accounting for both 129,600 and 129,600,000 parameters.
 3. Add differentiable candidate-label scoring and ranking loss; verify gradient flow at both scales.
 4. Add balanced sampling and a separate validation-only calibration stage.
-5. Add unit tests for score normalization, gradient flow, label ordering, class balance, hidden-split isolation, and exact parameter counts.
-6. Run a tiny CI smoke test at both scales (or a documented large-tier instantiation/count smoke test if full training is too expensive), then a multi-seed pilot.
+5. Add unit tests for score normalization, gradient flow, label ordering, class balance, hidden-split isolation, and exact parameter counts at all four scales.
+6. Run a tiny CI smoke test for the 12.96万 and 129.6万 tiers, plus documented instantiation/count and forward-pass smoke tests for the 1.296亿 and 12.96亿 tiers where runner memory permits; then a staged multi-seed pilot.
 7. Publish compute estimates and the full factorial run plan before confirmatory training.
 8. Inspect artifacts before any architecture or training-budget decision.
 
