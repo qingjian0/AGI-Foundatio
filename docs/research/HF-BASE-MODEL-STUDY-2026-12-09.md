@@ -31,6 +31,19 @@ Repository metadata, README cards, and file trees were inspected on 2026-12-09. 
 6. Model-card context length, configured maximum position length, and context actually used during pretraining are separate fields. Record each independently.
 7. A model card or benchmark score is not a capability result for AGI-Foundatio.
 
+## Additional candidates added in round 2
+
+The first registry omitted a high-value same-scale dense Transformer baseline and a multilingual scale reference. Add:
+
+| Candidate | Reported parameters | Architecture / training | License | Role |
+|---|---:|---|---|---|
+| [SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M) | 134,515,008 (Hub metadata) | Decoder-only Transformer; model card reports 2T pretraining tokens; English-focused | Apache-2.0 | **Primary same-scale challenger** to GPT-X3-150M and the 129.6K-parameter in-house model |
+| [Qwen2.5-0.5B Base](https://huggingface.co/Qwen/Qwen2.5-0.5B) | 494,032,768 (Hub metadata) | 24 layers; 0.36B non-embedding parameters; 32,768-token context; multilingual (29+ languages) | Apache-2.0 | Multilingual / larger-scale reference, not parameter matched |
+
+The SmolLM2 model card reports zero-shot base-model results: HellaSwag 42.1, ARC average 43.9, PIQA 68.4, MMLU cloze 31.5, CommonsenseQA 33.9, TriviaQA 4.1, Winogrande 51.3, OpenBookQA 34.6, and GSM8K 5-shot 1.4. These are author-reported scores from the model card, not results reproduced by this repository. Keep base and instruction-tuned scores separate.
+
+Qwen2.5-0.5B is a pretrained base checkpoint, not the Instruct variant. Its model card reports 0.49B total parameters, 0.36B non-embedding parameters, 24 layers, and 32,768 context. It is a scale/multilingual reference and must not be presented as a fair 135–190M parameter comparison.
+
 ## Experimental groups
 
 ### Group A — controlled small-model comparison
