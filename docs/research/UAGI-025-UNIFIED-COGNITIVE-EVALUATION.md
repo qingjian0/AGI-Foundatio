@@ -1,6 +1,6 @@
 # UAGI-025 — Unified cognitive evaluation protocol
 
-**Status:** adapters, deterministic four-way dataset generation, and an initial unified B0-B4 training runner are implemented. Adapter CI passed. Partition-generator and trainer changes are awaiting CI; evaluation baselines and statistical runner remain pending.  
+**Status:** adapters, deterministic four-way dataset generation, unified B0-B4 training, and a held-out evaluator are implemented. CI passed for all four adapter training smoke paths and all objective-arm gradient tests. The evaluator is newly added and awaiting CI; multi-seed statistical aggregation remains pending.  
 **Parent:** UAGI-024 matched dense/sparse systems comparison.  
 **Research question:** under a controlled parameter and training budget, do dense and sparse recurrent models acquire transferable task competence rather than merely fitting synthetic prompt templates?
 
