@@ -176,11 +176,11 @@ def test_uagi_018_repeated_seed_run_is_deterministic() -> None:
 
 
 def test_uagi_019_recurrent_gain_variants_preserve_exact_budget() -> None:
+    from agi_ai.foundation_memory import FoundationMemoryModel
     from agi_ai.uagi_018_capability_pilot import (
         apply_initialization_variant,
         recurrent_operator_spectral_norm,
     )
-    from agi_ai.foundation_memory import FoundationMemoryModel
 
     torch.manual_seed(101)
     candidate_a = FoundationModel()
