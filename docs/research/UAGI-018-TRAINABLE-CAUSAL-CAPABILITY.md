@@ -300,3 +300,23 @@ Candidate A therefore has a substantial gradient-scale problem under this protoc
 ### Next controlled ablation (UAGI-019)
 
 Keep the 129,600-parameter budget and task/evaluation protocol fixed. Compare the current initialization against predeclared recurrent-gain variants for Candidate A and scaled orthogonal recurrent initialization for Candidate B. Record spectral/operator norms, per-step gradient norms, clipping frequency, and OOD metrics. Run the same seeds and multiple independent CI executions. Treat each initialization change as a training ablation, not as an architecture upgrade, and do not select a variant on training loss alone.
+
+
+## 18. UAGI-019: controlled recurrent-gain ablation protocol
+
+UAGI-019 introduces a matched-seed initialization-scale experiment while keeping each candidate at exactly 129,600 trainable scalars. It changes only the magnitude of an existing recurrent tensor; it does not change tensor shapes, add parameters, change the task split, or select a candidate architecture.
+
+Predeclared variants:
+
+| Candidate | Variant | Intervention |
+|---|---|---|
+| A | baseline | Existing Xavier initialization unchanged |
+| A | recurrent_up × 0.1 | Multiply the initialized `recurrent_up` tensor by 0.1 |
+| A | recurrent_up × 0.01 | Multiply the initialized `recurrent_up` tensor by 0.01 |
+| B | baseline | Existing orthogonal recurrent initialization unchanged |
+| B | recurrent × 0.5 | Multiply the initialized `recurrent` tensor by 0.5 |
+| B | recurrent × 0.1 | Multiply the initialized `recurrent` tensor by 0.1 |
+
+The script records effective recurrent-operator spectral norm, complete pre-clipping gradient-norm trace, clipping frequency, training trace, initialization fingerprints, and OOD metrics. Candidate A's effective recurrent operator is `recurrent_up @ recurrent_down`; candidate B's is `recurrent`. The experiment runs seeds 17 and 29, 40 optimizer steps per variant, batch size 4, and 27 examples per split. CI uploads a separate `uagi-019-recurrent-gain-report` artifact.
+
+The ablation is explicitly diagnostic. Reduced gradient norms or improved training NLL alone do not qualify as capability improvement. The selection criteria remain held-out OOD exact match, macro-scenario accuracy, false-attribution rate, and selective coverage against the always-ABSTAIN baseline. A variant is not selected from only two seeds or one CI run; follow-up replication and broader held-out tasks are required. All variants retain the exact 129,600-scalar budget. Extended AGI remains a separate 129,600,000-scalar target budget and is not implemented by this experiment.
