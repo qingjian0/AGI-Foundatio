@@ -232,3 +232,20 @@ The #187 result is not a stable replication of #186's constrained-label outcome 
 5. Keep candidate selection blocked until independent-run decision behavior is explained.
 
 The #187 run passes the software validation pipeline, but the scientific result remains negative: neither 129,600-parameter candidate demonstrates robust causal-identifiability capability, and neither beats the conservative baseline on exact or macro accuracy.
+
+
+## 15. UAGI-018 first-update divergence instrumentation
+
+After #187 localized Candidate A's cross-run difference to the interval between identical initialization and the first optimizer update, the pilot now records additional first-step evidence:
+
+- Exact indices of the first sampled training minibatch.
+- Per-example loss values for that minibatch.
+- Global gradient norm returned by gradient clipping (the pre-clipping norm).
+- SHA-256 of AdamW optimizer state immediately after the first update.
+- Explicit PyTorch intra-op and inter-op thread metadata (in addition to the existing CPU capability and backend fields).
+
+The training sampler now samples integer indices and materializes the same examples by those indices. This preserves the `random.Random(seed + 31337).choices(..., k=batch_size)` sampling semantics while making the sampled batch directly comparable across independent reports. Same-seed regression tests now require equality of the batch indices, per-example losses, pre-clip gradient norm, optimizer-state fingerprint, parameter fingerprints, and full training-loss trace.
+
+The next CI report will be used to compare #186/#187 with the richer trace where possible. Existing reports cannot retroactively supply first-batch indices or optimizer-state hashes. If Candidate A's initialization remains identical but its batch indices differ, the sampling path is implicated; if indices match but per-example losses differ, the divergence is in forward computation; if losses match but gradient/optimizer fingerprints differ, backward/clip/update becomes the focus. These are diagnostic decision rules, not assumptions about the outcome.
+
+A length-normalized candidate score is not being substituted for the primary conditional sequence NLL: raw byte-sequence NLL remains the probability-based forced-choice rule, while any normalized score must be reported separately as a diagnostic because it changes the scoring objective.
