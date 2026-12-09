@@ -1,6 +1,6 @@
 # UAGI-028A — Observable Quotient Belief States
 
-**Status:** finite-state probabilistic-bisimulation partition refinement, quotient belief aggregation, quotient information gain, and deterministic diagnostics implemented; CI validation pending.
+**Status:** finite-state probabilistic-bisimulation partition refinement, quotient belief aggregation, quotient information gain, and deterministic diagnostics implemented. GitHub Actions run 48270732126 passed 115 tests, all smoke stages, and Ruff.
 **Parent:** UAGI-028 exact finite-state Bayesian belief filter.
 **Research question:** which hidden-state distinctions are actually identifiable under the agent's admissible sensing/action family, and which should be merged rather than represented as false precision?
 
@@ -72,3 +72,15 @@ The current algorithm assumes known finite transition and observation tables. It
 ## 7. Falsification criteria
 
 The quotient abstraction is not useful if it merges states that require different optimal actions, fails to preserve task-relevant reward/dynamics, or produces no sample-efficiency or calibration advantage over the full-state posterior. Every claimed quotient must therefore be tested for reward and transition congruence, not just observation similarity.
+
+
+## 8. CI diagnostic result
+
+GitHub Actions run 48270732126 reports:
+- 115 tests passed; one warning.
+- Nuisance case: 4 latent labels reduced to 2 observable classes; both nuisance pairs merged.
+- Quotient information gain: 0.693147 nats, matching ln(2).
+- Multi-step case: initially aliased states were separated by the probe action sequence; all 4 states remained in distinct quotient classes.
+- Ruff: all checks passed.
+
+These results are deterministic implementation checks over tiny hand-specified finite models. They do not establish learned abstraction quality, reward congruence, or transfer to unseen environments.
