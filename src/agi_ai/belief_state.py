@@ -213,6 +213,8 @@ def build_gridworld_belief_filter(
         raise ValueError("initial position cannot be an obstacle")
     if initial_position == spec.key_position:
         key_collected = True
+    if initial_position == spec.door_position and not key_collected:
+        raise ValueError("initial position cannot be a locked door")
 
     states: list[WorldState] = []
     for y in range(spec.height):
