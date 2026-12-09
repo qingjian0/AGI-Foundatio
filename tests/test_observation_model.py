@@ -96,3 +96,25 @@ def test_belief_tracker_exposes_reset_update_predict_snapshot_api() -> None:
     snapshot = tracker.snapshot()
     assert len(snapshot) == 2
     assert snapshot[-1].observation == target
+
+
+def test_hidden_phase_creates_state_aliasing_under_identical_observation() -> None:
+    from agi_ai.world_model import GridWorld, WorldSpec, WorldState
+
+    world = GridWorld(
+        WorldSpec(
+            width=6,
+            height=6,
+            goal_position=(5, 5),
+            moving_obstacle_path=((4, 4), (2, 1)),
+        ),
+        observation_radius=0,
+    )
+    phase_zero = WorldState(1, 1, phase=0)
+    phase_one = WorldState(1, 1, phase=1)
+
+    assert world.observe(phase_zero) == world.observe(phase_one)
+    blocked = world.step(phase_zero, "RIGHT")
+    clear = world.step(phase_one, "RIGHT")
+    assert blocked.next_state.position == (1, 1)
+    assert clear.next_state.position == (2, 1)
