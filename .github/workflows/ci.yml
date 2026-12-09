@@ -63,6 +63,16 @@ jobs:
           name: uagi-020-fit-transfer-report
           path: /tmp/uagi-020/report.json
           if-no-files-found: ignore
+      - name: Run UAGI-021 prompt-conditioning diagnostic
+        run: |
+          python scripts/run_uagi_021_prompt_conditioning.py --input /tmp/uagi-020/report.json --report /tmp/uagi-021/report.json
+      - name: Upload UAGI-021 prompt-conditioning report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi-021-prompt-conditioning-report
+          path: /tmp/uagi-021/report.json
+          if-no-files-found: ignore
       - name: Smoke-train both candidates
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
