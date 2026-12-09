@@ -22,7 +22,7 @@ from scripts.benchmark_hf_backbones import MODELS
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", choices=sorted(MODELS), required=True)
+    parser.add_argument("--model", choices=sorted(key for key in MODELS if not key.startswith("mamba3-")), required=True)
     parser.add_argument("--revision", default="main")
     parser.add_argument("--tokenizer", default=None)
     parser.add_argument("--device", default="auto")
