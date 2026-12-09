@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 import torch
@@ -62,7 +61,7 @@ class RMSNorm(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         variance = x.float().pow(2).mean(dim=-1, keepdim=True)
         normalized = x * torch.rsqrt(variance + self.eps).to(dtype=x.dtype)
-        return normalized * self.weight
+        return normalized * self.weight.to(dtype=x.dtype)
 
 
 def _rotate_half(x: torch.Tensor) -> torch.Tensor:
