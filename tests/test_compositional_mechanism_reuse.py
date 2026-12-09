@@ -1,3 +1,4 @@
+# ruff: noqa: I001
 from agi_ai.compositional_learner import OnlineMechanismLearner
 from agi_ai.compositional_world import (
     CompositionalWorldEnv,
