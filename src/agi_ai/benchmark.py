@@ -56,7 +56,8 @@ def compositional_rules(seed: int, count: int, split: str) -> list[TaskExample]:
     rng = random.Random(seed)
     result = []
     for index in range(count):
-        names = [f"v{index}_{letter}" for letter in "ABCD"]
+        namespace = rng.randrange(1_000_000_000)
+        names = [f"v{namespace}_{letter}" for letter in "ABCD"]
         values = [rng.randrange(2) for _ in names]
         env = dict(zip(names, values, strict=True))
         a, b, c, d = (env[name] for name in names)
@@ -77,7 +78,8 @@ def causal_intervention(seed: int, count: int, split: str) -> list[TaskExample]:
     rng = random.Random(seed)
     result = []
     for index in range(count):
-        x_name, u_name = f"X{index}", f"U{index}"
+        namespace = rng.randrange(1_000_000_000)
+        x_name, u_name = f"X{namespace}", f"U{namespace}"
         x, u = rng.randrange(2), rng.randrange(2)
         if split == "ood":
             equation = f"XOR({x_name},{u_name})"
@@ -110,15 +112,16 @@ def grid_planning(seed: int, count: int, split: str) -> list[TaskExample]:
             width, height = 8 + index, 5 + (index % 5)
         else:
             width, height = 3 + index, 3 + (index % 4)
-        start = (rng.randrange(width), rng.randrange(height))
-        goal = (rng.randrange(width), rng.randrange(height))
+        origin = (rng.randrange(1_000_000), rng.randrange(1_000_000))
+        start = (origin[0] + rng.randrange(width), origin[1] + rng.randrange(height))
+        goal = (origin[0] + rng.randrange(width), origin[1] + rng.randrange(height))
         while goal == start:
             goal = (rng.randrange(width), rng.randrange(height))
         horizontal = ("R" if goal[0] > start[0] else "L") * abs(goal[0] - start[0])
         vertical = ("D" if goal[1] > start[1] else "U") * abs(goal[1] - start[1])
         target = horizontal + vertical or "STAY"
         prompt = (
-            f"<GRID> width={width}; height={height}; obstacles=none; "
+            f"<GRID> origin={origin[0]},{origin[1]}; width={width}; height={height}; obstacles=none; "
             f"start={start[0]},{start[1]}; goal={goal[0]},{goal[1]} "
             "<GOAL> shortest action sequence <ANSWER>"
         )
