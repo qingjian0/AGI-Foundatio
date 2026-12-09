@@ -12,13 +12,22 @@ import torch
 from torch import nn
 
 from agi_ai.benchmark import TaskExample
-from scripts.train_unified_cognitive import (
-    candidate_labels,
-    encode,
-    load_jsonl,
-    make_adapter,
-    sequence_nll,
-)
+try:
+    from scripts.train_unified_cognitive import (
+        candidate_labels,
+        encode,
+        load_jsonl,
+        make_adapter,
+        sequence_nll,
+    )
+except ModuleNotFoundError:
+    from train_unified_cognitive import (
+        candidate_labels,
+        encode,
+        load_jsonl,
+        make_adapter,
+        sequence_nll,
+    )
 
 
 def _confidence_metrics(
