@@ -195,6 +195,8 @@ def main() -> None:
     parser.add_argument("--max-chars", type=int, default=100_000)
     parser.add_argument("--train-ratio", type=float, default=0.98)
     parser.add_argument("--validation-ratio", type=float, default=0.01)
+    parser.add_argument("--dataset-id", default=None, help="Stable corpus release identifier")
+    parser.add_argument("--dataset-version", default=None, help="Immutable corpus release version")
     parser.add_argument("--source-metadata", type=Path, default=None,
                         help="JSON mapping input path, basename, or * to source/license metadata")
     parser.add_argument("--near-duplicate-distance", type=int, default=3,
@@ -282,7 +284,18 @@ def main() -> None:
             handle.close()
 
     manifest = {
-        "format_version": 2,
+        "format_version": 3,
+        "dataset": {
+            "id": args.dataset_id,
+            "version": args.dataset_version,
+        },
+        "outputs": {
+            f"{name}.jsonl": {
+                "sha256": digest_file(args.output_dir / f"{name}.jsonl"),
+                "records": counts[name],
+            }
+            for name in ("train", "validation", "test")
+        },
         "inputs": source_records,
         "provenance": {
             "metadata_file": str(args.source_metadata) if args.source_metadata else None,
