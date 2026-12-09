@@ -244,7 +244,7 @@ def train(args: argparse.Namespace) -> dict[str, object]:
         "optimizer": "AdamW",
         "elapsed_seconds": time.perf_counter() - started,
         "routing_metrics": dict(adapter.routing_metrics()),
-        "validation_status": "training-only; evaluation metrics are not yet implemented",
+        "validation_status": "training report only; run evaluate_unified_cognitive.py for held-out metrics",
     }
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
