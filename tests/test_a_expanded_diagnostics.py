@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import torch
 import pytest
+import torch
 
 from scripts.diagnose_a_expanded import summarize_routing
 
