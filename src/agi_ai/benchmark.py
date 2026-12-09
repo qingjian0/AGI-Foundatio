@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import random
+from collections import deque
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 
@@ -103,31 +104,94 @@ def causal_intervention(seed: int, count: int, split: str) -> list[TaskExample]:
     return result
 
 
+def _shortest_grid_path(
+    start: tuple[int, int],
+    goal: tuple[int, int],
+    width: int,
+    height: int,
+    obstacles: set[tuple[int, int]],
+) -> str:
+    """Return a shortest path with deterministic tie-breaking."""
+    queue = deque([start])
+    parents: dict[tuple[int, int], tuple[tuple[int, int], str] | None] = {start: None}
+    moves = ((1, 0, "R"), (-1, 0, "L"), (0, 1, "D"), (0, -1, "U"))
+    while queue:
+        current = queue.popleft()
+        if current == goal:
+            actions = []
+            while parents[current] is not None:
+                previous, action = parents[current]
+                actions.append(action)
+                current = previous
+            return "".join(reversed(actions)) or "STAY"
+        for dx, dy, action in moves:
+            candidate = (current[0] + dx, current[1] + dy)
+            if (
+                0 <= candidate[0] < width
+                and 0 <= candidate[1] < height
+                and candidate not in obstacles
+                and candidate not in parents
+            ):
+                parents[candidate] = (current, action)
+                queue.append(candidate)
+    raise ValueError("grid generator produced an unreachable goal")
+
+
 def grid_planning(seed: int, count: int, split: str) -> list[TaskExample]:
-    """Shortest path on obstacle-free grids with disjoint size ranges for OOD."""
+    """Shortest path with obstacles; OOD uses larger maps and denser layouts."""
     rng = random.Random(seed)
     result = []
     for index in range(count):
         if split == "ood":
             width, height = 8 + index, 5 + (index % 5)
+            obstacle_count = 3 + (index % 5)
         else:
             width, height = 3 + index, 3 + (index % 4)
+            obstacle_count = 1 + (index % 2)
         origin = (rng.randrange(1_000_000), rng.randrange(1_000_000))
-        start = (origin[0] + rng.randrange(width), origin[1] + rng.randrange(height))
-        goal = (origin[0] + rng.randrange(width), origin[1] + rng.randrange(height))
-        while goal == start:
-            goal = (rng.randrange(width), rng.randrange(height))
-        horizontal = ("R" if goal[0] > start[0] else "L") * abs(goal[0] - start[0])
-        vertical = ("D" if goal[1] > start[1] else "U") * abs(goal[1] - start[1])
-        target = horizontal + vertical or "STAY"
+        start_local = (rng.randrange(width), rng.randrange(height))
+        goal_local = (rng.randrange(width), rng.randrange(height))
+        while goal_local == start_local:
+            goal_local = (rng.randrange(width), rng.randrange(height))
+
+        # Preserve one Manhattan route, then sample obstacles outside it.
+        guaranteed_route = {start_local}
+        cursor = start_local
+        while cursor[0] != goal_local[0]:
+            cursor = (
+                cursor[0] + (1 if goal_local[0] > cursor[0] else -1),
+                cursor[1],
+            )
+            guaranteed_route.add(cursor)
+        while cursor[1] != goal_local[1]:
+            cursor = (
+                cursor[0],
+                cursor[1] + (1 if goal_local[1] > cursor[1] else -1),
+            )
+            guaranteed_route.add(cursor)
+        candidates = [
+            (x, y)
+            for x in range(width)
+            for y in range(height)
+            if (x, y) not in guaranteed_route
+        ]
+        obstacles = set(rng.sample(candidates, min(obstacle_count, len(candidates))))
+        path = _shortest_grid_path(
+            start_local, goal_local, width, height, obstacles
+        )
+        start = (origin[0] + start_local[0], origin[1] + start_local[1])
+        goal = (origin[0] + goal_local[0], origin[1] + goal_local[1])
+        obstacle_text = "|".join(
+            f"{origin[0] + x},{origin[1] + y}" for x, y in sorted(obstacles)
+        ) or "none"
         prompt = (
-            f"<GRID> origin={origin[0]},{origin[1]}; width={width}; height={height}; obstacles=none; "
-            f"start={start[0]},{start[1]}; goal={goal[0]},{goal[1]} "
+            f"<GRID> origin={origin[0]},{origin[1]}; width={width}; height={height}; "
+            f"obstacles={obstacle_text}; start={start[0]},{start[1]}; "
+            f"goal={goal[0]},{goal[1]} "
             "<GOAL> shortest action sequence <ANSWER>"
         )
-        result.append(_example("grid_planning", split, prompt, target))
+        result.append(_example("grid_planning", split, prompt, path))
     return result
-
 
 def selective_unknown(seed: int, count: int, split: str) -> list[TaskExample]:
     """Answer only when a queried fact is present; each split has disjoint entities."""
