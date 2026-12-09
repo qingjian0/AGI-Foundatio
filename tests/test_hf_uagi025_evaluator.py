@@ -18,7 +18,7 @@ def _write_partition(root: Path, split: str = "test") -> None:
         "target": "A B",
         "metadata": {},
     }]
-    payload = (json.dumps(rows[0], sort_keys=True) + "\\n").encode()
+    payload = (json.dumps(rows[0], sort_keys=True) + "\n").encode()
     (root / f"{split}.jsonl").write_bytes(payload)
     manifest = {
         "generator_version": "uagi-025-dataset-v2",
@@ -35,7 +35,7 @@ def _write_partition(root: Path, split: str = "test") -> None:
 
 
 def test_normalize_answer_only_changes_case_and_whitespace() -> None:
-    assert normalize_answer("  A\\n B  ") == "a b"
+    assert normalize_answer("  A\n B  ") == "a b"
     assert normalize_answer("A-B") != normalize_answer("AB")
 
 
@@ -48,7 +48,7 @@ def test_load_partition_checks_manifest_and_hash(tmp_path: Path) -> None:
 
 def test_load_partition_rejects_tampered_partition(tmp_path: Path) -> None:
     _write_partition(tmp_path)
-    (tmp_path / "test.jsonl").write_text("{}\\n", encoding="utf-8")
+    (tmp_path / "test.jsonl").write_text("{}\n", encoding="utf-8")
     with pytest.raises(ValueError, match="SHA-256 mismatch"):
         load_partition(tmp_path, "test")
 
