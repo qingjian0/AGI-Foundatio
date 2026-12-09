@@ -7,6 +7,7 @@ from agi_ai.benchmark import (
     build_partitioned_suite,
     build_suite,
     grid_planning,
+    sequential_transition,
     serialize_example,
     validate_suite,
 )
@@ -17,7 +18,7 @@ def test_suite_is_deterministic_and_balanced() -> None:
     b = build_partitioned_suite(seed=17, examples_per_task=12)
     assert a == b
     assert set(a) == {"train", "dev", "test", "ood"}
-    assert all(len(items) == 60 for items in a.values())
+    assert all(len(items) == 72 for items in a.values())
     for split, items in a.items():
         assert {item.split for item in items} == {split}
 
@@ -42,6 +43,7 @@ def test_all_task_families_are_present_in_every_split() -> None:
         "causal_intervention",
         "grid_planning",
         "selective_unknown",
+        "sequential_transition",
     }
     for items in partitions.values():
         assert {item.task for item in items} == expected
@@ -118,3 +120,15 @@ def test_grid_tasks_include_obstacles_and_nontrivial_detours() -> None:
         manhattan = abs(start[0] - goal[0]) + abs(start[1] - goal[1])
         detours += int(len(example.target) > manhattan)
     assert detours > 0
+
+
+
+def test_sequential_ood_holds_out_longer_action_sequences() -> None:
+    train = sequential_transition(seed=41, count=24, split="train")
+    ood = sequential_transition(seed=41, count=24, split="ood")
+    assert all(2 <= int(item.metadata["sequence_length"]) <= 4 for item in train)
+    assert all(6 <= int(item.metadata["sequence_length"]) <= 8 for item in ood)
+    assert all(len(item.prompt.split("<ACTIONS>", 1)[1].split("<QUERY>", 1)[0].split(";")) >= 6 for item in ood)
+    assert {(item.prompt, item.target) for item in train}.isdisjoint(
+        {(item.prompt, item.target) for item in ood}
+    )
