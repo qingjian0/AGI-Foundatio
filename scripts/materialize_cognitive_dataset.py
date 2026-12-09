@@ -6,8 +6,8 @@ import hashlib
 import json
 import re
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 from agi_ai.benchmark import TaskExample, build_suite
 
