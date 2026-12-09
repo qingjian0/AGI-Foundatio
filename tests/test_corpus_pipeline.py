@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import sys
@@ -17,7 +18,8 @@ def test_corpus_filter_near_dedup_quality_and_stable_splits(tmp_path: Path) -> N
     script = Path(__file__).resolve().parents[1] / "scripts" / "filter_split_corpus.py"
     subprocess.run(
         [sys.executable, str(script), "--input", str(source), "--output-dir", str(output),
-         "--min-chars", "10", "--near-duplicate-distance", "7"],
+         "--min-chars", "10", "--near-duplicate-distance", "7",
+         "--dataset-id", "test-corpus", "--dataset-version", "v1"],
         check=True,
     )
     manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
@@ -25,6 +27,12 @@ def test_corpus_filter_near_dedup_quality_and_stable_splits(tmp_path: Path) -> N
     assert manifest["counts"]["duplicates_near"] == 1
     assert sum(manifest["counts"].get(key, 0) for key in ("train", "validation", "test")) == 2
     assert manifest["quality_scoring"]["mean_score"] > 0
+    assert manifest["format_version"] == 3
+    assert manifest["dataset"] == {"id": "test-corpus", "version": "v1"}
+    for split in ("train", "validation", "test"):
+        split_path = output / f"{split}.jsonl"
+        expected = hashlib.sha256(split_path.read_bytes()).hexdigest()
+        assert manifest["outputs"][f"{split}.jsonl"]["sha256"] == expected
 
     emitted = []
     for split in ("train", "validation", "test"):
