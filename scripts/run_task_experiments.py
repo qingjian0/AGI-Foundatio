@@ -68,6 +68,7 @@ def aggregate(reports: list[dict[str, Any]], split: str) -> dict[str, Any]:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidates", nargs="+", choices=("a", "b"), default=["a", "b"])
+    parser.add_argument("--task", choices=("delayed_retrieval", "compositional_rules", "causal_intervention", "grid_planning", "selective_unknown"), default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=[17, 29, 43, 71, 101])
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=8)
@@ -90,6 +91,7 @@ def main() -> None:
     trainer = Path(__file__).with_name("train_task_model.py")
     summary: dict[str, Any] = {
         "protocol": "synthetic-task-v0",
+        "task": args.task or "all",
         "seeds": args.seeds,
         "steps": args.steps,
         "batch_size": args.batch_size,
@@ -120,6 +122,8 @@ def main() -> None:
                 "--checkpoint", str(checkpoint_path),
                 "--report", str(report_path),
             ]
+            if args.task is not None:
+                command.extend(["--task", args.task])
             subprocess.run(command, check=True)
             with report_path.open(encoding="utf-8") as handle:
                 reports.append(json.load(handle))
