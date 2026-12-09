@@ -2,7 +2,7 @@ name: Foundation validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, research/uagi-006-mainline]
   pull_request:
     branches: [main]
 
