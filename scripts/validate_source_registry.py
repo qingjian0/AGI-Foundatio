@@ -44,7 +44,7 @@ def validate_entry(key: str, entry: object) -> list[str]:
         except ValueError:
             errors.append(f"{key}: collected_at must use YYYY-MM-DD")
     status = entry.get("license_review_status", "unverified")
-    if status not in ALLOWED_REVIEW_STATUSES:
+    if not isinstance(status, str) or status not in ALLOWED_REVIEW_STATUSES:
         errors.append(f"{key}: license_review_status must be one of {sorted(ALLOWED_REVIEW_STATUSES)}")
     reviewer = entry.get("reviewed_by")
     if status == "verified" and (not isinstance(reviewer, str) or not reviewer.strip()):
