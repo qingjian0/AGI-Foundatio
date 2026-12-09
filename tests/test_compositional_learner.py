@@ -43,14 +43,16 @@ def test_learner_identifies_local_action_mechanism_and_generalizes() -> None:
     assert prediction.get("power_on") is True
 
 
-def test_learner_keeps_ambiguous_prediction_abstained() -> None:
+def test_learner_prefers_explicit_persistence_until_evidence_requires_change() -> None:
     learner = OnlineMechanismLearner(("x", "y"))
     before = state(x=False, y=False)
     after = state(x=False, y=False)
     learner.observe(before, "wait", after)
 
     query = state(x=True, y=False)
-    assert learner.predict(query, "wait") is None
+    prediction = learner.predict(query, "wait")
+    assert prediction is not None
+    assert prediction.get("y") is False
 
 
 def test_learner_separates_triggers() -> None:
