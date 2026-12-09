@@ -1,0 +1,61 @@
+# HF small-base candidate verification — 2026-12-10
+
+This report records a first-pass, repository-level inspection of model cards, config files, declared licenses, dataset links and immutable Hub revisions. It is **not** a model quality ranking, runtime-load success report, or confirmation of the unique parameter count. The loader smoke workflow is running separately.
+
+## First-pass priority queue
+
+| Priority | Model | Hub parameter metadata | Revision | Declared training / data | Loader class | Track |
+|---|---|---:|---|---|---|---|
+| P0 | [GPT-Neo-125M](https://huggingface.co/EleutherAI/gpt-neo-125m) | 150,364,416 | `21def0189f5705e2521767faed922f1f15e7d7db` | Pile; card states 300B tokens | Stock GPTNeoForCausalLM | English dense base |
+| P0 | [zero-125m](https://huggingface.co/tarpous/zero-125m) | 124,680,960 | `69f7b1e683fc0836d8a8499d0a953c4198b39304` | From scratch; 2.500B FineWeb-Edu tokens; fixed validation/test perplexity reported | OLMo2ForCausalLM; Transformers >=5.14.1 | English dense base |
+| P0 | [TinyBrainBot-100M-v6-Base](https://huggingface.co/nkthebass/tinybrainbot-100m-v6-base) | 100,092,672 | `d156666135b41ede870cdbb2006b62ef6f5dd242` | From scratch; card states 39.6B tokens; lists ARC, HellaSwag, PIQA and ArithMark results | Stock LlamaForCausalLM | English dense base |
+| P0 | [Supra2-100M-Base](https://huggingface.co/SupraLabs/Supra2-100M-Base) | 100,684,032 | `8a3b26d1ac58201bd016f571864aa95a28d02002` | From scratch; card states 30B English tokens | Qwen3ForCausalLM; Transformers >=5.14.1 | English dense base |
+| P0 | [GPT-X3-150M](https://huggingface.co/AxiomicLabs/GPT-X3-150M) | 149,400,930 | `13307c688426ad6ab297cd3f616715d6363f003d` | From scratch; card states 75B compute tokens / ~187.5B raw tokens; six named data sources | Custom GPTX3ForCausalLM; Transformers >=5.5.3; remote code | English hybrid base; separate custom-architecture stratum |
+| P1 | [openai-gpt (GPT-1)](https://huggingface.co/openai-community/openai-gpt) | 119,680,512 | `1e0d4f3028acbffb47fe933cea64619c5ec1a002` | Historical English pretraining; card links original paper and code | Stock OpenAIGPTLMHeadModel | Historical English dense baseline |
+| P1 | [JackFram/llama-160m](https://huggingface.co/JackFram/llama-160m) | 162,417,792 | `aca9b687d1425f863dcf5de9a4c96e3fe36266dd` | Card reports Wikipedia + parts of C4-en and C4-realnewslike; no evaluation conducted | Stock LlamaForCausalLM | English dense base |
+| P1 | [exnivo/tinybrain-100m-base](https://huggingface.co/exnivo/tinybrain-100m-base) | 103,385,856 | `4143473a61a9870c3f929f73c5bf78738c393552` | From scratch; linked 2B-token corpus; card says base, not instruct | Stock LlamaForCausalLM | English dense base |
+| P1 | [Thox-micro-125m](https://huggingface.co/Thox-ai/thox-micro-125m) | 123,587,328 | `8583f24980a5263f20bcc097ef9b94d640d53d84` | From scratch; card says 123M and base/completion model | Stock LlamaForCausalLM | English dense base |
+| P1 | [Omyga-150M Base](https://huggingface.co/ChakradharS/Omyga-150m-base) | 149,341,696 | `71f84f441eb0c12eaec01013d982ac07720f3b88` | From scratch; ~3B tokens; card reports loss/perplexity and several zero-shot tasks | Custom OmygaForCausalLM; remote code; Transformers 5.16.1 in config | English custom dense architecture |
+| P1 | [Aster-150M-v1.5](https://huggingface.co/OrisTeam/Aster-150M-v1.5) | 147,096,832 | `1d65c93c2dd90f3c82e73cc9c37b1ae09ac62833` | From scratch; card states 50B tokens; 20-layer gated GQA design | Custom AsterForCausalLM; remote code | English custom dense architecture |
+| P1 | [concept-memory-140m-11.5bt](https://huggingface.co/Meridian21Lab/concept-memory-140m-11.5bt) | 141,506,176 | `f724d52f4ea6eedc83ba7478ca63dfb4048c22a1` | From scratch; card states 11.5B tokens; related full-attention and alternative read-path checkpoints exist | Custom PerceiverARForCausalLM; remote code | English long-context architecture stratum |
+| P1 | [Kilat2.0-150M-MoE-Base](https://huggingface.co/AiRukua/Kilat2.0-150M-MoE-Base) | 170,765,124 | `37015bc86d0dcc7c3c14fef4a54a60055cb297e7` | From scratch; card states 10B FineWeb-Edu tokens; total/active parameters differ | Custom KilatForCausalLM; remote code | MoE / recurrent-hybrid; separate active/total parameter reporting |
+| P1 | [nanowhale-100m-base](https://huggingface.co/HuggingFaceTB/nanowhale-100m-base) | 110,369,621 | `8ea74cc04bebfe7feeec74b29018884eec0265d3` | From scratch; card states ~2.6B FineWeb-Edu tokens and explicitly describes undertraining | Custom DeepseekV4ForCausalLM; remote code; manual load instructions | MoE / MLA / hyper-connections; separate architecture stratum |
+| P2 | [llm-jp-3-150m](https://huggingface.co/llm-jp/llm-jp-3-150m) | 152,318,464 | `b112feef602fff752e4dac4c30af6a2c2fa41c7a` | Japanese-English multilingual corpus; card states 2.1T total seen tokens across the model family | Stock LlamaForCausalLM; large vocab | Japanese/multilingual stratum, not English-only primary cohort |
+| P2 | [MzansiLM-125M](https://huggingface.co/uctnlp/mzansilm-125m) | 125,008,384 | `c71f533843f713543bda7b926b1ed47387d7ab69` | From scratch; 3.8B-token, 11-language South African corpus; LREC 2026 card | Llama-compatible but documented Transformers 5 config incompatibility; use <5 per card | Multilingual / low-resource stratum |
+| P2 | [Bangla-SLM-150M](https://huggingface.co/Safinul/Bangla-SLM-150M) | 155,344,128 | `2f6f78496180f022f296d9cc2e82a67fbf64e393` | From scratch; 1.11B Bengali-dominant tokens at pinned step-17000 | Stock LlamaForCausalLM | Bengali / low-resource stratum |
+| P2 | [SoLMo-100M-PR](https://huggingface.co/FWKV/SoLMo-100M-PR) | 99,617,792 | `73bd4742102c919dc1b9e4344fc38d4b2cc34a51` | Card labels it pre-release and under-trained; target budget 5B tokens | Custom recurrent SSM; remote code | Recurrent architecture stratum |
+| P2 | [Quark-150M-128K-Base](https://huggingface.co/empero-ai/Quark-150M-128K-Base) | 165,254,528 | `37a275318ffd2deb30e1969a6b30286da591ff0b` | Family continuation; card states ~506B tokens and 128K context extension | Custom QuarkForCausalLM; remote code | Long-context hybrid architecture stratum |
+
+## Findings that materially affect cohort construction
+
+1. **Best first loader cohort:** GPT-Neo-125M, zero-125m, TinyBrainBot-v6, Supra2-100M and GPT-X3-150M. The first four are stock architecture families; GPT-X3 is intentionally isolated as a custom architecture.
+2. **The 100M–170M range is not one parameter bucket.** Use loaded unique parameter counts and predeclare bands; do not group solely by model names or Hub safetensors metadata.
+3. **Training token budget varies by orders of magnitude.** GPT-Neo card claims 300B; zero-125m 2.5B; TinyBrainBot-v6 39.6B; Supra2 30B; GPT-X3 distinguishes 75B compute tokens from ~187.5B raw tokens. Record the precise card definition, not a normalized guess.
+4. **Language cohorts must remain separate.** LLM-jp, MzansiLM and Bangla-SLM are useful research candidates but cannot be inserted into the English-only primary cohort without a common multilingual evaluation contract.
+5. **Custom code is a distinct loader/architecture variable.** GPT-X3, Aster, Omyga, SoLMo, Quark, Kilat and nanowhale require dedicated loader checks. Their model-card claims and code are not treated as verified performance.
+6. **Family/checkpoint deduplication matters.** Quark 32K/128K/1M variants and Meridian21Lab's same-data reading variants are not independent lineages. TinyBrainBot v6 is a continuation of v5.1, so count the family once. GPT-X series are one lineage unless documented provenance proves otherwise.
+
+## Loader smoke matrix
+
+A new GitHub Actions workflow was added at `.github/workflows/hf-small-base-loader-smoke.yml`. It pins model and tokenizer revisions and runs CPU load + held-out test-split greedy generation for five candidates in parallel:
+- GPT-Neo-125M
+- zero-125m
+- TinyBrainBot-100M-v6
+- Supra2-100M
+- GPT-X3-150M
+
+The workflow records actual loaded unique parameter count, resolved model/tokenizer revisions, load time, generation latency, per-task accuracy and raw generations. A pass means load and generation worked under the pinned runtime; it does not mean capability superiority.
+
+## Formal promotion gates
+
+A candidate enters the primary ranking matrix only after:
+- exact model and tokenizer revisions are pinned;
+- model and tokenizer load from the intended immutable revisions;
+- actual unique loaded parameter count is captured and assigned to a predeclared size band;
+- license file/card metadata is recorded;
+- model-card training provenance and base/instruct status are recorded;
+- architecture lineage and derivative relationships are deduplicated;
+- task coverage and context length satisfy the same benchmark contract;
+- generation and likelihood evaluation are both reported separately.
+
+No candidate in this report has yet passed the new runtime smoke workflow at the time this document was authored.
