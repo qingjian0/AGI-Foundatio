@@ -16,10 +16,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import torch
 from torch import nn
 
-from agi_ai.benchmark import TaskExample  # noqa: E402
-from scripts.train_task_model import example_loss, generate  # noqa: E402
-from agi_ai.foundation import FoundationModel  # noqa: E402
-from agi_ai.foundation_memory import FoundationMemoryModel  # noqa: E402
+from agi_ai.benchmark import TaskExample
+from agi_ai.foundation import FoundationModel
+from agi_ai.foundation_memory import FoundationMemoryModel
+from scripts.train_task_model import example_loss, generate
 
 
 def main() -> None:
