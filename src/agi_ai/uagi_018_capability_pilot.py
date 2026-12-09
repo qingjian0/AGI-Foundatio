@@ -271,6 +271,25 @@ def parameter_fingerprint(model: nn.Module) -> str:
     return digest.hexdigest()
 
 
+def optimizer_state_fingerprint(optimizer: torch.optim.Optimizer) -> str:
+    """Hash optimizer state in stable parameter-group and state-key order."""
+    digest = hashlib.sha256()
+    for group in optimizer.param_groups:
+        for parameter in group["params"]:
+            state = optimizer.state.get(parameter, {})
+            for key in sorted(state):
+                value = state[key]
+                digest.update(key.encode("utf-8"))
+                if isinstance(value, torch.Tensor):
+                    digest.update(str(value.dtype).encode("ascii"))
+                    digest.update(str(tuple(value.shape)).encode("ascii"))
+                    raw = value.detach().cpu().contiguous().view(torch.uint8).reshape(-1).tolist()
+                    digest.update(bytes(raw))
+                else:
+                    digest.update(json.dumps(value, sort_keys=True).encode("utf-8"))
+    return digest.hexdigest()
+
+
 def run_seed(
     candidate: str,
     seed: int,
@@ -304,17 +323,28 @@ def run_seed(
     model.train()
     training_loss_trace: list[float] = []
     post_first_step_parameter_sha256: str | None = None
+    first_batch_indices: list[int] | None = None
+    first_batch_example_losses: list[float] | None = None
+    first_step_gradient_norm: float | None = None
+    first_step_optimizer_state_sha256: str | None = None
     for step_index in range(steps):
-        batch = rng.choices(train_examples, k=batch_size)
+        batch_indices = rng.choices(range(len(train_examples)), k=batch_size)
+        batch = [train_examples[index] for index in batch_indices]
         losses = [example_loss(model, item, device) for item in batch]
         loss = torch.stack(losses).mean()
         training_loss_trace.append(float(loss.detach().cpu()))
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
-        nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+        gradient_norm = nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
         optimizer.step()
         if step_index == 0:
+            first_batch_indices = batch_indices
+            first_batch_example_losses = [
+                float(item_loss.detach().cpu()) for item_loss in losses
+            ]
+            first_step_gradient_norm = float(gradient_norm.detach().cpu())
             post_first_step_parameter_sha256 = parameter_fingerprint(model)
+            first_step_optimizer_state_sha256 = optimizer_state_fingerprint(optimizer)
     final_parameter_sha256 = parameter_fingerprint(model)
     elapsed = time.perf_counter() - started
 
@@ -340,6 +370,10 @@ def run_seed(
         "train_seconds": elapsed,
         "initial_parameter_sha256": initial_parameter_sha256,
         "post_first_step_parameter_sha256": post_first_step_parameter_sha256,
+        "first_batch_indices": first_batch_indices,
+        "first_batch_example_losses": first_batch_example_losses,
+        "first_step_gradient_norm_before_clip": first_step_gradient_norm,
+        "first_step_optimizer_state_sha256": first_step_optimizer_state_sha256,
         "final_parameter_sha256": final_parameter_sha256,
         "training_loss_trace": training_loss_trace,
         "initial_ood": initial_ood,
@@ -441,6 +475,8 @@ def run_experiment(
         "platform_processor": platform.processor(),
         "cpu_capability": torch.backends.cpu.get_cpu_capability(),
         "cpu_count": os.cpu_count(),
+        "torch_num_threads": torch.get_num_threads(),
+        "torch_num_interop_threads": torch.get_num_interop_threads(),
         "cpu_threads": torch.get_num_threads(),
         "cpu_interop_threads": torch.get_num_interop_threads(),
         "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
