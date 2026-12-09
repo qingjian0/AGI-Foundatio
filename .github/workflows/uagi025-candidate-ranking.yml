@@ -7,11 +7,13 @@ on:
       - "scripts/evaluate_hf_uagi025_candidates.py"
       - "scripts/uagi025_candidate_scoring.py"
       - "scripts/uagi025_candidates.py"
+      - "scripts/aggregate_uagi025_candidate_runs.py"
       - ".github/workflows/uagi025-candidate-ranking.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: uagi025-candidate-ranking-${{ github.ref }}
@@ -83,5 +85,36 @@ jobs:
           path: |
             artifacts/uagi025/seed-${{ matrix.seed }}/
             results/uagi025-hf-candidate-ranking/${{ matrix.model.label }}/seed-${{ matrix.seed }}/
+          if-no-files-found: error
+          retention-days: 30
+
+  aggregate-seed-results:
+    name: Aggregate seed-level candidate results
+    needs: frozen-candidate-ranking
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download all model/seed artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: uagi025-candidate-ranking-*
+          path: artifacts/candidate-runs
+          merge-multiple: false
+      - name: Aggregate model/split results across seeds
+        run: |
+          python -m scripts.aggregate_uagi025_candidate_runs \
+            --input-dir artifacts/candidate-runs \
+            --output results/uagi025-candidate-ranking/aggregate-seed-results.json
+      - name: Upload aggregate report
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi025-candidate-ranking-aggregate
+          path: results/uagi025-candidate-ranking/aggregate-seed-results.json
           if-no-files-found: error
           retention-days: 30
