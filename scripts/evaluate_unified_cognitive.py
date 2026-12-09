@@ -289,7 +289,7 @@ def main() -> None:
             )
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(results, indent=2), encoding="utf-8")
-    print(json.dumps({"report": str(args.report), "model": args.model}, flush=True))
+    print(json.dumps({"report": str(args.report), "model": args.model}), flush=True)
 
 
 if __name__ == "__main__":
