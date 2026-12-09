@@ -37,7 +37,7 @@ def test_dynamic_obstacle_changes_with_world_phase() -> None:
         width=4,
         height=3,
         goal_position=(3, 2),
-        moving_obstacle_path=((1, 0), (2, 0)),
+        moving_obstacle_path=((2, 0), (1, 0)),
     )
     world = GridWorld(spec)
     state = world.initial_state((0, 0))
