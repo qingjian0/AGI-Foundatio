@@ -60,7 +60,10 @@ def benchmark_model(
         model.active_parameter_count() if sparse else total_parameters
     )
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
-    tokens = torch.randint(0, 256, (batch_size, sequence_length + 1), device=device)
+    data_generator = torch.Generator(device=device).manual_seed(seed)
+    tokens = torch.randint(
+        0, 256, (batch_size, sequence_length + 1), device=device, generator=data_generator
+    )
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
 
@@ -88,7 +91,7 @@ def benchmark_model(
             routing_total += routing.detach().cpu()
 
     median_step = statistics.median(step_times)
-    token_count = batch_size * (sequence_length - 1) * iterations
+    token_count = batch_size * sequence_length * iterations
     if device.type == "cuda":
         peak_memory = int(torch.cuda.max_memory_allocated(device))
     else:
@@ -146,6 +149,7 @@ def run_comparison(
         "seed": seed,
         "same_total_parameter_budget": budgets.pop(),
         "same_batch_and_token_exposure": True,
+        "input_data_seeded_independently_of_model_initialization": True,
         "models": {item["model"]: item for item in results},
         "interpretation": (
             "Systems-only synthetic byte prediction pilot. Random-byte loss is not "
