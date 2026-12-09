@@ -163,14 +163,14 @@ def load_source_metadata(path: Path | None) -> dict:
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
-        raise ValueError("source metadata must be a JSON object keyed by input path or '*'")
+        raise TypeError("source metadata must be a JSON object keyed by input path or '*'")
     return data
 
 
 def source_record(path: Path, metadata: dict) -> dict:
     entry = metadata.get(str(path), metadata.get(path.name, metadata.get("*", {})))
     if not isinstance(entry, dict):
-        raise ValueError(f"source metadata for {path} must be an object")
+        raise TypeError(f"source metadata for {path} must be an object")
     return {
         "path": str(path),
         "sha256": digest_file(path),
