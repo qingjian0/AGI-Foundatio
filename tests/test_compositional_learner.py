@@ -63,8 +63,14 @@ def test_learner_separates_triggers() -> None:
 
     assert learner.observation_count("open_door") == 1
     assert learner.observation_count("power_failure") == 1
-    assert learner.predict(before, "open_door") is None
-    assert learner.predict(before, "power_failure") is None
+    open_prediction = learner.predict(before, "open_door")
+    failure_prediction = learner.predict(before, "power_failure")
+    assert open_prediction is not None
+    assert failure_prediction is not None
+    assert open_prediction.get("door_open") is True
+    assert open_prediction.get("power_on") is True
+    assert failure_prediction.get("door_open") is False
+    assert failure_prediction.get("power_on") is False
 
 
 def test_learner_rejects_mismatched_state_schema() -> None:
