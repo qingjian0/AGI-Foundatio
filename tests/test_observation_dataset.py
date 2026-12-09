@@ -22,14 +22,22 @@ def test_observation_dataset_is_deterministic_and_topology_disjoint(tmp_path) ->
     assert first == second
     topology_sets = [
         {item["topology_id"] for item in first["splits"][split]["topologies"]}
-        for split in ("train", "dev", "test", "ood")
+        for split in ("train", "dev", "test", "ood_size", "ood_density", "ood_combined")
     ]
     for index, left in enumerate(topology_sets):
         for right in topology_sets[index + 1 :]:
             assert left.isdisjoint(right)
     assert all(
-        item["width"] == 8 and item["height"] == 8
-        for item in first["splits"]["ood"]["topologies"]
+        item["width"] == 8 and item["height"] == 8 and item["obstacle_count"] == 3
+        for item in first["splits"]["ood_size"]["topologies"]
+    )
+    assert all(
+        item["width"] == 6 and item["height"] == 6 and item["obstacle_count"] == 9
+        for item in first["splits"]["ood_density"]["topologies"]
+    )
+    assert all(
+        item["width"] == 8 and item["height"] == 8 and item["obstacle_count"] == 9
+        for item in first["splits"]["ood_combined"]["topologies"]
     )
     assert all(
         item["width"] == 6 and item["height"] == 6
