@@ -12,7 +12,6 @@ import torch
 from torch import nn
 
 from agi_ai.benchmark import TaskExample
-
 from scripts.train_unified_cognitive import (
     candidate_labels,
     encode,
