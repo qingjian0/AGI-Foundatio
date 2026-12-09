@@ -1,6 +1,6 @@
 # UAGI-025 — Unified cognitive evaluation protocol
 
-**Status:** implementation now includes stateful adapters, six-family four-way dataset generation, deterministic JSONL materialization, B0-B4 training, held-out evaluation, paired-seed bootstrap aggregation, and an experiment-matrix runner. The latest sequential-task/version CI runs are pending. Earlier CI passed adapter training, evaluator, matrix smoke, obstacle-aware planning, and abstention metrics.  
+**Status:** implementation includes stateful adapters, six-family four-way dataset generation, deterministic JSONL materialization, B0-B4 training, held-out evaluation, paired-seed bootstrap aggregation, and an experiment-matrix runner. Current HEAD `0d6dc283d3108a5295c37464ab0eccfebd71d319` passed the complete CI workflow in run `48257394633` (tests, both training smoke groups, all four unified adapters, experiment-matrix smoke, and Ruff). This is pipeline validation, not a confirmatory capability result.  
 **Parent:** UAGI-024 matched dense/sparse systems comparison.  
 **Research question:** under controlled parameter and training budgets, do recurrent models acquire transferable task competence rather than merely fit synthetic prompt templates?
 
