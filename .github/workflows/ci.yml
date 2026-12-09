@@ -43,6 +43,16 @@ jobs:
           name: uagi-018-capability-report
           path: /tmp/uagi-018/report.json
           if-no-files-found: ignore
+      - name: Run UAGI-019 recurrent-gain ablation
+        run: |
+          python scripts/run_uagi_019_recurrent_gain_ablation.py --seeds 17 29 --steps 40 --batch-size 4 --examples-per-split 27 --max-new-bytes 16 --cpu-threads 1 --report /tmp/uagi-019/report.json
+      - name: Upload UAGI-019 ablation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi-019-recurrent-gain-report
+          path: /tmp/uagi-019/report.json
+          if-no-files-found: ignore
       - name: Smoke-train both candidates
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
