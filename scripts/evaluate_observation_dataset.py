@@ -91,7 +91,7 @@ def evaluate_observation_dataset(data_dir: str | Path) -> dict[str, Any]:
         history_model.update(history, action, target)
 
     results: dict[str, Any] = {}
-    for split in ("train", "dev", "test", "ood"):
+    for split in ("train", "dev", "test", "ood_size", "ood_density", "ood_combined"):
         records = train_records if split == "train" else _read_jsonl(root / f"{split}.jsonl")
         reactive_predictions = []
         history_predictions = []
