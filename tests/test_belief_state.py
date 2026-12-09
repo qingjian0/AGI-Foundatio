@@ -288,3 +288,15 @@ def test_quotient_information_gain_measures_class_uncertainty() -> None:
     assert tracker.expected_quotient_information_gain("wait", quotient) == pytest.approx(
         0.0
     )
+
+
+def test_observable_quotient_benchmark_reports_expected_diagnostics() -> None:
+    from scripts.evaluate_observable_quotient import evaluate_observable_quotient
+
+    report = evaluate_observable_quotient()
+    assert report["nuisance_case"]["observable_class_count"] == 2
+    assert report["nuisance_case"]["nuisance_pairs_merged"] is True
+    assert report["nuisance_case"]["quotient_information_gain_nats"] == pytest.approx(
+        math.log(2)
+    )
+    assert report["multi_step_case"]["initially_aliased_states_separated_by_action_sequence"]
