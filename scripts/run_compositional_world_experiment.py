@@ -20,11 +20,11 @@ def _state(bits: tuple[bool, ...]) -> agi_ai.compositional_world.WorldState:
     return agi_ai.compositional_world.WorldState.from_mapping(dict(zip(VARIABLES, bits, strict=True)))
 
 
-def _transition(state: WorldState) -> WorldState:
+def _transition(state: agi_ai.compositional_world.WorldState) -> agi_ai.compositional_world.WorldState:
     values = state.as_dict()
     if values["key_owned"] and values["at_door"]:
         values["door_open"] = True
-    return WorldState.from_mapping(values)
+    return agi_ai.compositional_world.WorldState.from_mapping(values)
 
 
 def run_seed(seed: int, train_fraction: float = 0.75) -> dict[str, typing.Any]:
@@ -77,10 +77,10 @@ def run_experiment(seeds: list[int], train_fraction: float = 0.75) -> dict[str, 
         "train_fraction": train_fraction,
         "seeds": seeds,
         "mean_coverage": statistics.mean(item["coverage"] for item in results),
-        "mean_unconditional_exact_match": mean(
+        "mean_unconditional_exact_match": statistics.mean(
             item["unconditional_exact_match"] for item in results
         ),
-        "mean_no_change_baseline_accuracy": mean(
+        "mean_no_change_baseline_accuracy": statistics.mean(
             item["no_change_baseline_accuracy"] for item in results
         ),
         "per_seed": results,
