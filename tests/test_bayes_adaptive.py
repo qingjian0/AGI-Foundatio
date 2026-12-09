@@ -86,8 +86,10 @@ def test_joint_belief_retains_correlation_when_both_marginals_are_uncertain() ->
     )
     snapshot = tracker.update("move", "same")
     state_marginal, model_marginal = tracker.marginals()
-    assert state_marginal == {"x": pytest.approx(0.5), "y": pytest.approx(0.5)}
-    assert model_marginal == {"A": pytest.approx(0.5), "B": pytest.approx(0.5)}
+    assert state_marginal["x"] == pytest.approx(0.5)
+    assert state_marginal["y"] == pytest.approx(0.5)
+    assert model_marginal["A"] == pytest.approx(0.5)
+    assert model_marginal["B"] == pytest.approx(0.5)
     assert snapshot.state_entropy_nats == pytest.approx(math.log(2))
     assert snapshot.model_entropy_nats == pytest.approx(math.log(2))
     assert snapshot.state_model_mutual_information_nats > 0.0
