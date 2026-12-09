@@ -162,6 +162,8 @@ def test_uagi_018_repeated_seed_run_is_deterministic() -> None:
     assert first_seed["prompt_conditioning"] == second_seed["prompt_conditioning"]
     assert first_seed["prompt_conditioning"]["examples"] == 9
     assert first_seed["prompt_conditioning"]["perturbation_count"] == 9
+    assert first_seed["component_ablation"] == second_seed["component_ablation"]
+    assert "recurrent_transition_zeroed" in first_seed["component_ablation"]["interventions"]
     assert first_seed["training_loss_trace"] == second_seed["training_loss_trace"]
     assert first_seed["gradient_norm_trace_before_clip"] == second_seed["gradient_norm_trace_before_clip"]
     assert len(first_seed["gradient_norm_trace_before_clip"]) == kwargs["steps"]
