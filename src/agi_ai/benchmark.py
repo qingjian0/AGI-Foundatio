@@ -29,12 +29,16 @@ def _example(task: str, split: str, prompt: str, target: str, **metadata: str) -
     return TaskExample(task, split, prompt, target, metadata)
 
 
+def _split_offset(split: str) -> int:
+    return {"train": 0, "dev": 100_000, "test": 200_000, "ood": 300_000}.get(split, 900_000)
+
+
 def delayed_retrieval(seed: int, count: int, split: str) -> list[TaskExample]:
-    """Remember a key/value across distractors; eval uses unseen key/value pairs."""
+    """Retrieve a key/value across distractors; splits use disjoint key namespaces."""
     rng = random.Random(seed)
     result = []
     for index in range(count):
-        key = f"K{index + (10000 if split == 'ood' else 0):04d}"
+        key = f"K{index + _split_offset(split):06d}"
         value = f"V{rng.randrange(100000, 999999)}"
         distractors = [f"D{rng.randrange(100000, 999999)}" for _ in range(8)]
         facts = [f"{key}={value}", *(f"noise{n}={v}" for n, v in enumerate(distractors))]
@@ -48,56 +52,64 @@ def delayed_retrieval(seed: int, count: int, split: str) -> list[TaskExample]:
 
 
 def compositional_rules(seed: int, count: int, split: str) -> list[TaskExample]:
-    """Evaluate Boolean rule composition; OOD holds out XOR-containing expressions."""
+    """Train on AND/OR compositions; OOD uses XOR-containing four-variable rules."""
     rng = random.Random(seed)
     result = []
-    for _ in range(count):
-        a, b, c = (rng.randrange(2) for _ in range(3))
+    for index in range(count):
+        names = [f"v{index}_{letter}" for letter in "ABCD"]
+        values = [rng.randrange(2) for _ in names]
+        env = dict(zip(names, values, strict=True))
+        a, b, c, d = (env[name] for name in names)
         if split == "ood":
-            expression = "XOR(AND(A,B),C)"
-            value = (a & b) ^ c
+            expression = f"XOR(AND({names[0]},{names[1]}),OR({names[2]},{names[3]}))"
+            value = (a & b) ^ (c | d)
         else:
-            expression = "AND(OR(A,B),C)"
-            value = (a | b) & c
-        prompt = (
-            f"<FACTS> A={a}; B={b}; C={c} "
-            f"<RULE> Z={expression} <QUERY> Z <ANSWER>"
-        )
+            expression = f"AND(OR({names[0]},{names[1]}),XOR({names[2]},{names[3]}))"
+            value = (a | b) & (c ^ d)
+        facts = "; ".join(f"{name}={env[name]}" for name in names)
+        prompt = f"<FACTS> {facts} <RULE> Z={expression} <QUERY> Z <ANSWER>"
         result.append(_example("compositional_rules", split, prompt, str(value)))
     return result
 
 
 def causal_intervention(seed: int, count: int, split: str) -> list[TaskExample]:
-    """Ask for a unit-level intervention while holding exogenous U fixed."""
+    """Evaluate intervention semantics under multiple structural equations."""
     rng = random.Random(seed)
     result = []
-    for _ in range(count):
-        x = rng.randrange(2)
-        u = rng.randrange(2)
-        observed_y = x & u
-        intervention = 1 - x if split == "ood" else 1
-        target = str(intervention & u)
+    for index in range(count):
+        x_name, u_name = f"X{index}", f"U{index}"
+        x, u = rng.randrange(2), rng.randrange(2)
+        if split == "ood":
+            equation = f"XOR({x_name},{u_name})"
+            intervention = 1 - x
+            target = str(intervention ^ u)
+        else:
+            equation = f"AND({x_name},{u_name})" if index % 2 == 0 else f"OR({x_name},{u_name})"
+            intervention = 1
+            target = str((intervention & u) if index % 2 == 0 else (intervention | u))
+        observed_y = (x ^ u) if split == "ood" else ((x & u) if index % 2 == 0 else (x | u))
         prompt = (
-            f"<SCM> Y=AND(X,U); observed X={x}, Y={observed_y}; "
-            f"exogenous U is fixed at {u} "
-            f"<INTERVENTION> do(X={intervention}) "
+            f"<SCM> Y={equation}; observed {x_name}={x}, Y={observed_y}; "
+            f"exogenous {u_name} is fixed at {u} "
+            f"<INTERVENTION> do({x_name}={intervention}) "
             "<QUERY> counterfactual Y <ANSWER>"
         )
-        result.append(
-            _example(
-                "causal_intervention", split, prompt, target,
-                observed_x=str(x), exogenous_u=str(u),
-            )
-        )
+        result.append(_example(
+            "causal_intervention", split, prompt, target,
+            observed_x=str(x), exogenous_u=str(u), equation=equation,
+        ))
     return result
 
 
 def grid_planning(seed: int, count: int, split: str) -> list[TaskExample]:
-    """Shortest path on small obstacle-free grids; OOD reverses layout dimensions."""
+    """Shortest path on obstacle-free grids with disjoint size ranges for OOD."""
     rng = random.Random(seed)
     result = []
-    for _ in range(count):
-        width, height = (4, 3) if split == "train" else (3, 4)
+    for index in range(count):
+        if split == "ood":
+            width, height = 8 + index, 5 + (index % 5)
+        else:
+            width, height = 3 + index, 3 + (index % 4)
         start = (rng.randrange(width), rng.randrange(height))
         goal = (rng.randrange(width), rng.randrange(height))
         while goal == start:
@@ -115,11 +127,11 @@ def grid_planning(seed: int, count: int, split: str) -> list[TaskExample]:
 
 
 def selective_unknown(seed: int, count: int, split: str) -> list[TaskExample]:
-    """Answer only when a queried fact is present; OOD queries use unseen entity names."""
+    """Answer only when a queried fact is present; each split has disjoint entities."""
     rng = random.Random(seed)
     result = []
     for index in range(count):
-        entity = f"entity_{index + (50000 if split == 'ood' else 0)}"
+        entity = f"entity_{index + _split_offset(split)}"
         known = rng.choice([True, False])
         facts = f"{entity}.color=blue; other.color=red"
         query = f"{entity}.color" if known else f"{entity}.mass"
@@ -129,27 +141,41 @@ def selective_unknown(seed: int, count: int, split: str) -> list[TaskExample]:
     return result
 
 
-def build_suite(seed: int = 0, examples_per_task: int = 128) -> tuple[list[TaskExample], list[TaskExample]]:
-    """Build deterministic train/OOD splits with task-family-specific shift."""
+GENERATORS = (
+    delayed_retrieval,
+    compositional_rules,
+    causal_intervention,
+    grid_planning,
+    selective_unknown,
+)
+
+
+def build_partitioned_suite(
+    seed: int = 0,
+    examples_per_task: int = 128,
+) -> dict[str, list[TaskExample]]:
+    """Build deterministic train/dev/test/OOD splits without relabeling examples."""
     if examples_per_task < 1:
         raise ValueError("examples_per_task must be positive")
-    generators = (
-        delayed_retrieval,
-        compositional_rules,
-        causal_intervention,
-        grid_planning,
-        selective_unknown,
-    )
-    train: list[TaskExample] = []
-    ood: list[TaskExample] = []
-    for offset, generator in enumerate(generators):
-        train.extend(generator(seed + offset, examples_per_task, "train"))
-        ood.extend(generator(seed + 1000 + offset, examples_per_task, "ood"))
-    return train, ood
+    partitions = {name: [] for name in ("train", "dev", "test", "ood")}
+    split_seed_offsets = {"train": 0, "dev": 10_000, "test": 20_000, "ood": 30_000}
+    for split, examples in partitions.items():
+        for offset, generator in enumerate(GENERATORS):
+            examples.extend(
+                generator(seed + split_seed_offsets[split] + offset, examples_per_task, split)
+            )
+    validate_suite(item for examples in partitions.values() for item in examples)
+    return partitions
+
+
+def build_suite(seed: int = 0, examples_per_task: int = 128) -> tuple[list[TaskExample], list[TaskExample]]:
+    """Backward-compatible train/OOD view of the partitioned suite."""
+    partitions = build_partitioned_suite(seed, examples_per_task)
+    return partitions["train"], partitions["ood"]
 
 
 def validate_suite(examples: Iterable[TaskExample]) -> None:
-    """Reject malformed or duplicate prompt/target records."""
+    """Reject malformed or exact duplicate prompts within each task."""
     seen: set[tuple[str, str]] = set()
     for item in examples:
         if not item.prompt.endswith("<ANSWER>") or not item.target:
