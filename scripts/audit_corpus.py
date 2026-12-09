@@ -86,7 +86,7 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as handle:
         for row in selected:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\\n")
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
     report = {
         "method": "deterministic-stratified-random-sampling",
         "seed": args.seed,
@@ -101,7 +101,7 @@ def main() -> None:
         ),
     }
     report_path = args.report or args.output.with_suffix(".report.json")
-    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                            encoding="utf-8")
     print(json.dumps({"population": len(rows), "sample_count": len(selected),
                       "strata": len(strata), "report": str(report_path)}, ensure_ascii=False))
