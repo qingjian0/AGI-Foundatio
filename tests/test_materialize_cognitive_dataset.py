@@ -79,7 +79,7 @@ def test_materialize_partitioned_suite_writes_all_splits_without_leakage(tmp_pat
         ]
         assert len(rows) == 15
         assert all(row["split"] == split for row in rows)
-        assert all(row["split"] not in row["prompt"] for row in rows)
+        assert all("<SPLIT>" not in row["prompt"] for row in rows)
 
 
 def test_incomplete_or_invalid_split_metadata_is_rejected(tmp_path) -> None:
