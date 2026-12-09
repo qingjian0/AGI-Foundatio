@@ -58,4 +58,22 @@ A candidate enters the primary ranking matrix only after:
 - task coverage and context length satisfy the same benchmark contract;
 - generation and likelihood evaluation are both reported separately.
 
-No candidate in this report has yet passed the new runtime smoke workflow at the time this document was authored.
+## First runtime smoke results — run 48381923266
+
+The corrected loader workflow is running five pinned models in parallel. Four have completed successfully; GPT-X3 is still running at the time of this update.
+
+| Model | Load/generate | Actual loaded unique parameters | Load time | CPU generated tokens/s |
+|---|---|---:|---:|---:|
+| GPT-Neo-125M | PASS | 125,198,592 | 4.93 s | 27.47 |
+| zero-125m | PASS | 124,680,960 | 6.74 s | 40.51 |
+| TinyBrainBot-100M-v6 | PASS | 100,092,672 | 3.74 s | 29.94 |
+| Supra2-100M | PASS | 100,684,032 | 5.69 s | 49.83 |
+| GPT-X3-150M | IN PROGRESS | pending | pending | pending |
+
+All four completed jobs used the pinned model and tokenizer revisions, Transformers/PyTorch CPU runtimes, and generated on 48 held-out test examples (16 new tokens maximum). Their strict exact-match score was 0/48 in this short generation smoke. That score is **not** a meaningful capability estimate: the run was designed to test loading and generation, has a tiny sample, a 16-token output cap, and the models are pretrained base checkpoints. Use the separate candidate-likelihood protocol for the primary cognitive diagnostic and later a dedicated generation benchmark with task-specific decoding and answer extraction.
+
+The observed GPT-Neo loaded unique parameter count (125,198,592) differs materially from its Hub safetensors metadata (150,364,416). This confirms why all parameter strata must use loaded unique parameter counts rather than Hub metadata. The load times and tokens/s above are runner-specific engineering telemetry, not a fair speed ranking across model families or Transformers versions.
+
+Artifacts and logs: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48381923266
+
+GPT-X3-150M remains pending in the same workflow run; its outcome is not yet recorded.
