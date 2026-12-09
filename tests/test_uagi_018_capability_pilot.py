@@ -153,8 +153,15 @@ def test_uagi_018_repeated_seed_run_is_deterministic() -> None:
     second_seed = second["results"]["a"]["per_seed"][0]
     assert first_seed["initial_parameter_sha256"] == second_seed["initial_parameter_sha256"]
     assert first_seed["post_first_step_parameter_sha256"] == second_seed["post_first_step_parameter_sha256"]
+    assert first_seed["first_batch_indices"] == second_seed["first_batch_indices"]
+    assert first_seed["first_batch_example_losses"] == second_seed["first_batch_example_losses"]
+    assert first_seed["first_step_gradient_norm_before_clip"] == second_seed["first_step_gradient_norm_before_clip"]
+    assert first_seed["first_step_optimizer_state_sha256"] == second_seed["first_step_optimizer_state_sha256"]
     assert first_seed["final_parameter_sha256"] == second_seed["final_parameter_sha256"]
     assert first_seed["training_loss_trace"] == second_seed["training_loss_trace"]
+    assert first_seed["first_batch_indices"] is not None
+    assert len(first_seed["first_batch_indices"]) == kwargs["batch_size"]
+    assert first_seed["first_step_gradient_norm_before_clip"] >= 0.0
     left = first_seed["ood"]
     right = second_seed["ood"]
     assert left["exact_match"] == right["exact_match"]
