@@ -33,6 +33,28 @@ jobs:
       - name: Smoke-run multi-seed experiment orchestrator
         run: |
           python scripts/run_task_experiments.py --candidates a b --seeds 17 --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --output-dir /tmp/task-experiment-smoke
+      - name: Smoke-test deterministic corpus filtering and splits
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows = [
+              {"text": "A sufficiently long unique document about language modeling and data quality."},
+              {"text": "A sufficiently long unique document about language modeling and data quality."},
+              {"text": "Another sufficiently long unique document about tokenizer training and evaluation."},
+          ]
+          Path("/tmp/agi100m-corpus.jsonl").write_text(
+              "".join(json.dumps(row) + "\\n" for row in rows), encoding="utf-8"
+          )
+          PY
+          python scripts/filter_split_corpus.py --input /tmp/agi100m-corpus.jsonl --output-dir /tmp/agi100m-splits --min-chars 10
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("/tmp/agi100m-splits/manifest.json").read_text())
+          assert manifest["counts"]["duplicates"] == 1
+          assert sum(manifest["counts"].get(key, 0) for key in ("train", "validation", "test")) == 2
+          PY
       - name: Smoke-test AGI-100M pretraining and resume
         run: |
           python - <<'PY'
