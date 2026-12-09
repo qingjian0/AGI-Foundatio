@@ -20,6 +20,7 @@ MODELS = {
     "falcon-h1": "tiiuae/Falcon-H1-0.5B-Base",
     "pythia": "EleutherAI/pythia-160m",
     "smollm2-135m": "HuggingFaceTB/SmolLM2-135M",
+    "smollm2-135m-intermediate": "HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints",
     "qwen2.5-0.5b": "Qwen/Qwen2.5-0.5B",
 }
 
