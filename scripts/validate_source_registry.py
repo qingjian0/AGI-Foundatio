@@ -76,9 +76,9 @@ def validate_registry(data: object, input_paths: list[str] | None = None) -> lis
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--metadata", type=Path, required=True)
-    parser.add_argument("--input", type=Path, nargs="*", default=[])
-    parser.add_argument("--report", type=Path, default=None)
+    parser.add_argument("--metadata", type=pathlib.Path, required=True)
+    parser.add_argument("--input", type=pathlib.Path, nargs="*", default=[])
+    parser.add_argument("--report", type=pathlib.Path, default=None)
     args = parser.parse_args()
     try:
         data = json.loads(args.metadata.read_text(encoding="utf-8"))
