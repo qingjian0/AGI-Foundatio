@@ -101,6 +101,12 @@ B/C 的最终 FFN 宽度不能凭估算写死；先由脚本枚举可整除的�
 7. 数据 manifest、样本数、Token 数、哈希和处理版本记录；
 8. 代码语料语法检查、数学样本可验证性抽检。
 
+当前实现进度（工程能力，不代表真实语料已完成审计）：
+- `scripts/filter_split_corpus.py` 可接收 `--source-metadata` JSON，按输入路径、文件名或 `*` 关联 source_id、source_url、license、license_url、terms_url、attribution、collected_at、license_review_status、reviewed_by 和 notes；每个样本保留来源记录，manifest 汇总登记/声明审核状态。
+- 未提供来源元数据时显式记为 `unregistered`、`unknown`、`unverified`；`verified` 只是元数据提供方声明，工具不会自行访问或核实许可证、条款或采集权利。
+- 每条样本写入语言与领域标签，当前使用 Unicode 字符比例和关键词/代码标记启发式，标签包括 zh/en/mixed/und 与 code/math/science/general；manifest 汇总标签分布。
+- 这些启发式标签只用于初步分层，不能当作可靠语言识别或领域分类器；正式训练前需抽样人工审计并用独立验证集校准分类器。
+
 数据配比通过至少三组预注册实验比较；根据验证集字节级建模指标和独立下游任务共同决定，不根据训练 Loss 单独调配。
 
 ## 6. 预训练目标与训练配置
