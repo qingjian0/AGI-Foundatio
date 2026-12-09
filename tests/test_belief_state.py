@@ -130,3 +130,30 @@ def test_hidden_phase_benchmark_resolves_both_initial_phases() -> None:
     assert report["metrics"]["mean_probability_on_true_phase"] == 1.0
     assert report["metrics"]["mean_final_belief_entropy_nats"] == pytest.approx(0.0)
     assert report["metrics"]["initial_belief_entropy_nats"] == pytest.approx(math.log(2))
+
+
+def test_expected_information_gain_selects_disambiguating_probe() -> None:
+    tracker = FiniteBeliefFilter(
+        states=("A", "B", "A_probe", "B_probe", "A_blind", "B_blind"),
+        transitions={
+            ("A", "probe"): {"A_probe": 1.0},
+            ("B", "probe"): {"B_probe": 1.0},
+            ("A", "blind"): {"A_blind": 1.0},
+            ("B", "blind"): {"B_blind": 1.0},
+        },
+        emissions={
+            "A": {"start": 1.0},
+            "B": {"start": 1.0},
+            "A_probe": {"red": 1.0},
+            "B_probe": {"blue": 1.0},
+            "A_blind": {"same": 1.0},
+            "B_blind": {"same": 1.0},
+        },
+        prior={"A": 0.5, "B": 0.5},
+    )
+    assert tracker.expected_information_gain("probe") == pytest.approx(math.log(2))
+    assert tracker.expected_information_gain("blind") == pytest.approx(0.0)
+    assert tracker.select_information_gain_action(("blind", "probe")) == (
+        "probe",
+        pytest.approx(math.log(2)),
+    )
