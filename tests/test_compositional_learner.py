@@ -83,3 +83,28 @@ def test_learner_rejects_mismatched_state_schema() -> None:
         assert "schema" in str(exc)
     else:
         raise AssertionError("mismatched schemas must be rejected")
+
+
+def test_learner_can_learn_false_effect_instead_of_overfitting_persistence() -> None:
+    learner = OnlineMechanismLearner(("alarm_on", "door_open", "key_owned"))
+    samples = [
+        (
+            state(alarm_on=True, door_open=True, key_owned=False),
+            state(alarm_on=True, door_open=False, key_owned=False),
+        ),
+        (
+            state(alarm_on=False, door_open=True, key_owned=False),
+            state(alarm_on=False, door_open=True, key_owned=False),
+        ),
+        (
+            state(alarm_on=True, door_open=False, key_owned=True),
+            state(alarm_on=True, door_open=False, key_owned=True),
+        ),
+    ]
+    for before, after in samples:
+        learner.observe(before, "alarm_event", after)
+
+    query = state(alarm_on=True, door_open=True, key_owned=True)
+    prediction = learner.predict(query, "alarm_event")
+    assert prediction is not None
+    assert prediction.get("door_open") is False
