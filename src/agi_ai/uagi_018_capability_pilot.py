@@ -301,10 +301,38 @@ def named_parameter_fingerprints(model: nn.Module) -> dict[str, str]:
     return result
 
 
+def apply_initialization_variant(model: nn.Module, candidate: str, variant: str) -> float:
+    """Apply a predeclared recurrent-gain ablation without changing parameter count."""
+    allowed = {
+        "a": {"baseline": 1.0, "a_recurrent_up_x0.1": 0.1, "a_recurrent_up_x0.01": 0.01},
+        "b": {"baseline": 1.0, "b_recurrent_x0.5": 0.5, "b_recurrent_x0.1": 0.1},
+    }
+    if candidate not in allowed or variant not in allowed[candidate]:
+        raise ValueError(f"variant {variant!r} is not valid for candidate {candidate!r}")
+    gain = allowed[candidate][variant]
+    with torch.no_grad():
+        if candidate == "a" and variant != "baseline":
+            model.recurrent_up.mul_(gain)
+        elif candidate == "b" and variant != "baseline":
+            model.recurrent.mul_(gain)
+    return gain
+
+
+def recurrent_operator_spectral_norm(model: nn.Module, candidate: str) -> float:
+    """Measure the effective recurrent linear operator's spectral norm."""
+    with torch.no_grad():
+        if candidate == "a":
+            operator = model.recurrent_up @ model.recurrent_down
+        else:
+            operator = model.recurrent
+        return float(torch.linalg.matrix_norm(operator, ord=2).cpu())
+
+
 def run_seed(
     candidate: str,
     seed: int,
     *,
+    initialization_variant: str = "baseline",
     steps: int,
     batch_size: int,
     examples_per_split: int,
@@ -322,6 +350,8 @@ def run_seed(
 
     model: nn.Module = FoundationModel() if candidate == "a" else FoundationMemoryModel()
     model.to(device)
+    recurrent_gain = apply_initialization_variant(model, candidate, initialization_variant)
+    recurrent_spectral_norm = recurrent_operator_spectral_norm(model, candidate)
     parameter_count = sum(p.numel() for p in model.parameters() if p.requires_grad)
     if parameter_count != 129_600:
         raise RuntimeError(f"candidate {candidate} violates exact budget: {parameter_count}")
@@ -377,6 +407,9 @@ def run_seed(
     return {
         "candidate": candidate,
         "seed": seed,
+        "initialization_variant": initialization_variant,
+        "recurrent_gain": recurrent_gain,
+        "recurrent_operator_spectral_norm": recurrent_spectral_norm,
         "trainable_parameters": parameter_count,
         "steps": steps,
         "batch_size": batch_size,
