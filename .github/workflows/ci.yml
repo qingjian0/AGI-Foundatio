@@ -63,5 +63,13 @@ jobs:
           PY
           python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.pt --checkpoint /tmp/agi100m-smoke.pt --steps 1 --batch-size 2 --sequence-length 16 --small-model --device cpu
           python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.pt --checkpoint /tmp/agi100m-smoke.pt --steps 1 --batch-size 2 --sequence-length 16 --small-model --device cpu --resume
+          python - <<'PY'
+          import torch
+          state = torch.load("/tmp/agi100m-smoke.pt", map_location="cpu", weights_only=False)
+          assert state["step"] == 2
+          assert state["tokens_seen"] == 64
+          assert state["total_steps"] == 1000
+          assert "scheduler" in state
+          PY
       - name: Lint
         run: ruff check .
