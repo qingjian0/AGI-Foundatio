@@ -1,6 +1,6 @@
 # UAGI-027 — Observation-Only Belief-State World Model
 
-**Status:** observation-history interface and finite-history predictive baseline implemented; CI validation pending. No posterior belief filter or neural recurrent model is implemented.
+**Status:** observation-history interface, finite-history predictive baseline, and topology-disjoint dataset generator implemented. GitHub Actions run 48264950430: full pytest step passed; remaining smoke-training and lint stages were still running at the time of this update. No posterior belief filter or neural recurrent model is implemented.
 **Parent:** UAGI-026 executable world-model prototype.
 **Research question:** can an agent infer and update a useful predictive state over hidden world conditions from observation/action history alone, then use it for calibrated prediction and planning in unseen layouts?
 
@@ -79,7 +79,10 @@ Report separately:
 
 A model may be uncertain or abstain when multiple hidden states remain observationally equivalent. Do not penalize calibrated uncertainty as if it were a wrong point prediction.
 
-## 7. Current implementation tests
+## 7. Observation dataset and current implementation tests
+
+Dataset generator: scripts/materialize_observation_dataset.py. It writes train/dev/test/OOD agent-input JSONL files and separate evaluator-label JSONL files. Train/dev/test use 6x6 maps with 3 static obstacles; OOD uses 8x8 maps with 9 static obstacles. It records topology hashes and file SHA-256 values and rejects topology overlap across splits. The agent-input object contains only observation/action history and the queried action; hidden phase, full state, and topology identifiers are held in separate evaluator-label records.
+
 
 The initial test suite covers:
 - agent-visible history reset/update and bounded retention;
