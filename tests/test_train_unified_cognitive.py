@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import torch
+from torch import nn
 
 from agi_ai.benchmark import TaskExample
 from scripts.train_unified_cognitive import (
     OBJECTIVE_ARMS,
     balanced_batches,
     candidate_labels,
+    objective_loss,
 )
 
 
@@ -59,3 +61,36 @@ def test_scenario_balancing_equalizes_task_counts() -> None:
     for batch in batches:
         counts = {task: sum(item.task == task for item in batch) for task in ("common", "rare")}
         assert counts["common"] == counts["rare"]
+
+
+
+class TinyAdapter(nn.Module):
+    def __init__(self) -> None:
+        super().__init__()
+        self.embedding = nn.Embedding(256, 12)
+        self.output = nn.Linear(12, 256)
+        self.resets = 0
+
+    def reset(self, batch_size: int, device: torch.device) -> None:
+        assert batch_size == 1
+        self.resets += 1
+
+    def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
+        return self.output(self.embedding(input_ids))
+
+
+def test_all_objective_arms_produce_finite_differentiable_losses() -> None:
+    example = TaskExample(
+        "causal_intervention",
+        "train",
+        "<SCM> Y=AND(X,U) <QUERY> Y <ANSWER>",
+        "1",
+        {},
+    )
+    for objective in OBJECTIVE_ARMS:
+        adapter = TinyAdapter()
+        loss = objective_loss(adapter, example, objective, torch.device("cpu"))
+        assert torch.isfinite(loss)
+        loss.backward()
+        assert any(parameter.grad is not None for parameter in adapter.parameters())
+        assert adapter.resets >= 1
