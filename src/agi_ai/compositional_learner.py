@@ -50,7 +50,7 @@ class OnlineMechanismLearner:
         self._hypotheses: dict[str, dict[str, set[_MechanismHypothesis]]] = {}
 
     def _candidate_space(self, variable: str) -> set[_MechanismHypothesis]:
-        del variable  # output variable is excluded from the input conjunction
+        # The output variable is excluded from its own input conjunction.
         inputs = tuple(name for name in self.variables if name != variable)
         candidates = {
             _MechanismHypothesis(
