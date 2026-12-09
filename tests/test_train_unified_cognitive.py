@@ -44,3 +44,18 @@ def test_balanced_batches_are_deterministic_and_account_for_bytes() -> None:
 def test_candidate_generation_is_stable() -> None:
     example = TaskExample("delayed_retrieval", "train", "<Q> <ANSWER>", "V123456", {})
     assert candidate_labels(example) == candidate_labels(example)
+
+
+def test_scenario_balancing_equalizes_task_counts() -> None:
+    examples = [
+        TaskExample("common", "train", f"p{i}", "x", {})
+        for i in range(8)
+    ] + [
+        TaskExample("rare", "train", "rare-prompt", "y", {})
+    ]
+    batches, _ = balanced_batches(
+        examples, batch_size=6, steps=2, seed=19, scenario_balanced=True
+    )
+    for batch in batches:
+        counts = {task: sum(item.task == task for item in batch) for task in ("common", "rare")}
+        assert counts["common"] == counts["rare"]
