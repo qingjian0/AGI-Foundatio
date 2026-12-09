@@ -7,12 +7,12 @@ from agi_ai.continual_world import (
 def test_hidden_rule_is_identified_from_partial_transitions() -> None:
     env = BooleanDynamicsEnv("XOR")
     model = OnlineBooleanWorldModel()
-    for state, action in ((0, 0), (0, 1), (1, 0)):
+    for state, action in ((0, 0), (0, 1), (1, 1)):
         transition = env.step(state, action)
         model.observe(env.family_id, transition.state, transition.action, transition.next_state)
 
     assert model.candidate_rules(env.family_id) == ("XOR",)
-    assert model.predict(env.family_id, 1, 1) == 0
+    assert model.predict(env.family_id, 1, 0) == 1
 
 
 def test_active_probe_selects_an_unseen_discriminative_input() -> None:
