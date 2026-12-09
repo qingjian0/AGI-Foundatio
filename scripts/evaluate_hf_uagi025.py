@@ -13,9 +13,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
-
 GENERATOR_VERSION = "uagi-025-dataset-v2"
 VALID_SPLITS = {"dev", "test", "ood"}
 
@@ -72,6 +69,9 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
     args = parse_args()
     if args.max_new_tokens < 1:
         raise ValueError("--max-new-tokens must be positive")
