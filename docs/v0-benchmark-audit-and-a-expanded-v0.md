@@ -62,3 +62,22 @@ Observed on seed 17:
 This confirms the expected first-step gradient bottleneck caused by zero-initialized expert output projections. It does not establish persistent expert starvation or routing collapse: the trace contains only 16 tokens and one seed. Required follow-up is longer multi-seed traces, optimizer-step/update counts per expert, and controlled initialization/auxiliary-load-balance ablations.
 
 Diagnostic artifact: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48312142557/artifacts/16290251276
+
+## Three-seed, 512-token A-Expanded routing pilot
+
+The expanded CI diagnostic completed on seeds 17, 29 and 43, each with batch size 4 and sequence length 128 (512 routed tokens per seed). All three diagnostics and the validation suite passed.
+
+| Seed | Top-1 counts (experts 0–9) | Dead experts | Max load share | Normalized softmax entropy | Step-2 router grad norm |
+|---|---|---:|---:|---:|---:|
+| 17 | `[68,38,21,215,0,49,3,12,42,64]` | 1 | 41.99% | 0.9730 | 4.826e-4 |
+| 29 | `[73,36,95,83,18,40,60,51,53,3]` | 0 | 18.55% | 0.9621 | 1.347e-1 |
+| 43 | `[59,36,30,47,98,18,24,53,48,99]` | 0 | 19.34% | 0.9710 | 1.374e-3 |
+
+Across all three seeds, first-backward router gradient norm remained exactly zero. After one SGD update, the router gradient became nonzero in all 3,600 entries for every seed. Mean normalized router entropy was about 0.9687; mean maximum top-1 load share was about 26.63%. Average unique active parameter fraction remained about 10.09%.
+
+Interpretation: the 16-token pilot's five unused experts were a sample-size artifact, not a stable pattern across 512-token traces. However, load is seed-sensitive: seed 17 routes 41.99% of tokens to expert 3 and leaves expert 4 unused, while seeds 29 and 43 are substantially more balanced. The zero-initialization first-step gradient bottleneck is reproducible across all three seeds. The next experiment should isolate whether a small nonzero output initialization, staged router unfreezing, or an auxiliary load-balancing term improves early gradient flow and seed-to-seed load variance without degrading the A Core starting function.
+
+Artifacts (each contains the JSON report):
+- Seed 17: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48312658192/artifacts/16290487014
+- Seed 29: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48312658192/artifacts/16291526701
+- Seed 43: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48312658192/artifacts/16290186940
