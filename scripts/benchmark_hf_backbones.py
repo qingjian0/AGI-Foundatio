@@ -19,6 +19,8 @@ MODELS = {
     "rwkv7": "RWKV/RWKV7-1.5B-20260805",
     "falcon-h1": "tiiuae/Falcon-H1-0.5B-Base",
     "pythia": "EleutherAI/pythia-160m",
+    "smollm2-135m": "HuggingFaceTB/SmolLM2-135M",
+    "qwen2.5-0.5b": "Qwen/Qwen2.5-0.5B",
 }
 
 PROMPTS = [
