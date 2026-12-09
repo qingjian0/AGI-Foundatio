@@ -53,6 +53,16 @@ jobs:
           name: uagi-019-recurrent-gain-report
           path: /tmp/uagi-019/report.json
           if-no-files-found: ignore
+      - name: Run UAGI-020 small-sample fit-transfer gate
+        run: |
+          python scripts/run_uagi_020_overfit_generalization_gate.py --seeds 17 29 --steps 120 --batch-size 4 --max-new-bytes 16 --cpu-threads 1 --report /tmp/uagi-020/report.json
+      - name: Upload UAGI-020 fit-transfer report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi-020-fit-transfer-report
+          path: /tmp/uagi-020/report.json
+          if-no-files-found: ignore
       - name: Smoke-train both candidates
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
