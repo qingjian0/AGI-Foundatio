@@ -24,6 +24,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--sequence-length", type=int, default=128)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--total-steps", type=int, default=1000)
+    parser.add_argument("--warmup-ratio", type=float, default=0.03)
+    parser.add_argument("--validation-tokens", type=Path)
+    parser.add_argument("--eval-interval", type=int, default=0)
+    parser.add_argument("--eval-batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--resume", action="store_true")
@@ -43,10 +48,33 @@ def sample_batch(tokens: torch.Tensor, batch_size: int, sequence_length: int,
     return rows.to(device=device, dtype=torch.long)
 
 
+@torch.no_grad()
+def evaluate(model: AGI100MLM, tokens: torch.Tensor, batch_size: int,
+             sequence_length: int, device: torch.device, batches: int,
+             seed: int) -> float:
+    generator = torch.Generator().manual_seed(seed)
+    model_was_training = model.training
+    model.eval()
+    losses = []
+    for _ in range(batches):
+        batch = sample_batch(tokens, batch_size, sequence_length, device, generator)
+        input_ids = batch[:, :-1]
+        losses.append(float(model(input_ids, labels=input_ids)["loss"].item()))
+    if model_was_training:
+        model.train()
+    return sum(losses) / len(losses)
+
+
 def main() -> None:
     args = parse_args()
     if args.steps <= 0 or args.batch_size <= 0 or args.sequence_length <= 0:
         raise ValueError("steps, batch-size and sequence-length must be positive")
+    if args.total_steps <= 0 or not 0.0 <= args.warmup_ratio < 1.0:
+        raise ValueError("total-steps must be positive and warmup-ratio must be in [0, 1)")
+    if args.eval_interval < 0 or args.eval_batches <= 0:
+        raise ValueError("eval-interval must be non-negative and eval-batches positive")
+    if args.steps > args.total_steps:
+        raise ValueError("steps cannot exceed total-steps")
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
@@ -72,14 +100,32 @@ def main() -> None:
     model = AGI100MLM(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate,
                                   betas=(0.9, 0.95), weight_decay=0.1)
+    warmup_steps = int(args.total_steps * args.warmup_ratio)
+
+    def lr_multiplier(step: int) -> float:
+        if warmup_steps and step < warmup_steps:
+            return float(step + 1) / warmup_steps
+        decay_steps = max(1, args.total_steps - warmup_steps)
+        progress = min(1.0, max(0.0, (step - warmup_steps) / decay_steps))
+        return 0.5 * (1.0 + torch.cos(torch.tensor(progress * torch.pi)).item())
+
+    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_multiplier)
     start_step = 0
+    tokens_seen = 0
     resume_state = None
     if args.resume:
         state = torch.load(args.checkpoint, map_location=device, weights_only=False)
         resume_state = state
         model.load_state_dict(state["model"])
         optimizer.load_state_dict(state["optimizer"])
+        if int(state.get("total_steps", args.total_steps)) != args.total_steps:
+            raise ValueError("total-steps must match the checkpoint when resuming")
         start_step = int(state["step"])
+        tokens_seen = int(state.get("tokens_seen", 0))
+        if "scheduler" in state:
+            scheduler.load_state_dict(state["scheduler"])
+        elif start_step:
+            raise ValueError("checkpoint lacks scheduler state; restart from a scheduler-aware checkpoint")
         torch.set_rng_state(state["torch_rng_state"].cpu())
         if device.type == "cuda" and "cuda_rng_state" in state:
             torch.cuda.set_rng_state_all([item.cpu() for item in state["cuda_rng_state"]])
@@ -87,6 +133,8 @@ def main() -> None:
     generator = torch.Generator().manual_seed(args.seed)
     if resume_state is not None and "batch_rng_state" in resume_state:
         generator.set_state(resume_state["batch_rng_state"])
+    if start_step + args.steps > args.total_steps:
+        raise ValueError("requested steps would exceed total-steps")
     model.train()
     for step in range(start_step, start_step + args.steps):
         batch = sample_batch(tokens, args.batch_size, args.sequence_length,
@@ -106,13 +154,31 @@ def main() -> None:
         if not torch.isfinite(grad_norm):
             raise FloatingPointError(f"non-finite gradient norm at step {step}")
         optimizer.step()
-        print(f"step={step + 1} loss={loss.item():.6f} grad_norm={float(grad_norm):.4f}")
+        scheduler.step()
+        tokens_seen += args.batch_size * args.sequence_length
+        lr = optimizer.param_groups[0]["lr"]
+        print(f"step={step + 1} loss={loss.item():.6f} grad_norm={float(grad_norm):.4f} lr={lr:.8g} tokens_seen={tokens_seen}")
+        if args.validation_tokens and args.eval_interval and (step + 1) % args.eval_interval == 0:
+            validation_tokens = torch.load(args.validation_tokens, map_location="cpu", weights_only=True)
+            if not isinstance(validation_tokens, torch.Tensor) or validation_tokens.ndim != 1:
+                raise ValueError("--validation-tokens must contain a 1-D torch.Tensor")
+            if validation_tokens.numel() < args.sequence_length + 1:
+                raise ValueError("validation corpus is shorter than sequence-length + 1")
+            if int(validation_tokens.min()) < 0 or int(validation_tokens.max()) >= config.vocab_size:
+                raise ValueError("validation token IDs fall outside configured vocabulary")
+            val_loss = evaluate(model, validation_tokens, args.batch_size,
+                                args.sequence_length, device, args.eval_batches,
+                                args.seed + 1)
+            print(f"validation_step={step + 1} validation_loss={val_loss:.6f}")
 
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
     state = {
         "model": model.state_dict(),
         "optimizer": optimizer.state_dict(),
         "step": start_step + args.steps,
+        "total_steps": args.total_steps,
+        "tokens_seen": tokens_seen,
+        "scheduler": scheduler.state_dict(),
         "config": config.__dict__,
         "seed": args.seed,
         "torch_rng_state": torch.get_rng_state(),
