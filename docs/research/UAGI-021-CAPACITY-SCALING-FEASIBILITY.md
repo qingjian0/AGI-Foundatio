@@ -37,7 +37,7 @@ Approximate hidden widths needed to approach each target are:
 
 These are mathematical scale estimates, not exact target configurations. A production implementation must solve the exact integer parameter budget and instantiate/count every trainable tensor. Width-only scaling becomes expensive because recurrent compute per token grows approximately quadratically with width.
 
-A depth-only alternative at fixed width 360 would require roughly 10, 1,000, and 10,000 additional 360×360 matrices to add the 10×, 1,000×, and 10,000× capacity increments. If applied sequentially, this is not a practical inference architecture.
+A depth-only alternative at fixed width 360 would require 9, 999, and 9,999 additional 360×360 matrices to add the 10×, 1,000×, and 10,000× capacity increments. If applied sequentially, this is not a practical inference architecture.
 
 ## 3. First-order memory floor
 
