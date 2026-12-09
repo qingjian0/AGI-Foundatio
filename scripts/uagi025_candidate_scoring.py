@@ -17,17 +17,27 @@ def score_candidate_nlls(
 
     if not candidates:
         raise ValueError("at least one candidate is required")
-    prompt_ids = tokenizer(prompt, return_tensors="pt")["input_ids"][0].tolist()
-    if not prompt_ids:
+    prefix_ids = tokenizer(
+        prompt + " ", return_tensors="pt"
+    )["input_ids"][0].tolist()
+    if not prefix_ids:
         raise ValueError("prompt must tokenize to at least one token")
-    candidate_ids = [
-        tokenizer(candidate + "\n", add_special_tokens=False)["input_ids"]
-        for candidate in candidates
-    ]
-    if any(not ids for ids in candidate_ids):
-        raise ValueError("every candidate must tokenize to at least one token")
+    candidate_ids = []
+    for candidate in candidates:
+        full_ids = tokenizer(
+            prompt + " " + candidate + "\\n", return_tensors="pt"
+        )["input_ids"][0].tolist()
+        if full_ids[:len(prefix_ids)] != prefix_ids:
+            raise ValueError(
+                "tokenizer does not preserve the explicit answer boundary; "
+                "cannot score this prompt/candidate pair consistently"
+            )
+        continuation_ids = full_ids[len(prefix_ids):]
+        if not continuation_ids:
+            raise ValueError("every candidate must tokenize to at least one token")
+        candidate_ids.append(continuation_ids)
 
-    sequences = [prompt_ids + ids[:-1] for ids in candidate_ids]
+    sequences = [prefix_ids + ids[:-1] for ids in candidate_ids]
     max_length = max(len(sequence) for sequence in sequences)
     model_config = getattr(model, "config", None)
     context_limit = (
@@ -57,7 +67,7 @@ def score_candidate_nlls(
         logits = model(input_ids=input_ids, attention_mask=attention_mask).logits
 
     scores = []
-    prompt_length = len(prompt_ids)
+    prompt_length = len(prefix_ids)
     for index, target_ids in enumerate(candidate_ids):
         positions = torch.arange(
             prompt_length - 1,
