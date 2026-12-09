@@ -63,13 +63,34 @@ def test_marginals_can_hide_joint_state_model_dependence() -> None:
 
 
 def test_joint_belief_retains_correlation_when_both_marginals_are_uncertain() -> None:
-    tracker = _correlated_filter()
-    # Use an uninformative emission so the state and model remain correlated.
-    for model_id in ("A", "B"):
-        tracker.models[model_id]  # model identity is retained as a distinct latent variable
-    snapshot = tracker.snapshot()
-    assert snapshot.state_entropy_nats == pytest.approx(0.0)
+    states = ("start", "x", "y")
+    models = tuple(
+        FiniteDynamicsModel(
+            model_id,
+            {
+                ("start", "move"): transition,
+                ("x", "stay"): {"x": 1.0},
+                ("y", "stay"): {"y": 1.0},
+            },
+            {"start": {"start": 1.0}, "x": {"same": 1.0}, "y": {"same": 1.0}},
+        )
+        for model_id, transition in (
+            ("A", {"x": 0.8, "y": 0.2}),
+            ("B", {"x": 0.2, "y": 0.8}),
+        )
+    )
+    tracker = JointStateModelBeliefFilter(
+        states=states,
+        models=models,
+        prior={("start", "A"): 0.5, ("start", "B"): 0.5},
+    )
+    snapshot = tracker.update("move", "same")
+    state_marginal, model_marginal = tracker.marginals()
+    assert state_marginal == {"x": pytest.approx(0.5), "y": pytest.approx(0.5)}
+    assert model_marginal == {"A": pytest.approx(0.5), "B": pytest.approx(0.5)}
+    assert snapshot.state_entropy_nats == pytest.approx(math.log(2))
     assert snapshot.model_entropy_nats == pytest.approx(math.log(2))
+    assert snapshot.state_model_mutual_information_nats > 0.0
 
 
 def test_impossible_observation_does_not_mutate_joint_belief() -> None:
