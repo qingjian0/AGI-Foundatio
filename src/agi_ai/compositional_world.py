@@ -4,8 +4,8 @@ This module is a deterministic simulator/data generator, not a learned world mod
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Mapping
 
 
 @dataclass(frozen=True)
@@ -108,9 +108,11 @@ class CompositionalWorldEnv:
         """Apply all enabled action/event mechanisms simultaneously."""
         if not action:
             raise ValueError("action must be non-empty")
-        if tuple(name for name, _ in state.values) != tuple(sorted(self.variables)):
-            if set(state.as_dict()) != set(self.variables):
-                raise ValueError("state schema does not match environment variables")
+        if (
+            tuple(name for name, _ in state.values) != tuple(sorted(self.variables))
+            and set(state.as_dict()) != set(self.variables)
+        ):
+            raise ValueError("state schema does not match environment variables")
 
         triggers = {action, *exogenous_events}
         initial = state.as_dict()
