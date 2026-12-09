@@ -111,7 +111,7 @@ def main() -> None:
     summaries = [json.loads(path.read_text(encoding="utf-8")) for path in files]
     report = aggregate_summaries(summaries)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
         "output": str(args.output),
         "summary_files": len(files),
