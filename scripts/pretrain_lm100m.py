@@ -73,8 +73,10 @@ def main() -> None:
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate,
                                   betas=(0.9, 0.95), weight_decay=0.1)
     start_step = 0
+    resume_state = None
     if args.resume:
         state = torch.load(args.checkpoint, map_location=device, weights_only=False)
+        resume_state = state
         model.load_state_dict(state["model"])
         optimizer.load_state_dict(state["optimizer"])
         start_step = int(state["step"])
@@ -82,13 +84,15 @@ def main() -> None:
         if device.type == "cuda" and "cuda_rng_state" in state:
             torch.cuda.set_rng_state_all(state["cuda_rng_state"])
 
-    generator = torch.Generator().manual_seed(args.seed + start_step)
+    generator = torch.Generator().manual_seed(args.seed)
+    if resume_state is not None and "batch_rng_state" in resume_state:
+        generator.set_state(resume_state["batch_rng_state"])
     model.train()
     for step in range(start_step, start_step + args.steps):
         batch = sample_batch(tokens, args.batch_size, args.sequence_length,
                              device, generator)
-        input_ids, labels = batch[:, :-1], batch[:, :-1].clone()
-        labels = batch[:, 1:]
+        input_ids = batch[:, :-1]
+        labels = input_ids
         optimizer.zero_grad(set_to_none=True)
         use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
         with torch.autocast(device_type=device.type, dtype=torch.bfloat16,
@@ -112,6 +116,7 @@ def main() -> None:
         "config": config.__dict__,
         "seed": args.seed,
         "torch_rng_state": torch.get_rng_state(),
+        "batch_rng_state": generator.get_state(),
     }
     if device.type == "cuda":
         state["cuda_rng_state"] = torch.cuda.get_rng_state_all()
