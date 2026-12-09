@@ -157,3 +157,17 @@ def test_expected_information_gain_selects_disambiguating_probe() -> None:
         "probe",
         pytest.approx(math.log(2)),
     )
+
+
+def test_gridworld_filter_rejects_locked_door_initial_location() -> None:
+    world = GridWorld(
+        WorldSpec(
+            width=3,
+            height=3,
+            key_position=(0, 1),
+            door_position=(1, 1),
+            goal_position=(2, 2),
+        )
+    )
+    with pytest.raises(ValueError, match="locked door"):
+        build_gridworld_belief_filter(world, initial_position=(1, 1))
