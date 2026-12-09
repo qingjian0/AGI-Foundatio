@@ -12,6 +12,7 @@ UAGI-028 adds `src/agi_ai/belief_state.py`:
 - Predict-correct update:
   `b'(s') ∝ P(o'|s') Σ_s P(s'|s,a)b(s)`.
 - Action-conditioned next-state and observation distributions.
+- Expected information gain for candidate actions and deterministic tie-broken information-seeking action selection.
 - Explicit prior reset, posterior snapshots, MAP state, entropy, and effective support size.
 - Atomic update behavior: an impossible observation raises an error without mutating the current posterior.
 - `build_gridworld_belief_filter`: constructs a finite oracle transition/emission model from a known `GridWorld`, with hidden moving-obstacle phase represented in the latent state.
@@ -56,9 +57,10 @@ These are exact results in a hand-constructed two-phase toy world with known dyn
 2. **Unknown dynamics:** learn transition parameters from interaction and separate parameter uncertainty from state uncertainty.
 3. **Belief-aware action selection:** compare random, reactive, and expected-information-gain probes under equal interaction budgets.
 4. **State-aliasing suite:** systematically generate observation-equivalent latent states with distinct action-conditioned futures.
-5. **Scaling curve:** increase map dimensions, obstacle phases, keys/doors, and hidden variables; record state count, memory, update latency, and exactness.
-6. **Neural comparison:** compare finite Bayesian filter, history lookup, GRU, and a compact state-space model on identical observation streams.
-7. **Multi-step predictive evaluation:** evaluate observation log loss and rollout calibration at horizons 1, 2, 4, 8, and 16.
+5. **Active sensing:** compare expected-information-gain action selection with random and reactive controls under equal interaction budgets.
+6. **Scaling curve:** increase map dimensions, obstacle phases, keys/doors, and hidden variables; record state count, memory, update latency, and exactness.
+7. **Neural comparison:** compare finite Bayesian filter, history lookup, GRU, and a compact state-space model on identical observation streams.
+8. **Multi-step predictive evaluation:** evaluate observation log loss and rollout calibration at horizons 1, 2, 4, 8, and 16.
 
 ## 5. Integration plan
 
