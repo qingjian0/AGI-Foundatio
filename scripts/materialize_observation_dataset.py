@@ -16,9 +16,9 @@ SPLIT_CONFIG = {
     "train": (6, 6, 3),
     "dev": (6, 6, 3),
     "test": (6, 6, 3),
-    "ood_size": (8, 8, 3),
+    "ood_size": (8, 8, 5),
     "ood_density": (6, 6, 9),
-    "ood_combined": (8, 8, 9),
+    "ood_combined": (8, 8, 16),
 }
 SPLITS = tuple(SPLIT_CONFIG)
 _SPLIT_OFFSETS = {
