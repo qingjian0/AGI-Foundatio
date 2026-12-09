@@ -65,20 +65,61 @@ def evaluate(
     device: torch.device,
     max_new_bytes: int = 32,
 ) -> dict[str, object]:
-    """Return exact-match accuracy by task and overall."""
+    """Report greedy exact match and teacher-forced byte accuracy."""
     model.eval()
     totals: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    position_totals: dict[int, list[int]] = defaultdict(lambda: [0, 0])
+    teacher_forced_exact = 0
+    target_byte_count = 0
+    target_byte_correct = 0
     for example in examples:
         prediction = generate(model, example.prompt, device, max_new_bytes)
         totals[example.task][1] += 1
         totals[example.task][0] += int(prediction == example.target)
+
+        prompt = _encode(example.prompt, device)
+        target = _encode(example.target + "\\n", device)
+        inputs = torch.cat((prompt, target[:-1])).unsqueeze(0)
+        logits = model(inputs)[0]
+        target_logits = logits[0, prompt.numel() - 1 : prompt.numel() + target.numel() - 1]
+        predicted = target_logits[: len(example.target)].argmax(dim=-1)
+        expected = target[: len(example.target)]
+        matches = predicted.eq(expected)
+        byte_correct = int(matches.sum().item())
+        byte_count = len(example.target)
+        target_byte_correct += byte_correct
+        target_byte_count += byte_count
+        teacher_forced_exact += int(byte_correct == byte_count)
+        for position, match in enumerate(matches.tolist()):
+            position_totals[position][1] += 1
+            position_totals[position][0] += int(match)
+
     per_task = {
         task: {"correct": correct, "total": total, "accuracy": correct / total}
         for task, (correct, total) in sorted(totals.items())
     }
     correct = sum(values[0] for values in totals.values())
     total = sum(values[1] for values in totals.values())
-    return {"exact_match": correct / total if total else 0.0, "correct": correct, "total": total, "per_task": per_task}
+    return {
+        "exact_match": correct / total if total else 0.0,
+        "correct": correct,
+        "total": total,
+        "per_task": per_task,
+        "teacher_forced": {
+            "exact_match": teacher_forced_exact / total if total else 0.0,
+            "byte_accuracy": target_byte_correct / target_byte_count if target_byte_count else 0.0,
+            "correct_bytes": target_byte_correct,
+            "total_bytes": target_byte_count,
+            "per_position": {
+                str(position): {
+                    "correct": values[0],
+                    "total": values[1],
+                    "accuracy": values[0] / values[1],
+                }
+                for position, values in sorted(position_totals.items())
+            },
+        },
+    }
 
 
 
@@ -155,6 +196,7 @@ def main() -> None:
         "candidate": args.candidate,
         "seed": args.seed,
         "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
+        "task": args.task or "all",
         "train_examples": len(train_examples),
         "ood_examples": len(ood_examples),
         "train": train_metrics,
