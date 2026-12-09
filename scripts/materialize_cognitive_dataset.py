@@ -60,7 +60,7 @@ def validate_examples(examples: Iterable[TaskExample]) -> list[TaskExample]:
             )
         if normalized_key in seen_normalized:
             raise ValueError(
-                f"normalized near-duplicate prompt: {item.task} "
+                f"normalized duplicate prompt: {item.task} "
                 f"({seen_normalized[normalized_key]} and {item.split})"
             )
         seen_exact[exact_key] = item.split
