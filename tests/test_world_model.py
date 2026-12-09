@@ -33,6 +33,17 @@ def test_key_unlocks_door_and_goal_terminates_episode() -> None:
     assert final.reward == 1.0
 
 
+def test_terminal_goal_state_is_absorbing() -> None:
+    world = GridWorld(WorldSpec(width=3, height=2, goal_position=(2, 0)))
+    state = world.initial_state((1, 0))
+    reached = world.step(state, "RIGHT")
+    assert reached.done
+    after_terminal = world.step(reached.next_state, "DOWN")
+    assert after_terminal.done
+    assert after_terminal.next_state == reached.next_state
+    assert after_terminal.reward == 0.0
+
+
 def test_dynamic_obstacle_changes_with_world_phase() -> None:
     spec = WorldSpec(
         width=4,
