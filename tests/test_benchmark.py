@@ -132,3 +132,17 @@ def test_sequential_ood_holds_out_longer_action_sequences() -> None:
     assert {(item.prompt, item.target) for item in train}.isdisjoint(
         {(item.prompt, item.target) for item in ood}
     )
+
+
+
+def test_medium_suite_generation_passes_cross_split_duplicate_guard() -> None:
+    partitions = build_partitioned_suite(seed=101, examples_per_task=32)
+    assert sum(len(items) for items in partitions.values()) == 768
+    prompt_sets = {
+        split: {(item.task, item.prompt) for item in items}
+        for split, items in partitions.items()
+    }
+    for left, left_items in prompt_sets.items():
+        for right, right_items in prompt_sets.items():
+            if left < right:
+                assert left_items.isdisjoint(right_items)
