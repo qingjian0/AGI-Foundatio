@@ -174,6 +174,8 @@ def main() -> None:
         "routing": report["routing"],
         "step1_router_grad": report["gradient_steps"][0]["gradients"]["router"],
         "step2_router_grad": report["gradient_steps"][1]["gradients"]["router"],
+        "step1_expert_gradients": report["gradient_steps"][0]["gradients"]["experts"],
+        "step2_expert_gradients": report["gradient_steps"][1]["gradients"]["experts"],
     }, indent=2), flush=True)
 
 
