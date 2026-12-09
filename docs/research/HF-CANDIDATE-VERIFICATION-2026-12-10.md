@@ -77,3 +77,44 @@ GPT-X3 also loaded successfully with its custom remote-code architecture and the
 Artifacts and logs: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48381923266
 
 All five smoke jobs passed. This promotes the five candidates to the next frozen likelihood evaluation stage, but does not establish capability superiority.
+
+
+## Final frozen candidate-likelihood matrix — run 48383005496
+
+The formal 7-model × 3-seed × 3-split matrix completed successfully. All 21 model jobs and the aggregate job succeeded (22/22 jobs; zero failures). The aggregate artifact contains 63 summaries grouped into 21 model/split results.
+
+- Workflow: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48383005496
+- Aggregate artifact: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48383005496/artifacts/16325534865
+- Dataset parity audit: **PASS**; 7 models, seeds 17/29/43, dev/test/OOD, 63 summaries, 9 within-model dataset-pair checks and 54 cross-model parity checks.
+- Generator: `uagi-025-dataset-v2`; each model/split aggregates three seeds and 192 examples per seed.
+
+### Candidate ranking accuracy (%)
+
+| Model | Dev | Test | OOD |
+|---|---:|---:|---:|
+| GPT-Neo-125M | 53.65 | 49.13 | 42.19 |
+| SmolLM2-135M | 48.44 | 46.70 | 45.83 |
+| GPT-2 | 48.09 | 45.14 | 43.40 |
+| TinyBrainBot-100M-v6 | 43.40 | 43.06 | 37.15 |
+| AMD-Llama-135M | 42.19 | 41.84 | 31.42 |
+| Supra2-100M | 39.76 | 37.50 | 41.84 |
+| zero-125m | 29.86 | 28.99 | 38.72 |
+
+Test/OOD 95% Student-t intervals (n=3 seeds; df=2) are wide and reflect seed variation only, not uncertainty over model lineages:
+- GPT-Neo Test 49.13% [45.88, 52.39], OOD 42.19% [38.76, 45.61].
+- SmolLM2 Test 46.70% [41.80, 51.60], OOD 45.83% [39.90, 51.76].
+- GPT-2 Test 45.14% [43.16, 47.12], OOD 43.40% [39.45, 47.36].
+- TinyBrainBot-v6 Test 43.06% [40.36, 45.75], OOD 37.15% [34.46, 39.85].
+- AMD-Llama Test 41.84% [30.99, 52.69], OOD 31.42% [26.52, 36.32].
+- Supra2 Test 37.50% [35.26, 39.74], OOD 41.84% [31.38, 52.30].
+- zero-125m Test 28.99% [22.88, 35.11], OOD 38.72% [31.13, 46.30].
+
+### Interpretation and limits
+
+1. GPT-Neo leads Dev and Test; SmolLM2 leads OOD. No model leads all three splits.
+2. The result is a frozen-base candidate-likelihood diagnostic, not free-form generation, general task accuracy, reasoning ability, or an AGI score. It does not support a global percentile or top-20% claim.
+3. Per-task results expose a consistent weak area: sequential-transition candidate ranking is only about 5.2%–10.4% on Test across these models. This is a priority for protocol/task redesign and targeted capability work, not evidence that the other task scores generalize to open-ended reasoning.
+4. The reported confidence intervals use only three dataset seeds. They do not estimate between-lineage uncertainty; seven model checkpoints are not enough for a robust global ranking.
+5. Keep the corrected run and artifact as the formal baseline. Any earlier partial/preliminary tables are superseded by this completed 21-group aggregate.
+6. The workflow run used commit `c950e1dcefddd791f9707caecfd25ba9b8075f0e`; this PR branch's current head at report update is `4498b85c2377c7934123d67ed5ec095315c2856f`. The evaluation result is tied to the former run commit, not silently attributed to the current PR head.
+
