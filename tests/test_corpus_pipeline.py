@@ -68,7 +68,7 @@ def test_corpus_filter_records_provenance_and_heuristic_labels(tmp_path: Path) -
     )
     manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["provenance"]["registered_sources"] == 1
-    assert manifest["provenance"]["verified_license_sources"] == 1
+    assert manifest["provenance"]["declared_verified_license_sources"] == 1
     assert manifest["classification"]["language_counts"]["zh"] >= 1
     assert manifest["classification"]["language_counts"]["en"] >= 1
     assert manifest["classification"]["domain_counts"]["code"] >= 1
