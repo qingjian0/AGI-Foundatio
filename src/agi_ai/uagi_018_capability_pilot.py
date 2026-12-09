@@ -290,6 +290,17 @@ def optimizer_state_fingerprint(optimizer: torch.optim.Optimizer) -> str:
     return digest.hexdigest()
 
 
+def named_parameter_fingerprints(model: nn.Module) -> dict[str, str]:
+    """Hash each named parameter separately to identify initialization drift."""
+    result = {}
+    for name, parameter in model.named_parameters():
+        digest = hashlib.sha256()
+        raw = parameter.detach().cpu().contiguous().reshape(-1).view(torch.uint8).tolist()
+        digest.update(bytes(raw))
+        result[name] = digest.hexdigest()
+    return result
+
+
 def run_seed(
     candidate: str,
     seed: int,
@@ -316,12 +327,14 @@ def run_seed(
         raise RuntimeError(f"candidate {candidate} violates exact budget: {parameter_count}")
 
     initial_parameter_sha256 = parameter_fingerprint(model)
+    initial_parameter_components_sha256 = named_parameter_fingerprints(model)
     initial_ood = evaluate_split(model, ood_examples, device, max_new_bytes)
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
     rng = random.Random(seed + 31_337)
     started = time.perf_counter()
     model.train()
     training_loss_trace: list[float] = []
+    gradient_norm_trace: list[float] = []
     post_first_step_parameter_sha256: str | None = None
     first_batch_indices: list[int] | None = None
     first_batch_example_losses: list[float] | None = None
@@ -336,6 +349,7 @@ def run_seed(
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         gradient_norm = nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+        gradient_norm_trace.append(float(gradient_norm.detach().cpu()))
         optimizer.step()
         if step_index == 0:
             first_batch_indices = batch_indices
@@ -369,6 +383,7 @@ def run_seed(
         "examples_per_split": examples_per_split,
         "train_seconds": elapsed,
         "initial_parameter_sha256": initial_parameter_sha256,
+        "initial_parameter_components_sha256": initial_parameter_components_sha256,
         "post_first_step_parameter_sha256": post_first_step_parameter_sha256,
         "first_batch_indices": first_batch_indices,
         "first_batch_example_losses": first_batch_example_losses,
@@ -376,6 +391,7 @@ def run_seed(
         "first_step_optimizer_state_sha256": first_step_optimizer_state_sha256,
         "final_parameter_sha256": final_parameter_sha256,
         "training_loss_trace": training_loss_trace,
+        "gradient_norm_trace_before_clip": gradient_norm_trace,
         "initial_ood": initial_ood,
         "always_abstain": always_abstain,
         "train": train_metrics,
