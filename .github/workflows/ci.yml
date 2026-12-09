@@ -44,7 +44,7 @@ jobs:
               {"text": "Another sufficiently long unique document about tokenizer training and evaluation."},
           ]
           Path("/tmp/agi100m-corpus.jsonl").write_text(
-              "".join(json.dumps(row) + "\\n" for row in rows), encoding="utf-8"
+              "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
           )
           PY
           python scripts/filter_split_corpus.py --input /tmp/agi100m-corpus.jsonl --output-dir /tmp/agi100m-splits --min-chars 10
