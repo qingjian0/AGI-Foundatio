@@ -196,6 +196,10 @@ jobs:
   a-expanded-route-gradient-diagnostics:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [17, 29, 43]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -211,14 +215,14 @@ jobs:
       - name: Measure routing balance and first/second-step gradient flow
         run: |
           python scripts/diagnose_a_expanded.py \
-            --seed 17 \
-            --batch-size 2 \
-            --sequence-length 8 \
-            --report artifacts/a-expanded/route-gradient-diagnostic.json
+            --seed ${{ matrix.seed }} \
+            --batch-size 4 \
+            --sequence-length 128 \
+            --report artifacts/a-expanded/route-gradient-diagnostic-seed-${{ matrix.seed }}.json
       - name: Upload A-Expanded diagnostic report
         uses: actions/upload-artifact@v4
         with:
-          name: a-expanded-route-gradient-diagnostic
+          name: a-expanded-route-gradient-diagnostic-seed-${{ matrix.seed }}
           path: artifacts/a-expanded/
           if-no-files-found: error
           retention-days: 30
