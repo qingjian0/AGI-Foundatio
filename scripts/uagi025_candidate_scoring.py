@@ -29,9 +29,10 @@ def score_candidate_nlls(
 
     sequences = [prompt_ids + ids[:-1] for ids in candidate_ids]
     max_length = max(len(sequence) for sequence in sequences)
+    model_config = getattr(model, "config", None)
     context_limit = (
-        getattr(model.config, "max_position_embeddings", None)
-        or getattr(model.config, "n_positions", None)
+        getattr(model_config, "max_position_embeddings", None)
+        or getattr(model_config, "n_positions", None)
     )
     if context_limit and max_length > context_limit:
         raise ValueError(
