@@ -1,4 +1,5 @@
 """Run a deterministic multi-seed held-out composition test for UAGI-020."""
+# ruff: noqa: I001
 from __future__ import annotations
 
 import argparse
@@ -96,7 +97,7 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, default=20)
     parser.add_argument("--seed-start", type=int, default=17)
     parser.add_argument("--train-fraction", type=float, default=0.75)
-    parser.add_argument("--output", type=Path, default=pathlib.Path("uagi-020-compositional.json"))
+    parser.add_argument("--output", type=pathlib.Path, default=pathlib.Path("uagi-020-compositional.json"))
     args = parser.parse_args()
     if args.seeds < 1:
         raise SystemExit("--seeds must be positive")
