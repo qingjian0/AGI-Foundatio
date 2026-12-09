@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import torch
-from torch import Tensor, nn
+from torch import nn
 
 from agi_ai.benchmark import TaskExample
 from scripts.train_unified_cognitive import (
@@ -202,7 +202,7 @@ def baseline_predictions(
             prediction, confidence = "UNKNOWN", 1.0
         elif baseline == "majority":
             counts = Counter(by_task[example.task])
-            prediction = sorted(counts, key=lambda label: (-counts[label], label))[0]
+            prediction = min(counts, key=lambda label: (-counts[label], label))
             confidence = counts[prediction] / sum(counts.values())
         elif baseline == "random_legal":
             prediction = rng.choice(legal)
