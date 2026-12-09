@@ -81,6 +81,22 @@ def evaluate(
     return {"exact_match": correct / total if total else 0.0, "correct": correct, "total": total, "per_task": per_task}
 
 
+
+def select_task_examples(
+    train_examples: list[TaskExample],
+    ood_examples: list[TaskExample],
+    task: str | None,
+) -> tuple[list[TaskExample], list[TaskExample]]:
+    """Select one task family while preserving its original train/OOD split."""
+    if task is None:
+        return train_examples, ood_examples
+    train = [item for item in train_examples if item.task == task]
+    ood = [item for item in ood_examples if item.task == task]
+    if not train or not ood:
+        raise ValueError(f"task has no examples in both splits: {task}")
+    return train, ood
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", choices=("a", "b"), required=True)
@@ -105,11 +121,12 @@ def main() -> None:
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
     train_examples, ood_examples = build_suite(args.seed, args.examples_per_task)
-    if args.task is not None:
-        train_examples = [item for item in train_examples if item.task == args.task]
-        ood_examples = [item for item in ood_examples if item.task == args.task]
-        if not train_examples or not ood_examples:
-            raise SystemExit(f"task has no examples in both splits: {args.task}")
+    try:
+        train_examples, ood_examples = select_task_examples(
+            train_examples, ood_examples, args.task
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     model: nn.Module = FoundationModel() if args.candidate == "a" else FoundationMemoryModel()
     model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
