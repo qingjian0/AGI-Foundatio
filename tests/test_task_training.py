@@ -54,3 +54,25 @@ def test_task_selector_rejects_missing_family() -> None:
     train, ood = build_suite(seed=3, examples_per_task=1)
     with pytest.raises(ValueError, match="no examples"):
         select_task_examples(train, ood, "missing_task")
+
+
+def test_teacher_forced_metrics_localize_byte_errors() -> None:
+    from torch import nn
+
+    class FirstByteModel(nn.Module):
+        def forward(self, input_ids: torch.Tensor, state: torch.Tensor | None = None):
+            logits = torch.full(
+                (*input_ids.shape, 256), -10.0, dtype=torch.float32, device=input_ids.device
+            )
+            logits[..., ord("A")] = 10.0
+            if state is None:
+                state = torch.zeros((input_ids.shape[0], 1), device=input_ids.device)
+            return logits, state
+
+    item = TaskExample("retrieval", "ood", "<ANSWER>", "AB", {})
+    result = evaluate(FirstByteModel(), [item], torch.device("cpu"), max_new_bytes=2)
+    assert result["exact_match"] == 0.0
+    teacher = result["teacher_forced"]
+    assert teacher["byte_accuracy"] == 0.5
+    assert teacher["per_position"]["0"]["accuracy"] == 1.0
+    assert teacher["per_position"]["1"]["accuracy"] == 0.0
