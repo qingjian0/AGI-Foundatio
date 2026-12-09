@@ -19,6 +19,14 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def digest_file(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
 def normalize(text: str) -> str:
     text = unicodedata.normalize("NFKC", text)
     return re.sub(r"\s+", " ", text).strip().casefold()
@@ -57,8 +65,7 @@ def main() -> None:
     source_records = []
     try:
         for path in args.input:
-            source_records.append({"path": str(path), "sha256": digest(path.read_text(
-                encoding="utf-8", errors="strict"))})
+            source_records.append({"path": str(path), "sha256": digest_file(path)})
             with path.open("r", encoding="utf-8", errors="strict") as handle:
                 for line in handle:
                     if not line.strip():
