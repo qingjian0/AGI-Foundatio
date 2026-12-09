@@ -169,3 +169,20 @@ GitHub 报告的 mergeable 状态不等于研究内容无重复、基准一致�
 
 ### PR #29 文档分支 CI 发现
 PR #29 的首次 CI 中，测试和训练 smoke 全部通过，Ruff 因 `scripts/diagnose_training_path.py` 中 5 条过期 `noqa` 指令失败。已在 PR #29 分支移除这些无效指令，触发新 workflow run；该 run 当时仍在执行，最终结论需以后续 Actions 状态为准。
+
+
+## 8. P0.3：#11–#14 模型链修订
+
+源码审查确认：
+- #11 提供 1.296M dense recurrent 模型和参数/梯度/流式测试。
+- #12 提供总参数同为 1.296M 的 sparse top-k 模型；默认 active 参数 423,360。
+- #13 自己重新实现了一份 dense `ScaledRecurrentModel`，与 #11 高度重复；其比较脚本只在固定随机字节 batch 上测训练吞吐、step 时间、损失和路由负载，默认单 seed，不能测能力。
+- #14 提供模型适配器、训练目标、评测矩阵和 paired bootstrap 工具，但尚未产生完整确认性实验结论。
+
+**整合顺序修订：**
+1. 以 #11 的 `ScaledRecurrentModel` 为唯一 dense 实现。
+2. 纳入 #12 的 `SparseExpertFoundation`。
+3. 将 #13 的比较脚本改为导入上述唯一 dense/sparse 实现，删除重复 dense 类定义。
+4. 保留 #13 作为系统成本微基准，改名/文档明确其不是认知能力基准。
+5. 将 #14 适配器重基到统一 dense/sparse 模型接口，确认状态 reset、流式调用、active 参数和路由统计一致。
+6. 完成至少 10 个配对 seed 的确认性评测，再发布模型比较结论；算力匹配和参数匹配分别报告。
