@@ -1,152 +1,138 @@
 # UAGI-025 — Unified cognitive evaluation protocol
 
-**Status:** adapters, deterministic four-way dataset generation, unified B0-B4 training, and a held-out evaluator are implemented. CI passed for all four adapter training smoke paths and all objective-arm gradient tests. The evaluator is newly added and awaiting CI; multi-seed statistical aggregation remains pending.  
+**Status:** implementation now includes stateful adapters, six-family four-way dataset generation, deterministic JSONL materialization, B0-B4 training, held-out evaluation, paired-seed bootstrap aggregation, and an experiment-matrix runner. The latest sequential-task/version CI runs are pending. Earlier CI passed adapter training, evaluator, matrix smoke, obstacle-aware planning, and abstention metrics.  
 **Parent:** UAGI-024 matched dense/sparse systems comparison.  
-**Research question:** under a controlled parameter and training budget, do dense and sparse recurrent models acquire transferable task competence rather than merely fitting synthetic prompt templates?
+**Research question:** under controlled parameter and training budgets, do recurrent models acquire transferable task competence rather than merely fit synthetic prompt templates?
 
-## 1. Existing assets and integration decision
+## 1. Scope and existing assets
 
-Reuse rather than replace:
+UAGI-025 is a narrow cognitive evaluation harness, not a broad AGI benchmark. It reuses the Candidate A/B models, UAGI-022 dense M-tier model, UAGI-023 sparse M-tier model, and the original task benchmark. New implementation files:
 
-- `src/agi_ai/benchmark.py`: deterministic JSONL-compatible prompt/target task examples.
-- `scripts/train_task_model.py`: byte-level teacher-forced target loss and free autoregressive generation.
-- `scripts/run_task_experiments.py`: multi-seed orchestration and per-task aggregation.
-- `docs/cognitive-benchmark-v0.md`: task definitions and documented limitations.
-- UAGI-022 dense M-tier model and UAGI-023 sparse M-tier model.
-
-UAGI-025 must not silently treat the current V0 suite as a broad AGI benchmark. Its current five families are narrow probes: delayed retrieval, Boolean composition, supplied-SCM intervention, obstacle-free grid paths, and selective unknown. The causal task tests intervention semantics with a supplied mechanism; it does not test causal discovery. The planning task does not test obstacles, partial observability, or dynamic worlds.
+- `src/agi_ai/cognitive_adapters.py`
+- `src/agi_ai/benchmark.py`
+- `scripts/materialize_cognitive_dataset.py`
+- `scripts/train_unified_cognitive.py`
+- `scripts/evaluate_unified_cognitive.py`
+- `scripts/aggregate_paired_experiments.py`
+- `scripts/run_unified_experiments.py`
 
 ## 2. Unified model contract
 
-Add one adapter boundary so the task harness does not branch on architecture internals:
+`src/agi_ai/cognitive_adapters.py` implements stateful adapters for Candidate A, Candidate B, Dense M, and Sparse M. The interface normalizes reset, token forward, one-token step, total/active parameter accounting, routing metrics, and state snapshots.
 
-```python
-class CognitiveModelAdapter(Protocol):
-    def reset(self, batch_size: int, device: torch.device) -> None: ...
-    def forward_tokens(self, input_ids: Tensor) -> Tensor: ...
-    def step(self, token_ids: Tensor) -> Tensor: ...
-    def parameter_count(self) -> int: ...
-    def active_parameter_count(self) -> int: ...
-    def routing_metrics(self) -> Mapping[str, float]: ...
-```
+- Reset state before each independent example.
+- Preserve recurrent and episodic state within a prompt/completion stream.
+- Keep state isolated between batch examples.
+- Report active parameters separately from total trainable parameters.
 
-**Implemented in the current branch:** `src/agi_ai/cognitive_adapters.py` provides stateful adapters for Candidate A, Candidate B, Dense M, and Sparse M. It normalizes logits, preserves recurrent/episodic state across chunks, resets state between independent streams, and exposes total/active parameter counts plus sparse routing metrics. `tests/test_cognitive_adapters.py` checks chunked-vs-single-pass equivalence, reset isolation, parameter accounting, routing metrics, and batch reset behavior. CI is pending for the current head.
+Adapter tests cover chunked-vs-single-pass equivalence, reset isolation, batch reset behavior, parameter accounting, and sparse routing metrics.
 
-The adapter owns per-example state reset. No recurrent state or episodic memory may leak between independent examples. Within-example state must persist across prompt and generated completion bytes. Report runtime active parameters separately from total trainable parameters.
+## 3. Dataset generation and leakage controls
 
-## 3. Data and leakage controls
+Generator version: `uagi-025-dataset-v2`.
 
-Each example is an immutable record with:
-- task family and generator version;
-- split and deterministic example ID;
-- prompt and target;
-- generator metadata sufficient to audit the underlying mechanism;
-- a stable content hash.
+`build_partitioned_suite` materializes train/dev/test/OOD directly; it does not relabel one generated split. Six task families are currently present:
 
-The dataset builder must write train/dev/test/OOD JSONL plus a manifest containing seed, generator version, counts, and SHA-256 hashes. Split assignment occurs before model training. The same materialized records and byte order are used for every model in a paired seed.
+1. **Delayed retrieval:** key/value retrieval across distractors, with disjoint split namespaces.
+2. **Boolean composition:** train/dev/test use one four-variable composition family; OOD holds out a different operator nesting.
+3. **Supplied-SCM intervention:** train/dev/test use AND/OR mechanisms; OOD uses XOR mechanisms. This tests intervention semantics for a supplied mechanism, not causal discovery.
+4. **Obstacle-aware grid planning:** shortest paths on static obstacle maps; OOD uses larger grids, denser obstacles, and obstacle-induced detours.
+5. **Selective unknown:** answer known facts and abstain on absent facts, with disjoint entity namespaces.
+6. **Sequential state transition:** finite-state counter updates over 2–4 actions in train/dev/test; OOD holds out longer 6–8 action chains.
 
-Required split families:
-- IID held-out examples;
-- surface OOD: paraphrase and serialization changes;
-- parameter OOD: unseen values and ranges;
-- structural OOD: new rule compositions, graph topologies, causal mechanisms;
-- action OOD: unseen action sequences and obstacles;
-- sequential OOD: longer horizons, distractors, and delayed dependencies.
+The materializer writes train/dev/test/OOD JSONL and a manifest with generator version, seed, counts, per-task counts, deterministic IDs, and SHA-256 hashes. It rejects exact and whitespace/case-normalized prompt duplicates across the complete dataset. The prompt is the only model input; split, ID, metadata, and manifest fields remain outside the prompt.
 
-**Implemented exporter and generators:** `scripts/materialize_cognitive_dataset.py` writes train/dev/test/ood JSONL plus a manifest containing generator version, seed, split/task counts, deterministic example IDs, and SHA-256 hashes. The benchmark now generates four partitions directly rather than relabeling samples. Retrieval and selective-unknown tasks use disjoint entity namespaces; composition OOD uses a held-out four-variable expression family; causal OOD uses XOR equations while training uses AND/OR; grid OOD uses a larger width range. Exact and whitespace/case-normalized duplicate prompts are rejected across the complete dataset. The `prompt` field is the only model input; split, ID, and metadata remain separate JSON fields. Tests cover deterministic generation, split disjointness, OOD rule shifts, hash integrity, and duplicate rejection. Do not place answer labels, split names, IDs, or hidden generator state in the prompt unless they are part of the task semantics.
+Known data limitations:
+- Surface paraphrase/serialization OOD is not yet implemented.
+- The current structural/action OOD families are limited and synthetic.
+- The grid world is static and fully observable; no dynamic obstacles or partial observability.
+- Sequential state transition is a finite-state arithmetic task, not long-horizon embodied planning.
 
-## 4. Objective arms
+## 4. Objective arms and unified training
 
-Run separate, named objective arms; never mix results under one model label:
+`scripts/train_unified_cognitive.py` trains all four adapter families with AdamW and explicit recurrent-state resets.
 
-- B0: byte-level next-token baseline.
-- B1: byte objective with task- and scenario-balanced sampling.
-- B2: candidate-label sequence ranking using length-normalized target NLL.
-- B3: ranking plus auxiliary byte generation.
-- B4: B3 plus confidence calibration.
+| Arm | Training objective |
+|---|---|
+| B0 | Byte-level next-token target loss with shuffled global sampling |
+| B1 | Same byte objective with scenario-balanced sampling |
+| B2 | Candidate-label sequence ranking |
+| B3 | Ranking plus auxiliary target-byte generation |
+| B4 | B3 plus a differentiable Brier-style confidence surrogate |
 
-For ranking, score each legal candidate completion with the same model and prompt:
+Candidate ranking uses length-normalized target NLL. Candidate labels are task-shaped; the gold answer is ranked against deterministic negatives. B0 samples from a shuffled global queue; B1–B4 cycle through task queues. Sampling avoids replacement until each queue is exhausted and then reshuffles.
 
-`s_k(x) = -NLL(y_k | x) / max(1, |y_k|)`
+The trainer records updates, optimizer, parameter counts, planned/observed prompt-and-target byte exposure, and routing-metric scope. Paired model runs with the same seed/objective use the same materialized data and sampling order.
 
-`p_k(x) = softmax(s_k(x) / T)`
+**B4 limitation:** the training Brier term is a confidence-training surrogate, not proof of calibrated probabilities. Calibration is assessed separately on held-out data.
 
-`L_rank = -log p_gold(x)`
+## 5. Held-out evaluator and baselines
 
-The primary result must include unconstrained free generation. Constrained candidate ranking is a separate diagnostic and cannot replace free-generation scores. Unknown/abstain must be an explicit legal target, not a hidden fallback.
+`scripts/evaluate_unified_cognitive.py` reports free generation and constrained candidate ranking as separate evaluation modes on dev/test/OOD.
 
-## 5. Matched experimental controls
-
-For every paired seed, match:
-- exact training records and their order;
-- total trainable parameter budget (M-tier: 1,296,000);
-- optimizer family and hyperparameters;
-- optimizer update count and batch construction;
-- target-byte exposure and total input-byte exposure;
-- model selection and hyperparameter-search budget;
-- evaluation examples and decoding limits.
-
-Report two complementary comparisons:
-1. **Parameter-matched:** same total parameters and training exposure.
-2. **Compute-matched:** same measured training FLOPs or a documented hardware-time budget.
-
-Do not infer compute equivalence from active parameter count. Sparse dispatch overhead, routing, memory traffic, and kernel launches must be measured.
-
-## 6. Seeds, metrics, and statistics
-
-Confirmatory runs use at least 10 pre-registered seeds. Pilot runs may use fewer but must be labeled exploratory.
-
-Report per seed and aggregate:
-- free-generation exact match and macro scenario accuracy;
-- constrained ranking accuracy as a separate metric;
-- per-task and per-OOD-slice confusion matrices;
-- false attribution rate;
-- abstention accuracy, coverage, selective accuracy, and risk-coverage curve;
-- NLL, Brier score, expected calibration error, and reliability bins;
-- parameter count, active parameters/token, updates, input/target bytes, estimated FLOPs, wall time, inference latency, peak memory;
-- sparse expert loads, dead-expert fraction, routing entropy, and per-expert gradient norms.
-
-Provide paired per-seed differences and 95% confidence intervals. Report all seeds and failures. Never hide a failed task family behind an aggregate. For small sample sizes, use paired bootstrap over seeds or a justified paired t interval and state the method. Do not treat individual examples as independent seeds.
-
-## 7. Mandatory baselines and gates
+Metrics include:
+- exact match and macro task accuracy;
+- per-task confusion matrices;
+- false-attribution count/rate and abstention accuracy;
+- coverage and selective accuracy;
+- confidence Brier score, ECE, and reliability bins;
+- thresholded risk-coverage points.
 
 Baselines:
 - Always-Abstain;
-- majority label;
-- random legal answer;
-- A/B reference candidates;
-- parameter-matched dense M and sparse M;
-- task-valid symbolic oracle / solver where applicable.
+- Majority;
+- Random-Legal;
+- Symbolic Oracle (upper bound).
 
-A capability claim requires all of:
-1. Free-generation performance above Always-Abstain and majority/random baselines.
-2. Improvement on structural OOD, not only surface or IID splits.
-3. No unacceptable false-attribution increase when coverage rises.
-4. Calibrated uncertainty and meaningful selective risk-coverage.
+The evaluator does not make a capability claim. Constrained ranking is diagnostic and cannot replace free-generation results.
+
+## 6. Paired seeds and experiment matrix
+
+`scripts/aggregate_paired_experiments.py` pairs reports by model, objective, and seed, then computes deterministic 95% percentile bootstrap intervals over seed-level metric differences.
+
+`scripts/run_unified_experiments.py` orchestrates dataset materialization, model/objective training, held-out evaluation, baselines, and paired aggregation. Example confirmatory command:
+
+```bash
+python -m scripts.run_unified_experiments \
+  --models candidate_a dense_m sparse_m \
+  --objectives B0 B2 \
+  --seeds 17 23 31 47 59 61 73 83 97 101 \
+  --steps 100 --batch-size 8 \
+  --output-dir uagi-025-results
+```
+
+At least 10 pre-registered seeds are required for confirmatory comparisons. Bootstrap intervals over fewer seeds are exploratory and do not establish generalization. No full 10-seed confirmatory matrix has been run yet.
+
+## 7. Matched controls and remaining measurement gaps
+
+For paired comparisons, hold constant:
+- materialized examples and order;
+- objective arm, seed, optimizer family/hyperparameters;
+- batch size, update count, and target/input byte exposure;
+- evaluation examples and decoding limits.
+
+The current runner matches update count and data exposure. It does not yet enforce a measured FLOPs-matched budget. Active parameter count is not a compute proxy. FLOPs, hardware time, inference latency, peak memory, and per-expert gradient norms require dedicated measurements; UAGI-024's dense/sparse systems benchmark remains the separate systems-comparison path.
+
+## 8. CI validation status
+
+Previously passed:
+- adapter/exporter baseline CI: run `48247999372`;
+- B0-B4 objective/benchmark CI: run `48254193511`;
+- four-adapter end-to-end training, evaluator, and experiment-matrix smoke: run `48256027916`;
+- obstacle-aware planning tests: run `48256181165`;
+- abstention/false-attribution metric tests: run `48256427482`.
+
+The latest sequential-action generator, dataset version bump, and backward-compatible count updates are being revalidated in the current branch runs. CI smoke tests validate the pipeline only; they are not scientific results.
+
+## 9. Capability gates
+
+Any future capability claim must demonstrate:
+1. Free-generation performance above Always-Abstain, Majority, and Random-Legal.
+2. Improvement on structural, action, and sequential OOD—not only IID or surface variants.
+3. No unacceptable false-attribution increase as coverage rises.
+4. Useful held-out calibration and selective risk-coverage.
 5. Paired multi-seed improvement with uncertainty intervals.
-6. Reproduction under both parameter-matched and compute-matched accounting.
-7. No split leakage or evaluation-time training data reuse.
+6. Reproduction under parameter-matched and compute-matched accounting.
+7. No split leakage or evaluation-time training-data reuse.
 
-Failure on any gate is reported as a negative or inconclusive result, not reframed as progress.
-
-## 8. Implementation sequence
-
-1. **Done; CI passed:** adapter contract and tests for dense, sparse, Candidate A, and Candidate B state handling.
-2. **Implemented; CI pending:** four-way dataset generation, deterministic JSONL export, manifest hashes, and duplicate/leakage tests. OOD task families have composition, causal-equation, and grid-size shifts.
-3. **Implemented; CI pending:** unified B0-B4 trainer for all four adapters, task-shaped candidate ranking, optional scenario-balanced sampling, recurrent-state reset per independent example, and exact input/target byte accounting. B4 confidence loss is a training surrogate; held-out calibration evaluation is still required.
-3. Extend the trainer to run objective arms with shared data order and byte accounting.
-4. Add baselines and free-generation/ranking/calibration metrics.
-5. Add paired multi-seed runner, confidence intervals, and machine-readable JSONL/CSV summaries.
-6. Run tiny CI smoke tests only; CI smoke outputs are not scientific results.
-7. Execute exploratory 3-seed pilot, inspect failures, then pre-register the 10+ seed confirmatory run.
-
-## 9. Current known blockers
-
-- The V0 generator has only one or very few structural OOD mechanisms per family.
-- The new adapters are implemented, but the task trainer and experiment orchestrator do not yet use them.
-- Current trainer samples examples with replacement, so exact byte exposure and task balance need explicit accounting.
-- Current reports omit calibration, confidence, confusion matrices, baseline comparisons, and FLOPs.
-- Current multi-seed runner defaults to five seeds and does not provide paired difference intervals.
-- The current CI smoke run at one update per candidate is pipeline validation only; its zero OOD exact match is not a capability result.
-
-**No model capability, sparse speedup, or AGI claim is made by this specification.**
+Failure or inconclusive results must remain visible. No model capability, sparse speedup, or AGI claim is made by this implementation.
