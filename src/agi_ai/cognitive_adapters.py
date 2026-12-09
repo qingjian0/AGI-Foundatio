@@ -27,6 +27,8 @@ class StatefulCognitiveAdapter(nn.Module):
         self._state: Tensor | None = None
         self._memory: Tensor | None = None
         self._routing_counts: Tensor | None = None
+        self.model_forward_tokens = 0
+        self.model_forward_calls = 0
 
     def reset(self, batch_size: int, device: torch.device | str) -> None:
         if batch_size < 1:
@@ -40,6 +42,8 @@ class StatefulCognitiveAdapter(nn.Module):
     def forward_tokens(self, input_ids: Tensor) -> Tensor:
         if input_ids.ndim != 2:
             raise ValueError("input_ids must have shape [batch, sequence]")
+        self.model_forward_tokens += input_ids.numel()
+        self.model_forward_calls += 1
         if not hasattr(self, "_batch_size"):
             self.reset(input_ids.shape[0], input_ids.device)
         if input_ids.shape[0] != self._batch_size:
