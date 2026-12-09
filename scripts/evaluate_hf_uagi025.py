@@ -17,6 +17,24 @@ GENERATOR_VERSION = "uagi-025-dataset-v2"
 VALID_SPLITS = {"dev", "test", "ood"}
 
 
+def configure_generation_tokenizer(tokenizer: Any) -> bool:
+    """Ensure generation has a valid pad ID; return whether a token was added."""
+    if tokenizer.pad_token_id is not None:
+        return False
+    if tokenizer.eos_token_id is not None:
+        tokenizer.pad_token = tokenizer.eos_token
+        return False
+    if tokenizer.unk_token_id is not None:
+        tokenizer.pad_token = tokenizer.unk_token
+        return False
+    return bool(tokenizer.add_special_tokens({"pad_token": "<|uagi_pad|>"}))
+
+
+def prepare_generation_inputs(encoded: dict[str, Any]) -> dict[str, Any]:
+    """Drop optional segment IDs; causal-LM generation does not require them."""
+    return {key: value for key, value in encoded.items() if key != "token_type_ids"}
+
+
 def normalize_answer(value: str) -> str:
     """Normalize only casing and whitespace; preserve symbols and values."""
     return re.sub(r"\s+", " ", value).strip().casefold()
@@ -97,10 +115,7 @@ def main() -> None:
         tokenizer_id, revision=tokenizer_revision,
         trust_remote_code=args.trust_remote_code,
     )
-    if tokenizer.pad_token_id is None:
-        if tokenizer.eos_token_id is None:
-            raise ValueError("tokenizer has neither pad_token_id nor eos_token_id")
-        tokenizer.pad_token = tokenizer.eos_token
+    added_pad_token = configure_generation_tokenizer(tokenizer)
 
     load_started = time.perf_counter()
     model = AutoModelForCausalLM.from_pretrained(
@@ -110,6 +125,8 @@ def main() -> None:
         trust_remote_code=args.trust_remote_code,
         device_map="auto" if device == "cuda" else None,
     )
+    if added_pad_token:
+        model.resize_token_embeddings(len(tokenizer))
     if device == "cpu":
         model.to(device)
     model.eval()
@@ -131,6 +148,7 @@ def main() -> None:
     with predictions_path.open("w", encoding="utf-8") as stream:
         for row in rows:
             encoded = tokenizer(row["prompt"], return_tensors="pt")
+            encoded = prepare_generation_inputs(encoded)
             encoded = {key: value.to(input_device) for key, value in encoded.items()}
             input_length = int(encoded["input_ids"].shape[1])
             context_limit = getattr(model.config, "max_position_embeddings", None) or getattr(model.config, "n_positions", None)
