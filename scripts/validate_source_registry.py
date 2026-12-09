@@ -7,10 +7,10 @@ verified-status check after human review.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
-from datetime import date
-from pathlib import Path
-from urllib.parse import urlparse
+import pathlib
+import urllib.parse
 
 
 REQUIRED_FIELDS = ("source_id", "source_url", "license", "license_url", "collected_at")
@@ -20,7 +20,7 @@ ALLOWED_REVIEW_STATUSES = {"pending", "verified", "rejected", "unverified"}
 def is_http_url(value: object) -> bool:
     if not isinstance(value, str):
         return False
-    parsed = urlparse(value)
+    parsed = urllib.parse.urlparse(value)
     return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
 
 
@@ -39,7 +39,7 @@ def validate_entry(key: str, entry: object) -> list[str]:
     collected_at = entry.get("collected_at")
     if isinstance(collected_at, str) and collected_at.strip():
         try:
-            date.fromisoformat(collected_at)
+            datetime.date.fromisoformat(collected_at)
         except ValueError:
             errors.append(f"{key}: collected_at must use YYYY-MM-DD")
     status = entry.get("license_review_status", "unverified")
@@ -62,7 +62,7 @@ def validate_registry(data: object, input_paths: list[str] | None = None) -> lis
         errors.extend(validate_entry(key, entry))
     if input_paths:
         for path in input_paths:
-            if path not in data and Path(path).name not in data and "*" not in data:
+            if path not in data and pathlib.Path(path).name not in data and "*" not in data:
                 errors.append(f"{path}: no matching registry entry (full path, basename, or '*')")
     ids = [
         entry.get("source_id")
