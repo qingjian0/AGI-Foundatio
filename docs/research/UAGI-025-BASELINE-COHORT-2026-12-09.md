@@ -59,3 +59,15 @@ Artifacts:
 - [SmolLM2-135M](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48309195621/artifacts/16287852236)
 - [AMD-Llama-135M](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48309195621/artifacts/16286632798)
 - [GPT-2](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48309195621/artifacts/16288136448)
+
+## Raw-generation inspection
+
+The preview-enabled rerun exposes why the first free-generation scores are all zero:
+
+- AMD-Llama-135M decodes its first delayed-retrieval completions as repeated `?` characters.
+- SmolLM2-135M emits long numeric strings and sometimes repeats prompt markers such as `<QUERY>` and `<ANSWER>`.
+- GPT-2 continues copying the input structure (for example, `<FACTS>` and key/value fragments) rather than producing a standalone target.
+
+These are real outputs under the frozen greedy-generation protocol, but they show that strict free-generation EM is strongly affected by prompt-format compatibility and tokenizer decoding behavior. The score must remain visible as a raw-generation metric, not the only measure of task competence.
+
+The evaluator now records raw previews, input/output token counts, latency and context limits. Next evaluation iteration should add a separate constrained candidate-likelihood track with task-valid candidate sets (including actual distractor values for delayed retrieval and a full legal state domain for sequential transitions). Do not replace or hide the original free-generation results; report both tracks separately. AMD's question-mark output also requires token-ID/UNK-token inspection before interpreting it as a decoding failure.
