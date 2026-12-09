@@ -126,7 +126,7 @@ def quality_score(text: str) -> dict[str, float | int]:
 def classify_text(text: str) -> dict[str, str]:
     """Weak script/keyword labels for triage, not validated language/domain inference."""
     letters = [ch for ch in text if ch.isalpha()]
-    han = sum(1 for ch in letters if "\\u4e00" <= ch <= "\\u9fff")
+    han = sum(1 for ch in letters if "\u4e00" <= ch <= "\u9fff")
     latin = sum(1 for ch in letters if "a" <= ch.casefold() <= "z")
     other = max(0, len(letters) - han - latin)
     if not letters:
