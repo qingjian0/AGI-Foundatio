@@ -5,6 +5,8 @@ on:
     branches: [research/hf-backbone-benchmark-v1]
     paths:
       - ".github/workflows/hf-small-base-loader-smoke.yml"
+      - "scripts/evaluate_hf_uagi025.py"
+      - "tests/test_hf_generation_compat.py"
   workflow_dispatch:
 
 permissions:
