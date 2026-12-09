@@ -82,7 +82,7 @@ def main() -> None:
         start_step = int(state["step"])
         torch.set_rng_state(state["torch_rng_state"].cpu())
         if device.type == "cuda" and "cuda_rng_state" in state:
-            torch.cuda.set_rng_state_all(state["cuda_rng_state"])
+            torch.cuda.set_rng_state_all([item.cpu() for item in state["cuda_rng_state"]])
 
     generator = torch.Generator().manual_seed(args.seed)
     if resume_state is not None and "batch_rng_state" in resume_state:
