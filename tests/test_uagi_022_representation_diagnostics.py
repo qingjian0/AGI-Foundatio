@@ -33,6 +33,14 @@ def test_uagi022_measures_state_and_output_separation() -> None:
     assert all(math.isfinite(value) for value in numeric)
 
 
+def test_uagi022_js_divergence_is_non_negative_under_roundoff() -> None:
+    from agi_ai.uagi_022_representation_diagnostics import _js_divergence
+
+    probabilities = torch.tensor([0.2, 0.3, 0.5])
+    value = _js_divergence(probabilities, probabilities)
+    assert value >= 0.0
+
+
 def test_uagi022_preserves_model_training_mode() -> None:
     model = FoundationModel()
     model.train()
