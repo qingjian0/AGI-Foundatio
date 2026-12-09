@@ -1,6 +1,6 @@
 # UAGI-025 — Unified cognitive evaluation protocol
 
-**Status:** protocol specification; implementation and results are pending.  
+**Status:** adapter implementation started; CI validation pending; dataset, objectives, baselines, and statistical runner remain pending.  
 **Parent:** UAGI-024 matched dense/sparse systems comparison.  
 **Research question:** under a controlled parameter and training budget, do dense and sparse recurrent models acquire transferable task competence rather than merely fitting synthetic prompt templates?
 
@@ -30,12 +30,7 @@ class CognitiveModelAdapter(Protocol):
     def routing_metrics(self) -> Mapping[str, float]: ...
 ```
 
-Required implementations:
-
-- Dense M-tier adapter: normalize `(logits, recurrent_state)`.
-- Sparse M-tier adapter: normalize the sparse model's optional routing output and preserve routing counts.
-- Candidate A/B adapters: preserve their current state/memory semantics.
-- Baselines: Always-Abstain, majority, random-legal, task-specific symbolic oracle, and a parameter-matched simple recurrent/MLP control where applicable.
+**Implemented in the current branch:** `src/agi_ai/cognitive_adapters.py` provides stateful adapters for Candidate A, Candidate B, Dense M, and Sparse M. It normalizes logits, preserves recurrent/episodic state across chunks, resets state between independent streams, and exposes total/active parameter counts plus sparse routing metrics. `tests/test_cognitive_adapters.py` checks chunked-vs-single-pass equivalence, reset isolation, parameter accounting, routing metrics, and batch reset behavior. CI is pending for the current head.
 
 The adapter owns per-example state reset. No recurrent state or episodic memory may leak between independent examples. Within-example state must persist across prompt and generated completion bytes. Report runtime active parameters separately from total trainable parameters.
 
@@ -136,7 +131,7 @@ Failure on any gate is reported as a negative or inconclusive result, not refram
 
 ## 8. Implementation sequence
 
-1. Add the adapter contract and tests for dense, sparse, Candidate A, and Candidate B state handling.
+1. **Done, pending CI:** adapter contract and tests for dense, sparse, Candidate A, and Candidate B state handling.
 2. Materialize versioned split files and hashes; add duplicate/leakage tests.
 3. Extend the trainer to run objective arms with shared data order and byte accounting.
 4. Add baselines and free-generation/ranking/calibration metrics.
@@ -147,7 +142,7 @@ Failure on any gate is reported as a negative or inconclusive result, not refram
 ## 9. Current known blockers
 
 - The V0 generator has only one or very few structural OOD mechanisms per family.
-- Current task trainer supports only Candidates A/B; it does not yet support dense/sparse adapters.
+- The new adapters are implemented, but the task trainer and experiment orchestrator do not yet use them.
 - Current trainer samples examples with replacement, so exact byte exposure and task balance need explicit accounting.
 - Current reports omit calibration, confidence, confusion matrices, baseline comparisons, and FLOPs.
 - Current multi-seed runner defaults to five seeds and does not provide paired difference intervals.
