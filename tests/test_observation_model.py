@@ -77,3 +77,22 @@ def test_lookup_does_not_mix_actions() -> None:
     model = ObservationLookupModel()
     model.update(start, "LEFT", obs((0, 0), (1,)))
     assert model.predict(start, "RIGHT") is None
+
+
+def test_belief_tracker_exposes_reset_update_predict_snapshot_api() -> None:
+    from agi_ai.observation_model import ObservationBeliefTracker
+
+    start = obs((0, 0))
+    target = obs((1, 0))
+    tracker = ObservationBeliefTracker()
+    tracker.model.update(start, "RIGHT", target)
+    tracker.reset(start)
+
+    prediction = tracker.predict("RIGHT")
+    assert prediction is not None
+    assert prediction.observation == target
+
+    tracker.update("RIGHT", target, -0.01, False)
+    snapshot = tracker.snapshot()
+    assert len(snapshot) == 2
+    assert snapshot[-1].observation == target
