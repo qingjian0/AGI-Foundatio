@@ -45,3 +45,20 @@ The model manifest reports total and component counts. Tests must verify exact c
 2. Run short retrieval examples below and above B's memory capacity; compare capacities 128 and 256.
 3. Compare A Core and A-Expanded on the same small task, seeds, data, and optimizer steps before launching expensive multi-seed runs.
 4. Only then run a controlled multi-seed experiment with validation-based model selection and untouched OOD evaluation.
+
+## First A-Expanded route/gradient diagnostic (2026-12-09)
+
+The new `scripts/diagnose_a_expanded.py` runs a deterministic 16-token CPU trace and two consecutive backward passes, with one SGD update between them. CI run 48312142557 passed the diagnostics job; the corresponding validation run 48312149877 passed 57 tests and Ruff.
+
+Observed on seed 17:
+
+- Top-1 expert token counts: `[4, 0, 5, 0, 0, 1, 0, 2, 0, 4]`; five experts received no tokens in this short trace.
+- Maximum top-1 load share: 31.25%.
+- Mean normalized softmax router entropy: 0.99917. This is not contradictory: softmax probabilities are high-entropy while argmax decisions still leave five experts unused in a 16-token sample.
+- Mean unique active parameter set for the observed routed tokens: 13,079,340 per token (10.092% of 129.6M total).
+- First backward: router gradient norm exactly 0; active experts' down-projection gradients are zero, while several active up-projections receive nonzero gradients.
+- After one SGD update: router gradient norm becomes 2.2065e-8 with all 3,600 entries nonzero; active experts' down-projection gradients also become nonzero.
+
+This confirms the expected first-step gradient bottleneck caused by zero-initialized expert output projections. It does not establish persistent expert starvation or routing collapse: the trace contains only 16 tokens and one seed. Required follow-up is longer multi-seed traces, optimizer-step/update counts per expert, and controlled initialization/auxiliary-load-balance ablations.
+
+Diagnostic artifact: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48312142557/artifacts/16290251276
