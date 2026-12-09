@@ -1,6 +1,6 @@
 # UAGI-025 — Unified cognitive evaluation protocol
 
-**Status:** adapters implemented; adapter CI passed; deterministic dataset exporter and tests committed with CI pending; richer disjoint split generators, objectives, baselines, and statistical runner remain pending.  
+**Status:** adapters and deterministic four-way dataset generation are implemented; adapter and exporter CI passed; the latest partition-generator changes are awaiting CI. Unified objective training, baselines, and statistical runner remain pending.  
 **Parent:** UAGI-024 matched dense/sparse systems comparison.  
 **Research question:** under a controlled parameter and training budget, do dense and sparse recurrent models acquire transferable task competence rather than merely fitting synthetic prompt templates?
 
@@ -53,7 +53,7 @@ Required split families:
 - action OOD: unseen action sequences and obstacles;
 - sequential OOD: longer horizons, distractors, and delayed dependencies.
 
-**Implemented exporter:** `scripts/materialize_cognitive_dataset.py` writes one JSONL per split plus a manifest with generator version, seed, counts, task counts, and SHA-256 hashes. It creates deterministic example IDs and rejects exact or whitespace/case-normalized prompt duplicates across all records. The `prompt` field is the only model input; split, ID, and metadata remain separate JSON fields. `tests/test_materialize_cognitive_dataset.py` covers deterministic output, file hashes, split metadata separation, invalid splits, and duplicate rejection. CI runs `48246624679` and `48246628328` are pending at the time of this update. The current V0 generators still do not produce robust disjoint train/dev/test distributions; do not relabel or silently deduplicate them. Keep templates and generator metadata out of model inputs. Do not place answer labels, split names, IDs, or hidden generator state in the prompt unless they are part of the task semantics.
+**Implemented exporter and generators:** `scripts/materialize_cognitive_dataset.py` writes train/dev/test/ood JSONL plus a manifest containing generator version, seed, split/task counts, deterministic example IDs, and SHA-256 hashes. The benchmark now generates four partitions directly rather than relabeling samples. Retrieval and selective-unknown tasks use disjoint entity namespaces; composition OOD uses a held-out four-variable expression family; causal OOD uses XOR equations while training uses AND/OR; grid OOD uses a larger width range. Exact and whitespace/case-normalized duplicate prompts are rejected across the complete dataset. The `prompt` field is the only model input; split, ID, and metadata remain separate JSON fields. Tests cover deterministic generation, split disjointness, OOD rule shifts, hash integrity, and duplicate rejection. Do not place answer labels, split names, IDs, or hidden generator state in the prompt unless they are part of the task semantics.
 
 ## 4. Objective arms
 
@@ -132,7 +132,7 @@ Failure on any gate is reported as a negative or inconclusive result, not refram
 ## 8. Implementation sequence
 
 1. **Done; CI passed:** adapter contract and tests for dense, sparse, Candidate A, and Candidate B state handling.
-2. **Exporter implemented; CI pending:** materialize versioned split files and hashes; add duplicate/leakage tests. Robust split-specific data generation remains open.
+2. **Implemented; CI pending:** four-way dataset generation, deterministic JSONL export, manifest hashes, and duplicate/leakage tests. OOD task families have explicit composition, causal-equation, and grid-size shifts.
 3. Extend the trainer to run objective arms with shared data order and byte accounting.
 4. Add baselines and free-generation/ranking/calibration metrics.
 5. Add paired multi-seed runner, confidence intervals, and machine-readable JSONL/CSV summaries.
