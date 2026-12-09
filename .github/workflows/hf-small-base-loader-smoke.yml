@@ -62,6 +62,34 @@ jobs:
             tokenizer_revision: 13307c688426ad6ab297cd3f616715d6363f003d
             transformers: ">=5.5.3,<6"
             trust_remote_code: "true"
+          - label: GPT-1-119M
+            model: openai-community/openai-gpt
+            revision: 1e0d4f3028acbffb47fe933cea64619c5ec1a002
+            tokenizer: openai-community/openai-gpt
+            tokenizer_revision: 1e0d4f3028acbffb47fe933cea64619c5ec1a002
+            transformers: ">=4.45,<5"
+            trust_remote_code: "false"
+          - label: JackFram-Llama-160M
+            model: JackFram/llama-160m
+            revision: aca9b687d1425f863dcf5de9a4c96e3fe36266dd
+            tokenizer: JackFram/llama-160m
+            tokenizer_revision: aca9b687d1425f863dcf5de9a4c96e3fe36266dd
+            transformers: ">=4.45,<5"
+            trust_remote_code: "false"
+          - label: exnivo-TinyBrain-100M
+            model: exnivo/tinybrain-100m-base
+            revision: 4143473a61a9870c3f929f73c5bf78738c393552
+            tokenizer: exnivo/tinybrain-100m-base
+            tokenizer_revision: 4143473a61a9870c3f929f73c5bf78738c393552
+            transformers: ">=4.45,<5"
+            trust_remote_code: "false"
+          - label: Thox-Micro-125M
+            model: Thox-ai/thox-micro-125m
+            revision: 8583f24980a5263f20bcc097ef9b94d640d53d84
+            tokenizer: Thox-ai/thox-micro-125m
+            tokenizer_revision: 8583f24980a5263f20bcc097ef9b94d640d53d84
+            transformers: ">=4.45,<5"
+            trust_remote_code: "false"
 
     steps:
       - uses: actions/checkout@v4
