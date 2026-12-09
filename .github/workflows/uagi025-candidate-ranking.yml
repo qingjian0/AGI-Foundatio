@@ -19,25 +19,27 @@ concurrency:
 
 jobs:
   frozen-candidate-ranking:
-    name: ${{ matrix.label }}
+    name: ${{ matrix.model.label }}-seed-${{ matrix.seed }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
       fail-fast: false
+      max-parallel: 9
       matrix:
-        include:
+        seed: [17, 29, 43]
+        model:
           - label: SmolLM2-135M
-            model: HuggingFaceTB/SmolLM2-135M
+            id: HuggingFaceTB/SmolLM2-135M
             revision: 93efa2f097d58c2a74874c7e644dbc9b0cee75a2
             tokenizer: HuggingFaceTB/SmolLM2-135M
             tokenizer_revision: 93efa2f097d58c2a74874c7e644dbc9b0cee75a2
           - label: AMD-Llama-135M
-            model: amd/AMD-Llama-135m
+            id: amd/AMD-Llama-135m
             revision: 9a224a07b9b0210299d8c19b9e694ac56ed3ba1d
             tokenizer: amd/AMD-Llama-135m
             tokenizer_revision: 9a224a07b9b0210299d8c19b9e694ac56ed3ba1d
           - label: GPT2-124M
-            model: openai-community/gpt2
+            id: openai-community/gpt2
             revision: 607a30d783dfa663caf39e06633721c8d4cfcd7e
             tokenizer: openai-community/gpt2
             tokenizer_revision: 607a30d783dfa663caf39e06633721c8d4cfcd7e
@@ -54,13 +56,13 @@ jobs:
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -e . "transformers>=4.45,<5" safetensors
       - name: Materialize immutable UAGI-025 v2 dataset
-        run: python scripts/materialize_cognitive_dataset.py --output-dir artifacts/uagi025/seed-17 --seed 17 --examples-per-task 8
+        run: python scripts/materialize_cognitive_dataset.py --output-dir artifacts/uagi025/seed-${{ matrix.seed }} --seed ${{ matrix.seed }} --examples-per-task 32
       - name: Evaluate frozen candidate likelihood on dev, test and OOD
         env:
-          MODEL_ID: ${{ matrix.model }}
-          MODEL_REVISION: ${{ matrix.revision }}
-          TOKENIZER_ID: ${{ matrix.tokenizer }}
-          TOKENIZER_REVISION: ${{ matrix.tokenizer_revision }}
+          MODEL_ID: ${{ matrix.model.id }}
+          MODEL_REVISION: ${{ matrix.model.revision }}
+          TOKENIZER_ID: ${{ matrix.model.tokenizer }}
+          TOKENIZER_REVISION: ${{ matrix.model.tokenizer_revision }}
         run: |
           for split in dev test ood; do
             python -m scripts.evaluate_hf_uagi025_candidates \
@@ -68,18 +70,18 @@ jobs:
               --revision "$MODEL_REVISION" \
               --tokenizer "$TOKENIZER_ID" \
               --tokenizer-revision "$TOKENIZER_REVISION" \
-              --data-dir artifacts/uagi025/seed-17 \
+              --data-dir artifacts/uagi025/seed-${{ matrix.seed }} \
               --split "$split" \
               --device cpu \
               --dtype float32 \
-              --output-dir "results/uagi025-hf-candidate-ranking/${{ matrix.label }}"
+              --output-dir "results/uagi025-hf-candidate-ranking/${{ matrix.model.label }}/seed-${{ matrix.seed }}"
           done
       - name: Upload candidate NLLs, rankings and dataset
         uses: actions/upload-artifact@v4
         with:
-          name: uagi025-candidate-ranking-${{ matrix.label }}-seed-17
+          name: uagi025-candidate-ranking-${{ matrix.model.label }}-seed-${{ matrix.seed }}
           path: |
-            artifacts/uagi025/seed-17/
-            results/uagi025-hf-candidate-ranking/${{ matrix.label }}/
+            artifacts/uagi025/seed-${{ matrix.seed }}/
+            results/uagi025-hf-candidate-ranking/${{ matrix.model.label }}/seed-${{ matrix.seed }}/
           if-no-files-found: error
           retention-days: 30
