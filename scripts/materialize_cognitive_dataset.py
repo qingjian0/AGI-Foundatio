@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 
-from agi_ai.benchmark import TaskExample, build_suite
+from agi_ai.benchmark import TaskExample, build_partitioned_suite
 
 GENERATOR_VERSION = "uagi-025-dataset-v1"
 VALID_SPLITS = {"train", "dev", "test", "ood"}
@@ -123,11 +123,11 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--examples-per-task", type=int, default=32)
     args = parser.parse_args()
-    train, ood = build_suite(args.seed, args.examples_per_task)
-    # V0 exposes train and OOD only. dev/test remain explicit empty splits until
-    # disjoint split-specific generators are implemented; never relabel samples.
+    partitions = build_partitioned_suite(args.seed, args.examples_per_task)
     manifest = materialize_dataset(
-        [*train, *ood], args.output_dir, seed=args.seed
+        [item for split_items in partitions.values() for item in split_items],
+        args.output_dir,
+        seed=args.seed,
     )
     print(json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True))
 
