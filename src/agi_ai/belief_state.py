@@ -122,6 +122,42 @@ class FiniteBeliefFilter:
                 )
         return predicted
 
+    def expected_information_gain(self, action: str) -> float:
+        """Return expected posterior-entropy reduction for an action, in nats."""
+        prior_entropy = -sum(
+            probability * math.log(probability)
+            for probability in self._belief.values()
+            if probability > 0.0
+        )
+        observation_distribution = self.predict_observations(action)
+        expected_posterior_entropy = 0.0
+        predicted_states = self.predict_states(action)
+        for observation, observation_probability in observation_distribution.items():
+            unnormalized = {
+                state: probability * self._emissions[state].get(observation, 0.0)
+                for state, probability in predicted_states.items()
+            }
+            evidence = sum(unnormalized.values())
+            if evidence <= 0.0:
+                continue
+            posterior_entropy = -sum(
+                (probability / evidence) * math.log(probability / evidence)
+                for probability in unnormalized.values()
+                if probability > 0.0
+            )
+            expected_posterior_entropy += observation_probability * posterior_entropy
+        return max(0.0, prior_entropy - expected_posterior_entropy)
+
+    def select_information_gain_action(self, actions: tuple[str, ...]) -> tuple[str, float]:
+        """Choose the action with greatest expected information gain.
+
+        Ties are resolved by the supplied action order for reproducibility.
+        """
+        if not actions:
+            raise ValueError("actions must not be empty")
+        gains = [(action, self.expected_information_gain(action)) for action in actions]
+        return max(gains, key=lambda item: item[1])
+
     def update(self, action: str, observation: ObservationValue) -> BeliefSnapshot:
         """Apply one action/observation pair and return the normalized posterior."""
         predicted = self.predict_states(action)
