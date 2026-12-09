@@ -26,6 +26,7 @@ from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
 from agi_ai.training import example_loss, generate
 from agi_ai.uagi_022_representation_diagnostics import diagnose_prompt_conditioning
+from agi_ai.uagi_023_component_ablation import diagnose_component_ablation
 
 LABEL_CANDIDATES = ("ABSTAIN", "RANDOMIZE", "EFFECT", "NO_EFFECT")
 
@@ -398,6 +399,7 @@ def run_seed(
     prompt_conditioning = diagnose_prompt_conditioning(
         model, train_examples, device, max_perturbation_examples=3
     )
+    component_ablation = diagnose_component_ablation(model, train_examples[:9], device)
     always_abstain = summarize_predictions(
         ood_examples, ["ABSTAIN"] * len(ood_examples), [0.0] * len(ood_examples)
     )
@@ -431,6 +433,7 @@ def run_seed(
         "gradient_norm_trace_before_clip": gradient_norm_trace,
         "initial_ood": initial_ood,
         "prompt_conditioning": prompt_conditioning,
+        "component_ablation": component_ablation,
         "always_abstain": always_abstain,
         "train": train_metrics,
         "ood": ood_metrics,
