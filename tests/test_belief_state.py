@@ -171,3 +171,24 @@ def test_gridworld_filter_rejects_locked_door_initial_location() -> None:
     )
     with pytest.raises(ValueError, match="locked door"):
         build_gridworld_belief_filter(world, initial_position=(1, 1))
+
+
+def test_noisy_emissions_preserve_uncertainty_and_update_probabilistically() -> None:
+    tracker = FiniteBeliefFilter(
+        states=("A", "B"),
+        transitions={
+            ("A", "stay"): {"A": 1.0},
+            ("B", "stay"): {"B": 1.0},
+        },
+        emissions={
+            "A": {"red": 0.8, "blue": 0.2},
+            "B": {"red": 0.3, "blue": 0.7},
+        },
+        prior={"A": 0.5, "B": 0.5},
+    )
+    snapshot = tracker.update("stay", "red")
+    posterior = dict(snapshot.probabilities)
+    assert posterior["A"] == pytest.approx(0.8 / 1.1)
+    assert posterior["B"] == pytest.approx(0.3 / 1.1)
+    assert 0.0 < posterior["A"] < 1.0
+    assert snapshot.entropy_nats > 0.0
