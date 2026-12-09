@@ -159,6 +159,9 @@ def test_uagi_018_repeated_seed_run_is_deterministic() -> None:
     assert first_seed["first_step_gradient_norm_before_clip"] == second_seed["first_step_gradient_norm_before_clip"]
     assert first_seed["first_step_optimizer_state_sha256"] == second_seed["first_step_optimizer_state_sha256"]
     assert first_seed["final_parameter_sha256"] == second_seed["final_parameter_sha256"]
+    assert first_seed["prompt_conditioning"] == second_seed["prompt_conditioning"]
+    assert first_seed["prompt_conditioning"]["examples"] == 9
+    assert first_seed["prompt_conditioning"]["perturbation_count"] == 9
     assert first_seed["training_loss_trace"] == second_seed["training_loss_trace"]
     assert first_seed["gradient_norm_trace_before_clip"] == second_seed["gradient_norm_trace_before_clip"]
     assert len(first_seed["gradient_norm_trace_before_clip"]) == kwargs["steps"]
