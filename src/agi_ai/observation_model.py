@@ -1,7 +1,7 @@
-"""Observation-only agent inputs and predictive baseline for UAGI-027.
+"""Observation-only agent inputs and predictive baselines for UAGI-027.
 
-This module deliberately depends on the public Observation value only. It does not
-import or accept WorldState, WorldSpec, simulator seeds, or evaluator labels.
+The agent-facing module depends on public Observation values and its own history.
+It does not import or accept WorldState, WorldSpec, simulator seeds, or evaluator labels.
 """
 from __future__ import annotations
 
@@ -115,21 +115,70 @@ class ObservationLookupModel:
         return sum(sum(outcomes.values()) for outcomes in self._counts.values())
 
 
-class ObservationBeliefTracker:
-    """Architecture-neutral API backed by the B3 observation-lookup baseline.
+class HistoryLookupModel:
+    """B1-style finite-history lookup for action-conditioned prediction.
 
-    This first increment tracks an observable predictive state, not a posterior
-    over hidden simulator states. A latent-state filter can implement the same API
-    once the benchmark exposes identifiable hidden-state hypotheses.
+    This baseline can distinguish histories that end in the same observation.
+    It is still a finite lookup table, not a Bayesian posterior or learned latent
+    state model. Unseen histories return None rather than a fabricated prediction.
+    """
+
+    def __init__(self) -> None:
+        self._counts: dict[
+            tuple[tuple[AgentEvent, ...], str], Counter[Observation]
+        ] = {}
+
+    def update(
+        self,
+        history: tuple[AgentEvent, ...],
+        action: str,
+        next_observation: Observation,
+    ) -> None:
+        if not history:
+            raise ValueError("history must be non-empty")
+        if not action:
+            raise ValueError("action must be non-empty")
+        key = (history, action)
+        self._counts.setdefault(key, Counter())[next_observation] += 1
+
+    def predict(
+        self,
+        history: tuple[AgentEvent, ...],
+        action: str,
+    ) -> ObservationPrediction | None:
+        outcomes = self._counts.get((history, action))
+        if not outcomes:
+            return None
+        predicted, count = outcomes.most_common(1)[0]
+        visits = sum(outcomes.values())
+        return ObservationPrediction(predicted, count / visits, visits)
+
+    def predict_from_history(
+        self,
+        history: ObservationHistory,
+        action: str,
+    ) -> ObservationPrediction | None:
+        return self.predict(history.snapshot(), action)
+
+    def transition_count(self) -> int:
+        return sum(sum(outcomes.values()) for outcomes in self._counts.values())
+
+
+class ObservationBeliefTracker:
+    """Architecture-neutral history-conditioned predictive-state interface.
+
+    The default implementation is a finite-history lookup baseline. Its internal
+    history is predictive state, not a normalized posterior over hidden states.
+    A Bayesian filter or recurrent neural model can implement the same API later.
     """
 
     def __init__(
         self,
-        model: ObservationLookupModel | None = None,
+        model: HistoryLookupModel | ObservationLookupModel | None = None,
         *,
         history_length: int = 16,
     ) -> None:
-        self.model = model or ObservationLookupModel()
+        self.model = model if model is not None else HistoryLookupModel()
         self.history = ObservationHistory(history_length)
 
     def reset(self, initial_observation: Observation) -> None:
