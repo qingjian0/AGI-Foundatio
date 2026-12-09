@@ -78,7 +78,7 @@ def evaluate(
         totals[example.task][0] += int(prediction == example.target)
 
         prompt = _encode(example.prompt, device)
-        target = _encode(example.target + "\\n", device)
+        target = _encode(example.target + "\n", device)
         inputs = torch.cat((prompt, target[:-1])).unsqueeze(0)
         logits = model(inputs)[0]
         target_logits = logits[0, prompt.numel() - 1 : prompt.numel() + target.numel() - 1]
