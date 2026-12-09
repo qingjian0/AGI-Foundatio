@@ -1,6 +1,6 @@
 # AGI-100M 从零训练技术规格（候选 v1）
 
-- 状态：研究候选 / E0（设计规格，尚未实现或训练）
+- 状态：研究候选 / E1（核心工程原型已实现；真实语料训练与能力验收未完成）
 - 日期：2026-12-09
 - 项目：`qingjian0/AGI-Foundatio`
 - 分支：`research/agi-100m-from-scratch-v1`
@@ -217,14 +217,18 @@ B/C 的最终 FFN 宽度不能凭估算写死；先由脚本枚举可整除的�
 
 ## 12. 当前状态与下一步
 
-当前状态：E0 设计候选。尚无模型代码、Tokenizer、清洗语料、训练 checkpoint 或 GPU 实测结果。
+当前状态：E1 核心工程原型已实现。仓库已有约 97.6M 参数随机初始化 Decoder-only Transformer、精确参数核算、模型测试、SentencePiece 16K/24K/32K 训练入口、语料过滤/切分/来源元数据、启发式语言领域标签、可恢复预训练入口、CPU smoke 与 checkpoint 恢复测试。新增人工审计抽样、人工标签指标计算和同语料 Tokenizer 对照工具。
 
-执行顺序：
-1. 完成 AGI-Foundatio 的 P0 审计和 P1 评测基线；
-2. 复核本规格与仓库已有训练入口，确认复用边界；
-3. 实现参数核算器和模型单元测试；
-4. 完成 Tokenizer 对照与数据 manifest；
-5. 进行 10M Token smoke；
-6. 根据真实硬件测量决定后续预算。
+尚未完成：固定且许可审阅的真实语料集、人工标注结果、分类器真实 precision/recall/F1、16K/24K/32K 真实 Tokenizer 对照数据、架构对照训练、GPU throughput/显存实测、10M Token GPU pilot、正式训练 checkpoint 与下游能力评测。工程 CI 通过不等于上述实验完成。
 
-任何阶段未通过验收，先修复再晋级；不把设计文档、CI 或 smoke 记录写成模型能力证据。
+执行顺序（沿用 UAGI-Ω 主线门槛）：
+1. 完成 P0 仓库审计与 P1 统一评测基线，确认现有组件复用边界；
+2. 当前分支全量 CI 通过，保持 PR 为 Draft，修复失败项后再推进；
+3. 固定真实语料版本与来源/许可元数据，生成 manifest 和 SHA-256；
+4. 按语言/领域分层抽样，完成独立人工标签，计算混淆矩阵、逐类 precision/recall/F1 与覆盖率；
+5. 在同一语料、相同预处理下训练并比较 16K/24K/32K Tokenizer；
+6. 使用同一 tokenizer、数据切分、token 预算与尽可能匹配的 FLOPs 比较 A/B/C 架构；
+7. 在目标 GPU 上测量 tokens/s、峰值显存、step time、micro-batch 和恢复耗时；
+8. 通过上述门槛后执行 10M Token pilot，再依据验证指标决定 100M/300M/1B/2B 预算晋级。
+
+任何阶段未通过验收，先修复再晋级；不把设计文档、CI、CPU smoke 或合成样例写成真实语料效果或模型能力证据。
