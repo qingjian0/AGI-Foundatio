@@ -58,6 +58,9 @@ def candidate_labels(example: TaskExample) -> list[str]:
         negatives = [f"V{(int(suffix) + 1) % 900000 + 100000}", "V000000"]
     elif example.task == "grid_planning":
         negatives = ["STAY", "R", "L", "U", "D"]
+    elif example.task == "sequential_transition":
+        value = int(gold)
+        negatives = [str((value + 1) % 16), str((value - 1) % 16)]
     else:
         negatives = ["UNKNOWN", "0", "1"]
     return list(dict.fromkeys([gold, *(item for item in negatives if item != gold)]))
