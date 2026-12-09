@@ -8,7 +8,7 @@ Dataset: `uagi-025-dataset-v2`, seed 17, 8 examples per task per split
 
 This is a pipeline-validation pilot for the frozen zero-shot evaluator. It verifies that independent public checkpoints can be loaded by immutable revision and scored against exactly the same dev/test/OOD JSONL partitions. It is not a statistically powered leaderboard and does not establish a global top-20% rank.
 
-The cohort is a 100M–150M total-parameter discovery band. Exact parameter counts below come from Hugging Face safetensors metadata inspected on 2026-12-09. They must be confirmed against loaded model weights by the evaluator output.
+The cohort is a 100M–150M total-parameter discovery band. Parameter counts are recorded from Hugging Face safetensors metadata and, where available, the evaluator's loaded `model.parameters()` count. Use the loaded unique-parameter count for the runtime cohort; retain metadata discrepancies explicitly rather than silently reconciling them.
 
 ## Pinned baseline manifest
 
@@ -16,7 +16,7 @@ The cohort is a 100M–150M total-parameter discovery band. Exact parameter coun
 |---|---:|---|---|---|---|
 | HuggingFaceTB/SmolLM2-135M | 134,515,008 | `93efa2f097d58c2a74874c7e644dbc9b0cee75a2` | same repository and revision | Apache-2.0 | automated CPU run |
 | amd/AMD-Llama-135m | 134,105,856 | `9a224a07b9b0210299d8c19b9e694ac56ed3ba1d` | same repository and revision | Apache-2.0 | automated CPU run |
-| openai-community/gpt2 | 137,022,720 | `607a30d783dfa663caf39e06633721c8d4cfcd7e` | same repository and revision | MIT | automated CPU run |
+| openai-community/gpt2 | 124,439,808 loaded unique parameters; safetensors metadata reports 137,022,720 | `607a30d783dfa663caf39e06633721c8d4cfcd7e` | same repository and revision | MIT | automated CPU run; count discrepancy recorded |
 | AxiomicLabs/GPT-X3-150M | 149,400,930 | `13307c688426ad6ab297cd3f616715d6363f003d` | model repository; custom architecture | Apache-2.0 | pending custom-code loading validation |
 
 ## Interpretation constraints
