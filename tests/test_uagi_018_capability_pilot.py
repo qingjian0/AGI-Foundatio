@@ -172,3 +172,37 @@ def test_uagi_018_repeated_seed_run_is_deterministic() -> None:
     assert left["mean_target_nll"] == right["mean_target_nll"]
     assert left["forced_choice"]["exact_match"] == right["forced_choice"]["exact_match"]
     assert left["forced_choice"]["per_scenario"] == right["forced_choice"]["per_scenario"]
+
+
+
+def test_uagi_019_recurrent_gain_variants_preserve_exact_budget() -> None:
+    from agi_ai.uagi_018_capability_pilot import (
+        apply_initialization_variant,
+        recurrent_operator_spectral_norm,
+    )
+    from agi_ai.foundation_memory import FoundationMemoryModel
+
+    torch.manual_seed(101)
+    candidate_a = FoundationModel()
+    count_a = sum(parameter.numel() for parameter in candidate_a.parameters())
+    norm_a = recurrent_operator_spectral_norm(candidate_a, "a")
+    gain_a = apply_initialization_variant(candidate_a, "a", "a_recurrent_up_x0.1")
+    assert gain_a == 0.1
+    assert sum(parameter.numel() for parameter in candidate_a.parameters()) == count_a == 129_600
+    assert recurrent_operator_spectral_norm(candidate_a, "a") == pytest.approx(norm_a * 0.1, rel=1e-5)
+
+    torch.manual_seed(202)
+    candidate_b = FoundationMemoryModel()
+    count_b = sum(parameter.numel() for parameter in candidate_b.parameters())
+    norm_b = recurrent_operator_spectral_norm(candidate_b, "b")
+    gain_b = apply_initialization_variant(candidate_b, "b", "b_recurrent_x0.5")
+    assert gain_b == 0.5
+    assert sum(parameter.numel() for parameter in candidate_b.parameters()) == count_b == 129_600
+    assert recurrent_operator_spectral_norm(candidate_b, "b") == pytest.approx(norm_b * 0.5, rel=1e-5)
+
+
+def test_uagi_019_rejects_cross_candidate_initialization_variants() -> None:
+    from agi_ai.uagi_018_capability_pilot import apply_initialization_variant
+
+    with pytest.raises(ValueError, match="not valid"):
+        apply_initialization_variant(FoundationModel(), "a", "b_recurrent_x0.5")
