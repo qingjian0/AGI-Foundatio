@@ -52,7 +52,7 @@ jobs:
           import json
           from pathlib import Path
           manifest = json.loads(Path("/tmp/agi100m-splits/manifest.json").read_text())
-          assert manifest["counts"]["duplicates"] == 1
+          assert manifest["counts"]["duplicates_exact"] == 1
           assert sum(manifest["counts"].get(key, 0) for key in ("train", "validation", "test")) == 2
           PY
       - name: Smoke-test AGI-100M pretraining and resume
