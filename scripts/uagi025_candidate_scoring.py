@@ -28,7 +28,7 @@ def score_candidate_nlls(
     candidate_ids = []
     for candidate in candidates:
         full_ids = tokenizer(
-            prompt + " " + candidate + "\\n", return_tensors="pt"
+            prompt + " " + candidate + "\n", return_tensors="pt"
         )["input_ids"][0].tolist()
         common_prefix_length = 0
         for prefix_token, full_token in zip(base_prefix_ids, full_ids):
