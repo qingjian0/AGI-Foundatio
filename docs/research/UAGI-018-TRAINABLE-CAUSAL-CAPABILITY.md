@@ -1,6 +1,6 @@
 # UAGI-018 — Trainable causal-identifiability capability pilot
 
-**Status:** executable matched-budget pilot added; measured results pending CI.  
+**Status:** executable matched-budget pilot validated in CI; cross-run fingerprint comparison in progress.nding CI.  
 **Research question:** does supervised training on the UAGI-017 task produce measurable held-out causal-identifiability behavior in Candidate A or B, beyond a one-step pipeline smoke test?
 
 ## 1. Why this stage exists
@@ -170,3 +170,23 @@ The #182 outcome (two seeds, 27 OOD examples per seed) was:
 Both models still underperform the conservative control on exact and macro accuracy. Free generation remains 0% exact match for both. No capability claim is warranted.
 
 To localize the unexplained #176 divergence, the pilot now stores SHA-256 fingerprints of model parameters after initialization, after the first optimizer step, and after final training, plus the complete per-step training-loss trace. The repeated-seed regression now asserts equality of all three fingerprints and the loss trace. These measurements will distinguish initialization drift from optimizer/training drift before any explanation is accepted.
+
+
+## 13. Run #186: first recorded parameter and loss fingerprints
+
+GitHub Actions run [#186](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48147274348) completed successfully on commit `81ab91819f81bcea42cc04185c5e4a94efa8d19e`: tests, UAGI-018 pilot, detailed artifact upload, and Ruff all passed. The artifact now includes, for each candidate/seed, SHA-256 hashes after initialization, after the first optimizer step, and after final training, plus all 80 pre-update batch-loss values.
+
+The first independent-run fingerprint reference is:
+
+| Candidate | Seed | Initialization SHA-256 | After step 1 SHA-256 | Final SHA-256 |
+|---|---:|---|---|---|
+| A | 17 | `6ef259520cbbc9311e977c819af91b48b7899ef774cf2d6d6698728f3247ec56` | `98b906e596d6d5d74e06d358463a4e1df50dd59842d7728df7df6f63652d960a` | `db578baccd30ebe21608c7a69335655f42c02b0107b01c113e903a20e577fe20` |
+| A | 29 | `b857ec1c9f3cd5506405c62e3b514dbe6f7de3362567864e4ea788fcbfdc2771` | `6b309e5ab91be0f411b97f77ace4d05f4592a3b64dbe852c085198183d127167` | `e4aafc608ff3c2b95275ce91bca757f51e79ab2b0364a21720e7f7ab435f2135` |
+| B | 17 | `1f50fc3f2a35d8969de4183f213e8cc61876304c65f9cf0c0b4cafe743b9cf02` | `eb39868c18cd7b9ce47c39614aa9ae023d389e519acea028e617a749ea0b0030` | `2b9f3976b9e7d4858e2834ac239d581f14e0e036629d2e22edc0545828fb7274` |
+| B | 29 | `9161c0295be370ab89b61dcabb66e2ebd8e53011cb82bbcd4a33bc99cc551175` | `8a1536b93c06bdb012d98cd7c4689d662220214b1786b870f036b4fafcf3cb3c` | `bb0c21ca27e4ac4f07ae05218c5fcf2cc6884b2170ca90b1f8ed73aff9fff2b6` |
+
+This report is the baseline for a second independent CI execution. Matching initialization hashes would establish that model construction and seeded initialization agree; matching first-step hashes would additionally support identical first-batch/gradient/optimizer behavior; matching final hashes and full loss traces would establish bitwise equality of the recorded training path. If hashes diverge, the first differing checkpoint narrows the stage but does not by itself identify the root cause.
+
+Run #186's environment reports PyTorch 2.15.0+cpu, Python 3.11.18, x86_64, AVX512, four visible CPUs, one intra-op thread, two inter-op threads, deterministic algorithms enabled, and highest float32 matmul precision. This differs from the earlier #182 runner's reported AVX2/four inter-op threads, so environment matching must be considered in the cross-run comparison.
+
+The capability outcome remains negative. Run #186 reports Candidate A and B constrained OOD exact match of 11.1% each, macro-scenario accuracy 20.0% each, and false-attribution rate 100% each; the always-ABSTAIN baseline remains at 44.4% exact match, 40.0% macro accuracy, and zero false attribution. Free-generation exact match remains 0% for both candidates. No candidate is selected.
