@@ -1,3 +1,4 @@
+# ruff: noqa: I001
 """Validate corpus source registry metadata before corpus ingestion.
 
 This checks metadata shape and traceability fields; it does not determine whether
