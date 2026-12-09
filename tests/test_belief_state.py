@@ -8,6 +8,7 @@ import pytest
 from agi_ai.belief_state import (
     FiniteBeliefFilter,
     build_gridworld_belief_filter,
+    compute_observable_quotient,
 )
 from agi_ai.world_model import GridWorld, WorldSpec
 
@@ -192,3 +193,110 @@ def test_noisy_emissions_preserve_uncertainty_and_update_probabilistically() -> 
     assert posterior["B"] == pytest.approx(0.3 / 1.1)
     assert 0.0 < posterior["A"] < 1.0
     assert snapshot.entropy_nats > 0.0
+
+
+def test_observable_quotient_merges_unobservable_nuisance_states() -> None:
+    states = ("a0", "a1", "b0", "b1")
+    actions = ("wait",)
+    transitions = {
+        (state, action): {state: 1.0}
+        for state in states
+        for action in actions
+    }
+    emissions = {
+        "a0": {"red": 1.0},
+        "a1": {"red": 1.0},
+        "b0": {"blue": 1.0},
+        "b1": {"blue": 1.0},
+    }
+    quotient = compute_observable_quotient(
+        states=states,
+        actions=actions,
+        transitions=transitions,
+        emissions=emissions,
+    )
+    assert len(quotient.classes) == 2
+    assert quotient.state_to_class["a0"] == quotient.state_to_class["a1"]
+    assert quotient.state_to_class["b0"] == quotient.state_to_class["b1"]
+    assert quotient.state_to_class["a0"] != quotient.state_to_class["b0"]
+
+    belief_left = {"a0": 0.9, "a1": 0.1}
+    belief_right = {"a0": 0.1, "a1": 0.9}
+    assert quotient.aggregate(belief_left) == quotient.aggregate(belief_right)
+    assert quotient.entropy(belief_left) == pytest.approx(0.0)
+
+
+def test_observable_quotient_preserves_multistep_action_distinctions() -> None:
+    states = ("x", "y", "x2", "y2")
+    actions = ("probe", "wait")
+    transitions = {
+        ("x", "probe"): {"x2": 1.0},
+        ("y", "probe"): {"y2": 1.0},
+        ("x2", "probe"): {"x2": 1.0},
+        ("y2", "probe"): {"y2": 1.0},
+        ("x", "wait"): {"x": 1.0},
+        ("y", "wait"): {"y": 1.0},
+        ("x2", "wait"): {"x2": 1.0},
+        ("y2", "wait"): {"y2": 1.0},
+    }
+    emissions = {
+        "x": {"start": 1.0},
+        "y": {"start": 1.0},
+        "x2": {"red": 1.0},
+        "y2": {"blue": 1.0},
+    }
+    quotient = compute_observable_quotient(
+        states=states,
+        actions=actions,
+        transitions=transitions,
+        emissions=emissions,
+    )
+    assert quotient.state_to_class["x"] != quotient.state_to_class["y"]
+
+
+def test_quotient_information_gain_measures_class_uncertainty() -> None:
+    states = ("a0", "a1", "b0", "b1")
+    actions = ("wait",)
+    transitions = {
+        (state, action): {state: 1.0}
+        for state in states
+        for action in actions
+    }
+    emissions = {
+        "a0": {"red": 1.0},
+        "a1": {"red": 1.0},
+        "b0": {"blue": 1.0},
+        "b1": {"blue": 1.0},
+    }
+    quotient = compute_observable_quotient(
+        states=states,
+        actions=actions,
+        transitions=transitions,
+        emissions=emissions,
+    )
+    tracker = FiniteBeliefFilter(
+        states=states,
+        transitions=transitions,
+        emissions=emissions,
+        prior={state: 0.25 for state in states},
+    )
+    assert tracker.expected_quotient_information_gain("wait", quotient) == pytest.approx(
+        math.log(2)
+    )
+    assert tracker.expected_information_gain("wait") == pytest.approx(math.log(2))
+    tracker.reset({"a0": 0.9, "a1": 0.1})
+    assert tracker.expected_quotient_information_gain("wait", quotient) == pytest.approx(
+        0.0
+    )
+
+
+def test_observable_quotient_benchmark_reports_expected_diagnostics() -> None:
+    from scripts.evaluate_observable_quotient import evaluate_observable_quotient
+
+    report = evaluate_observable_quotient()
+    assert report["nuisance_case"]["observable_class_count"] == 2
+    assert report["nuisance_case"]["nuisance_pairs_merged"] is True
+    assert report["nuisance_case"]["quotient_information_gain_nats"] == pytest.approx(
+        math.log(2)
+    )
+    assert report["multi_step_case"]["initially_aliased_states_separated_by_action_sequence"]

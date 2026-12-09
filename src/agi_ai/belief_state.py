@@ -38,6 +38,37 @@ class BeliefSnapshot:
     effective_states: float
 
 
+@dataclass(frozen=True)
+class ObservableQuotient:
+    """Finite observable-equivalence classes induced by an action family."""
+
+    classes: tuple[tuple[Hashable, ...], ...]
+    state_to_class: Mapping[Hashable, int]
+
+    def aggregate(self, belief: Mapping[Hashable, float]) -> dict[int, float]:
+        """Push a latent-state posterior forward onto observable classes."""
+        if not belief or not set(belief).issubset(self.state_to_class):
+            raise ValueError("belief must contain known quotient states")
+        total = sum(float(value) for value in belief.values())
+        if not math.isclose(total, 1.0, rel_tol=1e-9, abs_tol=1e-9):
+            raise ValueError("belief probabilities must sum to 1.0")
+        result = {index: 0.0 for index in range(len(self.classes))}
+        for state, probability in belief.items():
+            value = float(probability)
+            if not math.isfinite(value) or value < 0.0:
+                raise ValueError("belief probabilities must be finite and non-negative")
+            result[self.state_to_class[state]] += value
+        return result
+
+    def entropy(self, belief: Mapping[Hashable, float]) -> float:
+        """Compute entropy after quotient aggregation, in nats."""
+        return -sum(
+            probability * math.log(probability)
+            for probability in self.aggregate(belief).values()
+            if probability > 0.0
+        )
+
+
 class FiniteBeliefFilter:
     """Bayesian filter over a finite POMDP with known transition/emission tables.
 
@@ -158,6 +189,32 @@ class FiniteBeliefFilter:
         gains = [(action, self.expected_information_gain(action)) for action in actions]
         return max(gains, key=lambda item: item[1])
 
+    def expected_quotient_information_gain(
+        self, action: str, quotient: ObservableQuotient
+    ) -> float:
+        """Expected entropy reduction over observable classes, in nats."""
+        prior_entropy = quotient.entropy(self._belief)
+        predicted_states = self.predict_states(action)
+        observation_distribution = self.predict_observations(action)
+        expected_posterior_entropy = 0.0
+        for observation, observation_probability in observation_distribution.items():
+            unnormalized = {
+                state: probability * self._emissions[state].get(observation, 0.0)
+                for state, probability in predicted_states.items()
+            }
+            evidence = sum(unnormalized.values())
+            if evidence <= 0.0:
+                continue
+            posterior = {
+                state: probability / evidence
+                for state, probability in unnormalized.items()
+                if probability > 0.0
+            }
+            expected_posterior_entropy += (
+                observation_probability * quotient.entropy(posterior)
+            )
+        return max(0.0, prior_entropy - expected_posterior_entropy)
+
     def update(self, action: str, observation: ObservationValue) -> BeliefSnapshot:
         """Apply one action/observation pair and return the normalized posterior."""
         predicted = self.predict_states(action)
@@ -256,4 +313,116 @@ def build_gridworld_belief_filter(
         transitions=transitions,
         emissions=emissions,
         prior=prior,
+    )
+
+
+def compute_observable_quotient(
+    *,
+    states: tuple[State, ...],
+    actions: tuple[str, ...],
+    transitions: Mapping[tuple[State, str], Mapping[State, float]],
+    emissions: Mapping[State, Mapping[ObservationValue, float]],
+    tolerance: float = 1e-12,
+) -> ObservableQuotient:
+    """Compute the coarsest finite probabilistic-bisimulation observation quotient.
+
+    Two states remain equivalent only when their current observation laws match
+    and, for every admissible action, their joint next-observation/next-class
+    distributions match. Partition refinement continues to a fixed point, so
+    distinctions visible only after multi-step action sequences are retained.
+    """
+    if not states or len(set(states)) != len(states):
+        raise ValueError("states must be non-empty and unique")
+    if not actions or any(not action for action in actions):
+        raise ValueError("actions must be non-empty strings")
+    if not math.isfinite(tolerance) or tolerance <= 0.0:
+        raise ValueError("tolerance must be finite and positive")
+    state_set = set(states)
+
+    emission_tables: dict[State, dict[ObservationValue, float]] = {}
+    observation_values: list[ObservationValue] = []
+    for state in states:
+        if state not in emissions:
+            raise ValueError("every state must have an emission distribution")
+        distribution = _normalize(emissions[state], label="emission")
+        emission_tables[state] = distribution
+        for observation in distribution:
+            if observation not in observation_values:
+                observation_values.append(observation)
+
+    transition_tables: dict[tuple[State, str], dict[State, float]] = {}
+    for state in states:
+        for action in actions:
+            key = (state, action)
+            if key not in transitions:
+                raise ValueError(f"missing transition distribution for {key!r}")
+            distribution = _normalize(transitions[key], label="transition")
+            if not set(distribution).issubset(state_set):
+                raise ValueError("transition destinations must be known states")
+            transition_tables[key] = distribution
+
+    def bucket(probability: float) -> int:
+        return round(probability / tolerance)
+
+    def assign_partition(
+        signatures: Mapping[State, tuple[object, ...]]
+    ) -> dict[State, int]:
+        signature_ids: dict[tuple[object, ...], int] = {}
+        result: dict[State, int] = {}
+        for state in states:
+            signature = signatures[state]
+            if signature not in signature_ids:
+                signature_ids[signature] = len(signature_ids)
+            result[state] = signature_ids[signature]
+        return result
+
+    initial_signatures = {
+        state: tuple(
+            bucket(emission_tables[state].get(observation, 0.0))
+            for observation in observation_values
+        )
+        for state in states
+    }
+    partition = assign_partition(initial_signatures)
+
+    while True:
+        block_count = len(set(partition.values()))
+        signatures: dict[State, tuple[object, ...]] = {}
+        for state in states:
+            action_signatures = []
+            for action in actions:
+                joint: dict[tuple[ObservationValue, int], float] = {}
+                for next_state, transition_probability in transition_tables[
+                    (state, action)
+                ].items():
+                    next_block = partition[next_state]
+                    for observation, emission_probability in emission_tables[
+                        next_state
+                    ].items():
+                        key = (observation, next_block)
+                        joint[key] = joint.get(key, 0.0) + (
+                            transition_probability * emission_probability
+                        )
+                action_signatures.append(
+                    tuple(
+                        bucket(joint.get((observation, block), 0.0))
+                        for observation in observation_values
+                        for block in range(block_count)
+                    )
+                )
+            signatures[state] = (partition[state], *action_signatures)
+
+        refined = assign_partition(signatures)
+        if refined == partition:
+            break
+        partition = refined
+
+    class_members: list[list[Hashable]] = [
+        [] for _ in range(len(set(partition.values())))
+    ]
+    for state in states:
+        class_members[partition[state]].append(state)
+    return ObservableQuotient(
+        classes=tuple(tuple(members) for members in class_members),
+        state_to_class=dict(partition),
     )
