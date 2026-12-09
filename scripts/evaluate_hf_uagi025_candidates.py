@@ -9,7 +9,6 @@ import re
 import time
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
 
 from scripts.evaluate_hf_uagi025 import load_partition
 from scripts.uagi025_candidates import candidate_set
@@ -87,7 +86,6 @@ def main() -> None:
     totals: dict[str, dict[str, float]] = defaultdict(
         lambda: {"correct": 0, "total": 0, "gold_rank_sum": 0, "candidate_count_sum": 0}
     )
-    all_records = []
     started = time.perf_counter()
     with predictions_path.open("w", encoding="utf-8") as stream:
         for row in rows:
@@ -113,7 +111,6 @@ def main() -> None:
                 **ranking,
                 "metadata": row.get("metadata", {}),
             }
-            all_records.append(record)
             stream.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
 
     per_task = {
