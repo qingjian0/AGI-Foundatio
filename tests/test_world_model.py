@@ -8,6 +8,7 @@ from agi_ai.world_model import (
     TabularWorldModel,
     WorldSpec,
     WorldState,
+    evaluate_transition_model,
     random_rollout,
 )
 
@@ -116,3 +117,25 @@ def test_random_rollout_is_seeded_and_bounded() -> None:
 def test_invalid_world_geometry_is_rejected() -> None:
     with pytest.raises(ValueError, match="inside"):
         WorldSpec(width=3, height=3, goal_position=(3, 3))
+
+
+
+def test_transition_evaluation_separates_coverage_from_accuracy() -> None:
+    world = GridWorld(WorldSpec(width=3, height=3, goal_position=(2, 2)))
+    start = world.initial_state((1, 1))
+    observed = world.step(start, "RIGHT")
+    unseen = world.step(start, "LEFT")
+    model = TabularWorldModel()
+    model.update(observed)
+
+    metrics = evaluate_transition_model(model, [observed, unseen])
+    assert metrics["examples"] == 2
+    assert metrics["known_predictions"] == 1
+    assert metrics["coverage"] == 0.5
+    assert metrics["accuracy_on_known"] == 1.0
+    assert metrics["mean_confidence_on_known"] == 1.0
+
+
+def test_transition_evaluation_rejects_empty_holdout() -> None:
+    with pytest.raises(ValueError, match="non-empty"):
+        evaluate_transition_model(TabularWorldModel(), [])
