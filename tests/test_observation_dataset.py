@@ -28,7 +28,7 @@ def test_observation_dataset_is_deterministic_and_topology_disjoint(tmp_path) ->
         for right in topology_sets[index + 1 :]:
             assert left.isdisjoint(right)
     assert all(
-        item["width"] == 8 and item["height"] == 8 and item["obstacle_count"] == 3
+        item["width"] == 8 and item["height"] == 8 and item["obstacle_count"] == 5
         for item in first["splits"]["ood_size"]["topologies"]
     )
     assert all(
@@ -36,7 +36,7 @@ def test_observation_dataset_is_deterministic_and_topology_disjoint(tmp_path) ->
         for item in first["splits"]["ood_density"]["topologies"]
     )
     assert all(
-        item["width"] == 8 and item["height"] == 8 and item["obstacle_count"] == 9
+        item["width"] == 8 and item["height"] == 8 and item["obstacle_count"] == 16
         for item in first["splits"]["ood_combined"]["topologies"]
     )
     assert all(
