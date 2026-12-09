@@ -18,10 +18,10 @@ def test_lookup_evaluator_trains_only_on_train_and_reports_held_out_splits(tmp_p
     assert report["training_examples"] == manifest["splits"]["train"]["input_count"]
     assert report["reactive_training_transitions"] > 0
     assert report["history_training_transitions"] > 0
-    assert set(report["splits"]) == {"train", "dev", "test", "ood"}
+    assert set(report["splits"]) == {"train", "dev", "test", "ood_size", "ood_density", "ood_combined"}
     assert report["splits"]["train"]["reactive_observation_lookup"]["coverage"] == 1.0
     assert report["splits"]["train"]["finite_history_lookup"]["coverage"] == 1.0
-    for split in ("dev", "test", "ood"):
+    for split in ("dev", "test", "ood_size", "ood_density", "ood_combined"):
         for model in ("reactive_observation_lookup", "finite_history_lookup"):
             metrics = report["splits"][split][model]
             assert metrics["examples"] > 0
