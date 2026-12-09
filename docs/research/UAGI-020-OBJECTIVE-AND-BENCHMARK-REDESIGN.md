@@ -61,10 +61,10 @@ Treat parameter count as a preregistered experimental factor, not an informal fo
 - **XL (12.96亿):** exactly 1,296,000,000 trainable parameters (10,000× S).
 - Cross each of the four scales with objective arms B0–B4 where implementation and compute permit. Report missing cells explicitly; do not silently substitute a different objective or architecture. Treat the full 4×5 matrix as the target design, but stage execution by scale and publish resource estimates before launching expensive tiers.
 - Keep data, split definitions, evaluation cases, seed list, and optimizer-update count paired across scales. Report both update-matched results and measured compute (FLOPs or a clearly documented proxy), wall time, peak memory, and token/byte exposure. Because equal updates do not imply equal compute, add a compute-matched comparison where feasible and label it separately.
-- Report parameter counts from the instantiated model, not nominal configuration values. Add a test asserting the exact count for both tiers and fail closed if the large model is outside a preregistered tolerance; the target is exact count.
+- Report parameter counts from the instantiated model, not nominal configuration values. Add a test asserting the exact count for all four tiers and fail closed if an instantiated model misses its exact target.
 - Keep optimizer, schedule, regularization, and batch-size choices explicit. If a setting must differ for numerical or memory reasons, document it as a confound and run a controlled sensitivity comparison.
 - Do not assume the 1.296亿 model will be better. The key test is whether scale improves structural/model-class OOD, calibrated selective decisions, and free generation—not merely training loss or in-distribution accuracy.
-- A full 10-seed × 5-objective × 2-scale confirmatory matrix may be expensive. First run deterministic unit tests and a small smoke matrix, then estimate compute and publish the complete preregistered run plan before launching the confirmatory matrix. Do not quietly reduce seeds after seeing results.
+- A full 10-seed × 5-objective × 4-scale confirmatory matrix may be expensive. First run deterministic unit tests and a small smoke matrix, then estimate compute and publish the complete preregistered run plan before launching the confirmatory matrix. Do not quietly reduce seeds after seeing results.
 
 ### Ranking objective
 
@@ -155,8 +155,8 @@ A negative result should lead to a representation audit or a change in task form
 ## 9. Implementation sequence
 
 1. Add a new versioned UAGI-020 task generator and validate label/scenario balance.
-2. Audit the existing model family and define a capacity-scaling recipe with exact parameter accounting for both 129,600 and 129,600,000 parameters.
-3. Add differentiable candidate-label scoring and ranking loss; verify gradient flow at both scales.
+2. Audit the existing model family and define a capacity-scaling recipe with exact parameter accounting for 129,600, 1,296,000, 129,600,000, and 1,296,000,000 parameters.
+3. Add differentiable candidate-label scoring and ranking loss; verify gradient flow at every scale.
 4. Add balanced sampling and a separate validation-only calibration stage.
 5. Add unit tests for score normalization, gradient flow, label ordering, class balance, hidden-split isolation, and exact parameter counts at all four scales.
 6. Run a tiny CI smoke test for the 12.96万 and 129.6万 tiers, plus documented instantiation/count and forward-pass smoke tests for the 1.296亿 and 12.96亿 tiers where runner memory permits; then a staged multi-seed pilot.
