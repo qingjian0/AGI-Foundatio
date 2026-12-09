@@ -84,6 +84,7 @@ def evaluate(
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", choices=("a", "b"), required=True)
+    parser.add_argument("--task", choices=("delayed_retrieval", "compositional_rules", "causal_intervention", "grid_planning", "selective_unknown"), default=None)
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--examples-per-task", type=int, default=128)
@@ -104,6 +105,11 @@ def main() -> None:
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
     train_examples, ood_examples = build_suite(args.seed, args.examples_per_task)
+    if args.task is not None:
+        train_examples = [item for item in train_examples if item.task == args.task]
+        ood_examples = [item for item in ood_examples if item.task == args.task]
+        if not train_examples or not ood_examples:
+            raise SystemExit(f"task has no examples in both splits: {args.task}")
     model: nn.Module = FoundationModel() if args.candidate == "a" else FoundationMemoryModel()
     model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
