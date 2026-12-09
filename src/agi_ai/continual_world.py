@@ -47,11 +47,7 @@ class BooleanDynamicsEnv:
 
 
 class OnlineBooleanWorldModel:
-    """Maintains and updates a version space of candidate transition laws.
-
-    If a new observation contradicts every current hypothesis, the model records
-    a drift event and restarts the version space from the new observation.
-    """
+    """Maintains a version space of candidate transition laws."""
 
     def __init__(self) -> None:
         self._hypotheses: dict[str, set[Rule]] = {}
@@ -64,14 +60,16 @@ class OnlineBooleanWorldModel:
         self._drift_events.setdefault(family_id, 0)
 
     def observe(self, family_id: str, state: int, action: int, next_state: int) -> bool:
-        """Incorporate one transition; return True when a rule shift is detected."""
+        """Incorporate a transition; return True if a rule shift is detected."""
         if state not in (0, 1) or action not in (0, 1) or next_state not in (0, 1):
             raise ValueError("all transition values must be binary")
         self._ensure_family(family_id)
         key = (state, action)
         prior = self._observations[family_id]
+        drifted = False
         if key in prior and prior[key] != next_state:
             self._drift_events[family_id] += 1
+            drifted = True
             prior.clear()
             self._hypotheses[family_id] = set(RULES)
 
@@ -79,9 +77,10 @@ class OnlineBooleanWorldModel:
             rule for rule in self._hypotheses[family_id]
             if apply_rule(rule, state, action) == next_state
         }
-        drifted = not candidates
-        if drifted:
-            self._drift_events[family_id] += 1
+        if not candidates:
+            if not drifted:
+                self._drift_events[family_id] += 1
+            drifted = True
             prior.clear()
             self._hypotheses[family_id] = set(RULES)
             candidates = {
