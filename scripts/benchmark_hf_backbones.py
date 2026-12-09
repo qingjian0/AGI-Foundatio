@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Common local smoke benchmark for selected Hugging Face causal-LM backbones.
 
 This is an engineering smoke test, not an AGI capability benchmark.
