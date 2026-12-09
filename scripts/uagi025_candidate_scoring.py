@@ -1,7 +1,8 @@
 """Teacher-forced candidate likelihood scoring for UAGI-025."""
 from __future__ import annotations
 
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 
 def score_candidate_nlls(
@@ -17,27 +18,35 @@ def score_candidate_nlls(
 
     if not candidates:
         raise ValueError("at least one candidate is required")
-    prefix_ids = tokenizer(
+    base_prefix_ids = tokenizer(
         prompt + " ", return_tensors="pt"
     )["input_ids"][0].tolist()
-    if not prefix_ids:
+    if not base_prefix_ids:
         raise ValueError("prompt must tokenize to at least one token")
+
+    candidate_contexts = []
     candidate_ids = []
     for candidate in candidates:
         full_ids = tokenizer(
             prompt + " " + candidate + "\\n", return_tensors="pt"
         )["input_ids"][0].tolist()
-        if full_ids[:len(prefix_ids)] != prefix_ids:
-            raise ValueError(
-                "tokenizer does not preserve the explicit answer boundary; "
-                "cannot score this prompt/candidate pair consistently"
-            )
-        continuation_ids = full_ids[len(prefix_ids):]
+        common_prefix_length = 0
+        for prefix_token, full_token in zip(base_prefix_ids, full_ids):
+            if prefix_token != full_token:
+                break
+            common_prefix_length += 1
+        if common_prefix_length == 0:
+            raise ValueError("tokenizer produced no shared prompt prefix")
+        continuation_ids = full_ids[common_prefix_length:]
         if not continuation_ids:
             raise ValueError("every candidate must tokenize to at least one token")
+        candidate_contexts.append(full_ids[:common_prefix_length])
         candidate_ids.append(continuation_ids)
 
-    sequences = [prefix_ids + ids[:-1] for ids in candidate_ids]
+    sequences = [
+        context_ids + target_ids[:-1]
+        for context_ids, target_ids in zip(candidate_contexts, candidate_ids)
+    ]
     max_length = max(len(sequence) for sequence in sequences)
     model_config = getattr(model, "config", None)
     context_limit = (
@@ -67,11 +76,11 @@ def score_candidate_nlls(
         logits = model(input_ids=input_ids, attention_mask=attention_mask).logits
 
     scores = []
-    prompt_length = len(prefix_ids)
-    for index, target_ids in enumerate(candidate_ids):
+    for index, (context_ids, target_ids) in enumerate(zip(candidate_contexts, candidate_ids)):
+        context_length = len(context_ids)
         positions = torch.arange(
-            prompt_length - 1,
-            prompt_length + len(target_ids) - 1,
+            context_length - 1,
+            context_length + len(target_ids) - 1,
             dtype=torch.long,
             device=logits.device,
         )
