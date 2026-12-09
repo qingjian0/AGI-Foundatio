@@ -39,6 +39,16 @@ jobs:
           python scripts/train_unified_cognitive.py --model sparse_m --objective B2 --data-dir /tmp/uagi-025-data --steps 1 --batch-size 1 --checkpoint /tmp/uagi-025-sparse.pt --report /tmp/uagi-025-sparse.json
           python -m scripts.evaluate_unified_cognitive --model candidate_a --checkpoint /tmp/uagi-025-a.pt --data-dir /tmp/uagi-025-data --max-new-bytes 8 --report /tmp/uagi-025-evaluation.json
           python -m scripts.run_unified_experiments --models candidate_a dense_m --objectives B0 --seeds 17 --examples-per-task 1 --steps 1 --batch-size 1 --max-new-bytes 8 --bootstrap-resamples 100 --output-dir /tmp/uagi-025-matrix
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for name in ("a", "b", "dense", "sparse"):
+              report = json.loads(Path(f"/tmp/uagi-025-{name}.json").read_text())
+              assert report["model_forward_tokens"] > 0, name
+              assert report["model_forward_calls"] > 0, name
+              assert report["profiler_matmul_flops"] > 0, name
+              assert report["elapsed_seconds"] > 0, name
+          PY
       - name: Smoke-run multi-seed experiment orchestrator
         run: |
           python scripts/run_task_experiments.py --candidates a b --seeds 17 --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --output-dir /tmp/task-experiment-smoke
