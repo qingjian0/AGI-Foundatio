@@ -287,7 +287,7 @@ def main() -> None:
         "provenance": {
             "metadata_file": str(args.source_metadata) if args.source_metadata else None,
             "registered_sources": sum(1 for item in source_manifest if item["source_id"] != "unregistered"),
-            "verified_license_sources": sum(1 for item in source_manifest if item["license_review_status"] == "verified"),
+            "declared_verified_license_sources": sum(1 for item in source_manifest if item["license_review_status"] == "verified"),
             "unverified_or_unknown_license_sources": sum(1 for item in source_manifest if item["license_review_status"] != "verified"),
             "note": "Metadata is recorded as supplied; the pipeline does not independently verify license terms or collection rights.",
         },
