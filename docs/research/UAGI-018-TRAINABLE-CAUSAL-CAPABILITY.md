@@ -249,3 +249,24 @@ The training sampler now samples integer indices and materializes the same examp
 The next CI report will be used to compare #186/#187 with the richer trace where possible. Existing reports cannot retroactively supply first-batch indices or optimizer-state hashes. If Candidate A's initialization remains identical but its batch indices differ, the sampling path is implicated; if indices match but per-example losses differ, the divergence is in forward computation; if losses match but gradient/optimizer fingerprints differ, backward/clip/update becomes the focus. These are diagnostic decision rules, not assumptions about the outcome.
 
 A length-normalized candidate score is not being substituted for the primary conditional sequence NLL: raw byte-sequence NLL remains the probability-based forced-choice rule, while any normalized score must be reported separately as a diagnostic because it changes the scoring objective.
+
+
+## 16. Run #188: exact replay confirmed, anomalous #187 remains unexplained
+
+GitHub Actions [run #188](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48214098803) passed the full validation pipeline on commit `c8da767b5a1eb7e3746956543a2e4e57f428c43d`. Tests, all research benchmarks, UAGI-018, artifact upload, training smoke paths, orchestration smoke, and Ruff passed.
+
+The #188 report was downloaded and compared programmatically against the #186 report. For all four candidate/seed combinations (A/17, A/29, B/17, B/29), the initialization parameter fingerprint, first-step parameter fingerprint, final parameter fingerprint, and all 80 training-loss values are **exactly identical**. #188 therefore provides a bitwise independent replay of #186's recorded training path.
+
+The #187 report was also re-downloaded and checked. Its visible environment fields match #186 for CPU capability (AVX512), CPU count (4), intra-op threads (1), inter-op threads (2), PyTorch 2.15.0+cpu, deterministic algorithms, matmul precision, and MKLDNN flags. Yet #187 differs for Candidate A after initialization and for Candidate B already at initialization. #188 changes inter-op threads to 4 and nevertheless exactly matches #186. This evidence rules out a simple explanation based only on the recorded inter-op thread count and shows that the recorded environment metadata is insufficient to identify the #187 anomaly. The hidden runner/host-level cause remains unresolved.
+
+### #188 diagnostic detail
+
+The first sampled batch indices are identical by seed across candidates: seed 17 uses `[22, 2, 2, 17]`; seed 29 uses `[24, 12, 26, 20]`. Candidate A's pre-clipping first-step gradient norms are extremely large: 516,701,568 for seed 17 and 20,270,409,728 for seed 29. Candidate B's corresponding norms are 253.59 and 3,312.19. The optimizer clips to max norm 1.0, but these raw magnitudes indicate a severe optimization-scale disparity that should be investigated before increasing the training budget.
+
+The #188 OOD outcome exactly matches #186: Candidate A constrained exact 11.1%, macro 20.0%, false attribution 100%; Candidate B constrained exact 27.8%, macro 30.0%, false attribution 50%; both free-generation exact match 0%. The always-ABSTAIN control remains 44.4% exact, 40.0% macro, and 0% false attribution. Neither candidate beats the conservative baseline.
+
+### Follow-up instrumentation
+
+The next code revision adds per-parameter initialization SHA-256 values and the complete per-step pre-clipping gradient-norm trace. This will determine whether a future Candidate B initialization mismatch is localized to its orthogonally initialized recurrent tensor or another tensor, and whether Candidate A's very large first-step gradients persist or vary over training. This is evidence gathering; it does not yet justify changing the initializer or optimizer.
+
+The scientific conclusion remains negative. Exact replay of #186/#188 establishes reproducibility for those two runs, not a guarantee across all hosted runners. The #187 discrepancy remains an unresolved anomaly, and neither candidate demonstrates robust causal-identifiability capability.
