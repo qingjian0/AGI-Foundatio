@@ -7,7 +7,7 @@
 1. 打开 https://www.kaggle.com/code ，新建 Notebook。
 2. 在 Notebook Settings 中选择可用的免费 GPU 加速器（具体型号与配额以账户页面实时显示为准）。
 3. 导入仓库中的 `notebooks/free_hf_backbone_smoke_kaggle.ipynb`，按顺序运行。
-4. 初始只测试 Pythia-160M 与 GPT-X3-150M；每个模型最多生成 32 tokens、重复 2 次。
+4. 首轮测试 Pythia-160M、SmolLM2-135M 与 GPT-X3-150M；每个模型最多生成 32 tokens、重复 2 次。
 5. 保存 `/kaggle/working/*-smoke.json` 作为实验记录。
 
 ## Colab
