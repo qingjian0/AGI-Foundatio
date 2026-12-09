@@ -25,7 +25,7 @@ def _normalized_prompt(prompt: str) -> str:
 
 
 def _example_id(example: TaskExample) -> str:
-    payload = "\0".join((example.task, example.split, example.prompt, example.target))
+    payload = f"{example.task}\x00{example.split}\x00{example.prompt}\x00{example.target}"
     return _sha256(payload.encode("utf-8"))[:24]
 
 
