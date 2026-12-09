@@ -31,6 +31,18 @@ Repository metadata, README cards, and file trees were inspected on 2026-12-09. 
 6. Model-card context length, configured maximum position length, and context actually used during pretraining are separate fields. Record each independently.
 7. A model card or benchmark score is not a capability result for AGI-Foundatio.
 
+## Learning-dynamics extension: SmolLM2 intermediate checkpoints
+
+A separate repository, [SmolLM2-135M Intermediate Checkpoints](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-intermediate-checkpoints), releases checkpoints every 240,000 optimizer steps, approximately 250B tokens per checkpoint. The repository's own loading example sets both model and tokenizer to the same checkpoint revision (for example `step-240000`).
+
+This creates a useful longitudinal control unavailable from a final checkpoint alone:
+- Compare selected checkpoints (e.g. `step-240000`, later published steps) on the same frozen task suite.
+- Record checkpoint revision, training-step label, and corresponding token estimate.
+- Track task accuracy, OOD gap, representation sensitivity, output entropy, and calibration over training.
+- Do not infer a smooth learning curve from only one intermediate checkpoint; enumerate available revisions before designing the full sweep.
+
+This is a **learning-dynamics research track**, not a parameter-matched new architecture. The registry alias `smollm2-135m-intermediate` points to the intermediate-checkpoint repository; pass an explicit revision such as `--revision step-240000`.
+
 ## Additional candidates added in round 2
 
 The first registry omitted a high-value same-scale dense Transformer baseline and a multilingual scale reference. Add:
