@@ -6,7 +6,7 @@
 
 ```bash
 python -m pip install torch transformers accelerate safetensors
-python scripts/evaluate_hf_cognitive.py --model pythia --device auto --seed 17 --examples-per-task 64 --max-new-tokens 32
+python -m scripts.evaluate_hf_cognitive --model pythia --device auto --seed 17 --examples-per-task 64 --max-new-tokens 32
 python scripts/evaluate_hf_cognitive.py --model gpt-x3 --device auto --seed 17 --examples-per-task 64 --max-new-tokens 32 --trust-remote-code
 ```
 
