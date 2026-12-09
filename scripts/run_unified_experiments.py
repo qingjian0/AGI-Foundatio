@@ -11,9 +11,9 @@ from typing import Any
 import torch
 
 from agi_ai.benchmark import build_partitioned_suite
-from scripts.materialize_cognitive_dataset import materialize_dataset
 
 try:
+    from scripts.materialize_cognitive_dataset import materialize_dataset
     from scripts.aggregate_paired_experiments import aggregate_reports
     from scripts.evaluate_unified_cognitive import (
         baseline_predictions,
@@ -22,6 +22,7 @@ try:
     )
     from scripts.train_unified_cognitive import make_adapter, train
 except ModuleNotFoundError:
+    from materialize_cognitive_dataset import materialize_dataset
     from aggregate_paired_experiments import aggregate_reports
     from evaluate_unified_cognitive import (
         baseline_predictions,
@@ -40,6 +41,7 @@ def run_matrix(args: Namespace) -> dict[str, Any]:
     output_dir: Path = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
     reports: list[dict[str, Any]] = []
+    evaluation_report_paths: list[Path] = []
     run_count = 0
 
     with tempfile.TemporaryDirectory(prefix="uagi025-") as temporary:
@@ -119,6 +121,7 @@ def run_matrix(args: Namespace) -> dict[str, Any]:
                         json.dumps(result, indent=2), encoding="utf-8"
                     )
                     reports.append(result)
+                    evaluation_report_paths.append(evaluation_report)
                     run_count += 1
 
     paired = aggregate_reports(
@@ -134,7 +137,7 @@ def run_matrix(args: Namespace) -> dict[str, Any]:
         "objectives": args.objectives,
         "seeds": args.seeds,
         "reference_model": args.reference_model,
-        "per_run_reports": [str(path.name) for path in sorted(output_dir.glob("*-eval.json"))],
+        "per_run_reports": [str(path.name) for path in evaluation_report_paths],
         "paired_comparisons": paired,
         "scientific_status": (
             "experiment outputs only; interpret after checking seed count, "
