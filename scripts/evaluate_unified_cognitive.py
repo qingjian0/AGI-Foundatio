@@ -260,6 +260,7 @@ def main() -> None:
     adapter.load_state_dict(checkpoint["model"])
     results: dict[str, object] = {
         "model": args.model,
+        "objective": checkpoint.get("config", {}).get("objective", "unknown"),
         "seed": args.seed,
         "splits": {},
         "baselines": {},
