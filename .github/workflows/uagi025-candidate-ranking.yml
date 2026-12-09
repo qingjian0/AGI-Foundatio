@@ -108,10 +108,7 @@ jobs:
           path: artifacts/candidate-runs
           merge-multiple: false
       - name: Audit cross-model dataset parity
-        run: |
-          python -m scripts.audit_uagi025_candidate_parity \\
-            --input-dir artifacts/candidate-runs \\
-            --output results/uagi025-candidate-ranking/dataset-parity-audit.json
+        run: python -m scripts.audit_uagi025_candidate_parity --input-dir artifacts/candidate-runs --output results/uagi025-candidate-ranking/dataset-parity-audit.json
       - name: Aggregate model/split results across seeds
         run: |
           python -m scripts.aggregate_uagi025_candidate_runs \
