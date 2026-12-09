@@ -31,7 +31,7 @@ def _js_divergence(left: torch.Tensor, right: torch.Tensor) -> float:
         torch.sum(left * (left.log() - middle.log()))
         + torch.sum(right * (right.log() - middle.log()))
     )
-    return float(value.cpu())
+    return float(value.clamp_min(0.0).cpu())
 
 
 def _pairwise_mean(values: list[torch.Tensor], metric) -> float:
