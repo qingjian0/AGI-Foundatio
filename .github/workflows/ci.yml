@@ -42,5 +42,9 @@ jobs:
       - name: Smoke-run multi-seed experiment orchestrator
         run: |
           python scripts/run_task_experiments.py --candidates a b --seeds 17 --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --output-dir /tmp/task-experiment-smoke
+      - name: Smoke-run UAGI-027 observation dataset and lookup evaluator
+        run: |
+          python scripts/materialize_observation_dataset.py --output-dir /tmp/uagi-027-data --seed 17 --worlds-per-split 2 --steps-per-world 16
+          python scripts/evaluate_observation_dataset.py --data-dir /tmp/uagi-027-data --report /tmp/uagi-027-report.json
       - name: Lint
         run: ruff check .
