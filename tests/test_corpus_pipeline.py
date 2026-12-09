@@ -12,7 +12,7 @@ def test_corpus_filter_near_dedup_quality_and_stable_splits(tmp_path: Path) -> N
     exact_copy = original
     unique = "A completely different document describing astronomy observations, telescope calibration, and stellar classification."
     rows = [original, near_copy, exact_copy, unique]
-    source.write_text("".join(json.dumps({"text": value}) + "\\n" for value in rows), encoding="utf-8")
+    source.write_text("".join(json.dumps({"text": value}) + "\n" for value in rows), encoding="utf-8")
 
     script = Path(__file__).resolve().parents[1] / "scripts" / "filter_split_corpus.py"
     subprocess.run(
