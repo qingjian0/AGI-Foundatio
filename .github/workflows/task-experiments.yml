@@ -6,6 +6,7 @@ on:
     branches:
       - research/cognitive-benchmark-v0
       - research/task-experiments-v0
+      - research/agi-100m-from-scratch-v1
     paths:
       - "scripts/**"
       - "src/agi_ai/**"
