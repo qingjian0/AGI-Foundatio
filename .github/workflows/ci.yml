@@ -25,7 +25,7 @@ jobs:
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
           python scripts/train_byte_lm.py --candidate a --text /tmp/foundation-smoke.txt --steps 1 --sequence-length 8 --batch-size 2 --log-every 1 --checkpoint /tmp/candidate-a.pt
-          python scripts/train_byte_lm.py --candidate b --text /tmp/foundation-smoke.txt --steps 1 --batch-size 2 --examples-per-task 1 --max-new-bytes 8 --checkpoint /tmp/task-b.pt --report /tmp/task-b.json
+          python scripts/train_byte_lm.py --candidate b --text /tmp/foundation-smoke.txt --steps 1 --sequence-length 8 --batch-size 2 --log-every 1 --checkpoint /tmp/candidate-b.pt
       - name: Smoke-train cognitive task candidates
         run: |
           python scripts/train_task_model.py --candidate a --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --checkpoint /tmp/task-a.pt --report /tmp/task-a.json
