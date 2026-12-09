@@ -49,5 +49,8 @@ jobs:
       - name: Smoke-run UAGI-028 exact belief filter
         run: |
           python scripts/evaluate_belief_filter.py --report /tmp/uagi-028-belief-report.json
+      - name: Smoke-run UAGI-028A observable quotient
+        run: |
+          python scripts/evaluate_observable_quotient.py --report /tmp/uagi-028a-quotient-report.json
       - name: Lint
         run: ruff check .
