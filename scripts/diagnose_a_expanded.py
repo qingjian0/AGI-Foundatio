@@ -11,7 +11,7 @@ import torch
 from torch import Tensor
 from torch.nn import functional as F
 
-from agi_ai.expanded import AExpandedModel, EXPERT_WIDTHS
+from agi_ai.expanded import EXPERT_WIDTHS, AExpandedModel
 from agi_ai.foundation import HIDDEN_SIZE
 
 
@@ -53,7 +53,7 @@ def summarize_routing(
         "max_expert_load_share": float(shares.max().item()),
         "router_entropy_nats": float(entropy.item()),
         "normalized_router_entropy": normalized_entropy,
-        "average_unique_active_parameters_per_token": int(round(average_active)),
+        "average_unique_active_parameters_per_token": round(average_active),
         "active_parameter_fraction_of_total": average_active / (
             core_parameters + router_parameters
             + sum(2 * HIDDEN_SIZE * width for width in expert_widths)
