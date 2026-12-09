@@ -114,7 +114,9 @@ def gradient_snapshot(model: AExpandedModel) -> dict[str, Any]:
     }
 
 
-def run_diagnostic(\n    seed: int, batch_size: int, sequence_length: int, up_init_std: float = 0.0\n) -> dict[str, Any]:
+def run_diagnostic(
+    seed: int, batch_size: int, sequence_length: int, up_init_std: float = 0.0
+) -> dict[str, Any]:
     if batch_size < 1 or sequence_length < 2:
         raise ValueError("batch_size must be positive and sequence_length at least 2")
     if not math.isfinite(up_init_std) or up_init_std < 0:
