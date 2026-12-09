@@ -161,7 +161,7 @@ def test_hidden_phase_creates_state_aliasing_under_identical_observation() -> No
             width=6,
             height=6,
             goal_position=(5, 5),
-            moving_obstacle_path=((2, 1), (4, 4)),
+            moving_obstacle_path=((4, 4), (2, 1)),
         ),
         observation_radius=0,
     )
