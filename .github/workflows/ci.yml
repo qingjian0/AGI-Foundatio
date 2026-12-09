@@ -46,5 +46,8 @@ jobs:
         run: |
           python scripts/materialize_observation_dataset.py --output-dir /tmp/uagi-027-data --seed 17 --worlds-per-split 2 --steps-per-world 16
           python scripts/evaluate_observation_dataset.py --data-dir /tmp/uagi-027-data --report /tmp/uagi-027-report.json
+      - name: Smoke-run UAGI-028 exact belief filter
+        run: |
+          python scripts/evaluate_belief_filter.py --report /tmp/uagi-028-belief-report.json
       - name: Lint
         run: ruff check .
