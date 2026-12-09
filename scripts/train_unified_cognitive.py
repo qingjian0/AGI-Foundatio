@@ -204,32 +204,55 @@ def train(args: argparse.Namespace) -> dict[str, object]:
     optimizer = torch.optim.AdamW(adapter.parameters(), lr=args.learning_rate)
     started = time.perf_counter()
     observed_exposure = 0
+    adapter.model_forward_tokens = 0
+    adapter.model_forward_calls = 0
     adapter.train()
-    for step, batch in enumerate(batches, start=1):
-        losses = []
-        for example in batch:
-            losses.append(objective_loss(adapter, example, args.objective, device))
-            observed_exposure += (
-                len(example.prompt.encode("utf-8"))
-                + len(example.target.encode("utf-8"))
-                + 1
-            )
-        loss = torch.stack(losses).mean()
-        optimizer.zero_grad(set_to_none=True)
-        loss.backward()
-        nn.utils.clip_grad_norm_(adapter.parameters(), max_norm=1.0)
-        optimizer.step()
-        if step == 1 or step % 10 == 0 or step == args.steps:
-            print(json.dumps({
-                "step": step,
-                "objective": args.objective,
-                "model": args.model,
-                "loss": float(loss.detach().cpu()),
-                "parameters": adapter.parameter_count(),
-                "active_parameters": adapter.active_parameter_count(),
-                "input_target_bytes_seen": observed_exposure,
-            }), flush=True)
+    activities = [torch.profiler.ProfilerActivity.CPU]
+    if device.type == "cuda":
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA device requested but CUDA is unavailable")
+        torch.cuda.reset_peak_memory_stats(device)
+        activities.append(torch.profiler.ProfilerActivity.CUDA)
 
+    with torch.profiler.profile(
+        activities=activities,
+        record_shapes=False,
+        profile_memory=True,
+        with_flops=True,
+    ) as profiler:
+        for step, batch in enumerate(batches, start=1):
+            losses = []
+            for example in batch:
+                losses.append(objective_loss(adapter, example, args.objective, device))
+                observed_exposure += (
+                    len(example.prompt.encode("utf-8"))
+                    + len(example.target.encode("utf-8"))
+                    + 1
+                )
+            loss = torch.stack(losses).mean()
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            nn.utils.clip_grad_norm_(adapter.parameters(), max_norm=1.0)
+            optimizer.step()
+            if step == 1 or step % 10 == 0 or step == args.steps:
+                print(json.dumps({
+                    "step": step,
+                    "objective": args.objective,
+                    "model": args.model,
+                    "loss": float(loss.detach().cpu()),
+                    "parameters": adapter.parameter_count(),
+                    "active_parameters": adapter.active_parameter_count(),
+                    "gold_example_bytes_seen": observed_exposure,
+                    "model_forward_tokens": adapter.model_forward_tokens,
+                }), flush=True)
+
+    profiler_matmul_flops = sum(
+        int(event.flops or 0) for event in profiler.key_averages()
+    )
+    elapsed_seconds = time.perf_counter() - started
+    peak_cuda_memory_bytes = (
+        torch.cuda.max_memory_allocated(device) if device.type == "cuda" else None
+    )
     report = {
         "model": args.model,
         "objective": args.objective,
@@ -244,8 +267,20 @@ def train(args: argparse.Namespace) -> dict[str, object]:
         "active_parameters": adapter.active_parameter_count(),
         "planned_input_target_bytes": planned_exposure,
         "observed_input_target_bytes": observed_exposure,
+        "model_forward_tokens": adapter.model_forward_tokens,
+        "model_forward_calls": adapter.model_forward_calls,
+        "profiler_matmul_flops": profiler_matmul_flops,
+        "profiler_flops_scope": (
+            "PyTorch profiler FLOP estimates for supported matmul/addmm operations; "
+            "does not include all elementwise, embedding lookup, optimizer, or kernel work"
+        ),
+        "peak_cuda_memory_bytes": peak_cuda_memory_bytes,
         "optimizer": "AdamW",
-        "elapsed_seconds": time.perf_counter() - started,
+        "elapsed_seconds": elapsed_seconds,
+        "compute_accounting_scope": (
+            "Training-only measurement. Compare FLOPs and runtime only on the same "
+            "software/hardware/profiler setup; active parameter count is not FLOPs."
+        ),
         "routing_metrics_scope": "not aggregated across candidate sequences; use dedicated routing benchmarks for full-run statistics",
         "validation_status": "training report only; run evaluate_unified_cognitive.py for held-out metrics",
     }
