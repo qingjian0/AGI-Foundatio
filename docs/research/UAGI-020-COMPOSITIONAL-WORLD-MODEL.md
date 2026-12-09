@@ -1,6 +1,6 @@
 # UAGI-020 — Compositional, Causal, Continual World Models
 
-Status: deterministic simulator, MDL-biased version-space learner, and initial 20-seed experiment implemented. The first experiment exposed a zero-coverage failure; a persistence-prior correction is under test. No positive capability result is claimed.
+Status: deterministic simulator, MDL-biased version-space learner, and 20-seed experiment implemented. The original strict-consensus learner had zero coverage; the MDL persistence-prior revision now achieves 97.5% mean coverage and 97.5% unconditional exact match on the current synthetic finite-state task. Broader baselines and rule-family stress tests remain outstanding.
 
 ## Research conclusion
 
@@ -127,7 +127,7 @@ Passing this benchmark demonstrates specific system-identification, transfer, ad
 
 ## Executable implementation update
 
-The initial implementation now includes:
+The implementation now includes:
 
 - `src/agi_ai/compositional_world.py`: immutable Boolean world state, reusable local mechanisms, simultaneous effect application, separate agent actions and exogenous events, and explicit conflict detection.
 - `src/agi_ai/compositional_learner.py`: a finite version-space learner over conjunctive Boolean preconditions. It receives only observed before/trigger/after triples, keeps trigger-specific hypotheses, and abstains unless all surviving hypotheses agree on every state variable.
@@ -135,4 +135,4 @@ The initial implementation now includes:
 
 The learner's hypothesis space grows exponentially with the number of Boolean state variables (approximately (3^{n-1}) precondition patterns per output, times two effects, plus an explicit no-op hypothesis). Prediction now applies a minimum-description-length preference: persistence has zero complexity, while a learned mechanism costs one unit plus its precondition literals. Equally preferred hypotheses must still agree or the learner abstains. This inductive bias must be tested against false-persistence and hidden-rule controls; it is not a scalable general-purpose model.
 
-Initial 20-seed CI experiment (seeds 17–36, 24 train / 8 held-out states per seed) completed with mean coverage 0.0, unconditional exact match 0.0, and no-change baseline accuracy 0.88125. This is a negative result: the original strict all-hypotheses-consensus rule abstained on every held-out example. The implementation is being revised to prefer the simplest consistent mechanism, with explicit persistence as the zero-complexity default. The corrected version must rerun the same seeds and report all metrics; no held-out transfer or planning improvement is claimed.
+Initial strict-consensus experiment (seeds 17–36, 24 train / 8 held-out states per seed) had mean coverage 0.0 and unconditional exact match 0.0, against a no-change baseline of 0.88125. After adding an explicit persistence hypothesis and minimum-description-length preference, the same 20-seed CI experiment completed with mean coverage 0.975, unconditional exact match 0.975, and no-change baseline accuracy 0.88125. Abstentions count as incorrect in unconditional exact match. This is evidence of held-out generalization within this finite synthetic rule family, not evidence of broad world-model competence. Next required checks: exact-state lookup with a no-change fallback, matched monolithic baseline, false-persistence controls, multiple rule families, counterfactual action tests, and environment drift. The report was emitted in CI logs and archived as artifact `uagi-020-compositional-20-seed`.
