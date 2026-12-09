@@ -49,3 +49,24 @@ Correction committed before the next five-seed comparison:
 - Scope the five-seed workflow to delayed retrieval with 8 examples per split, batch size 4, 100 optimizer steps, and an 8-byte generation cap. This keeps the pilot focused and bounded on CPU; the broader five-task suite remains a separate later experiment.
 
 The earlier five-seed all-task run did not complete and produced no aggregate report; it is not counted as evidence. The corrected rerun must publish all ten per-seed reports and the aggregate before comparing A and B. The old 0/8 result remains valid only for the original 128-state memory configuration and is not directly comparable to the corrected protocol.
+
+
+## Completed five-seed all-task pilot (original 128-state configuration)
+
+- Workflow: [48389334829](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48389334829)
+- Evaluated revision: `42ff6c4de56b8b963ac2ba3f6b20bc87326a1829`
+- Seeds: 17, 29, 43, 71, 101; 100 optimizer steps; batch size 8; 128 examples per task; five task families; CPU runner.
+- Each candidate trained on 640 examples and evaluated on 640 OOD examples per seed.
+- Both candidates had exactly 129,600 trainable parameters.
+
+| Candidate | Train exact match | OOD exact match | Mean elapsed per seed |
+|---|---:|---:|---:|
+| A | 0/5 seeds; 0% on every task | 0/5 seeds; 0% on every task | 19.17 s |
+| B | 0/5 seeds; 0% on every task | 0/5 seeds; 0% on every task | 60.50 s |
+
+All five task families (delayed retrieval, compositional rules, causal intervention, grid planning, selective unknown) scored 0% exact match on both train and OOD for both candidates. The matched run therefore provides no evidence that either candidate learned the benchmark tasks at this training budget. Candidate B's measured training-plus-evaluation wall time was about 3.16x Candidate A's on this CPU runner; this is a single workflow environment comparison, not a general hardware claim.
+
+This is a stronger negative result than the earlier seed-17 diagnostic: the failure is reproducible across five seeds and affects all five synthetic task families. It does not establish that either architecture is fundamentally incapable; it establishes that this model/training recipe did not learn these tasks under the tested budget.
+
+The run used Candidate B's 128-state FIFO memory while delayed-retrieval prompts are 189 bytes. This truncates the oldest 61 states and creates a known retrieval-window confound for Candidate B. The corrected 256-state, task-scoped pilot described below supersedes the old retrieval comparison. The old all-task scores remain the recorded baseline for the original configuration.
+
