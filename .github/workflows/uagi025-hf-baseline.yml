@@ -10,6 +10,9 @@ on:
       - ".github/workflows/uagi025-hf-baseline.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: uagi025-hf-baseline-${{ github.ref }}
   cancel-in-progress: true
@@ -40,6 +43,8 @@ jobs:
             tokenizer_revision: 607a30d783dfa663caf39e06633721c8d4cfcd7e
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -86,6 +91,8 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
