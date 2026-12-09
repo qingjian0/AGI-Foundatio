@@ -73,7 +73,7 @@ def test_collect_reports_rejects_non_object_json(tmp_path: Path) -> None:
     (tmp_path / "broken-smoke.json").write_text("[]", encoding="utf-8")
     try:
         collect_reports(tmp_path)
-    except ValueError as error:
+    except TypeError as error:
         assert "JSON object" in str(error)
     else:
         raise AssertionError("expected malformed report to be rejected")
