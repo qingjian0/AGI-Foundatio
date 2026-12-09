@@ -1,6 +1,6 @@
 # UAGI-020 — Compositional, Causal, Continual World Models
 
-Status: deterministic simulator and conservative version-space learner implemented; CI validation pending. No confirmatory multi-seed empirical results yet.
+Status: deterministic simulator, MDL-biased version-space learner, and initial 20-seed experiment implemented. The first experiment exposed a zero-coverage failure; a persistence-prior correction is under test. No positive capability result is claimed.
 
 ## Research conclusion
 
@@ -133,6 +133,6 @@ The initial implementation now includes:
 - `src/agi_ai/compositional_learner.py`: a finite version-space learner over conjunctive Boolean preconditions. It receives only observed before/trigger/after triples, keeps trigger-specific hypotheses, and abstains unless all surviving hypotheses agree on every state variable.
 - `tests/test_compositional_world.py` and `tests/test_compositional_learner.py`: transition, counterfactual, event separation, trigger separation, schema validation, and conservative prediction tests.
 
-The learner's hypothesis space grows exponentially with the number of Boolean state variables (approximately (3^{n-1}) precondition patterns per output, times two effects, plus a no-op hypothesis). It is therefore a small-world identification baseline, not a scalable general-purpose model. The next experiment should report hypothesis-space size and abstention rate as state dimensionality increases.
+The learner's hypothesis space grows exponentially with the number of Boolean state variables (approximately (3^{n-1}) precondition patterns per output, times two effects, plus an explicit no-op hypothesis). Prediction now applies a minimum-description-length preference: persistence has zero complexity, while a learned mechanism costs one unit plus its precondition literals. Equally preferred hypotheses must still agree or the learner abstains. This inductive bias must be tested against false-persistence and hidden-rule controls; it is not a scalable general-purpose model.
 
-CI status is tracked by the branch workflow; passing tests establish implementation correctness only. No held-out composition accuracy, multi-seed transfer, or planning improvement result is claimed yet.
+Initial 20-seed CI experiment (seeds 17–36, 24 train / 8 held-out states per seed) completed with mean coverage 0.0, unconditional exact match 0.0, and no-change baseline accuracy 0.88125. This is a negative result: the original strict all-hypotheses-consensus rule abstained on every held-out example. The implementation is being revised to prefer the simplest consistent mechanism, with explicit persistence as the zero-complexity default. The corrected version must rerun the same seeds and report all metrics; no held-out transfer or planning improvement is claimed.
