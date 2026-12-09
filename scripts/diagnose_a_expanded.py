@@ -12,7 +12,7 @@ from torch import Tensor
 from torch.nn import functional as F
 
 from agi_ai.expanded import EXPERT_WIDTHS, AExpandedModel
-from agi_ai.foundation import HIDDEN_SIZE
+from agi_ai.foundation import HIDDEN_SIZE, FoundationModel
 
 
 def summarize_routing(
@@ -114,13 +114,33 @@ def gradient_snapshot(model: AExpandedModel) -> dict[str, Any]:
     }
 
 
-def run_diagnostic(seed: int, batch_size: int, sequence_length: int) -> dict[str, Any]:
+def run_diagnostic(\n    seed: int, batch_size: int, sequence_length: int, up_init_std: float = 0.0\n) -> dict[str, Any]:
     if batch_size < 1 or sequence_length < 2:
         raise ValueError("batch_size must be positive and sequence_length at least 2")
+    if not math.isfinite(up_init_std) or up_init_std < 0:
+        raise ValueError("up_init_std must be finite and non-negative")
     torch.manual_seed(seed)
     model = AExpandedModel()
+    if up_init_std > 0:
+        for expert in model.experts:
+            torch.nn.init.normal_(expert.up, mean=0.0, std=up_init_std)
     input_ids = torch.randint(0, 256, (batch_size, sequence_length), dtype=torch.long)
     routing = collect_routing(model, input_ids)
+    core_reference = FoundationModel(recurrent_gain=model.core.recurrent_gain)
+    core_reference.load_state_dict(model.core.state_dict())
+    model.eval()
+    core_reference.eval()
+    with torch.no_grad():
+        expanded_logits, expanded_state = model(input_ids)
+        core_logits, core_state = core_reference(input_ids)
+        logit_delta = float(
+            (expanded_logits - core_logits).norm().item()
+            / max(core_logits.norm().item(), 1e-12)
+        )
+        state_delta = float(
+            (expanded_state - core_state).norm().item()
+            / max(core_state.norm().item(), 1e-12)
+        )
     optimizer = torch.optim.SGD(model.parameters(), lr=1e-2)
     gradients = []
     losses = []
@@ -144,7 +164,13 @@ def run_diagnostic(seed: int, batch_size: int, sequence_length: int) -> dict[str
         "seed": seed,
         "batch_size": batch_size,
         "sequence_length": sequence_length,
-        "parameter_manifest": model.parameter_manifest(),
+        "up_init_std": up_init_std,
+        "initial_function_relative_logit_delta": logit_delta,
+        "initial_function_relative_state_delta": state_delta,
+        "parameter_manifest": {
+            **model.parameter_manifest(),
+            "core_function_preserved_at_initialization": up_init_std == 0.0,
+        },
         "routing": routing,
         "gradient_steps": [
             {"step": 1, "loss": losses[0], "gradients": gradients[0]},
@@ -163,14 +189,18 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--sequence-length", type=int, default=8)
+    parser.add_argument("--up-init-std", type=float, default=0.0)
     parser.add_argument("--report", type=Path, default=Path("artifacts/a-expanded/diagnostics.json"))
     args = parser.parse_args()
-    report = run_diagnostic(args.seed, args.batch_size, args.sequence_length)
+    report = run_diagnostic(args.seed, args.batch_size, args.sequence_length, args.up_init_std)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({
         "report": str(args.report),
         "parameters": report["parameter_manifest"]["trainable_scalars"],
+        "up_init_std": report["up_init_std"],
+        "initial_function_relative_logit_delta": report["initial_function_relative_logit_delta"],
+        "initial_function_relative_state_delta": report["initial_function_relative_state_delta"],
         "routing": report["routing"],
         "step1_router_grad": report["gradient_steps"][0]["gradients"]["router"],
         "step2_router_grad": report["gradient_steps"][1]["gradients"]["router"],
