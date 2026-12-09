@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import pytest
+
 from agi_ai.scaled_foundation import ScaledRecurrentModel
 from agi_ai.sparse_expert_foundation import SparseExpertFoundation
 from scripts.compare_dense_sparse import run_comparison
