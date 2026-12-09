@@ -21,7 +21,8 @@ class _Tokenizer:
         if text == "prompt ":
             ids = [1, 2, 5]
         elif text == "prompt A\\n":
-            ids = [1, 2, 5, 3, 6]
+            # The last prompt token merges with the first answer token.
+            ids = [1, 2, 9, 6]
         elif text == "prompt B\\n":
             ids = [1, 2, 5, 4, 6]
         else:
@@ -36,13 +37,13 @@ class _Model:
         return self
 
     def __call__(self, input_ids: torch.Tensor, attention_mask: torch.Tensor):
-        logits = torch.zeros((*input_ids.shape, 8), dtype=torch.float32)
-        logits[:, 2, 3] = 5.0
-        logits[:, 2, 4] = 1.0
+        logits = torch.zeros((*input_ids.shape, 16), dtype=torch.float32)
+        logits[:, 1, 9] = 5.0
+        logits[:, 2, 4] = 5.0
         return SimpleNamespace(logits=logits)
 
 
-def test_score_candidate_nlls_scores_teacher_forced_next_tokens() -> None:
+def test_score_candidate_nlls_handles_token_merges_at_answer_boundary() -> None:
     scores = score_candidate_nlls(
         _Model(), _Tokenizer(), "prompt", ["A", "B"], torch.device("cpu")
     )
