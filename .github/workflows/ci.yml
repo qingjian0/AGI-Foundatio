@@ -33,5 +33,13 @@ jobs:
       - name: Smoke-run multi-seed experiment orchestrator
         run: |
           python scripts/run_task_experiments.py --candidates a b --seeds 17 --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --output-dir /tmp/task-experiment-smoke
+      - name: Smoke-test AGI-100M pretraining and resume
+        run: |
+          python - <<'PY'
+          import torch
+          torch.save(torch.randint(0, 256, (512,), dtype=torch.int32), "/tmp/agi100m-tokens.pt")
+          PY
+          python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.pt --checkpoint /tmp/agi100m-smoke.pt --steps 1 --batch-size 2 --sequence-length 16 --small-model --device cpu
+          python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.pt --checkpoint /tmp/agi100m-smoke.pt --steps 1 --batch-size 2 --sequence-length 16 --small-model --device cpu --resume
       - name: Lint
         run: ruff check .
