@@ -2,22 +2,22 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
+import pathlib
 import random
-from itertools import product
-from pathlib import Path
-from statistics import mean
-from typing import Any
+import statistics
+import typing
 
-from agi_ai.compositional_learner import OnlineMechanismLearner
-from agi_ai.compositional_world import WorldState
+import agi_ai.compositional_learner
+import agi_ai.compositional_world
 
 
 VARIABLES = ("at_door", "door_open", "key_owned", "power_on", "alarm_on")
 
 
-def _state(bits: tuple[bool, ...]) -> WorldState:
-    return WorldState.from_mapping(dict(zip(VARIABLES, bits, strict=True)))
+def _state(bits: tuple[bool, ...]) -> agi_ai.compositional_world.WorldState:
+    return agi_ai.compositional_world.WorldState.from_mapping(dict(zip(VARIABLES, bits, strict=True)))
 
 
 def _transition(state: WorldState) -> WorldState:
@@ -27,15 +27,15 @@ def _transition(state: WorldState) -> WorldState:
     return WorldState.from_mapping(values)
 
 
-def run_seed(seed: int, train_fraction: float = 0.75) -> dict[str, Any]:
+def run_seed(seed: int, train_fraction: float = 0.75) -> dict[str, typing.Any]:
     if not 0.0 < train_fraction < 1.0:
         raise ValueError("train_fraction must be between zero and one")
-    states = [_state(bits) for bits in product((False, True), repeat=len(VARIABLES))]
+    states = [_state(bits) for bits in itertools.product((False, True), repeat=len(VARIABLES))]
     random.Random(seed).shuffle(states)
     split = int(len(states) * train_fraction)
     train_states, test_states = states[:split], states[split:]
 
-    learner = OnlineMechanismLearner(VARIABLES)
+    learner = agi_ai.compositional_learner.OnlineMechanismLearner(VARIABLES)
     for before in train_states:
         learner.observe(before, "open_door", _transition(before))
 
@@ -76,7 +76,7 @@ def run_experiment(seeds: list[int], train_fraction: float = 0.75) -> dict[str, 
         "mechanism": "door_open := door_open OR (key_owned AND at_door)",
         "train_fraction": train_fraction,
         "seeds": seeds,
-        "mean_coverage": mean(item["coverage"] for item in results),
+        "mean_coverage": statistics.mean(item["coverage"] for item in results),
         "mean_unconditional_exact_match": mean(
             item["unconditional_exact_match"] for item in results
         ),
@@ -96,7 +96,7 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, default=20)
     parser.add_argument("--seed-start", type=int, default=17)
     parser.add_argument("--train-fraction", type=float, default=0.75)
-    parser.add_argument("--output", type=Path, default=Path("uagi-020-compositional.json"))
+    parser.add_argument("--output", type=Path, default=pathlib.Path("uagi-020-compositional.json"))
     args = parser.parse_args()
     if args.seeds < 1:
         raise SystemExit("--seeds must be positive")
