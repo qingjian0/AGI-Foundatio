@@ -1,6 +1,6 @@
 # UAGI-025 — Unified cognitive evaluation protocol
 
-**Status:** adapters and deterministic four-way dataset generation are implemented; adapter and exporter CI passed; the latest partition-generator changes are awaiting CI. Unified objective training, baselines, and statistical runner remain pending.  
+**Status:** adapters, deterministic four-way dataset generation, and an initial unified B0-B4 training runner are implemented. Adapter CI passed. Partition-generator and trainer changes are awaiting CI; evaluation baselines and statistical runner remain pending.  
 **Parent:** UAGI-024 matched dense/sparse systems comparison.  
 **Research question:** under a controlled parameter and training budget, do dense and sparse recurrent models acquire transferable task competence rather than merely fitting synthetic prompt templates?
 
@@ -132,7 +132,8 @@ Failure on any gate is reported as a negative or inconclusive result, not refram
 ## 8. Implementation sequence
 
 1. **Done; CI passed:** adapter contract and tests for dense, sparse, Candidate A, and Candidate B state handling.
-2. **Implemented; CI pending:** four-way dataset generation, deterministic JSONL export, manifest hashes, and duplicate/leakage tests. OOD task families have explicit composition, causal-equation, and grid-size shifts.
+2. **Implemented; CI pending:** four-way dataset generation, deterministic JSONL export, manifest hashes, and duplicate/leakage tests. OOD task families have composition, causal-equation, and grid-size shifts.
+3. **Implemented; CI pending:** unified B0-B4 trainer for all four adapters, task-shaped candidate ranking, optional scenario-balanced sampling, recurrent-state reset per independent example, and exact input/target byte accounting. B4 confidence loss is a training surrogate; held-out calibration evaluation is still required.
 3. Extend the trainer to run objective arms with shared data order and byte accounting.
 4. Add baselines and free-generation/ranking/calibration metrics.
 5. Add paired multi-seed runner, confidence intervals, and machine-readable JSONL/CSV summaries.
