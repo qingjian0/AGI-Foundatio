@@ -25,6 +25,13 @@ jobs:
         run: |
           python scripts/materialize_cognitive_dataset.py --output-dir /tmp/uagi025-seed-17 --seed 17 --examples-per-task 8
           python -c "from pathlib import Path; from scripts.evaluate_hf_uagi025 import load_partition; root=Path('/tmp/uagi025-seed-17'); [load_partition(root, split) for split in ('dev','test','ood')]; print('UAGI-025 v2 partitions verified')"
+      - name: Upload frozen UAGI-025 v2 dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi025-v2-seed-17
+          path: /tmp/uagi025-seed-17/
+          if-no-files-found: error
+          retention-days: 30
       - name: Smoke-train both candidates
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
