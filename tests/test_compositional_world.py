@@ -85,7 +85,7 @@ def test_exogenous_event_is_separate_from_agent_action() -> None:
     assert result.applied_mechanisms == ("powered_alarm",)
 
 
-def test_unknown_variables_and_conflicting_effects_are_rejected() -> None:
+def test_unknown_variables_are_rejected() -> None:
     try:
         CompositionalWorldEnv(
             variables=("x",),
@@ -95,6 +95,23 @@ def test_unknown_variables_and_conflicting_effects_are_rejected() -> None:
         assert "unknown variables" in str(exc)
     else:
         raise AssertionError("unknown variables must be rejected")
+
+
+def test_conflicting_enabled_mechanisms_are_rejected() -> None:
+    env = CompositionalWorldEnv(
+        variables=("x",),
+        mechanisms=(
+            Mechanism("set_true", "act", (), (("x", True),)),
+            Mechanism("set_false", "act", (), (("x", False),)),
+        ),
+    )
+    state = WorldState.from_mapping({"x": False})
+    try:
+        env.step(state, "act")
+    except ValueError as exc:
+        assert "conflicting enabled mechanisms" in str(exc)
+    else:
+        raise AssertionError("conflicting writes must be rejected")
 
 
 def test_identical_counterfactual_actions_are_rejected() -> None:
