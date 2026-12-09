@@ -243,7 +243,7 @@ def train(args: argparse.Namespace) -> dict[str, object]:
         "observed_input_target_bytes": observed_exposure,
         "optimizer": "AdamW",
         "elapsed_seconds": time.perf_counter() - started,
-        "routing_metrics": dict(adapter.routing_metrics()),
+        "routing_metrics_scope": "not aggregated across candidate sequences; use dedicated routing benchmarks for full-run statistics",
         "validation_status": "training report only; run evaluate_unified_cognitive.py for held-out metrics",
     }
     args.report.parent.mkdir(parents=True, exist_ok=True)
