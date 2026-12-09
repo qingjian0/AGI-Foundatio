@@ -124,11 +124,22 @@ def main() -> None:
     predictions_path = args.output_dir / f"{safe_name}-{args.split}.jsonl"
     task_totals: dict[str, dict[str, int]] = {}
     raw_records = []
+    input_lengths: list[int] = []
+    generated_lengths: list[int] = []
+    sample_latencies: list[float] = []
     started = time.perf_counter()
     with predictions_path.open("w", encoding="utf-8") as stream:
         for row in rows:
             encoded = tokenizer(row["prompt"], return_tensors="pt")
             encoded = {key: value.to(input_device) for key, value in encoded.items()}
+            input_length = int(encoded["input_ids"].shape[1])
+            context_limit = getattr(model.config, "max_position_embeddings", None) or getattr(model.config, "n_positions", None)
+            if context_limit and input_length + args.max_new_tokens > context_limit:
+                raise ValueError(
+                    f"prompt plus generation budget ({input_length + args.max_new_tokens}) "
+                    f"exceeds model context limit ({context_limit}) for {row['example_id']}"
+                )
+            sample_started = time.perf_counter()
             with torch.inference_mode():
                 output = model.generate(
                     **encoded,
@@ -138,7 +149,12 @@ def main() -> None:
                     pad_token_id=tokenizer.pad_token_id,
                     eos_token_id=tokenizer.eos_token_id,
                 )
-            generated = output[0, encoded["input_ids"].shape[1]:]
+            sample_latency = time.perf_counter() - sample_started
+            generated = output[0, input_length:]
+            generated_length = int(generated.shape[0])
+            input_lengths.append(input_length)
+            generated_lengths.append(generated_length)
+            sample_latencies.append(sample_latency)
             raw_generation = tokenizer.decode(generated, skip_special_tokens=False)
             prediction = tokenizer.decode(generated, skip_special_tokens=True).strip()
             target = row["target"]
@@ -159,6 +175,9 @@ def main() -> None:
                 "prediction": prediction,
                 "strict_exact_match": bool(strict),
                 "normalized_exact_match": bool(normalized),
+                "input_tokens": input_length,
+                "generated_tokens": generated_length,
+                "latency_seconds": sample_latency,
                 "metadata": row.get("metadata", {}),
             }
             raw_records.append(record)
@@ -191,6 +210,26 @@ def main() -> None:
         "dtype": str(dtype),
         "max_new_tokens": args.max_new_tokens,
         "example_count": count,
+        "context_limit_tokens": getattr(model.config, "max_position_embeddings", None) or getattr(model.config, "n_positions", None),
+        "input_tokens_total": sum(input_lengths),
+        "input_tokens_mean": sum(input_lengths) / count if count else 0.0,
+        "input_tokens_max": max(input_lengths, default=0),
+        "generated_tokens_total": sum(generated_lengths),
+        "generated_tokens_mean": sum(generated_lengths) / count if count else 0.0,
+        "generated_tokens_per_second": sum(generated_lengths) / max(time.perf_counter() - started, 1e-9),
+        "mean_sample_latency_seconds": sum(sample_latencies) / count if count else 0.0,
+        "max_sample_latency_seconds": max(sample_latencies, default=0.0),
+        "preview_examples": [
+            {
+                "example_id": record["example_id"],
+                "task": record["task"],
+                "target": record["target"],
+                "prediction": record["prediction"],
+                "raw_generation": record["raw_generation"][:240],
+                "strict_exact_match": record["strict_exact_match"],
+            }
+            for record in raw_records[:12]
+        ],
         "strict_exact_match": sum(x["strict_correct"] for x in task_totals.values()) / count if count else 0.0,
         "normalized_exact_match": sum(x["normalized_correct"] for x in task_totals.values()) / count if count else 0.0,
         "per_task": per_task,
