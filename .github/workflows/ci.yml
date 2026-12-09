@@ -52,5 +52,8 @@ jobs:
       - name: Smoke-run UAGI-028A observable quotient
         run: |
           python scripts/evaluate_observable_quotient.py --report /tmp/uagi-028a-quotient-report.json
+      - name: Smoke-run UAGI-029 joint state-model belief
+        run: |
+          python scripts/evaluate_joint_belief.py --report /tmp/uagi-029-joint-belief-report.json
       - name: Lint
         run: ruff check .
