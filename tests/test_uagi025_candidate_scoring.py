@@ -38,8 +38,10 @@ class _Model:
 
     def __call__(self, input_ids: torch.Tensor, attention_mask: torch.Tensor):
         logits = torch.zeros((*input_ids.shape, 16), dtype=torch.float32)
-        logits[:, 1, 9] = 5.0
-        logits[:, 2, 4] = 5.0
+        logits[0, 1, 9] = 6.0
+        logits[0, 2, 6] = 6.0
+        logits[1, 2, 4] = 5.0
+        logits[1, 3, 6] = 5.0
         return SimpleNamespace(logits=logits)
 
 
