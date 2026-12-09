@@ -1,6 +1,6 @@
 # UAGI-020 — Compositional, Causal, Continual World Models
 
-Status: research specification; implementation and empirical results pending.
+Status: deterministic simulator and conservative version-space learner implemented; CI validation pending. No confirmatory multi-seed empirical results yet.
 
 ## Research conclusion
 
@@ -123,3 +123,16 @@ A learned world model advances only if it:
 ## Scope boundary
 
 Passing this benchmark demonstrates specific system-identification, transfer, adaptation, and planning capabilities in the tested environments. It does not by itself establish AGI, open-world understanding, or real-world robotics competence.
+
+
+## Executable implementation update
+
+The initial implementation now includes:
+
+- `src/agi_ai/compositional_world.py`: immutable Boolean world state, reusable local mechanisms, simultaneous effect application, separate agent actions and exogenous events, and explicit conflict detection.
+- `src/agi_ai/compositional_learner.py`: a finite version-space learner over conjunctive Boolean preconditions. It receives only observed before/trigger/after triples, keeps trigger-specific hypotheses, and abstains unless all surviving hypotheses agree on every state variable.
+- `tests/test_compositional_world.py` and `tests/test_compositional_learner.py`: transition, counterfactual, event separation, trigger separation, schema validation, and conservative prediction tests.
+
+The learner's hypothesis space grows exponentially with the number of Boolean state variables (approximately (3^{n-1}) precondition patterns per output, times two effects, plus a no-op hypothesis). It is therefore a small-world identification baseline, not a scalable general-purpose model. The next experiment should report hypothesis-space size and abstention rate as state dimensionality increases.
+
+CI status is tracked by the branch workflow; passing tests establish implementation correctness only. No held-out composition accuracy, multi-seed transfer, or planning improvement result is claimed yet.
