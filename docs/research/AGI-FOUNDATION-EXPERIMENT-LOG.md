@@ -36,3 +36,16 @@ For the single-example 500-step probe, A's final logged loss was 6.8750 and B's 
 4. Add parameter-matched GRU/MLP and symbolic-oracle baselines, plus Candidate B memory ablations.
 5. Run the existing five-seed A/B suite and publish per-seed reports before any architecture decision.
 
+
+
+## Retrieval protocol correction and rerun
+
+The initial delayed-retrieval prompt is 189 UTF-8 bytes, while Candidate B's default FIFO episodic memory retained only 128 hidden states. That meant the first 61 prompt bytes were discarded before answer generation; because the key/value fact is shuffled among distractors, some examples could lose the fact itself. The earlier A/B retrieval comparison therefore confounded retrieval ability with an undersized memory window.
+
+Correction committed before the next five-seed comparison:
+- Increase Candidate B's non-parametric FIFO capacity from 128 to 256 states. Trainable parameter count remains 129,600.
+- Add a regression test asserting all generated retrieval prompts fit within the default memory window.
+- Add teacher-forced target-byte accuracy and per-position accuracy alongside free-running exact match, separating representation/next-byte prediction from autoregressive error accumulation.
+- Scope the five-seed workflow to delayed retrieval with 8 examples per split, batch size 4, 100 optimizer steps, and an 8-byte generation cap. This keeps the pilot focused and bounded on CPU; the broader five-task suite remains a separate later experiment.
+
+The earlier five-seed all-task run did not complete and produced no aggregate report; it is not counted as evidence. The corrected rerun must publish all ten per-seed reports and the aggregate before comparing A and B. The old 0/8 result remains valid only for the original 128-state memory configuration and is not directly comparable to the corrected protocol.
