@@ -18,6 +18,7 @@ def test_free_gpu_notebook_runs_all_primary_smoke_models() -> None:
     assert "--model gpt-x3" in source
     assert "--model smollm2-135m-intermediate --revision" in source
     assert "cd6db122f2fe64994a4f97cfd63428aeb07701ca" in source
+    assert "compare_hf_backbone_reports.py" in source
     assert "93efa2f097d58c2a74874c7e644dbc9b0cee75a2" in source
     assert "50f5173d932e8e61f858120bcb800b97af589f46" in source
 
