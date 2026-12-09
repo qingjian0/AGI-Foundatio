@@ -12,24 +12,14 @@ import torch
 
 from agi_ai.benchmark import build_partitioned_suite
 
-try:
-    from scripts.materialize_cognitive_dataset import materialize_dataset
-    from scripts.aggregate_paired_experiments import aggregate_reports
-    from scripts.evaluate_unified_cognitive import (
-        baseline_predictions,
-        evaluate_model,
-        summarize_predictions,
-    )
-    from scripts.train_unified_cognitive import make_adapter, train
-except ModuleNotFoundError:
-    from materialize_cognitive_dataset import materialize_dataset
-    from aggregate_paired_experiments import aggregate_reports
-    from evaluate_unified_cognitive import (
-        baseline_predictions,
-        evaluate_model,
-        summarize_predictions,
-    )
-    from train_unified_cognitive import make_adapter, train
+from scripts.aggregate_paired_experiments import aggregate_reports
+from scripts.evaluate_unified_cognitive import (
+    baseline_predictions,
+    evaluate_model,
+    summarize_predictions,
+)
+from scripts.materialize_cognitive_dataset import materialize_dataset
+from scripts.train_unified_cognitive import make_adapter, train
 
 
 def run_matrix(args: Namespace) -> dict[str, Any]:
