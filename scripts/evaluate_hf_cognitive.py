@@ -72,6 +72,13 @@ def main() -> None:
         model.to(device)
     model.eval()
     load_seconds = time.perf_counter() - load_started
+    model_parameter_count = sum(parameter.numel() for parameter in model.parameters())
+    resolved_revision = (
+        getattr(getattr(model, "config", None), "_commit_hash", None)
+        or tokenizer.init_kwargs.get("_commit_hash")
+        or args.revision
+    )
+    tokenizer_revision = tokenizer.init_kwargs.get("_commit_hash") or args.revision
 
     train, ood = build_suite(args.seed, args.examples_per_task)
     examples = [("train", item) for item in train] + [("ood", item) for item in ood]
@@ -115,7 +122,10 @@ def main() -> None:
     }
     summary = {
         "model_id": model_id,
-        "revision": args.revision,
+        "revision": resolved_revision,
+        "requested_revision": args.revision,
+        "tokenizer_revision": tokenizer_revision,
+        "model_parameter_count": model_parameter_count,
         "tokenizer_id": tokenizer_id,
         "device": device,
         "dtype": str(dtype),
