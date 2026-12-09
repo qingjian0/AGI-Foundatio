@@ -22,7 +22,7 @@ VALID_SPLITS = {"dev", "test", "ood"}
 
 def normalize_answer(value: str) -> str:
     """Normalize only casing and whitespace; preserve symbols and values."""
-    return re.sub(r"\\s+", " ", value).strip().casefold()
+    return re.sub(r"\s+", " ", value).strip().casefold()
 
 
 def load_partition(data_dir: Path, split: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -162,7 +162,7 @@ def main() -> None:
                 "metadata": row.get("metadata", {}),
             }
             raw_records.append(record)
-            stream.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\\n")
+            stream.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
 
     per_task = {
         task: {
@@ -203,7 +203,7 @@ def main() -> None:
         "scope_note": "Frozen zero-shot narrow synthetic benchmark; not evidence of AGI.",
     }
     summary_path = args.output_dir / f"{safe_name}-{args.split}-summary.json"
-    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
 
