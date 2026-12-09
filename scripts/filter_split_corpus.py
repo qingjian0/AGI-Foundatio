@@ -123,6 +123,70 @@ def quality_score(text: str) -> dict[str, float | int]:
     }
 
 
+def classify_text(text: str) -> dict[str, str]:
+    """Weak script/keyword labels for triage, not validated language/domain inference."""
+    letters = [ch for ch in text if ch.isalpha()]
+    han = sum(1 for ch in letters if "\\u4e00" <= ch <= "\\u9fff")
+    latin = sum(1 for ch in letters if "a" <= ch.casefold() <= "z")
+    other = max(0, len(letters) - han - latin)
+    if not letters:
+        language = "und"
+    elif han and latin and han / len(letters) >= 0.15 and latin / len(letters) >= 0.15:
+        language = "mixed_zh_en"
+    elif han / len(letters) >= 0.5:
+        language = "zh"
+    elif latin / len(letters) >= 0.5:
+        language = "en"
+    elif other / len(letters) >= 0.5:
+        language = "other"
+    else:
+        language = "mixed"
+
+    lower = text.casefold()
+    code_markers = ("def ", "class ", "function ", "import ", "return ", "=>", "#include", "console.log")
+    math_markers = ("\\\\", "=", "∑", "∫", "√", " theorem", "proof", "equation", "方程", "定理", "证明")
+    science_markers = ("experiment", "hypothesis", "molecule", "physics", "biology", "astronomy",
+                       "实验", "假设", "分子", "物理", "生物", "天文学")
+    if sum(marker in lower for marker in code_markers) >= 2:
+        domain = "code"
+    elif sum(marker in lower for marker in math_markers) >= 2:
+        domain = "math"
+    elif sum(marker in lower for marker in science_markers) >= 2:
+        domain = "science"
+    else:
+        domain = "general"
+    return {"language": language, "domain": domain, "method": "unicode-script-and-keyword-heuristic"}
+
+
+def load_source_metadata(path: Path | None) -> dict:
+    if path is None:
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("source metadata must be a JSON object keyed by input path or '*'")
+    return data
+
+
+def source_record(path: Path, metadata: dict) -> dict:
+    entry = metadata.get(str(path), metadata.get(path.name, metadata.get("*", {})))
+    if not isinstance(entry, dict):
+        raise ValueError(f"source metadata for {path} must be an object")
+    return {
+        "path": str(path),
+        "sha256": digest_file(path),
+        "source_id": entry.get("source_id", "unregistered"),
+        "source_url": entry.get("source_url"),
+        "license": entry.get("license", "unknown"),
+        "license_url": entry.get("license_url"),
+        "terms_url": entry.get("terms_url"),
+        "attribution": entry.get("attribution"),
+        "collected_at": entry.get("collected_at"),
+        "license_review_status": entry.get("license_review_status", "unverified"),
+        "reviewed_by": entry.get("reviewed_by"),
+        "notes": entry.get("notes"),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, nargs="+", required=True)
@@ -131,6 +195,8 @@ def main() -> None:
     parser.add_argument("--max-chars", type=int, default=100_000)
     parser.add_argument("--train-ratio", type=float, default=0.98)
     parser.add_argument("--validation-ratio", type=float, default=0.01)
+    parser.add_argument("--source-metadata", type=Path, default=None,
+                        help="JSON mapping input path, basename, or * to source/license metadata")
     parser.add_argument("--near-duplicate-distance", type=int, default=3,
                         help="SimHash Hamming threshold (0-7); use 0 to disable practical near matching.")
     args = parser.parse_args()
@@ -153,10 +219,16 @@ def main() -> None:
     counts: Counter[str] = Counter()
     quality_totals: Counter[str] = Counter()
     quality_score_sum = 0.0
+    language_counts: Counter[str] = Counter()
+    domain_counts: Counter[str] = Counter()
+    source_metadata = load_source_metadata(args.source_metadata)
     source_records = []
+    source_manifest = []
     try:
         for path in args.input:
-            source_records.append({"path": str(path), "sha256": digest_file(path)})
+            provenance = source_record(path, source_metadata)
+            source_records.append(provenance)
+            source_manifest.append(provenance)
             with path.open("r", encoding="utf-8", errors="strict") as handle:
                 for line in handle:
                     if not line.strip():
@@ -189,6 +261,10 @@ def main() -> None:
                     quality = quality_score(cleaned)
                     record["text"] = cleaned
                     record["quality"] = quality
+                    record["classification"] = classify_text(cleaned)
+                    language_counts[record["classification"]["language"]] += 1
+                    domain_counts[record["classification"]["domain"]] += 1
+                    record["source"] = {key: value for key, value in provenance.items() if key not in ("path", "sha256")}
                     split = assign_split(key, args.train_ratio, args.validation_ratio)
                     record["split"] = split
                     outputs[split].write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -208,6 +284,19 @@ def main() -> None:
     manifest = {
         "format_version": 2,
         "inputs": source_records,
+        "provenance": {
+            "metadata_file": str(args.source_metadata) if args.source_metadata else None,
+            "registered_sources": sum(1 for item in source_manifest if item["source_id"] != "unregistered"),
+            "verified_license_sources": sum(1 for item in source_manifest if item["license_review_status"] == "verified"),
+            "unverified_or_unknown_license_sources": sum(1 for item in source_manifest if item["license_review_status"] != "verified"),
+            "note": "Metadata is recorded as supplied; the pipeline does not independently verify license terms or collection rights.",
+        },
+        "classification": {
+            "method": "Unicode script ratios and domain keyword/code-marker heuristics",
+            "language_counts": dict(language_counts),
+            "domain_counts": dict(domain_counts),
+            "note": "Weak heuristic labels; audit samples and replace with validated classifiers before relying on domain proportions.",
+        },
         "filters": {"min_chars": args.min_chars, "max_chars": args.max_chars,
                     "replacement_char": "reject", "null_byte": "reject"},
         "deduplication": {
