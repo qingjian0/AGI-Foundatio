@@ -6,6 +6,7 @@ from agi_ai.benchmark import (
     TaskExample,
     build_partitioned_suite,
     build_suite,
+    grid_planning,
     serialize_example,
     validate_suite,
 )
@@ -99,3 +100,21 @@ def test_invalid_suite_size_is_rejected() -> None:
 def test_validation_rejects_malformed_answer_marker() -> None:
     with pytest.raises(ValueError):
         validate_suite([TaskExample("x", "train", "no marker", "yes", {})])
+
+
+
+def test_grid_tasks_include_obstacles_and_nontrivial_detours() -> None:
+    examples = grid_planning(seed=29, count=40, split="ood")
+    detours = 0
+    for example in examples:
+        prompt = example.prompt
+        assert "obstacles=" in prompt
+        obstacle_field = prompt.split("obstacles=", 1)[1].split(";", 1)[0]
+        assert obstacle_field != "none"
+        start_field = prompt.split("start=", 1)[1].split(";", 1)[0]
+        goal_field = prompt.split("goal=", 1)[1].split(" ", 1)[0]
+        start = tuple(map(int, start_field.split(",")))
+        goal = tuple(map(int, goal_field.split(",")))
+        manhattan = abs(start[0] - goal[0]) + abs(start[1] - goal[1])
+        detours += int(len(example.target) > manhattan)
+    assert detours > 0
