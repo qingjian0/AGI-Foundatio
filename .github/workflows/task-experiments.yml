@@ -198,8 +198,10 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         seed: [17, 29, 43]
+        up_init_std: ["0.0", "0.0001", "0.001"]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -218,11 +220,12 @@ jobs:
             --seed ${{ matrix.seed }} \
             --batch-size 4 \
             --sequence-length 128 \
-            --report artifacts/a-expanded/route-gradient-diagnostic-seed-${{ matrix.seed }}.json
+            --up-init-std ${{ matrix.up_init_std }} \
+            --report artifacts/a-expanded/route-gradient-diagnostic-seed-${{ matrix.seed }}-upstd-${{ matrix.up_init_std }}.json
       - name: Upload A-Expanded diagnostic report
         uses: actions/upload-artifact@v4
         with:
-          name: a-expanded-route-gradient-diagnostic-seed-${{ matrix.seed }}
+          name: a-expanded-route-gradient-diagnostic-seed-${{ matrix.seed }}-upstd-${{ matrix.up_init_std }}
           path: artifacts/a-expanded/
           if-no-files-found: error
           retention-days: 30
