@@ -67,17 +67,17 @@ def test_materialize_partitioned_suite_writes_all_splits_without_leakage(tmp_pat
     manifest = materialize_dataset(examples, tmp_path, seed=42)
 
     assert manifest["split_counts"] == {
-        "dev": 15,
-        "ood": 15,
-        "test": 15,
-        "train": 15,
+        "dev": 18,
+        "ood": 18,
+        "test": 18,
+        "train": 18,
     }
     for split in ("train", "dev", "test", "ood"):
         rows = [
             json.loads(line)
             for line in (tmp_path / f"{split}.jsonl").read_text(encoding="utf-8").splitlines()
         ]
-        assert len(rows) == 15
+        assert len(rows) == 18
         assert all(row["split"] == split for row in rows)
         assert all("<SPLIT>" not in row["prompt"] for row in rows)
 
