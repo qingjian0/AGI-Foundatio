@@ -82,7 +82,7 @@ def test_ood_grid_uses_larger_size_range() -> None:
 
 def test_backward_compatible_train_ood_suite() -> None:
     train, ood = build_suite(seed=5, examples_per_task=3)
-    assert len(train) == len(ood) == 15
+    assert len(train) == len(ood) == 18
     assert {item.split for item in train} == {"train"}
     assert {item.split for item in ood} == {"ood"}
 
