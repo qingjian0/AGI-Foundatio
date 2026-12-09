@@ -29,7 +29,7 @@ def digest_file(path: Path) -> str:
 
 def normalize(text: str) -> str:
     text = unicodedata.normalize("NFKC", text)
-    return re.sub(r"\\s+", " ", text).strip().casefold()
+    return re.sub(r"\s+", " ", text).strip().casefold()
 
 
 def assign_split(key: str, train: float, validation: float) -> str:
@@ -43,7 +43,7 @@ def assign_split(key: str, train: float, validation: float) -> str:
 
 def simhash64(text: str, ngram_size: int = 3) -> int:
     """Stable 64-bit SimHash over character n-grams."""
-    compact = re.sub(r"\\s+", " ", text)
+    compact = re.sub(r"\s+", " ", text)
     if len(compact) < ngram_size:
         features = [compact]
     else:
@@ -101,10 +101,10 @@ class NearDuplicateIndex:
 def quality_score(text: str) -> dict[str, float | int]:
     """Rule-based diagnostics; score is a triage signal, not a semantic quality label."""
     length = len(text)
-    printable = sum(ch.isprintable() or ch in "\\n\\t" for ch in text) / max(length, 1)
+    printable = sum(ch.isprintable() or ch in "\n\t" for ch in text) / max(length, 1)
     alnum = sum(ch.isalnum() for ch in text) / max(length, 1)
     unique = len(set(text)) / max(length, 1)
-    repeated = sum(1 for _ in re.finditer(r"(.)\\1{7,}", text)) / max(length, 1)
+    repeated = sum(1 for _ in re.finditer(r"(.)\1{7,}", text)) / max(length, 1)
     length_signal = min(length / 500.0, 1.0)
     score = 100.0 * (
         0.25 * length_signal
@@ -171,7 +171,7 @@ def main() -> None:
                     if len(cleaned) < args.min_chars or len(cleaned) > args.max_chars:
                         counts["length_filtered"] += 1
                         continue
-                    if "\\ufffd" in cleaned or "\\x00" in cleaned:
+                    if "\ufffd" in cleaned or "\x00" in cleaned:
                         counts["encoding_filtered"] += 1
                         continue
                     normalized = normalize(cleaned)
@@ -191,7 +191,7 @@ def main() -> None:
                     record["quality"] = quality
                     split = assign_split(key, args.train_ratio, args.validation_ratio)
                     record["split"] = split
-                    outputs[split].write(json.dumps(record, ensure_ascii=False) + "\\n")
+                    outputs[split].write(json.dumps(record, ensure_ascii=False) + "\n")
                     counts[split] += 1
                     quality_totals["scored"] += 1
                     quality_score_sum += float(quality["score"])
@@ -241,7 +241,7 @@ def main() -> None:
         ],
     }
     (args.output_dir / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     print(json.dumps(dict(counts), ensure_ascii=False, sort_keys=True))
 
