@@ -113,3 +113,39 @@ class ObservationLookupModel:
 
     def transition_count(self) -> int:
         return sum(sum(outcomes.values()) for outcomes in self._counts.values())
+
+
+class ObservationBeliefTracker:
+    """Architecture-neutral API backed by the B3 observation-lookup baseline.
+
+    This first increment tracks an observable predictive state, not a posterior
+    over hidden simulator states. A latent-state filter can implement the same API
+    once the benchmark exposes identifiable hidden-state hypotheses.
+    """
+
+    def __init__(
+        self,
+        model: ObservationLookupModel | None = None,
+        *,
+        history_length: int = 16,
+    ) -> None:
+        self.model = model or ObservationLookupModel()
+        self.history = ObservationHistory(history_length)
+
+    def reset(self, initial_observation: Observation) -> None:
+        self.history.reset(initial_observation)
+
+    def update(
+        self,
+        previous_action: str,
+        observation: Observation,
+        reward: float,
+        done: bool,
+    ) -> None:
+        self.history.update(previous_action, observation, reward, done)
+
+    def predict(self, action: str) -> ObservationPrediction | None:
+        return self.model.predict_from_history(self.history, action)
+
+    def snapshot(self) -> tuple[AgentEvent, ...]:
+        return self.history.snapshot()
