@@ -138,3 +138,34 @@ GitHub 报告的 mergeable 状态不等于研究内容无重复、基准一致�
 - 无法复现的结果降级标记，不进入主线能力声明。
 
 **P0 整合结论：先完成总纲 PR #29，再处理低耦合文档和基础代码；#9、#13/#14 与世界模型堆叠链必须先解决依赖和预算问题，不能直接批量合并。**
+
+
+## 7. P0.2 源码复核后的整合决策
+
+### PR #3
+- 保留 A Core、A-Expanded、认知核心和 train/validation/OOD 改进。
+- 认知核心先作为独立 prototype；补齐真实训练适配器和任务评测后，才进入模型候选比较。
+- A-Expanded 只作为 129.6M 稀疏扩展基线，不以其模块命名推断认知能力。
+
+### PR #4
+- 保留传感器校准、潜在执行率识别、有限样本区间和可靠性诊断。
+- 在文档/模块名中明确这是 execution/sensor reliability identification，与 #9 的 causal mechanism identifiability 区分。
+- 保留独立抽样假设和不覆盖漂移/序列相关的边界。
+
+### PR #9
+- 保留主动实验评分、反例缩减、机制修订门、UAGI-017/018/020 等研究资产。
+- 将 UAGI-018 的小样本正态区间更换为配对 bootstrap 或正确的小样本 t 方法；默认两种子结果只作为诊断。
+- 将固定阈值变化检测器的高误报结果写入基准报告，并把阈值校准纳入后续任务。
+- 不把“可计算信息增益”写成“自主探索已实现”；端到端系统必须自行提出假设、选择行动、获取反馈并更新模型。
+
+### 共同整合顺序（修订）
+1. 以 #3 的 train/validation/OOD 基准为目标版本，先审查其 split 构造与数据生成器。
+2. 将 #9 的 causal-identifiability 任务移植到该目标版本；运行全量 benchmark 测试，确认所有任务在三个 split 中互斥且计数正确。
+3. 将 #9 的 `src/agi_ai/training.py` 与 #3 的 `scripts/train_task_model.py` 收敛为单一权威训练/生成实现；保留旧 CLI 作为薄包装或兼容入口。
+4. 统一 #3/#4/#9 对 `scripts/diagnose_training_path.py` 的改动，只保留一份脚本和一致导入规则。
+5. 合并 CI workflow 时逐条核对 smoke 命令和候选矩阵。
+6. 在同一整合分支完成全量测试、Ruff、训练 smoke 和至少一个真实多种子诊断。
+7. 最后按独立逻辑批次合并 PR，记录每个 merge SHA 和 CI run。
+
+### PR #29 文档分支 CI 发现
+PR #29 的首次 CI 中，测试和训练 smoke 全部通过，Ruff 因 `scripts/diagnose_training_path.py` 中 5 条过期 `noqa` 指令失败。已在 PR #29 分支移除这些无效指令，触发新 workflow run；该 run 当时仍在执行，最终结论需以后续 Actions 状态为准。
