@@ -42,3 +42,20 @@ Workflow run: https://github.com/qingjian0/AGI-Foundatio/actions/runs/4830919562
 3. Increase sample count and use multiple dataset seeds for the actual pilot comparison.
 4. Build the from-scratch track with matched training tokens/FLOPs and include A-Expanded only after its routing/gradient diagnostics pass.
 5. Expand the model-lineage cohort and preregister aggregation, confidence intervals and tie handling before claiming a top-20% position.
+
+## First pilot results (run 48309195621)
+
+All three model jobs completed successfully and uploaded artifacts. Each split contains 48 examples (8 per task × 6 tasks).
+
+| Model | Loaded parameters | Dev strict / normalized EM | Test strict / normalized EM | OOD strict / normalized EM |
+|---|---:|---:|---:|---:|
+| SmolLM2-135M | 134,515,008 | 0% / 0% | 0% / 0% | 0% / 0% |
+| AMD-Llama-135M | 134,105,856 | 0% / 0% | 0% / 0% | 0% / 0% |
+| GPT-2 | 124,439,808 | 0% / 0% | 0% / 0% | 0% / 0% |
+
+Interpretation: this pilot currently shows that the three pretrained base models do not produce exact target strings on this prompt distribution under greedy free generation. It does **not** establish that the models have zero underlying reasoning ability. The synthetic tasks use randomized identifiers and a specific answer protocol; inspect raw generations and task-level behavior before treating the score as a capability comparison. The next run adds raw-generation previews and token/latency diagnostics to each summary.
+
+Artifacts:
+- [SmolLM2-135M](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48309195621/artifacts/16287852236)
+- [AMD-Llama-135M](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48309195621/artifacts/16286632798)
+- [GPT-2](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48309195621/artifacts/16288136448)
