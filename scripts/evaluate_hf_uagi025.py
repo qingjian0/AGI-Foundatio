@@ -33,7 +33,7 @@ def load_partition(data_dir: Path, split: str) -> tuple[list[dict[str, Any]], di
         )
     split_info = manifest.get("splits", {}).get(split)
     if not isinstance(split_info, dict):
-        raise ValueError(f"manifest has no metadata for split {split!r}")
+        raise TypeError(f"manifest has no metadata for split {split!r}")
     path = data_dir / str(split_info["file"])
     payload = path.read_bytes()
     actual_hash = hashlib.sha256(payload).hexdigest()
