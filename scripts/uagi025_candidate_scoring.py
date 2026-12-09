@@ -29,6 +29,14 @@ def score_candidate_nlls(
 
     sequences = [prompt_ids + ids[:-1] for ids in candidate_ids]
     max_length = max(len(sequence) for sequence in sequences)
+    context_limit = (
+        getattr(model.config, "max_position_embeddings", None)
+        or getattr(model.config, "n_positions", None)
+    )
+    if context_limit and max_length > context_limit:
+        raise ValueError(
+            f"prompt plus candidate exceeds model context limit: {max_length} > {context_limit}"
+        )
     pad_id = tokenizer.pad_token_id
     if pad_id is None:
         pad_id = tokenizer.eos_token_id
