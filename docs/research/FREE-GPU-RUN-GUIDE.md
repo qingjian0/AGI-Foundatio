@@ -10,6 +10,7 @@
 4. 首轮测试 Pythia-160M、SmolLM2-135M 与 GPT-X3-150M；每个模型最多生成 32 tokens、重复 2 次。
 5. 保存 `/kaggle/working/*-smoke.json` 作为实验记录。Notebook 已固定 Pythia、SmolLM2、GPT-X3 的模型 revision，保证复现实验时使用同一权重。
 6. 可选运行认知任务短测：Pythia 与 SmolLM2 各 3 个 seed、每任务 8 个样本，结果写入 `/kaggle/working/hf-cognitive/`。
+7. 运行 `python scripts/compare_hf_backbone_reports.py --input-dir /kaggle/working --output /kaggle/working/hf-backbone-comparison.json`，汇总 smoke 与认知短测结果。汇总器保留逐次运行记录，并按模型 revision 合并；缺失指标保留为 null，不补造数据。
 
 ## Colab
 可在 https://colab.research.google.com/ 新建 Notebook，复制 Kaggle Notebook 的代码单元。将仓库克隆分支替换为 `research/hf-backbone-benchmark-v1`，把输出目录从 `/kaggle/working` 改为 `/content`。免费 GPU 由 Colab 动态分配，不保证每次会话可用。
