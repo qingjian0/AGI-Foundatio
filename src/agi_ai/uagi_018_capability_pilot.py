@@ -25,6 +25,7 @@ from agi_ai.benchmark import TaskExample, causal_identifiability, validate_suite
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
 from agi_ai.training import example_loss, generate
+from agi_ai.uagi_022_representation_diagnostics import diagnose_prompt_conditioning
 
 LABEL_CANDIDATES = ("ABSTAIN", "RANDOMIZE", "EFFECT", "NO_EFFECT")
 
@@ -394,6 +395,9 @@ def run_seed(
 
     train_metrics = evaluate_split(model, train_examples, device, max_new_bytes)
     ood_metrics = evaluate_split(model, ood_examples, device, max_new_bytes)
+    prompt_conditioning = diagnose_prompt_conditioning(
+        model, train_examples, device, max_perturbation_examples=3
+    )
     always_abstain = summarize_predictions(
         ood_examples, ["ABSTAIN"] * len(ood_examples), [0.0] * len(ood_examples)
     )
@@ -426,6 +430,7 @@ def run_seed(
         "training_loss_trace": training_loss_trace,
         "gradient_norm_trace_before_clip": gradient_norm_trace,
         "initial_ood": initial_ood,
+        "prompt_conditioning": prompt_conditioning,
         "always_abstain": always_abstain,
         "train": train_metrics,
         "ood": ood_metrics,
