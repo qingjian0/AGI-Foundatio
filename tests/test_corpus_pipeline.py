@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts import filter_split_corpus
+from scripts import audit_corpus, filter_split_corpus
 
 
 def test_corpus_filter_near_dedup_quality_and_stable_splits(tmp_path: Path) -> None:
@@ -141,3 +141,33 @@ def test_adaptive_lsh_shares_a_band_for_all_pairs_within_threshold() -> None:
             mutated_keys = set(index._band_keys(mutated))
             assert original_keys & mutated_keys
             assert filter_split_corpus.hamming_distance(original, mutated) <= threshold
+
+
+def test_audit_sampler_is_streaming_deterministic_and_stratified(tmp_path: Path) -> None:
+    source = tmp_path / "audit-input.jsonl"
+    rows = []
+    for index in range(40):
+        language = "zh" if index % 2 == 0 else "en"
+        domain = "math" if index % 4 < 2 else "science"
+        rows.append({
+            "text": f"document-{index}",
+            "split": "train",
+            "source": {"source_id": "fixture"},
+            "classification": {"language": language, "domain": domain},
+        })
+    source.write_text(
+        "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+        encoding="utf-8",
+    )
+
+    first, first_report, population = audit_corpus.stratified_sample([source], 3, 17)
+    second, second_report, second_population = audit_corpus.stratified_sample([source], 3, 17)
+
+    assert population == second_population == 40
+    assert first_report == second_report
+    assert first == second
+    assert len(first) == 12
+    assert all(item["audited_language"] is None for item in first)
+    assert all(item["input_file"] == str(source) for item in first)
+    assert sum(item["population"] for item in first_report.values()) == 40
+    assert all(item["sampled"] == 3 for item in first_report.values())
