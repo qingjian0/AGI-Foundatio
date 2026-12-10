@@ -1,4 +1,4 @@
-"""Run the minimal single-symbol copy/lookup trainer sanity experiment."""
+"""Run the minimal two-byte single-symbol copy/lookup sanity experiment."""
 from __future__ import annotations
 
 import argparse
@@ -36,6 +36,7 @@ def main() -> None:
     if args.examples_per_split > 13:
         raise SystemExit("examples-per-split cannot exceed 13")
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    device = torch.device("cpu")
     reports = []
 
     for candidate in args.candidates:
@@ -43,19 +44,18 @@ def main() -> None:
             random.seed(seed)
             torch.manual_seed(seed)
             train, ood = build_copy_lookup_splits(seed, args.examples_per_split)
-            if not all(solve_example(x) == x.target for x in train + ood):
+            if not all(solve_example(item) == item.target for item in train + ood):
                 raise RuntimeError("symbolic oracle failed")
             model: nn.Module = FoundationModel() if candidate == "a" else FoundationMemoryModel()
-            model.to(torch.device("cpu"))
+            model.to(device)
             optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
             started = time.perf_counter()
             model.train()
             first_loss = None
+            final_loss = None
             for step in range(1, args.steps + 1):
                 batch = random.choices(train, k=args.batch_size)
-                loss = torch.stack([
-                    example_loss(model, item, torch.device("cpu")) for item in batch
-                ]).mean()
+                loss = torch.stack([example_loss(model, item, device) for item in batch]).mean()
                 optimizer.zero_grad(set_to_none=True)
                 loss.backward()
                 nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
@@ -63,46 +63,76 @@ def main() -> None:
                 value = float(loss.detach().cpu())
                 if first_loss is None:
                     first_loss = value
+                final_loss = value
                 if step == 1 or step % 100 == 0 or step == args.steps:
-                    print(json.dumps({"candidate": candidate, "seed": seed, "step": step, "loss": value}), flush=True)
+                    print(json.dumps({
+                        "candidate": candidate,
+                        "seed": seed,
+                        "step": step,
+                        "loss_nats_per_target_byte": value,
+                    }), flush=True)
 
-            train_metrics = evaluate(model, train, torch.device("cpu"), args.max_new_bytes)
-            ood_metrics = evaluate(model, ood, torch.device("cpu"), args.max_new_bytes)
+            train_metrics = evaluate(model, train, device, args.max_new_bytes)
+            ood_metrics = evaluate(model, ood, device, args.max_new_bytes)
             elapsed = time.perf_counter() - started
+            stem = f"candidate-{candidate}-seed-{seed}"
             report = {
-                "protocol": "single-symbol-copy-lookup-sanity-v1",
+                "protocol": "single-symbol-copy-lookup-sanity-v2",
                 "candidate": candidate,
                 "seed": seed,
                 "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
-                "train_symbols": [x.target for x in train],
-                "ood_symbols": [x.target for x in ood],
+                "train_symbols": [item.target for item in train],
+                "ood_symbols": [item.target for item in ood],
+                "prompt_bytes": 2,
                 "oracle_train_exact_match": 1.0,
                 "oracle_ood_exact_match": 1.0,
                 "optimizer_steps": args.steps,
                 "batch_size": args.batch_size,
                 "learning_rate": args.learning_rate,
+                "max_new_bytes": args.max_new_bytes,
+                "first_loss_nats_per_target_byte": first_loss,
+                "final_loss_nats_per_target_byte": final_loss,
                 "train": train_metrics,
                 "ood": ood_metrics,
                 "elapsed_seconds": elapsed,
-                "first_loss_nats_per_target_byte": first_loss,
-                "warning": "Synthetic trainer sanity check, not AGI evidence.",
+                "warning": "Synthetic trainer-path sanity check; not evidence of general intelligence.",
             }
-            stem = f"candidate-{candidate}-seed-{seed}"
             torch.save({"model": model.state_dict(), "candidate": candidate, "seed": seed}, args.output_dir / f"{stem}.pt")
-            (args.output_dir / f"{stem}.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+            (args.output_dir / f"{stem}.json").write_text(
+                json.dumps(report, indent=2) + "\n", encoding="utf-8"
+            )
             reports.append(report)
 
-    summary = {"protocol": "single-symbol-copy-lookup-sanity-v1", "report_count": len(reports), "seeds": args.seeds, "candidates": {}}
+    summary = {
+        "protocol": "single-symbol-copy-lookup-sanity-v2",
+        "seeds": args.seeds,
+        "examples_per_split": args.examples_per_split,
+        "steps": args.steps,
+        "batch_size": args.batch_size,
+        "learning_rate": args.learning_rate,
+        "max_new_bytes": args.max_new_bytes,
+        "prompt_bytes": 2,
+        "report_count": len(reports),
+        "candidates": {},
+        "warning": "Workflow success means execution completed; model pass/fail is determined by exact-match metrics.",
+    }
     for candidate in args.candidates:
-        subset = [x for x in reports if x["candidate"] == candidate]
+        subset = [r for r in reports if r["candidate"] == candidate]
         summary["candidates"][candidate] = {
-            "train_exact_match_mean": statistics.fmean(x["train"]["exact_match"] for x in subset),
-            "ood_exact_match_mean": statistics.fmean(x["ood"]["exact_match"] for x in subset),
-            "train_byte_accuracy_mean": statistics.fmean(x["train"]["teacher_forced"]["byte_accuracy"] for x in subset),
-            "ood_byte_accuracy_mean": statistics.fmean(x["ood"]["teacher_forced"]["byte_accuracy"] for x in subset),
-            "mean_elapsed_seconds": statistics.fmean(x["elapsed_seconds"] for x in subset),
+            "train_exact_match_mean": statistics.fmean(r["train"]["exact_match"] for r in subset),
+            "ood_exact_match_mean": statistics.fmean(r["ood"]["exact_match"] for r in subset),
+            "train_byte_accuracy_mean": statistics.fmean(
+                r["train"]["teacher_forced"]["byte_accuracy"] for r in subset
+            ),
+            "ood_byte_accuracy_mean": statistics.fmean(
+                r["ood"]["teacher_forced"]["byte_accuracy"] for r in subset
+            ),
+            "mean_elapsed_seconds": statistics.fmean(r["elapsed_seconds"] for r in subset),
+            "mean_final_loss": statistics.fmean(r["final_loss_nats_per_target_byte"] for r in subset),
         }
-    (args.output_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    (args.output_dir / "summary.json").write_text(
+        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":

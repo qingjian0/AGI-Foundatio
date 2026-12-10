@@ -264,3 +264,12 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Run #86 mean elapsed time: A 8.92 seconds/seed; B 25.44 seconds/seed (~2.85× slower). Run #85 produced the same exact-match scores with higher wall time, so elapsed values are runner measurements rather than model capability metrics.
 - The 44-byte fixed-instruction prompt was not a sufficiently minimal copy probe. Loss decreased during training but did not produce reliable copying, especially on held-out symbols.
 - Decision: retain V1 as a negative diagnostic; shorten the prompt to a two-byte sequence symbol-plus-separator for V2, keeping one-byte targets and disjoint OOD symbols. V2 will isolate one-step state retention from long fixed prompt processing.
+
+
+## Minimal two-byte copy/lookup V2 queued (2026-12-10)
+
+- V1 result: Candidate A achieved 1/24 train exact matches and 0/24 OOD; Candidate B achieved 0/24 on both splits. Oracle was 100% on all examples. The 44-byte fixed-instruction prompt did not isolate the minimal state-copy operation.
+- V2 changes only the task interface: prompt is exactly two bytes (one uppercase symbol followed by a separator), target is the same one-byte symbol, and train/OOD symbol alphabets remain disjoint.
+- Same controlled protocol: candidates A/B, seeds 17/29/43, eight examples per split, 500 steps, batch 4, LR 1e-3, two-byte generation cap, CPU.
+- Reports include first and final loss, prompt byte count, exact-match metrics, teacher-forced byte accuracy, elapsed time, and checkpoints.
+- Artifact name: `copy-lookup-sanity-v2`. Results are pending; V2 is intended to isolate one-step state retention from long fixed prompt processing.

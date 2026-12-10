@@ -1,4 +1,4 @@
-"""Minimal deterministic single-symbol copy task for trainer-path sanity checks."""
+"""Minimal two-byte copy task for trainer-path sanity checks."""
 from __future__ import annotations
 
 import random
@@ -10,7 +10,7 @@ _OOD_SYMBOLS = "NOPQRSTUVWXYZ"
 
 
 def build_copy_lookup_splits(seed: int, examples_per_split: int = 8):
-    """Build train/OOD examples with disjoint symbols and identical prompt syntax."""
+    """Build disjoint-symbol train/OOD examples with a two-byte input prompt."""
     if not 1 <= examples_per_split <= 13:
         raise ValueError("examples_per_split must be in [1, 13]")
     train_values = random.Random(seed).sample(_TRAIN_SYMBOLS, examples_per_split)
@@ -21,7 +21,7 @@ def build_copy_lookup_splits(seed: int, examples_per_split: int = 8):
             TaskExample(
                 task="copy_lookup",
                 split=split,
-                prompt=f"<COPY> source={value} <QUERY> copy source <ANSWER>",
+                prompt=f"{value}|",
                 target=value,
                 metadata={"symbol": value},
             )
