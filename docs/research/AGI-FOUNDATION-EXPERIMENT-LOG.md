@@ -252,3 +252,15 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Added a dedicated CI job uploading six per-seed reports, six checkpoints, and one summary. A green workflow means execution completed; model success is determined from exact-match metrics, not job status.
 - Acceptance: train exact match tests whether the candidate fits the simplest copy set; OOD exact match tests copying held-out symbols. Failure blocks the larger GRU/MLP and memory-ablation comparison until the trainer/task interface is diagnosed.
 - Results are pending; this protocol has not yet run.
+
+
+## Single-symbol copy/lookup V1 result (2026-12-10)
+
+- Workflow [48471805909](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48471805909), copy/lookup job completed successfully. Downloaded and checked six per-seed reports, six checkpoints, and one summary (artifact 16366221812). The earlier run [48471238571](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48471238571) produced the same exact-match outcome.
+- Protocol: A/B, 129,600 parameters each; seeds 17/29/43; eight train and eight OOD examples; 500 steps; batch 4; LR 1e-3; one-byte target; train/OOD symbol alphabets disjoint; CPU.
+- Prompt-only Oracle solved all 48 examples (24 train + 24 OOD) exactly.
+- Candidate A: 1/24 train exact match (4.17%); 0/24 OOD exact match; teacher-forced byte accuracy 4.17% train / 0% OOD.
+- Candidate B: 0/24 train and 0/24 OOD exact match; teacher-forced byte accuracy 0% on both splits.
+- Run #86 mean elapsed time: A 8.92 seconds/seed; B 25.44 seconds/seed (~2.85× slower). Run #85 produced the same exact-match scores with higher wall time, so elapsed values are runner measurements rather than model capability metrics.
+- The 44-byte fixed-instruction prompt was not a sufficiently minimal copy probe. Loss decreased during training but did not produce reliable copying, especially on held-out symbols.
+- Decision: retain V1 as a negative diagnostic; shorten the prompt to a two-byte sequence symbol-plus-separator for V2, keeping one-byte targets and disjoint OOD symbols. V2 will isolate one-step state retention from long fixed prompt processing.
