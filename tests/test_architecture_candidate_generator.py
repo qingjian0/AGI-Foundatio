@@ -2,12 +2,26 @@ from __future__ import annotations
 
 import pytest
 
+import json
+from pathlib import Path
+
 from scripts.generate_architecture_candidates import (
     CATALOG_VERSION,
     FAMILIES,
     generate_candidates,
     validate_candidates,
 )
+
+
+def test_checked_in_manifest_matches_generator() -> None:
+    manifest_path = (
+        Path(__file__).resolve().parents[1]
+        / "configs"
+        / "architecture_search"
+        / "candidates.v1.json"
+    )
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest == generate_candidates()
 
 
 def test_generator_emits_exactly_100_unique_blueprints() -> None:

@@ -94,3 +94,14 @@ Promote a candidate only if it beats a relevant matched baseline on a preregiste
 - C-J and remaining search families: hypotheses/blueprints, not completed models.
 - The 100-candidate generator creates reproducible blueprints only; it does not claim to instantiate 100 networks.
 - Next engineering gates: generator tests, copy/lookup path validation, MLP/GRU controls, then the first executable Transformer candidate (C).
+
+ 
+## Checked-in candidate manifest
+
+The generated seed-20261210 portfolio is checked in at `configs/architecture_search/candidates.v1.json`. It contains exactly 100 unique candidate IDs and unique family/factor configurations. Regenerate it with:
+
+```bash
+python scripts/generate_architecture_candidates.py --seed 20261210 --output configs/architecture_search/candidates.v1.json
+```
+
+The checked-in JSON is a reproducible search manifest, not a set of instantiated networks or measured model results.
