@@ -1,0 +1,1520 @@
+{
+  "schema_version": "architecture-search-v2-manifest",
+  "candidate_count": 100,
+  "source_catalog": "arch-search-v1",
+  "candidate_ids": [
+    "V2-001",
+    "V2-002",
+    "V2-003",
+    "V2-004",
+    "V2-005",
+    "V2-006",
+    "V2-007",
+    "V2-008",
+    "V2-009",
+    "V2-010",
+    "V2-011",
+    "V2-012",
+    "V2-013",
+    "V2-014",
+    "V2-015",
+    "V2-016",
+    "V2-017",
+    "V2-018",
+    "V2-019",
+    "V2-020",
+    "V2-021",
+    "V2-022",
+    "V2-023",
+    "V2-024",
+    "V2-025",
+    "V2-026",
+    "V2-027",
+    "V2-028",
+    "V2-029",
+    "V2-030",
+    "V2-031",
+    "V2-032",
+    "V2-033",
+    "V2-034",
+    "V2-035",
+    "V2-036",
+    "V2-037",
+    "V2-038",
+    "V2-039",
+    "V2-040",
+    "V2-041",
+    "V2-042",
+    "V2-043",
+    "V2-044",
+    "V2-045",
+    "V2-046",
+    "V2-047",
+    "V2-048",
+    "V2-049",
+    "V2-050",
+    "V2-051",
+    "V2-052",
+    "V2-053",
+    "V2-054",
+    "V2-055",
+    "V2-056",
+    "V2-057",
+    "V2-058",
+    "V2-059",
+    "V2-060",
+    "V2-061",
+    "V2-062",
+    "V2-063",
+    "V2-064",
+    "V2-065",
+    "V2-066",
+    "V2-067",
+    "V2-068",
+    "V2-069",
+    "V2-070",
+    "V2-071",
+    "V2-072",
+    "V2-073",
+    "V2-074",
+    "V2-075",
+    "V2-076",
+    "V2-077",
+    "V2-078",
+    "V2-079",
+    "V2-080",
+    "V2-081",
+    "V2-082",
+    "V2-083",
+    "V2-084",
+    "V2-085",
+    "V2-086",
+    "V2-087",
+    "V2-088",
+    "V2-089",
+    "V2-090",
+    "V2-091",
+    "V2-092",
+    "V2-093",
+    "V2-094",
+    "V2-095",
+    "V2-096",
+    "V2-097",
+    "V2-098",
+    "V2-099",
+    "V2-100"
+  ],
+  "family_allocation": {
+    "transformer": 10,
+    "recurrent": 10,
+    "episodic_memory": 10,
+    "hierarchical_memory": 10,
+    "retrieval_augmented": 10,
+    "state_space": 10,
+    "iterative_reasoning": 10,
+    "dynamic_compute": 10,
+    "mixture_of_experts": 10,
+    "hybrid": 10
+  },
+  "seed_plan": [
+    17,
+    29,
+    43
+  ],
+  "training_steps": 1000,
+  "parameter_target": 129600,
+  "selection_policy": "multi_objective_pareto",
+  "execution_status": "blueprints_only_not_compiled_or_trained",
+  "candidates": [
+    {
+      "candidate_id": "V2-001",
+      "catalog_version": "arch-search-v2",
+      "family": "transformer",
+      "factors": {
+        "attention": "full",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128,
+        "seed_offset": 0
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-002",
+      "catalog_version": "arch-search-v2",
+      "family": "transformer",
+      "factors": {
+        "attention": "local",
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 256,
+        "seed_offset": 1
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-003",
+      "catalog_version": "arch-search-v2",
+      "family": "transformer",
+      "factors": {
+        "attention": "linear",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 512,
+        "seed_offset": 2
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-004",
+      "catalog_version": "arch-search-v2",
+      "family": "transformer",
+      "factors": {
+        "attention": "chunked",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128,
+        "seed_offset": 3
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-005",
+      "catalog_version": "arch-search-v2",
+      "family": "transformer",
+      "factors": {
+        "attention": "sliding_window",
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 256,
+        "seed_offset": 4
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-006",
+      "catalog_version": "arch-search-v2",
+      "family": "transformer",
+      "factors": {
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 512,
+        "seed_offset": 5
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-007",
+      "catalog_version": "arch-search-v2",
+      "family": "transformer",
+      "factors": {
+        "attention": "full",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128,
+        "seed_offset": 6
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-008",
+      "catalog_version": "arch-search-v2",
+      "family": "transformer",
+      "factors": {
+        "attention": "local",
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 256,
+        "seed_offset": 7
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-009",
+      "catalog_version": "arch-search-v2",
+      "family": "transformer",
+      "factors": {
+        "attention": "linear",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 512,
+        "seed_offset": 8
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-010",
+      "catalog_version": "arch-search-v2",
+      "family": "transformer",
+      "factors": {
+        "attention": "chunked",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128,
+        "seed_offset": 9
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-011",
+      "catalog_version": "arch-search-v2",
+      "family": "recurrent",
+      "factors": {
+        "state": "single",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 0
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-012",
+      "catalog_version": "arch-search-v2",
+      "family": "recurrent",
+      "factors": {
+        "state": "multi_scale",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 1
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-013",
+      "catalog_version": "arch-search-v2",
+      "family": "recurrent",
+      "factors": {
+        "state": "gated",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128,
+        "seed_offset": 2
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-014",
+      "catalog_version": "arch-search-v2",
+      "family": "recurrent",
+      "factors": {
+        "state": "parallel_scan",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 3
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-015",
+      "catalog_version": "arch-search-v2",
+      "family": "recurrent",
+      "factors": {
+        "state": "segmented",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 4
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-016",
+      "catalog_version": "arch-search-v2",
+      "family": "recurrent",
+      "factors": {
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128,
+        "seed_offset": 5
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-017",
+      "catalog_version": "arch-search-v2",
+      "family": "recurrent",
+      "factors": {
+        "state": "single",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 6
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-018",
+      "catalog_version": "arch-search-v2",
+      "family": "recurrent",
+      "factors": {
+        "state": "multi_scale",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 7
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-019",
+      "catalog_version": "arch-search-v2",
+      "family": "recurrent",
+      "factors": {
+        "state": "gated",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128,
+        "seed_offset": 8
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-020",
+      "catalog_version": "arch-search-v2",
+      "family": "recurrent",
+      "factors": {
+        "state": "parallel_scan",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 9
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-021",
+      "catalog_version": "arch-search-v2",
+      "family": "episodic_memory",
+      "factors": {
+        "memory_read": "content",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 0
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-022",
+      "catalog_version": "arch-search-v2",
+      "family": "episodic_memory",
+      "factors": {
+        "memory_read": "cosine",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128,
+        "seed_offset": 1
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-023",
+      "catalog_version": "arch-search-v2",
+      "family": "episodic_memory",
+      "factors": {
+        "memory_read": "top_k",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 2
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-024",
+      "catalog_version": "arch-search-v2",
+      "family": "episodic_memory",
+      "factors": {
+        "memory_read": "learned_query",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 3
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-025",
+      "catalog_version": "arch-search-v2",
+      "family": "episodic_memory",
+      "factors": {
+        "memory_read": "hybrid",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128,
+        "seed_offset": 4
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-026",
+      "catalog_version": "arch-search-v2",
+      "family": "episodic_memory",
+      "factors": {
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 5
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-027",
+      "catalog_version": "arch-search-v2",
+      "family": "episodic_memory",
+      "factors": {
+        "memory_read": "content",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 6
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-028",
+      "catalog_version": "arch-search-v2",
+      "family": "episodic_memory",
+      "factors": {
+        "memory_read": "cosine",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128,
+        "seed_offset": 7
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-029",
+      "catalog_version": "arch-search-v2",
+      "family": "episodic_memory",
+      "factors": {
+        "memory_read": "top_k",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 8
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-030",
+      "catalog_version": "arch-search-v2",
+      "family": "episodic_memory",
+      "factors": {
+        "memory_read": "learned_query",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 9
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-031",
+      "catalog_version": "arch-search-v2",
+      "family": "hierarchical_memory",
+      "factors": {
+        "memory_tier": "working_episodic",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 128,
+        "seed_offset": 0
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-032",
+      "catalog_version": "arch-search-v2",
+      "family": "hierarchical_memory",
+      "factors": {
+        "memory_tier": "working_episodic_long",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 256,
+        "seed_offset": 1
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-033",
+      "catalog_version": "arch-search-v2",
+      "family": "hierarchical_memory",
+      "factors": {
+        "memory_tier": "compressed_long",
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 512,
+        "seed_offset": 2
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-034",
+      "catalog_version": "arch-search-v2",
+      "family": "hierarchical_memory",
+      "factors": {
+        "memory_tier": "multi_resolution",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 128,
+        "seed_offset": 3
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-035",
+      "catalog_version": "arch-search-v2",
+      "family": "hierarchical_memory",
+      "factors": {
+        "memory_tier": "hierarchical_ring",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 256,
+        "seed_offset": 4
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-036",
+      "catalog_version": "arch-search-v2",
+      "family": "hierarchical_memory",
+      "factors": {
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 512,
+        "seed_offset": 5
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-037",
+      "catalog_version": "arch-search-v2",
+      "family": "hierarchical_memory",
+      "factors": {
+        "memory_tier": "working_episodic",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 128,
+        "seed_offset": 6
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-038",
+      "catalog_version": "arch-search-v2",
+      "family": "hierarchical_memory",
+      "factors": {
+        "memory_tier": "working_episodic_long",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 256,
+        "seed_offset": 7
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-039",
+      "catalog_version": "arch-search-v2",
+      "family": "hierarchical_memory",
+      "factors": {
+        "memory_tier": "compressed_long",
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 512,
+        "seed_offset": 8
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-040",
+      "catalog_version": "arch-search-v2",
+      "family": "hierarchical_memory",
+      "factors": {
+        "memory_tier": "multi_resolution",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 128,
+        "seed_offset": 9
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-041",
+      "catalog_version": "arch-search-v2",
+      "family": "retrieval_augmented",
+      "factors": {
+        "retriever": "dense",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 256,
+        "seed_offset": 0
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-042",
+      "catalog_version": "arch-search-v2",
+      "family": "retrieval_augmented",
+      "factors": {
+        "retriever": "sparse",
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 512,
+        "seed_offset": 1
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-043",
+      "catalog_version": "arch-search-v2",
+      "family": "retrieval_augmented",
+      "factors": {
+        "retriever": "hybrid",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 128,
+        "seed_offset": 2
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-044",
+      "catalog_version": "arch-search-v2",
+      "family": "retrieval_augmented",
+      "factors": {
+        "retriever": "late_interaction",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 256,
+        "seed_offset": 3
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-045",
+      "catalog_version": "arch-search-v2",
+      "family": "retrieval_augmented",
+      "factors": {
+        "retriever": "learned_rerank",
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 512,
+        "seed_offset": 4
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-046",
+      "catalog_version": "arch-search-v2",
+      "family": "retrieval_augmented",
+      "factors": {
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 128,
+        "seed_offset": 5
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-047",
+      "catalog_version": "arch-search-v2",
+      "family": "retrieval_augmented",
+      "factors": {
+        "retriever": "dense",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 256,
+        "seed_offset": 6
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-048",
+      "catalog_version": "arch-search-v2",
+      "family": "retrieval_augmented",
+      "factors": {
+        "retriever": "sparse",
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 512,
+        "seed_offset": 7
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-049",
+      "catalog_version": "arch-search-v2",
+      "family": "retrieval_augmented",
+      "factors": {
+        "retriever": "hybrid",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 128,
+        "seed_offset": 8
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-050",
+      "catalog_version": "arch-search-v2",
+      "family": "retrieval_augmented",
+      "factors": {
+        "retriever": "late_interaction",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 256,
+        "seed_offset": 9
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-051",
+      "catalog_version": "arch-search-v2",
+      "family": "state_space",
+      "factors": {
+        "ssm_scan": "sequential",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 512,
+        "seed_offset": 0
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-052",
+      "catalog_version": "arch-search-v2",
+      "family": "state_space",
+      "factors": {
+        "ssm_scan": "chunked",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128,
+        "seed_offset": 1
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-053",
+      "catalog_version": "arch-search-v2",
+      "family": "state_space",
+      "factors": {
+        "ssm_scan": "parallel_reference",
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 256,
+        "seed_offset": 2
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-054",
+      "catalog_version": "arch-search-v2",
+      "family": "state_space",
+      "factors": {
+        "ssm_scan": "selective",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 512,
+        "seed_offset": 3
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-055",
+      "catalog_version": "arch-search-v2",
+      "family": "state_space",
+      "factors": {
+        "ssm_scan": "gated_diagonal",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128,
+        "seed_offset": 4
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-056",
+      "catalog_version": "arch-search-v2",
+      "family": "state_space",
+      "factors": {
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 256,
+        "seed_offset": 5
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-057",
+      "catalog_version": "arch-search-v2",
+      "family": "state_space",
+      "factors": {
+        "ssm_scan": "sequential",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 512,
+        "seed_offset": 6
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-058",
+      "catalog_version": "arch-search-v2",
+      "family": "state_space",
+      "factors": {
+        "ssm_scan": "chunked",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128,
+        "seed_offset": 7
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-059",
+      "catalog_version": "arch-search-v2",
+      "family": "state_space",
+      "factors": {
+        "ssm_scan": "parallel_reference",
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 256,
+        "seed_offset": 8
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-060",
+      "catalog_version": "arch-search-v2",
+      "family": "state_space",
+      "factors": {
+        "ssm_scan": "selective",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 512,
+        "seed_offset": 9
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-061",
+      "catalog_version": "arch-search-v2",
+      "family": "iterative_reasoning",
+      "factors": {
+        "reasoning": "latent_recurrent",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128,
+        "seed_offset": 0
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-062",
+      "catalog_version": "arch-search-v2",
+      "family": "iterative_reasoning",
+      "factors": {
+        "reasoning": "scratchpad",
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 256,
+        "seed_offset": 1
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-063",
+      "catalog_version": "arch-search-v2",
+      "family": "iterative_reasoning",
+      "factors": {
+        "reasoning": "tree_refine",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 512,
+        "seed_offset": 2
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-064",
+      "catalog_version": "arch-search-v2",
+      "family": "iterative_reasoning",
+      "factors": {
+        "reasoning": "adaptive_halting",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128,
+        "seed_offset": 3
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-065",
+      "catalog_version": "arch-search-v2",
+      "family": "iterative_reasoning",
+      "factors": {
+        "reasoning": "recurrent_verify",
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 256,
+        "seed_offset": 4
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-066",
+      "catalog_version": "arch-search-v2",
+      "family": "iterative_reasoning",
+      "factors": {
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 512,
+        "seed_offset": 5
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-067",
+      "catalog_version": "arch-search-v2",
+      "family": "iterative_reasoning",
+      "factors": {
+        "reasoning": "latent_recurrent",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128,
+        "seed_offset": 6
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-068",
+      "catalog_version": "arch-search-v2",
+      "family": "iterative_reasoning",
+      "factors": {
+        "reasoning": "scratchpad",
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 256,
+        "seed_offset": 7
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-069",
+      "catalog_version": "arch-search-v2",
+      "family": "iterative_reasoning",
+      "factors": {
+        "reasoning": "tree_refine",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 512,
+        "seed_offset": 8
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-070",
+      "catalog_version": "arch-search-v2",
+      "family": "iterative_reasoning",
+      "factors": {
+        "reasoning": "adaptive_halting",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128,
+        "seed_offset": 9
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-071",
+      "catalog_version": "arch-search-v2",
+      "family": "dynamic_compute",
+      "factors": {
+        "compute_policy": "adaptive_depth",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 0
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-072",
+      "catalog_version": "arch-search-v2",
+      "family": "dynamic_compute",
+      "factors": {
+        "compute_policy": "early_exit",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 1
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-073",
+      "catalog_version": "arch-search-v2",
+      "family": "dynamic_compute",
+      "factors": {
+        "compute_policy": "token_router",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128,
+        "seed_offset": 2
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-074",
+      "catalog_version": "arch-search-v2",
+      "family": "dynamic_compute",
+      "factors": {
+        "compute_policy": "conditional_block",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 3
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-075",
+      "catalog_version": "arch-search-v2",
+      "family": "dynamic_compute",
+      "factors": {
+        "compute_policy": "budget_controller",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 4
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-076",
+      "catalog_version": "arch-search-v2",
+      "family": "dynamic_compute",
+      "factors": {
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128,
+        "seed_offset": 5
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-077",
+      "catalog_version": "arch-search-v2",
+      "family": "dynamic_compute",
+      "factors": {
+        "compute_policy": "adaptive_depth",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 6
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-078",
+      "catalog_version": "arch-search-v2",
+      "family": "dynamic_compute",
+      "factors": {
+        "compute_policy": "early_exit",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 7
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-079",
+      "catalog_version": "arch-search-v2",
+      "family": "dynamic_compute",
+      "factors": {
+        "compute_policy": "token_router",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128,
+        "seed_offset": 8
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-080",
+      "catalog_version": "arch-search-v2",
+      "family": "dynamic_compute",
+      "factors": {
+        "compute_policy": "conditional_block",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 9
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-081",
+      "catalog_version": "arch-search-v2",
+      "family": "mixture_of_experts",
+      "factors": {
+        "expert_routing": "top_1",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 0
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-082",
+      "catalog_version": "arch-search-v2",
+      "family": "mixture_of_experts",
+      "factors": {
+        "expert_routing": "top_2",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128,
+        "seed_offset": 1
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-083",
+      "catalog_version": "arch-search-v2",
+      "family": "mixture_of_experts",
+      "factors": {
+        "expert_routing": "expert_choice",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 2
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-084",
+      "catalog_version": "arch-search-v2",
+      "family": "mixture_of_experts",
+      "factors": {
+        "expert_routing": "capacity_limited",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 3
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-085",
+      "catalog_version": "arch-search-v2",
+      "family": "mixture_of_experts",
+      "factors": {
+        "expert_routing": "shared_expert",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128,
+        "seed_offset": 4
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-086",
+      "catalog_version": "arch-search-v2",
+      "family": "mixture_of_experts",
+      "factors": {
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 5
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-087",
+      "catalog_version": "arch-search-v2",
+      "family": "mixture_of_experts",
+      "factors": {
+        "expert_routing": "top_1",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 6
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-088",
+      "catalog_version": "arch-search-v2",
+      "family": "mixture_of_experts",
+      "factors": {
+        "expert_routing": "top_2",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128,
+        "seed_offset": 7
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-089",
+      "catalog_version": "arch-search-v2",
+      "family": "mixture_of_experts",
+      "factors": {
+        "expert_routing": "expert_choice",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 256,
+        "seed_offset": 8
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-090",
+      "catalog_version": "arch-search-v2",
+      "family": "mixture_of_experts",
+      "factors": {
+        "expert_routing": "capacity_limited",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512,
+        "seed_offset": 9
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-091",
+      "catalog_version": "arch-search-v2",
+      "family": "hybrid",
+      "factors": {
+        "hybrid_interface": "cross_attention",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 128,
+        "seed_offset": 0
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-092",
+      "catalog_version": "arch-search-v2",
+      "family": "hybrid",
+      "factors": {
+        "hybrid_interface": "gated_read_write",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 256,
+        "seed_offset": 1
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-093",
+      "catalog_version": "arch-search-v2",
+      "family": "hybrid",
+      "factors": {
+        "hybrid_interface": "segment_state",
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 512,
+        "seed_offset": 2
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-094",
+      "catalog_version": "arch-search-v2",
+      "family": "hybrid",
+      "factors": {
+        "hybrid_interface": "retrieval_fusion",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 128,
+        "seed_offset": 3
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-095",
+      "catalog_version": "arch-search-v2",
+      "family": "hybrid",
+      "factors": {
+        "hybrid_interface": "latent_loop",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 256,
+        "seed_offset": 4
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-096",
+      "catalog_version": "arch-search-v2",
+      "family": "hybrid",
+      "factors": {
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 512,
+        "seed_offset": 5
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-097",
+      "catalog_version": "arch-search-v2",
+      "family": "hybrid",
+      "factors": {
+        "hybrid_interface": "cross_attention",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 128,
+        "seed_offset": 6
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-098",
+      "catalog_version": "arch-search-v2",
+      "family": "hybrid",
+      "factors": {
+        "hybrid_interface": "gated_read_write",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 256,
+        "seed_offset": 7
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-099",
+      "catalog_version": "arch-search-v2",
+      "family": "hybrid",
+      "factors": {
+        "hybrid_interface": "segment_state",
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 512,
+        "seed_offset": 8
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    },
+    {
+      "candidate_id": "V2-100",
+      "catalog_version": "arch-search-v2",
+      "family": "hybrid",
+      "factors": {
+        "hybrid_interface": "retrieval_fusion",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 128,
+        "seed_offset": 9
+      },
+      "status": "blueprint_pending_runtime_support",
+      "parameter_target": 129600
+    }
+  ]
+}
