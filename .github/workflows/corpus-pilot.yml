@@ -9,6 +9,7 @@ on:
       - "scripts/train_tokenizer.py"
       - "scripts/count_corpus_tokens.py"
       - "src/agi_ai/corpus_io.py"
+      - "src/agi_ai/__init__.py"
       - ".github/workflows/corpus-pilot.yml"
   workflow_dispatch:
 
