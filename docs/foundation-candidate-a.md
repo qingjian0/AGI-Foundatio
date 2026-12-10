@@ -89,3 +89,10 @@ Reject or redesign candidate A if it cannot learn stable byte prediction, if its
 ## Decision
 
 Candidate A is the first executable parameterization because its accounting is exact and its input/output path is explicit. It is not yet the selected Foundation architecture. Candidate B must explore structured state and external memory under the same exact budget before an architecture freeze.
+
+
+## Measured retrieval status (2026-12-10)
+
+Candidate A remains an executable hypothesis, not a selected architecture. In the five-seed delayed-retrieval pilot it scored 0/40 free-running exact match on train and 0/40 on OOD (100 steps, batch 4, eight examples per split). Teacher-forced byte accuracy was 14.64% train and 9.29% OOD; mean CPU elapsed time was 15.35 seconds per seed.
+
+In the four-stage curriculum (seeds 17/29/43; 250 steps; eight examples per split), train/OOD exact match was 0% at every stage. Teacher-forced byte accuracy ranged from 10.71% to 28.57% on train and 10.12% to 20.24% on OOD. These partial-byte scores do not establish retrieval. Candidate A must still be compared with a parameter-matched GRU/MLP and evaluated with more capable task interfaces before any architecture decision.

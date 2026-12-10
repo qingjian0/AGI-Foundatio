@@ -147,3 +147,51 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Added tests requiring the prompt-only symbolic oracle to solve every generated train/OOD example at all four stages, plus deterministic generation and invalid-input checks.
 - Added a dedicated three-seed symbolic-oracle workflow gate (128 examples/task on each split) and a staged-curriculum workflow job. Reports and checkpoints are uploaded as artifacts.
 - Push workflow: [48465994016](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48465994016). Foundation validation: [48465996599](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48465996599). Both were queued at the time this entry was written; no staged-model results are claimed yet.
+
+
+## Staged retrieval curriculum, five-seed rerun, and Oracle validation (2026-12-10)
+
+### Prompt-only symbolic oracle
+
+- Corrected the Oracle workflow environment to install CPU PyTorch, because importing the package previously eagerly imported the model modules.
+- The corrected Oracle matrix passed for seeds 17, 29, and 43. All three artifacts were downloaded and inspected.
+- Each seed used 128 examples per task on train and OOD (640 examples per split across five task families). Every task scored 128/128 on each split; aggregate exact match was 100% train and 100% OOD for all three seeds.
+- Corrected workflow: [48466395072](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48466395072). Oracle artifacts: `symbolic-oracle-seed-17`, `symbolic-oracle-seed-29`, and `symbolic-oracle-seed-43`.
+- This verifies the current synthetic benchmark contract and provides an algorithmic upper bound. It is not a learned-model result.
+
+### Five-seed delayed-retrieval rerun
+
+- Workflow: [48465994016](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48465994016), matched-seed job completed successfully.
+- Downloaded and checked 10 per-seed JSON reports, 10 checkpoints, and the aggregate summary. Seeds: 17, 29, 43, 71, 101; candidates A/B; 100 steps; batch 4; learning rate 3e-4; eight train and eight OOD examples; eight-byte generation cap; CPU.
+- Candidate A: train/OOD free-running exact match 0%; teacher-forced byte accuracy 14.64% / 9.29%; mean elapsed 15.35 seconds/seed.
+- Candidate B: train/OOD free-running exact match 0%; teacher-forced byte accuracy 13.57% / 7.50%; mean elapsed 51.19 seconds/seed.
+- Both candidates have 129,600 trainable parameters. B is about 3.34× slower in this run and has no exact-match advantage.
+
+### Four-stage retrieval curriculum
+
+- Workflow: [48465994016](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48465994016), staged-curriculum job completed successfully.
+- Evaluated revision: `c9346d47fd7cb9499e89bb55a237c145c2298482`; import-order-only cleanup followed, and the corrected workflow environment is being rerun in [48466395072](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48466395072).
+- Downloaded and checked the complete artifact: 24 per-seed JSON reports, 24 model checkpoints, and one aggregate summary. Coverage was exactly 2 candidates × 4 stages × 3 seeds; every report had 129,600 trainable parameters, 8 train examples, 8 OOD examples, 250 steps, batch 2, learning rate 1e-3, and an eight-byte generation cap.
+- Seeds: 17, 29, 43. Stage 0: one fact per prompt; stage 1: target plus two distractors; stage 2: target plus eight distractors with randomized target position; stage 3: nine facts shuffled.
+- All 24 reports scored 0% free-running exact match on both train and OOD. Teacher-forced exact match was also 0% throughout.
+
+| Stage | Candidate | Train teacher-forced byte accuracy | OOD teacher-forced byte accuracy | Mean elapsed seconds/seed |
+|---|---|---:|---:|---:|
+| One fact per prompt | A | 28.57% | 20.24% | 4.37 |
+| One fact per prompt | B | 14.29% | 7.74% | 12.68 |
+| Two distractors | A | 24.40% | 15.48% | 6.21 |
+| Two distractors | B | 4.76% | 2.98% | 18.23 |
+| Eight distractors, randomized target position | A | 13.69% | 11.31% | 11.83 |
+| Eight distractors, randomized target position | B | 13.10% | 13.69% | 37.26 |
+| Eight shuffled facts | A | 10.71% | 10.12% | 11.45 |
+| Eight shuffled facts | B | 16.07% | 7.14% | 37.07 |
+
+- “One fact per prompt” refers to one key/value fact in each prompt; the train split still contains eight independent examples. The result therefore shows failure to fit the tested eight-example set, not a one-example memorization test.
+- Candidate B was approximately 2.9–3.2× slower than A across the four stage measurements. Neither candidate showed an exact-match benefit.
+- Decision: do not scale either candidate on the basis of partial-byte accuracy. Next run parameter-matched GRU/MLP baselines and memory-specific ablations (no read, shuffled memory, and capacity sweep) with matched data, seeds, optimizer budget, and decode limits.
+
+### Validation and remaining jobs
+
+- Foundation validation, including Ruff, passed: [48466297292](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48466297292).
+- The corrected Oracle matrix passed in run 48466395072. At the time of this log update, its duplicate staged-curriculum and earlier memorization-curve jobs were still running; their results remain pending and will be checked separately.
+- No real-corpus training, GPU throughput benchmark, or AGI capability result is claimed.
