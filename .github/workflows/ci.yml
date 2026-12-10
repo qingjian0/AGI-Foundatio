@@ -44,7 +44,7 @@ jobs:
       - name: Run tests
         run: python -m pytest
       - name: Instantiate all 100 architecture candidates and audit gradients
-        run: python scripts/audit_architecture_instantiation.py --output /tmp/architecture-instantiation-audit.json
+        run: python -m scripts.audit_architecture_instantiation --output /tmp/architecture-instantiation-audit.json
       - name: Upload architecture instantiation audit
         uses: actions/upload-artifact@v4
         with:

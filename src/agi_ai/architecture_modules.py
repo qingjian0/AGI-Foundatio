@@ -1,5 +1,6 @@
 """Executable PyTorch modules for compiled 100-candidate architecture graphs."""
 from __future__ import annotations
+
 from typing import Any
 
 import torch

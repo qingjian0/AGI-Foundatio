@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import argparse
 import json
 from collections import Counter
@@ -7,12 +8,8 @@ from pathlib import Path
 import torch
 
 from agi_ai.architecture_modules import instantiate_candidate
-try:
-    from scripts.compile_architecture_candidates import compile_portfolio
-    from scripts.generate_architecture_candidates import generate_candidates
-except ModuleNotFoundError:
-    from compile_architecture_candidates import compile_portfolio
-    from generate_architecture_candidates import generate_candidates
+from scripts.compile_architecture_candidates import compile_portfolio
+from scripts.generate_architecture_candidates import generate_candidates
 
 def run_audit() -> dict:
     torch.set_num_threads(1)

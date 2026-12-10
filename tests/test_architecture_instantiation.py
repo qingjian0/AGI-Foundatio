@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import torch
 
 from agi_ai.architecture_modules import instantiate_candidate
