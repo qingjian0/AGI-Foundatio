@@ -25,8 +25,8 @@ def _first_value(row: dict, *keys: str):
 def build_record(
     row: dict, text: str, *, dataset: str, revision: str, config: str | None,
     split: str, language_filter: str, language_field: str | None,
-    source_language: str | None, declared_license: str | None = None,
-    primary_category: str = "unspecified", collected_at: str,
+    source_language: str | None, collected_at: str,
+    declared_license: str | None = None, primary_category: str = "unspecified",
 ) -> dict:
     """Keep document-level provenance without copying the full source row."""
     row_language = (
