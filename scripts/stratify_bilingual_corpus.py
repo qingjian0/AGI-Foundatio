@@ -19,8 +19,25 @@ def classify_language(text: str) -> str:
     return "other"
 
 
+LANGUAGE_ALIASES = {
+    "zh": "zh", "zh-cn": "zh", "zh-tw": "zh", "chinese": "zh",
+    "en": "en", "en-us": "en", "en-gb": "en", "english": "en",
+}
+
+
+def classify_record_language(record: dict) -> tuple[str, str, str]:
+    """Prefer source-declared language while retaining heuristic disagreement data."""
+    heuristic = classify_language(record["text"])
+    declared = LANGUAGE_ALIASES.get(str(record.get("source_language", "")).casefold())
+    if declared:
+        return declared, heuristic, "source-metadata"
+    return heuristic, heuristic, "unicode-script-ratio-heuristic"
+
+
 def rank(record: dict, seed: int) -> str:
-    return hashlib.sha256(f"{seed}:{record.get('id') or record['text']}".encode()).hexdigest()
+    return hashlib.sha256(
+        f"{seed}:{record.get('document_id') or record.get('id') or record['text']}".encode()
+    ).hexdigest()
 
 
 def main() -> None:
@@ -39,6 +56,9 @@ def main() -> None:
         parser.error("invalid split ratios")
     groups = defaultdict(list)
     input_counts = Counter()
+    heuristic_counts = Counter()
+    metadata_counts = Counter()
+    metadata_disagreements = Counter()
     for path in args.input:
         with path.open(encoding="utf-8") as handle:
             for number, line in enumerate(handle, 1):
@@ -47,12 +67,22 @@ def main() -> None:
                 record = json.loads(line)
                 if not isinstance(record, dict) or not isinstance(record.get("text"), str):
                     raise TypeError(f"invalid text record at {path}:{number}")
-                language = classify_language(record["text"])
+                language, heuristic, method = classify_record_language(record)
                 input_counts[language] += 1
+                heuristic_counts[heuristic] += 1
+                if method == "source-metadata":
+                    metadata_counts[language] += 1
+                    if heuristic != language:
+                        metadata_disagreements[f"{language}->{heuristic}"] += 1
                 if language in {"zh", "en"}:
-                    record["classification"] = {**(record.get("classification") or {}),
-                                                "language": language,
-                                                "language_method": "unicode-script-ratio-heuristic"}
+                    record["classification"] = {
+                        **(record.get("classification") or {}),
+                        "language": language,
+                        "language_method": method,
+                        "heuristic_language": heuristic,
+                        "metadata_heuristic_disagreement": method == "source-metadata"
+                        and heuristic != language,
+                    }
                     groups[language].append(record)
     if not groups["zh"] or not groups["en"]:
         raise ValueError("both zh and en documents are required")
@@ -96,11 +126,22 @@ def main() -> None:
             for row in rows:
                 handle.write(json.dumps(row, ensure_ascii=False) + "\n")
         split_counts[split] = dict(Counter(row["language_stratum"] for row in rows))
-    manifest = {"format_version": 1, "seed": args.seed, "input_counts": dict(input_counts),
-                "selected_counts": {lang: len(rows) for lang, rows in selected.items()},
-                "actual_language_ratio_zh": len(selected["zh"]) / sum(map(len, selected.values())),
-                "requested_zh_ratio": args.zh_ratio, "split_language_counts": split_counts,
-                "language_detection": "Unicode script ratio heuristic; audit before production use."}
+    manifest = {
+        "format_version": 2,
+        "seed": args.seed,
+        "input_counts": dict(input_counts),
+        "heuristic_language_counts": dict(heuristic_counts),
+        "source_metadata_language_counts": dict(metadata_counts),
+        "source_metadata_heuristic_disagreements": dict(metadata_disagreements),
+        "selected_counts": {lang: len(rows) for lang, rows in selected.items()},
+        "actual_language_ratio_zh": len(selected["zh"]) / sum(map(len, selected.values())),
+        "requested_zh_ratio": args.zh_ratio,
+        "split_language_counts": split_counts,
+        "language_detection": (
+            "Prefer source_language metadata; retain Unicode script-ratio heuristic "
+            "and record disagreements for audit."
+        ),
+    }
     (args.output_dir / "bilingual-manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(manifest, ensure_ascii=False, sort_keys=True))

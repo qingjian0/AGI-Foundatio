@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from scripts.collect_hf_corpus import build_record
-from scripts.stratify_bilingual_corpus import classify_language, rank
+from scripts.stratify_bilingual_corpus import classify_language, classify_record_language, rank
 
 
 def test_language_classifier_and_stable_rank() -> None:
@@ -13,6 +13,15 @@ def test_language_classifier_and_stable_rank() -> None:
     row = {"id": "x", "text": "sample"}
     assert rank(row, 17) == rank(row, 17)
     assert rank(row, 17) != rank(row, 18)
+
+
+def test_source_language_metadata_precedes_text_heuristic() -> None:
+    language, heuristic, method = classify_record_language(
+        {"text": "This English-looking sample has a zh source label.", "source_language": "zh"}
+    )
+    assert language == "zh"
+    assert heuristic == "en"
+    assert method == "source-metadata"
 
 
 def test_collector_preserves_document_provenance() -> None:
@@ -98,6 +107,27 @@ def test_non_fifty_fifty_quota_respects_available_language_counts(tmp_path) -> N
     assert manifest["selected_counts"] == {"zh": 30, "en": 13}
     assert max(manifest["selected_counts"].values()) <= 50
     assert manifest["actual_language_ratio_zh"] == 30 / 43
+
+
+def test_splitter_uses_source_language_metadata_and_reports_disagreement(tmp_path) -> None:
+    source = tmp_path / "metadata-labeled.jsonl"
+    rows = (
+        [{"text": f"English-looking sample {i} for zh source.", "source_language": "zh"}
+         for i in range(6)]
+        + [{"text": f"这是标记为英文来源的样本 {i}。", "source_language": "en"}
+           for i in range(6)]
+    )
+    source.write_text(
+        "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+        encoding="utf-8",
+    )
+    output = tmp_path / "metadata-out"
+    result = _run_splitter(source, output, "--max-docs-per-language", "6")
+    assert result.returncode == 0, result.stderr
+    manifest = json.loads((output / "bilingual-manifest.json").read_text(encoding="utf-8"))
+    assert manifest["selected_counts"] == {"zh": 6, "en": 6}
+    assert manifest["source_metadata_language_counts"] == {"zh": 6, "en": 6}
+    assert manifest["source_metadata_heuristic_disagreements"] == {"zh->en": 6, "en->zh": 6}
 
 
 def test_bilingual_split_requires_both_languages(tmp_path) -> None:
