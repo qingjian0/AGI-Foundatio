@@ -67,7 +67,7 @@ def test_associative_retrieval_models_have_matched_parameter_budgets() -> None:
 
 def test_associative_oracle_ignores_target_and_metadata() -> None:
     examples = build_associative_retrieval_examples(41, 4, (4,), "train")
-    poisoned = replace(examples[0], target="Z", metadata={"query_key": "K31"})
+    poisoned = replace(examples[0], target="!", metadata={"query_key": "K31"})
     assert solve_example(poisoned) != poisoned.target
 
 

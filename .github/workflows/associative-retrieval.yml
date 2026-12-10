@@ -42,6 +42,10 @@ jobs:
         run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Install project and development dependencies
         run: python -m pip install -e ".[dev]"
+      - name: Validate benchmark tests and lint
+        run: |
+          python -m pytest tests/test_associative_retrieval.py
+          ruff check scripts/run_associative_retrieval.py src/agi_ai/associative_retrieval.py src/agi_ai/symbolic_oracle.py tests/test_associative_retrieval.py
       - name: Run context-length extrapolation experiment
         run: |
           python scripts/run_associative_retrieval.py \
