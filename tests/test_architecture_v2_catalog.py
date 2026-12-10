@@ -34,7 +34,9 @@ def test_v2_has_100_unique_ids_and_ten_per_family() -> None:
 def test_v2_runtime_factor_signatures_are_disjoint_from_v1() -> None:
     v1 = generate_candidates()
     v2 = generate_candidates_v2()
-    signature = lambda row: _runtime_signature(row["family"], row["factors"])
+    def signature(row: dict) -> str:
+        return _runtime_signature(row["family"], row["factors"])
+
     assert {signature(row) for row in v1}.isdisjoint({signature(row) for row in v2})
 
 
