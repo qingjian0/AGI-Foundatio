@@ -48,8 +48,13 @@ def test_moe_executes_only_selected_experts() -> None:
     model(input_ids)
     for handle in handles:
         handle.remove()
-    assert set(calls) == expected
-    assert len(calls) == len(expected)
+    if model.core.balance == "expert_choice":
+        assert set(calls) == set(range(len(model.core.experts)))
+        assert len(calls) == len(model.core.experts)
+        assert sum(model.core.last_expert_loads) > 0
+    else:
+        assert set(calls) == expected
+        assert len(calls) == len(expected)
 
 
 def test_dynamic_compute_can_exit_after_minimum_depth() -> None:
