@@ -300,3 +300,14 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Candidate B outperformed A by 54.16 percentage points on this OOD split, at approximately 1.88× CPU time. This is the first positive measured evidence for the external-memory candidate on a compositional generalization task.
 - Interpretation is deliberately narrow: three seeds, eight target symbols, one split design, synthetic prompts. Next test multiple pairings/permutations and more seeds, then compare with a parameter-matched GRU/MLP baseline and run memory ablations.
 - Foundation validation passed: [48473851831](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48473851831).
+
+
+## Copy/lookup V3 replication queued (2026-12-10)
+
+- Initial V3 result passed the narrow fit gate: both candidates achieved 24/24 train exact match; Candidate B achieved 20/24 OOD versus Candidate A at 7/24 across seeds 17/29/43.
+- Expanded the copy/lookup CI job to 12 seeds (11, 17, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61), retaining 8 train + 8 OOD examples, 500 optimizer steps, batch 4, LR 1e-3, and CPU execution. The task builder deterministically shuffles the shared eight symbols per seed and holds out complementary prefix/symbol pairings.
+- Artifact: `copy-lookup-v3-twelve-seed-replication`; expected contents are 24 per-seed reports, 24 checkpoints, and one aggregate summary.
+- Acceptance: verify all reports use the intended protocol and 129,600 trainable parameters; require 100% train exact match before interpreting OOD; publish per-seed scores and runtime. A failed train-fit gate invalidates the OOD comparison.
+- This replication tests whether the initial B-over-A gap persists across more pairings and random initializations. It does not broaden the task beyond the same synthetic one-byte copy operation.
+- Pending: workflow completion and artifact inspection. The three-seed V3 result remains preliminary until replication is complete.
+- Follow-on after replication: parameter-matched GRU and MLP controls, then B memory ablations (no read, shuffled memory, and capacity sweep) under the same split/seed protocol.

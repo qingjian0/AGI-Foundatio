@@ -282,7 +282,7 @@ jobs:
         run: |
           python scripts/run_copy_lookup_sanity.py \
             --candidates a b \
-            --seeds 17 29 43 \
+            --seeds 11 17 23 29 31 37 41 43 47 53 59 61 \
             --examples-per-split 8 \
             --steps 500 \
             --batch-size 4 \
@@ -292,7 +292,7 @@ jobs:
       - name: Upload copy/lookup reports and checkpoints
         uses: actions/upload-artifact@v4
         with:
-          name: copy-lookup-sanity-v3
+          name: copy-lookup-v3-twelve-seed-replication
           path: artifacts/copy-lookup/
           if-no-files-found: error
           retention-days: 30
