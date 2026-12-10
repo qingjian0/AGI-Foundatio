@@ -1,7 +1,10 @@
 """Multi-fact associative retrieval benchmark with context-length extrapolation."""
 from __future__ import annotations
+
 import random
+
 from agi_ai.benchmark import TaskExample
+
 _KEYS = tuple(f"K{i:02d}" for i in range(32))
 _VALUES = tuple("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
 

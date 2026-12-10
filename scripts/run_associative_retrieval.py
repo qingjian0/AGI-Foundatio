@@ -1,14 +1,17 @@
 """Compare recurrent and memory candidates on long-context associative retrieval."""
 from __future__ import annotations
+
 import argparse
 import json
 import random
 import statistics
 import time
 from pathlib import Path
+
 import torch
 from torch import nn
 from train_task_model import evaluate, example_loss
+
 from agi_ai.associative_retrieval import build_associative_retrieval_splits
 from agi_ai.foundation import PARAMETER_BUDGET, FoundationModel
 from agi_ai.foundation_memory import MEMORY_PARAMETER_BUDGET, FoundationMemoryModel
