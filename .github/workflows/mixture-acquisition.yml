@@ -175,13 +175,14 @@ jobs:
                     "tokenizer_sha256": hashlib.sha256(model.read_bytes()).hexdigest(), "categories": {}}
           for category, weight in targets.items():
             path = raw / f"{category}.jsonl"
-            if not path.is_file():
-              report["categories"][category] = {"present": False, "target_weight": weight}
+            metadata_path = path.with_suffix(path.suffix + ".metadata.json")
+            if not path.is_file() or not metadata_path.is_file():
+              report["categories"][category] = {"present": False, "target_weight": weight, "documents": 0}
               continue
             rows = [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
             counts = [len(tokenizer.encode(row["text"], out_type=int)) + 1 for row in rows]
             report["categories"][category] = {
-              "present": True, "target_weight": weight, "documents": len(rows),
+              "present": bool(rows), "target_weight": weight, "documents": len(rows),
               "actual_tokens_with_eos": sum(counts),
               "document_id_coverage": sum(bool(row.get("document_id")) for row in rows),
               "median_tokens_per_document": statistics.median(counts) if counts else 0,
