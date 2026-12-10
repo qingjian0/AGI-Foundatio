@@ -266,3 +266,25 @@ The synthetic retrieval experiments do not block the separate base-language-mode
 - Added [AGI-100M dataset candidate review](AGI-100M-DATASET-SOURCE-REVIEW.md), with pinned Hub revisions and access/license/provenance checks for FineWeb-Edu, Dolma, CulturaX and Wikimedia.
 - No candidate is promoted to production. ODC-BY database licensing does not by itself clear all independent source contents; Dolma explicitly retains original-source terms; CulturaX is auto-gated for this connection.
 - FineWeb-Edu's 10BT sample is 14 Parquet shards totaling 28,518,193,415 bytes at the inspected revision, so do not treat it as a small local pilot download.
+
+## 14. Compute-budget audit (2026-12-10)
+
+Reference model parameters: N = 97,632,000. For a dense decoder-only Transformer, use the rough training-compute estimate C ≈ 6ND, where D is the number of supervised training tokens. This is a planning approximation, not measured FLOPs.
+
+| Cumulative tokens D | Tokens / parameter | Approx. training FLOPs |
+|---:|---:|---:|
+| 10M | 0.102 | 5.85792e15 |
+| 100M | 1.024 | 5.85792e16 |
+| 300M | 3.072 | 1.757376e17 |
+| 1B | 10.242 | 5.85792e17 |
+| 2B | 20.485 | 1.171584e18 |
+| 3B | 30.727 | 1.757376e18 |
+
+The 2B-token budget is approximately 20.5 tokens per parameter. This is consistent with the commonly used Chinchilla-era planning heuristic that model parameters and training tokens should scale roughly together under a fixed compute budget. Hoffmann et al. studied models from 70M to over 16B parameters and found roughly equal scaling of model size and data under their experimental setting (https://arxiv.org/abs/2203.15556). The ratio is not a universal optimum: data quality, tokenizer, architecture, context length, training recipe and target capability can change the best allocation.
+
+Interpretation:
+- 10M tokens is a systems/optimization pilot only (~0.10 token/parameter), not a capability-training milestone.
+- 100M and 300M are useful for detecting loss instability and comparing controlled configurations, but remain undertrained by the rough 20-token/parameter reference.
+- 2B is the first planned base-model candidate budget, not a guaranteed convergence point.
+- 3B is an extension only if validation bits-per-byte, downstream results and marginal compute efficiency justify it.
+- Do not publish wall-clock estimates from these FLOPs alone. Measure accelerator throughput, memory, step time and recovery on the actual target hardware.
