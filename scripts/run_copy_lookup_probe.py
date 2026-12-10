@@ -9,7 +9,7 @@ from pathlib import Path
 
 import torch
 from torch import nn
-from train_task_model import evaluate, example_loss
+from train_task_model import evaluate, example_loss, generate
 
 from agi_ai.benchmark import build_copy_suite
 from agi_ai.foundation import FoundationModel
@@ -26,6 +26,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--output-dir", type=Path, default=Path("experiments/copy-probe"))
     return parser.parse_args()
+
+
+def prediction_rows(model: nn.Module, examples, device: torch.device) -> list[dict[str, str]]:
+    """Record literal generations so exact-match failures can be inspected."""
+    return [
+        {
+            "prompt": item.prompt,
+            "target": item.target,
+            "prediction": generate(model, item.prompt, device, max_new_bytes=8),
+        }
+        for item in examples
+    ]
 
 
 def main() -> None:
@@ -55,6 +67,8 @@ def main() -> None:
 
     train_metrics = evaluate(model, train, device, max_new_bytes=8)
     ood_metrics = evaluate(model, ood, device, max_new_bytes=8)
+    train_predictions = prediction_rows(model, train, device)
+    ood_predictions = prediction_rows(model, ood, device)
     final_loss = float(torch.stack([
         example_loss(model, item, device) for item in train
     ]).mean().detach().cpu())
@@ -69,6 +83,8 @@ def main() -> None:
         "final_train_loss_nats_per_byte": final_loss,
         "train": train_metrics,
         "ood": ood_metrics,
+        "train_predictions": train_predictions,
+        "ood_predictions": ood_predictions,
         "elapsed_seconds": time.perf_counter() - started,
         "interpretation": "Micro-task diagnostic only; not a general capability result.",
     }

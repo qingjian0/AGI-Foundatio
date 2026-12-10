@@ -270,3 +270,26 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - The generator rejects sample counts above the finite candidate-payload budget and verifies deterministic, non-overlapping splits.
 - Added a six-job CPU matrix: candidates A/B × seeds 17/29/43, four training examples per split, 200 optimizer steps, learning rate 1e-3. Each job uploads its report and checkpoint.
 - This is an end-to-end memorization/generalization diagnostic, not a broad architecture comparison. Results are pending until all six artifacts are inspected.
+
+
+## Four-example copy/lookup probe completed (2026-12-10)
+
+- Workflow: [48477057783](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48477057783).
+- Evaluated revision: `0fa2f73c39f956a3d86712d7875fb8e34dd90caa`.
+- All seven jobs passed: foundation validation plus six independent copy-probe runs. All six JSON reports and checkpoints were downloaded and inspected.
+- Protocol: candidates A/B, seeds 17/29/43, exactly 129,600 trainable parameters each, four train examples and four OOD examples per run, 200 optimizer steps, batch size 4, AdamW learning rate 1e-3, CPU. Train/OOD payloads use the same eight-byte alphabet but have disjoint 2–3 byte sequences.
+- Results:
+
+| Candidate | Seed | Initial loss | Final loss | Train EM | OOD EM | Train byte accuracy | OOD byte accuracy | Seconds |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 17 | 5.4854 | 1.6984 | 0/4 | 0/4 | 0.00% | 0.00% | 2.31 |
+| A | 29 | 5.6047 | 1.9699 | 0/4 | 0/4 | 0.00% | 0.00% | 3.45 |
+| A | 43 | 5.5231 | 1.9247 | 0/4 | 0/4 | 0.00% | 0.00% | 3.48 |
+| B | 17 | 5.4944 | 1.7057 | 0/4 | 0/4 | 33.33% | 18.18% | 10.60 |
+| B | 29 | 5.4405 | 1.9669 | 0/4 | 0/4 | 0.00% | 0.00% | 6.66 |
+| B | 43 | 5.4125 | 1.9273 | 0/4 | 0/4 | 33.33% | 0.00% | 7.15 |
+
+- Aggregate: both candidates 0/12 train exact matches and 0/12 OOD exact matches. Mean final losses were 1.8644 (A) and 1.8666 (B). Mean CPU time was 3.08 seconds/seed (A) and 8.14 seconds/seed (B).
+- Teacher-forced exact match was zero for all 12 candidate/seed/split combinations. Candidate B had some partial-byte correctness in two seeds; Candidate A had zero byte accuracy in all six split reports.
+- Interpretation: loss decreased substantially, but neither candidate memorized the four-example copy set. Candidate B's partial-byte accuracy did not yield a complete output and came at about 2.64× the CPU time. Neither candidate passes the micro-task gate.
+- Decision: do not promote A or B. Add literal generated outputs to subsequent reports and run a stricter one-example 500-step overfit test to isolate whether the issue is multi-example fitting, optimization, or the model/trainer interface. The symbolic oracle is not a learned baseline.
