@@ -84,7 +84,7 @@ def main() -> None:
                 "revision": args.revision, "seed": args.seed, "records": count, "bytes": size,
                 "skipped_empty": skipped_empty, "skipped_language": skipped_language,
                 "output": str(args.output), "output_sha256": sha256_file(args.output),
-                "collected_at": datetime.now(timezone.utc).isoformat(),
+                "collected_at": datetime.now(UTC).isoformat(),
                 "license_review_status": "pending"}
     sidecar = args.output.with_suffix(args.output.suffix + ".metadata.json")
     sidecar.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
