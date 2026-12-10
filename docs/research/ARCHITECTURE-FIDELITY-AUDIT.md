@@ -46,3 +46,16 @@ A family may enter G1 only after its required mechanisms pass tests, or after it
 ## Evidence boundary
 
 This audit is a source-level implementation review plus regression tests for observable current behavior. It is not a performance benchmark and does not establish that any family is superior. The 100-candidate G0 parameter/gradient result remains valid within its stated scope.
+
+
+## Follow-up implementation (2026-12-10)
+
+Two high-impact mechanisms have now been upgraded from scaffold behavior:
+
+- **MoE:** token-level top-k dispatch now invokes only experts selected for at least one token. Unselected expert parameters retain zero-valued gradient connections so the existing all-parameter gradient audit remains meaningful without executing those experts.
+- **Dynamic compute:** adaptive-depth candidates now execute the first block, evaluate a learned gate, and skip later blocks for samples below the continuation threshold. Fixed-depth candidates retain their declared fixed-depth behavior. Skipped block and gate parameters retain zero-valued gradient connections for audit completeness.
+- Runtime diagnostic: `last_executed_depth` records the number of blocks executed in the most recent dynamic forward pass.
+
+Regression tests now force deterministic routing and gate values to prove that top-1 MoE executes one selected expert and adaptive compute can exit after the minimum one block.
+
+These changes do not close the memory, retrieval, Transformer-variant, iterative-halting, or SSM fidelity gaps. The Foundation CI for the new commits is still the acceptance gate; G1 remains blocked until that run succeeds and the remaining mechanisms are addressed.
