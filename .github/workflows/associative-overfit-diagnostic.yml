@@ -1,4 +1,4 @@
-name: Associative retrieval single-example fit diagnostic
+name: Associative retrieval training-set scaling
 on:
   workflow_dispatch:
   push:
@@ -6,15 +6,23 @@ on:
       - research/agi-100m-from-scratch-v1
     paths:
       - ".github/workflows/associative-overfit-diagnostic.yml"
+      - "scripts/run_associative_retrieval.py"
+      - "src/agi_ai/associative_retrieval.py"
 permissions:
   contents: read
 concurrency:
-  group: associative-overfit-diagnostic-${{ github.ref }}
+  group: associative-retrieval-scaling-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  overfit:
+  scaling:
+    name: Train count ${{ matrix.train_count }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        train_count: [2, 4, 8, 16]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,7 +37,7 @@ jobs:
         run: |
           python -m pytest tests/test_associative_retrieval.py
           ruff check scripts/run_associative_retrieval.py src/agi_ai/associative_retrieval.py src/agi_ai/foundation.py src/agi_ai/foundation_memory.py
-      - name: Overfit one two-fact associative retrieval example
+      - name: Train and evaluate scaling cell
         run: |
           python scripts/run_associative_retrieval.py \
             --variants recurrent-a memory-b-cap256 \
@@ -38,13 +46,13 @@ jobs:
             --steps 1200 \
             --batch-size 4 \
             --learning-rate 0.001 \
-            --train-count 1 \
+            --train-count ${{ matrix.train_count }} \
             --eval-count 32 \
-            --output-dir artifacts/associative-overfit
-      - name: Upload per-cell reports and checkpoints
+            --output-dir artifacts/associative-scaling
+      - name: Upload scaling reports and checkpoints
         uses: actions/upload-artifact@v4
         with:
-          name: associative-retrieval-single-example-overfit
-          path: artifacts/associative-overfit/
+          name: associative-retrieval-train-count-${{ matrix.train_count }}
+          path: artifacts/associative-scaling/
           if-no-files-found: error
           retention-days: 30
