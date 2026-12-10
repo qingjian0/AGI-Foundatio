@@ -39,11 +39,14 @@ def parse_args() -> argparse.Namespace:
 
 def sample_batch(tokens: torch.Tensor, batch_size: int, sequence_length: int,
                  device: torch.device, generator: torch.Generator) -> torch.Tensor:
-    max_start = tokens.numel() - sequence_length - 1
+    """Sample full context windows; the model shifts labels internally by one token."""
+    if sequence_length < 2:
+        raise ValueError("sequence_length must be at least 2 for next-token training")
+    max_start = tokens.numel() - sequence_length
     if max_start < 0:
-        raise ValueError("token corpus must contain at least sequence_length + 1 tokens")
+        raise ValueError("token corpus must contain at least sequence_length tokens")
     starts = torch.randint(0, max_start + 1, (batch_size,), generator=generator)
-    offsets = torch.arange(sequence_length + 1)
+    offsets = torch.arange(sequence_length)
     rows = tokens[starts[:, None] + offsets[None, :]]
     return rows.to(device=device, dtype=torch.long)
 
@@ -58,8 +61,7 @@ def evaluate(model: AGI100MLM, tokens: torch.Tensor, batch_size: int,
     losses = []
     for _ in range(batches):
         batch = sample_batch(tokens, batch_size, sequence_length, device, generator)
-        input_ids = batch[:, :-1]
-        losses.append(float(model(input_ids, labels=input_ids)["loss"].item()))
+        losses.append(float(model(batch, labels=batch)["loss"].item()))
     if model_was_training:
         model.train()
     return sum(losses) / len(losses)
@@ -67,8 +69,8 @@ def evaluate(model: AGI100MLM, tokens: torch.Tensor, batch_size: int,
 
 def main() -> None:
     args = parse_args()
-    if args.steps <= 0 or args.batch_size <= 0 or args.sequence_length <= 0:
-        raise ValueError("steps, batch-size and sequence-length must be positive")
+    if args.steps <= 0 or args.batch_size <= 0 or args.sequence_length < 2:
+        raise ValueError("steps and batch-size must be positive; sequence-length must be >= 2")
     if args.total_steps <= 0 or not 0.0 <= args.warmup_ratio < 1.0:
         raise ValueError("total-steps must be positive and warmup-ratio must be in [0, 1)")
     if args.eval_interval < 0 or args.eval_batches <= 0:
@@ -94,6 +96,8 @@ def main() -> None:
                           ffn_hidden_size=64, dropout=0.0)
     else:
         config = LMConfig(max_seq_len=max(args.sequence_length, 2048))
+    if args.sequence_length > config.max_seq_len:
+        raise ValueError("sequence-length exceeds model max_seq_len")
     if int(tokens.min()) < 0 or int(tokens.max()) >= config.vocab_size:
         raise ValueError("token IDs fall outside configured vocabulary")
 
@@ -139,13 +143,12 @@ def main() -> None:
     for step in range(start_step, start_step + args.steps):
         batch = sample_batch(tokens, args.batch_size, args.sequence_length,
                              device, generator)
-        input_ids = batch[:, :-1]
-        labels = input_ids
         optimizer.zero_grad(set_to_none=True)
         use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
         with torch.autocast(device_type=device.type, dtype=torch.bfloat16,
                             enabled=use_bf16):
-            output = model(input_ids, labels=labels)
+            # AGI100MLM.forward aligns logits[:-1] with labels[1:] internally.
+            output = model(batch, labels=batch)
             loss = output["loss"]
         if not torch.isfinite(loss):
             raise FloatingPointError(f"non-finite loss at step {step}")
@@ -155,15 +158,15 @@ def main() -> None:
             raise FloatingPointError(f"non-finite gradient norm at step {step}")
         optimizer.step()
         scheduler.step()
-        tokens_seen += args.batch_size * args.sequence_length
+        tokens_seen += args.batch_size * (args.sequence_length - 1)
         lr = optimizer.param_groups[0]["lr"]
         print(f"step={step + 1} loss={loss.item():.6f} grad_norm={float(grad_norm):.4f} lr={lr:.8g} tokens_seen={tokens_seen}")
         if args.validation_tokens and args.eval_interval and (step + 1) % args.eval_interval == 0:
             validation_tokens = torch.load(args.validation_tokens, map_location="cpu", weights_only=True)
             if not isinstance(validation_tokens, torch.Tensor) or validation_tokens.ndim != 1:
                 raise ValueError("--validation-tokens must contain a 1-D torch.Tensor")
-            if validation_tokens.numel() < args.sequence_length + 1:
-                raise ValueError("validation corpus is shorter than sequence-length + 1")
+            if validation_tokens.numel() < args.sequence_length:
+                raise ValueError("validation corpus is shorter than sequence-length")
             if int(validation_tokens.min()) < 0 or int(validation_tokens.max()) >= config.vocab_size:
                 raise ValueError("validation token IDs fall outside configured vocabulary")
             val_loss = evaluate(model, validation_tokens, args.batch_size,

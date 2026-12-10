@@ -1,4 +1,5 @@
 import torch
+from torch.nn import functional as F
 
 from agi_ai.lm100m.model import AGI100MLM, LMConfig, expected_parameter_count
 
@@ -26,6 +27,33 @@ def test_small_model_forward_loss_and_gradients() -> None:
     gradients = [p.grad for p in model.parameters() if p.requires_grad]
     assert gradients
     assert all(g is not None and torch.isfinite(g).all() for g in gradients)
+
+
+def test_loss_uses_next_token_targets_not_same_position() -> None:
+    torch.manual_seed(11)
+    config = LMConfig(
+        vocab_size=32,
+        max_seq_len=8,
+        n_layers=1,
+        hidden_size=16,
+        n_heads=2,
+        ffn_hidden_size=32,
+        dropout=0.0,
+    )
+    model = AGI100MLM(config).eval()
+    tokens = torch.tensor([[1, 2, 3, 4, 5]])
+    with torch.inference_mode():
+        output = model(tokens, labels=tokens)
+        expected = F.cross_entropy(
+            output["logits"][:, :-1, :].reshape(-1, config.vocab_size),
+            tokens[:, 1:].reshape(-1),
+        )
+        same_position = F.cross_entropy(
+            output["logits"][:, :-1, :].reshape(-1, config.vocab_size),
+            tokens[:, :-1].reshape(-1),
+        )
+    torch.testing.assert_close(output["loss"], expected)
+    assert not torch.isclose(output["loss"], same_position)
 
 
 def test_embedding_and_lm_head_share_storage() -> None:
