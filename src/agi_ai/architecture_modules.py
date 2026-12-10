@@ -401,30 +401,61 @@ class IterativeCore(nn.Module):
 
 
 class MoEBlock(nn.Module):
-    """Token-level sparse top-k expert dispatch; unselected experts are not executed."""
+    """Token-choice or expert-choice sparse dispatch with optional load balancing."""
 
-    def __init__(self, width: int, ffn: int, experts: int, top_k: int) -> None:
+    def __init__(
+        self, width: int, ffn: int, experts: int, top_k: int, balance: str = "aux_loss"
+    ) -> None:
         super().__init__()
+        if balance not in {"aux_loss", "expert_choice"}:
+            raise ValueError(f"unsupported expert balance policy: {balance}")
         self.attention = nn.ModuleList(nn.Linear(width, width) for _ in range(4))
-        self.experts = nn.ModuleList(nn.Sequential(nn.Linear(width, ffn), nn.SiLU(), nn.Linear(ffn, width)) for _ in range(experts))
+        self.experts = nn.ModuleList(
+            nn.Sequential(nn.Linear(width, ffn), nn.SiLU(), nn.Linear(ffn, width))
+            for _ in range(experts)
+        )
         self.router, self.top_k = nn.Linear(width, experts), top_k
+        self.balance = balance
+        self.last_aux_loss: Tensor | None = None
+        self.last_expert_loads: tuple[int, ...] = ()
 
     def forward(self, x: Tensor) -> Tensor:
         routed = x + sum(layer(x) for layer in self.attention) / 4
         flat = routed.reshape(-1, routed.shape[-1])
         probs = torch.softmax(self.router(flat), dim=-1)
-        weights, indices = probs.topk(min(self.top_k, len(self.experts)), dim=-1)
         output = torch.zeros_like(flat)
-        for expert_id, expert in enumerate(self.experts):
-            token_ids, route_ids = torch.where(indices == expert_id)
-            if token_ids.numel() == 0:
-                continue
-            expert_output = expert(flat.index_select(0, token_ids))
-            weighted = expert_output * weights[token_ids, route_ids].unsqueeze(-1)
-            output = output.index_add(0, token_ids, weighted)
-        zero_anchor = sum(parameter.sum() * 0.0 for expert in self.experts for parameter in expert.parameters())
+        loads = [0 for _ in self.experts]
+        if self.balance == "expert_choice":
+            capacity = max(1, (flat.shape[0] * self.top_k + len(self.experts) - 1) // len(self.experts))
+            for expert_id, expert in enumerate(self.experts):
+                weights, token_ids = probs[:, expert_id].topk(min(capacity, flat.shape[0]))
+                if token_ids.numel() == 0:
+                    continue
+                expert_output = expert(flat.index_select(0, token_ids))
+                output = output.index_add(0, token_ids, expert_output * weights.unsqueeze(-1))
+                loads[expert_id] = int(token_ids.numel())
+            self.last_aux_loss = probs.sum() * 0.0
+        else:
+            weights, indices = probs.topk(min(self.top_k, len(self.experts)), dim=-1)
+            for expert_id, expert in enumerate(self.experts):
+                token_ids, route_ids = torch.where(indices == expert_id)
+                if token_ids.numel() == 0:
+                    continue
+                expert_output = expert(flat.index_select(0, token_ids))
+                weighted = expert_output * weights[token_ids, route_ids].unsqueeze(-1)
+                output = output.index_add(0, token_ids, weighted)
+                loads[expert_id] = int(token_ids.numel())
+            importance = probs.mean(dim=0)
+            load_fraction = torch.tensor(loads, device=probs.device, dtype=probs.dtype)
+            load_fraction = load_fraction / max(1, sum(loads))
+            self.last_aux_loss = len(self.experts) * torch.sum(load_fraction * importance)
+        self.last_expert_loads = tuple(loads)
+        zero_anchor = sum(
+            parameter.sum() * 0.0
+            for expert in self.experts
+            for parameter in expert.parameters()
+        )
         return routed + output.view_as(routed) + zero_anchor
-
 
 class CompiledCandidateModel(nn.Module):
     def __init__(self, item: dict[str, Any]) -> None:
