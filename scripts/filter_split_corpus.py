@@ -49,7 +49,7 @@ def simhash64(text: str, ngram_size: int = 3) -> int:
     """
     if ngram_size < 1:
         raise ValueError("ngram_size must be positive")
-    compact = re.sub(r"\\s+", " ", text)
+    compact = re.sub(r"\s+", " ", text)
     feature_count = max(1, len(compact) - ngram_size + 1)
     if len(compact) < ngram_size:
         features = (compact,)
