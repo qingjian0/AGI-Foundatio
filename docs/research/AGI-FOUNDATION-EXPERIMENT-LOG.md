@@ -374,3 +374,29 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Historical one-example probes retain their single-example semantics; symbol coverage is enforced for multi-example probes (the four-example comparison is the target protocol).
 - Added regression tests asserting full alphabet coverage on both splits, disjoint payloads, and the expected payload length.
 - This is a benchmark correction, not a model-performance result. The A/B/GRU results from the earlier protocol remain historically valid for that earlier split definition and must not be pooled with reruns under the corrected protocol.
+
+
+## Corrected shared-symbol copy benchmark: matched 1000-step comparison (2026-12-10; Run 48488997077)
+
+- Workflow: [48488997077](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48488997077), evaluated revision `67f4a4ed867ee7578d50e335c9b82b5ae6d161ac`.
+- All 22 jobs passed. The corrected multi-example split guarantees that both train and OOD independently cover the same eight-symbol alphabet, while payloads remain disjoint.
+- Downloaded and inspected the nine directly comparable reports: A/B/GRU × seeds 17/29/43. Every run used four train examples, four OOD examples, 1000 AdamW steps, learning rate 1e-3, deterministic single-thread CPU execution, and the same copy-suite generator.
+- Parameter counts: A 129,600; B 129,600; GRU 129,104 (0.38% below A/B).
+
+| Candidate | Seed | Initial loss | Final loss | Train EM | OOD EM | Train TF byte accuracy | OOD TF byte accuracy | Seconds |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 17 | 5.4888 | 1.0737 | 1/4 | 0/4 | 25.00% | 16.67% | 8.97 |
+| A | 29 | 5.6136 | 0.9619 | 1/4 | 0/4 | 41.67% | 16.67% | 18.83 |
+| A | 43 | 5.5629 | 0.9810 | 0/4 | 0/4 | 41.67% | 18.18% | 18.48 |
+| B | 17 | 5.4764 | 1.1047 | 1/4 | 0/4 | 25.00% | 16.67% | 37.68 |
+| B | 29 | 5.4336 | 1.3290 | 0/4 | 0/4 | 33.33% | 8.33% | 29.82 |
+| B | 43 | 5.4232 | 1.6362 | 0/4 | 0/4 | 16.67% | 18.18% | 42.98 |
+| GRU | 17 | 5.5387 | 0.00182 | 4/4 | 0/4 | 100.00% | 25.00% | 10.96 |
+| GRU | 29 | 5.5178 | 0.00177 | 4/4 | 0/4 | 100.00% | 25.00% | 9.94 |
+| GRU | 43 | 5.5151 | 0.00203 | 4/4 | 0/4 | 100.00% | 27.27% | 14.53 |
+
+- Aggregate exact match: A 2/12 train, 0/12 OOD; B 1/12 train, 0/12 OOD; GRU 12/12 train, 0/12 OOD. All nine runs failed OOD exact match.
+- Mean runtime per seed: A 15.43s, B 36.83s, GRU 11.81s. Runtime is specific to GitHub-hosted CPU runners and is not a general hardware benchmark.
+- Interpretation: the corrected split removes the missing-symbol confound for the multi-example comparison. GRU reliably memorizes the four training mappings, but none of the three models demonstrates held-out sequence-copy generalization. A/B do not reach stable train-set memorization under this budget; B is slowest in this implementation.
+- Decision: GRU is the current memorization control, not a promoted generalizing architecture. Do not rank the 100 blueprints from this one micro-task. Next isolate the algorithmic operation with a deterministic character-level identity/copy task whose training data exhaustively covers each input symbol, then test held-out combinations and length extrapolation separately. Keep the same seeds, step budget, optimizer, and exact-match decoder across candidates.
+- This is a synthetic microbenchmark only; it does not constitute real-corpus pretraining or evidence of a trained 97.6M base model.
