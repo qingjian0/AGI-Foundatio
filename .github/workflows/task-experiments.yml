@@ -8,10 +8,25 @@ on:
       - research/task-experiments-v0
       - research/agi-100m-from-scratch-v1
     paths:
-      - "scripts/**"
-      - "src/agi_ai/**"
-      - "tests/**"
-      - ".github/workflows/task-experiments.yml"
+      - "scripts/train_task_model.py"
+      - "scripts/run_task_experiments.py"
+      - "scripts/run_memorization_curve.py"
+      - "scripts/run_retrieval_curriculum.py"
+      - "scripts/diagnose_training_path.py"
+      - "scripts/evaluate_symbolic_oracle.py"
+      - "src/agi_ai/foundation.py"
+      - "src/agi_ai/foundation_memory.py"
+      - "src/agi_ai/benchmark.py"
+      - "src/agi_ai/retrieval_curriculum.py"
+      - "src/agi_ai/symbolic_oracle.py"
+      - "tests/test_foundation*.py"
+      - "tests/test_benchmark*.py"
+      - "tests/test_memorization_curve.py"
+      - "tests/test_retrieval_curriculum.py"
+
+concurrency:
+  group: cognitive-experiments-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
