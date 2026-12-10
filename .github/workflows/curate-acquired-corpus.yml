@@ -5,6 +5,7 @@ on:
     branches: [research/agi-100m-from-scratch-v1]
     paths:
       - ".github/workflows/curate-acquired-corpus.yml"
+      - "scripts/count_corpus_tokens.py"
   workflow_dispatch:
 
 permissions:
@@ -55,7 +56,7 @@ jobs:
       - name: Build privacy quarantine and source registry
         run: |
           python - <<'PY'
-          import json, re
+          import hashlib, json, re
           from pathlib import Path
           root = Path("/tmp/agi-curation")
           raw_paths = sorted(list((root / "base/expansion").rglob("*.jsonl")) +
@@ -86,7 +87,7 @@ jobs:
                   hits = [name for name, pattern in (("email", email), ("private_ip", private_ip), ("credential", credential)) if pattern.search(text)]
                   if hits:
                     q.write(json.dumps({"source_file": str(source_path), "line": line_number,
-                                        "findings": hits, "record": row}, ensure_ascii=False) + "\n")
+                                        "findings": hits, "record_sha256": hashlib.sha256(line.encode("utf-8")).hexdigest()}, ensure_ascii=False) + "\n")
                     totals["privacy_quarantined"] += 1
                     continue
                   dst.write(json.dumps(row, ensure_ascii=False) + "\n")
