@@ -158,3 +158,11 @@ B exceeded A by 39.17 percentage points over 15 matched seed/permutation cells (
 
 - Push workflow: [48479131168](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48479131168), artifact 16369825575.
 - PR workflow: [48479136196](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48479136196), artifact 16370025787.
+
+
+
+### Memory ablation interpretation and next benchmark
+
+The seven-variant, 105-cell study was independently reproduced by push and PR workflows. All cells used 129,600 trainable parameters and passed the 100% train exact-match gate. Learned read at capacity 256 achieved 88.33% OOD; disabling read fell to 59.17% (14/15 paired cells lower). However, rotating the value bank while preserving slot keys scored 89.17%, effectively identical to learned read. Capacity 1 scored 90.83%, while capacities 2/3/8/256 were nearly identical.
+
+This establishes a contribution from the prior-state read path on the narrow prompt, but it does not validate precise content-addressed retrieval: shuffled key/value alignment did not hurt. The 3-byte prompt is too short to test memory capacity or long-context retrieval. The next benchmark must use multiple key/value facts, query an earlier association, and train on short contexts while evaluating longer contexts. Add no-read, shuffled-slot, zero-memory, and capacity controls, with a strict train-fit gate.

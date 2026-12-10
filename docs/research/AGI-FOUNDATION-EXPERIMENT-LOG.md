@@ -365,3 +365,26 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - B averaged 2.84 seconds/cell versus A at 1.74 seconds/cell (~1.64×).
 - Fit-gate interpretation: A, B, and MLP reached 100% train exact match in all 15 cells. GRU reached only 35.83% aggregate train exact match and 0/15 cells at 100% train fit. Its 0% OOD score is therefore a failed-fit result, not evidence of zero generalization after learning; the GRU needs tuning or redesign under a matched search/compute budget.
 - This supports a robust B advantage over A and the current causal MLP on this narrow three-byte, one-byte-target synthetic held-out-pairing task. It does not establish delayed long-context retrieval, broad reasoning, language competence, or AGI. Next isolate B with no-read, shuffled-memory, and capacity ablations, and improve the GRU fit gate.
+
+
+
+## Candidate B memory ablation results (2026-12-10)
+
+- Isolated push workflow [48487857684](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48487857684), artifact 16374585231, and PR workflow [48487864474](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48487864474), artifact 16373611173, both passed.
+- Both artifacts contain 105 JSON reports and 105 checkpoints and reproduce identical aggregate metrics across all 7 variants × 5 initialization seeds × 3 data permutations.
+- All 105 cells use exactly 129,600 trainable parameters, 500 steps, batch 4, LR 1e-3, 8 train + 8 OOD examples, and pass 100% train exact-match fit gate.
+ 
+| Variant | OOD exact | Per permutation 101 / 202 / 303 | Mean seconds/cell |
+|---|---:|---:|---:|
+| Learned read, capacity 256 | 106/120 (88.33%) | 92.5% / 87.5% / 85.0% | 1.737 |
+| Read disabled, capacity 256 | 71/120 (59.17%) | 65.0% / 47.5% / 65.0% | 0.909 |
+| Shuffled value bank, capacity 256 | 107/120 (89.17%) | 92.5% / 87.5% / 87.5% | 1.826 |
+| Learned read, capacity 1 | 109/120 (90.83%) | 92.5% / 87.5% / 92.5% | 1.702 |
+| Learned read, capacity 2 | 106/120 (88.33%) | 92.5% / 85.0% / 87.5% | 1.819 |
+| Learned read, capacity 3 | 106/120 (88.33%) | 92.5% / 87.5% / 85.0% | 1.753 |
+| Learned read, capacity 8 | 106/120 (88.33%) | 92.5% / 87.5% / 85.0% | 1.792 |
+
+- Paired over 15 seed/permutation cells: no-read lost to learned-cap256 in 14 cells and won 1, with mean difference -29.17 pp. Shuffled-values tied in 14 and won 1, with mean difference +0.83 pp. Capacity 1 tied in 13 and won 2, with mean difference +2.50 pp; capacities 2/3/8 were effectively unchanged.
+- Interpretation: reading prior hidden states materially helps this particular tiny copy/lookup task relative to no-read, but the shuffled-value intervention does not reduce performance. Thus the current experiment does **not** establish precise key/value content addressing. Capacity 1 is sufficient for this 3-byte prompt and does not test long-context memory scaling. The current benchmark is too short and structurally simple to validate an associative memory mechanism.
+- Next benchmark must use multiple key/value facts, a query whose answer is not itself present as the last symbol, and controlled context-length extrapolation (train short contexts, evaluate longer contexts); include no-read, shuffled-slot, zero-memory, and capacity variants with train-fit gates.
+- Foundation CI on this commit failed only at Ruff import sorting in `scripts/run_memory_ablations.py`; import order was fixed in commit `93ec6ca55fa526e69ae28eda2a5c334c55442bcd`. A new CI run is triggered by that fix.
