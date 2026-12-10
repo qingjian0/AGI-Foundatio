@@ -268,3 +268,25 @@ def test_compiled_memory_candidate_passes_all_declared_factors() -> None:
     assert model.core.memory_kind == candidate["factors"]["memory"]
     assert model.core.read_policy == candidate["factors"]["read"]
     assert model.core.write_policy == candidate["factors"]["write"]
+
+
+def test_moe_balance_policies_change_dispatch_and_auxiliary_loss() -> None:
+    torch.manual_seed(61)
+    token_choice = MoEBlock(8, 16, 4, 1, balance="aux_loss")
+    expert_choice = MoEBlock(8, 16, 4, 1, balance="expert_choice")
+    expert_choice.load_state_dict(copy.deepcopy(token_choice.state_dict()))
+    with torch.no_grad():
+        token_choice.router.weight.zero_()
+        token_choice.router.bias.zero_()
+        expert_choice.router.weight.zero_()
+        expert_choice.router.bias.zero_()
+    inputs = torch.randn(2, 5, 8)
+    token_output = token_choice(inputs)
+    expert_output = expert_choice(inputs)
+    assert token_choice.last_aux_loss is not None
+    assert expert_choice.last_aux_loss is not None
+    assert float(token_choice.last_aux_loss) > 0.0
+    assert float(expert_choice.last_aux_loss) == 0.0
+    assert sum(token_choice.last_expert_loads) == inputs.shape[0] * inputs.shape[1]
+    assert sum(expert_choice.last_expert_loads) == 4 * 3
+    assert not torch.allclose(token_output, expert_output)
