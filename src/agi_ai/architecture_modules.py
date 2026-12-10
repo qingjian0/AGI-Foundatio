@@ -152,11 +152,11 @@ class SSMBlock(nn.Module):
         if self.scan_mode == "parallel" and x.shape[1]:
             log_decay = torch.log((1.0 - step).clamp_min(1e-6))
             prefix = log_decay.cumsum(dim=1)
-            log_weights = prefix[:, :, None] - prefix[:, None, :]
+            log_weights = prefix[:, :, None, :] - prefix[:, None, :, :]
             positions = torch.arange(x.shape[1], device=x.device)
-            causal = positions[None, :] <= positions[:, None]
-            weights = torch.exp(log_weights) * step[:, None, :] * causal.to(x.dtype)
-            state_sequence = weights @ torch.tanh(drive)
+            causal = (positions[None, :] <= positions[:, None]).view(1, x.shape[1], x.shape[1], 1)
+            weights = torch.exp(log_weights) * step[:, None, :, :] * causal.to(x.dtype)
+            state_sequence = (weights * torch.tanh(drive)[:, None, :, :]).sum(dim=2)
             visible = (state_sequence * torch.tanh(readout)).mean(dim=-1, keepdim=True)
             gated = torch.sigmoid(gate_input) * torch.tanh(a + conv + visible)
             return x + gated + 0.1 * skip
