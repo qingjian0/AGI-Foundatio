@@ -119,6 +119,7 @@ The G0 audit is implemented in `scripts/audit_architecture_candidates.py`. It va
 - Family factor schema: 100/100 pass against the current family-level factor contract.
 - Concrete implementation specifications: 0/100 complete.
 - Exact trainable parameter counts verified: 0/100.
+- Family-specific topology gaps are enumerated per candidate (e.g. transformer depth/width/head/FFN dimensions; recurrent cell/state dimensions; memory capacities and key/value widths; SSM state/scan dimensions; MoE expert/router dimensions; hybrid component interfaces).
 - Disposition: `catalog_valid_but_implementation_specs_incomplete`.
 
 The catalog is structurally valid, but profile labels such as `width_profile`, `depth_profile`, and `context_profile` do not define exact tensor shapes or compute graphs. The 129,600 value is a screening target, not a verified parameter count. No candidate may enter parameter-matched G1 until concrete topology schemas and parameter formulas are added.

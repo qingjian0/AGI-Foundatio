@@ -21,10 +21,21 @@ REQUIRED_FACTORS: dict[str, set[str]] = {
     "mixture_of_experts": {"router", "experts", "balance", "width_profile", "depth_profile", "context_profile"},
     "hybrid": {"combination", "interface", "width_profile", "depth_profile", "context_profile"},
 }
-IMPLEMENTATION_FIELDS = {
-    "layer_count", "model_width", "input_embedding_dim", "output_embedding_dim",
-    "normalization", "activation", "residual_policy", "parameter_formula_version",
-    "forward_contract", "initialization",
+GLOBAL_IMPLEMENTATION_FIELDS = {
+    "input_embedding_dim", "output_embedding_dim", "parameter_formula_version",
+    "forward_contract", "initialization", "parameter_count",
+}
+FAMILY_IMPLEMENTATION_FIELDS: dict[str, set[str]] = {
+    "transformer": {"num_layers", "hidden_size", "num_heads", "ffn_size", "attention_window", "positional_encoding", "norm_type", "activation", "residual_policy"},
+    "recurrent": {"cell_type", "hidden_size", "num_layers", "state_size", "input_projection", "output_projection"},
+    "episodic_memory": {"controller_hidden_size", "memory_slots", "key_dim", "value_dim", "read_top_k", "read_similarity", "write_policy"},
+    "hierarchical_memory": {"controller_hidden_size", "working_memory_slots", "episodic_memory_slots", "long_term_memory_slots", "retrieval_top_k", "consolidation_policy"},
+    "retrieval_augmented": {"embedding_dim", "index_type", "retriever_architecture", "retrieval_top_k", "fusion_layers", "fusion_dim"},
+    "state_space": {"num_layers", "hidden_size", "state_dim", "expansion_factor", "conv_kernel", "dt_rank", "scan_algorithm"},
+    "iterative_reasoning": {"latent_dim", "refinement_steps", "max_steps", "halting_threshold", "update_cell", "shared_weights"},
+    "dynamic_compute": {"hidden_size", "min_depth", "max_depth", "gate_hidden_size", "exit_threshold", "routing_policy"},
+    "mixture_of_experts": {"hidden_size", "num_experts", "top_k", "expert_hidden_size", "router_dim", "capacity_factor", "load_balance_loss"},
+    "hybrid": {"component_specs", "interface_dim", "fusion_type", "component_order", "state_handoff_contract"},
 }
 
 
@@ -38,7 +49,8 @@ def audit_candidates(candidates: list[dict[str, Any]]) -> dict[str, Any]:
         family = item["family"]
         factors = item.get("factors", {})
         missing_factors = sorted(REQUIRED_FACTORS[family] - set(factors))
-        missing_implementation = sorted(IMPLEMENTATION_FIELDS - set(item))
+        required_implementation = GLOBAL_IMPLEMENTATION_FIELDS | FAMILY_IMPLEMENTATION_FIELDS[family]
+        missing_implementation = sorted(required_implementation - set(item))
         rows.append({
             "candidate_id": item["candidate_id"],
             "family": family,
@@ -46,6 +58,7 @@ def audit_candidates(candidates: list[dict[str, Any]]) -> dict[str, Any]:
             "missing_family_factors": missing_factors,
             "implementation_spec": "complete" if not missing_implementation else "incomplete",
             "missing_implementation_fields": missing_implementation,
+            "required_implementation_field_count": len(required_implementation),
             "parameter_audit": "blocked" if missing_implementation else "requires_graph_count",
             "lifecycle_status": item.get("lifecycle_status"),
         })
@@ -61,6 +74,12 @@ def audit_candidates(candidates: list[dict[str, Any]]) -> dict[str, Any]:
         "catalog_schema_pass": schema_pass,
         "implementation_spec_complete": spec_complete,
         "implementation_spec_incomplete": len(rows) - spec_complete,
+        "family_spec_gaps": {
+            family: sorted(FAMILY_IMPLEMENTATION_FIELDS[family] - set().union(
+                *(set(item) for item in candidates if item["family"] == family)
+            ))
+            for family, _, _ in FAMILIES
+        },
         "exact_parameter_count_verified": 0,
         "g0_disposition": "catalog_valid_but_implementation_specs_incomplete",
         "interpretation": (
