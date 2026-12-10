@@ -219,3 +219,26 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Decision: neither A nor B is promoted. Stop repeating variants of the same byte-retrieval recipe. The next cognitive-architecture gate is a parameter-matched GRU/MLP control and explicit memory ablations, with identical samples, seeds, optimizer budget, and decode protocol. Add a tiny deterministic copy/lookup task as a trainer-interface sanity check before the larger comparison.
 - Foundation validation Run 608 passed: [48466399960](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48466399960).
 - This remains synthetic-task research. It does not count as real-corpus pretraining or as a trained 97.6M base model.
+
+
+## Nested memorization curve verified in corrected Run #82 (2026-12-10)
+
+- Workflow [48466395072](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48466395072) completed with all 12 jobs successful. The `delayed-retrieval-memorization-curve` artifact (ID `16364870756`) was downloaded and inspected.
+- Artifact contains 24 per-seed JSON reports, 24 checkpoints, and one summary. Coverage: candidates A/B × sample sizes 1/2/4/8 × seeds 17/29/43. Each candidate has 129,600 trainable parameters; OOD is fixed at 8 examples; 100 steps; batch 4; LR 3e-4; maximum generation 8 bytes.
+- Every report had 0% free-running exact match and 0% teacher-forced exact match on both train and OOD.
+
+| Candidate | Train examples | Train byte accuracy | OOD byte accuracy | Mean seconds/seed |
+|---|---:|---:|---:|---:|
+| A | 1 | 28.57% | 4.17% | 11.42 |
+| A | 2 | 30.95% | 8.33% | 11.21 |
+| A | 4 | 11.90% | 7.14% | 11.10 |
+| A | 8 | 7.14% | 1.79% | 11.37 |
+| B | 1 | 38.10% | 8.33% | 39.55 |
+| B | 2 | 30.95% | 8.33% | 40.17 |
+| B | 4 | 16.67% | 10.12% | 40.93 |
+| B | 8 | 16.67% | 8.93% | 42.24 |
+
+- The corrected curve confirms no exact memorization at any sample size. Candidate B averaged about 3.6× Candidate A's CPU time. Partial-byte accuracy does not establish retrieval.
+- Corrected five-seed pilot artifact (ID `16363998036`) independently reproduced 0% exact match for both candidates. Mean CPU time was A 15.97s/seed and B 51.80s/seed; mean teacher-forced byte accuracy remained A 14.64%/9.29% and B 13.57%/7.50%.
+- All 12 workflow jobs passed. Foundation validation [48466399960](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48466399960) also passed.
+- Decision: stop repeating the same byte-retrieval recipe. Next implement a tiny deterministic copy/lookup trainer sanity test, then parameter-matched GRU/MLP controls and B-specific memory read/shuffle/capacity ablations.
