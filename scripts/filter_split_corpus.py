@@ -83,18 +83,33 @@ def hamming_distance(left: int, right: int) -> int:
 
 
 class NearDuplicateIndex:
-    """LSH candidate index; 8 x 8-bit bands guarantee candidates up to 7 bit flips."""
+    """Deterministic LSH index with max_distance + 1 disjoint bit bands.
+
+    By the pigeonhole principle, any pair within the configured Hamming
+    distance shares at least one complete band. Wider bands reduce bucket
+    collisions while preserving candidate recall for that threshold.
+    """
 
     def __init__(self, max_distance: int = 3) -> None:
         if not 0 <= max_distance <= 7:
             raise ValueError("near-duplicate Hamming distance must be between 0 and 7")
         self.max_distance = max_distance
+        self.band_count = max_distance + 1
+        self.band_widths = [64 // self.band_count + (1 if i < 64 % self.band_count else 0)
+                            for i in range(self.band_count)]
+        self.band_offsets = []
+        offset = 0
+        for width in self.band_widths:
+            self.band_offsets.append(offset)
+            offset += width
         self.buckets: dict[tuple[int, int], set[int]] = defaultdict(set)
         self.fingerprints: list[int] = []
 
-    @staticmethod
-    def _band_keys(fingerprint: int) -> list[tuple[int, int]]:
-        return [(band, (fingerprint >> (band * 8)) & 0xFF) for band in range(8)]
+    def _band_keys(self, fingerprint: int) -> list[tuple[int, int]]:
+        return [
+            (band, (fingerprint >> offset) & ((1 << width) - 1))
+            for band, (offset, width) in enumerate(zip(self.band_offsets, self.band_widths))
+        ]
 
     def find_match(self, fingerprint: int) -> int | None:
         candidates: set[int] = set()
@@ -329,9 +344,9 @@ def main() -> None:
         "deduplication": {
             "exact": "SHA-256 of NFKC + whitespace-collapsed + casefolded text",
             "near": {
-                "algorithm": "64-bit character 3-gram SimHash + 8-band LSH",
+                "algorithm": "64-bit character 3-gram SimHash + threshold-adaptive LSH",
                 "max_hamming_distance": args.near_duplicate_distance,
-                "candidate_index": "8 bands of 8 bits; compare candidate fingerprints exactly",
+                "candidate_index": f"{near_index.band_count} disjoint bands with widths {near_index.band_widths}; compare candidate fingerprints exactly",
                 "note": "Surface-form similarity heuristic; not semantic deduplication.",
             },
         },
