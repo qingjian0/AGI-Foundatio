@@ -155,7 +155,10 @@ class SSMBlock(nn.Module):
             log_weights = prefix[:, :, None, :] - prefix[:, None, :, :]
             positions = torch.arange(x.shape[1], device=x.device)
             causal = (positions[None, :] <= positions[:, None]).view(1, x.shape[1], x.shape[1], 1)
-            weights = torch.exp(log_weights) * step[:, None, :, :] * causal.to(x.dtype)
+            # Mask future positions before exp: their positive log-weights can overflow,
+            # and multiplying inf by a zero causal mask would produce NaNs.
+            log_weights = log_weights.masked_fill(~causal, float("-inf"))
+            weights = torch.exp(log_weights) * step[:, None, :, :]
             state_sequence = (weights * torch.tanh(drive)[:, None, :, :]).sum(dim=2)
             visible = (state_sequence * torch.tanh(readout)).mean(dim=-1, keepdim=True)
             gated = torch.sigmoid(gate_input) * torch.tanh(a + conv + visible)
