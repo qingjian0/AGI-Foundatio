@@ -118,7 +118,7 @@ def test_splitter_uses_source_language_metadata_and_reports_disagreement(tmp_pat
            for i in range(6)]
     )
     source.write_text(
-        "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
         encoding="utf-8",
     )
     output = tmp_path / "metadata-out"
