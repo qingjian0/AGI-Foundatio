@@ -89,24 +89,15 @@ jobs:
             license: ODC-BY
             records: 100000
             extra: ""
-          - shard: science-arxiv-extra
+          - shard: science-ml-arxiv-extra
             category: science-tech
-            dataset: armanc/scientific_papers
-            config: arxiv
-            revision: ebf46851f7c2d994773a7076a472deeeb434361c
+            dataset: csv
+            config: ""
+            revision: c878972daa0a5ec5f0d684354b6c8018f27d1316
             lang: en
-            license: unknown
-            records: 10000
-            extra: "--text-fields article abstract section_names"
-          - shard: science-pubmed-extra
-            category: science-tech
-            dataset: armanc/scientific_papers
-            config: pubmed
-            revision: ebf46851f7c2d994773a7076a472deeeb434361c
-            lang: en
-            license: unknown
-            records: 10000
-            extra: "--text-fields article abstract section_names"
+            license: AFL-3.0
+            records: 50000
+            extra: "--source-id CShorten/ML-ArXiv-Papers --data-files https://huggingface.co/datasets/CShorten/ML-ArXiv-Papers/resolve/c878972daa0a5ec5f0d684354b6c8018f27d1316/ML-Arxiv-Papers.csv --text-fields title abstract"
           - shard: books-encyclopedia-extra
             category: books-encyclopedia
             dataset: wikimedia/wikipedia
