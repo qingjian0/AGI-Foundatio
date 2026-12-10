@@ -33,11 +33,23 @@ def test_moe_executes_only_selected_experts() -> None:
         model.core.router.bias.fill_(-10)
         model.core.router.bias[0] = 10
     calls = []
-    handles = [expert.register_forward_hook(lambda *_args: calls.append(1)) for expert in model.core.experts]
-    model(torch.randint(0, 256, (2, 8), dtype=torch.long))
+    handles = [
+        expert.register_forward_hook(
+            lambda _module, _inputs, _output, expert_id=expert_id: calls.append(expert_id)
+        )
+        for expert_id, expert in enumerate(model.core.experts)
+    ]
+    input_ids = torch.randint(0, 256, (2, 8), dtype=torch.long)
+    with torch.no_grad():
+        hidden = model.input_norm(model.embedding(input_ids)).reshape(-1, model.width)
+        expected = set(
+            model.core.router(hidden).topk(model.core.top_k, dim=-1).indices.reshape(-1).tolist()
+        )
+    model(input_ids)
     for handle in handles:
         handle.remove()
-    assert len(calls) == 1
+    assert set(calls) == expected
+    assert len(calls) == len(expected)
 
 
 def test_dynamic_compute_can_exit_after_minimum_depth() -> None:
