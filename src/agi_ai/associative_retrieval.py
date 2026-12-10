@@ -80,15 +80,15 @@ def build_associative_retrieval_examples(
 
 def build_associative_retrieval_splits(
     seed: int,
-    train_count: int = 24,
+    train_count: int = 8,
     eval_count_per_length: int = 32,
 ) -> tuple[list[TaskExample], dict[int, list[TaskExample]]]:
     """Train on shared maps at 2/4/8 facts; test on unseen 16/24-fact maps.
 
-    Each training map yields one query per key. With the default 24-query
-    target, this creates 4 two-fact maps, 2 four-fact maps, and 1 eight-fact
-    map (24 queries total). Evaluation uses disjoint map IDs and full query
-    coverage, so actual evaluation counts may exceed the requested minimum.
+    train_count and eval_count_per_length are minimum query counts per fact
+    length. Counts are rounded up to complete maps, preserving one query for
+    every key. A train_count of 8 yields 4 two-fact maps, 2 four-fact maps,
+    and 1 eight-fact map (24 training queries total).
     """
     if train_count < 1 or eval_count_per_length < 1:
         raise ValueError("training and evaluation counts must be positive")
