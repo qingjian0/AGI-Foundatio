@@ -373,6 +373,7 @@ class RetrievalFusion(nn.Module):
         retriever_kind: str | None = None,
         index_kind: str = "dense",
         fusion_kind: str | None = None,
+        depth: int = 1,
     ) -> None:
         super().__init__()
         if retriever_kind is None:
@@ -389,10 +390,22 @@ class RetrievalFusion(nn.Module):
         self.index_kind = index_kind
         self.fusion_kind = fusion_kind
         self.retriever = nn.Linear(width, width) if retriever_kind in {"learned", "hybrid"} else None
-        self.fusion = nn.ModuleList(
-            nn.Linear(width, width) for _ in range(4 if fusion_kind == "cross_attention" else 2)
+        if depth < 1:
+            raise ValueError("retrieval fusion depth must be positive")
+        self.depth = depth
+        self.fusion_blocks = nn.ModuleList(
+            nn.ModuleList(
+                nn.Linear(width, width)
+                for _ in range(4 if fusion_kind == "cross_attention" else 2)
+            )
+            for _ in range(depth)
         )
         self.last_retrieved_indices: tuple[tuple[int, ...], ...] = ()
+
+    @property
+    def fusion(self) -> nn.ModuleList:
+        """Compatibility view of the first fusion layer."""
+        return self.fusion_blocks[0]
 
     def _bm25_scores(
         self,
@@ -470,16 +483,17 @@ class RetrievalFusion(nn.Module):
                 for row in indices[:, -1, :].detach().cpu().tolist()
             )
 
-        if self.fusion_kind == "cross_attention":
-            query = self.fusion[0](result)
-            key = self.fusion[1](retrieved_context)
-            value = self.fusion[2](retrieved_context)
-            gate = torch.sigmoid(self.fusion[3](query + key))
-            result = result + gate * torch.tanh(value)
-        else:
-            gate = torch.sigmoid(self.fusion[0](result + retrieved_context))
-            value = torch.tanh(self.fusion[1](retrieved_context))
-            result = result + gate * value
+        for fusion in self.fusion_blocks:
+            if self.fusion_kind == "cross_attention":
+                query = fusion[0](result)
+                key = fusion[1](retrieved_context)
+                value = fusion[2](retrieved_context)
+                gate = torch.sigmoid(fusion[3](query + key))
+                result = result + gate * torch.tanh(value)
+            else:
+                gate = torch.sigmoid(fusion[0](result + retrieved_context))
+                value = torch.tanh(fusion[1](retrieved_context))
+                result = result + gate * value
         return result
 
 class IterativeCore(nn.Module):
@@ -674,6 +688,7 @@ class CompiledCandidateModel(nn.Module):
                 retriever_kind=factors["retriever"],
                 index_kind=factors["index"],
                 fusion_kind=factors["fusion"],
+                depth=depth,
             )
         if family == "state_space":
             return nn.Sequential(*(SSMBlock(w, max(8, w // 4), 4, factors["scan"], factors["ssm"]) for _ in range(depth)))
