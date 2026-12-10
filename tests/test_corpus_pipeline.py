@@ -171,3 +171,34 @@ def test_audit_sampler_is_streaming_deterministic_and_stratified(tmp_path: Path)
     assert all(item["input_file"] == str(source) for item in first)
     assert sum(item["population"] for item in first_report.values()) == 40
     assert all(item["sampled"] == 3 for item in first_report.values())
+
+
+
+def test_filter_emits_machine_readable_progress(tmp_path: Path) -> None:
+    source = tmp_path / "progress-input.jsonl"
+    output = tmp_path / "progress-out"
+    rows = [
+        {"text": f"Progress fixture document number {index} contains enough unique words for filtering."}
+        for index in range(3)
+    ]
+    source.write_text(
+        "".join(json.dumps(row) + "\\n" for row in rows),
+        encoding="utf-8",
+    )
+    script = Path(__file__).resolve().parents[1] / "scripts" / "filter_split_corpus.py"
+    result = subprocess.run(
+        [
+            sys.executable, str(script), "--input", str(source),
+            "--output-dir", str(output), "--min-chars", "10",
+            "--near-duplicate-distance", "0", "--progress-interval", "1",
+        ],
+        check=True, capture_output=True, text=True,
+    )
+    progress = [
+        json.loads(line) for line in result.stdout.splitlines()
+        if '"event": "curation_progress"' in line
+    ]
+    assert len(progress) == 3
+    assert progress[-1]["processed_input_documents"] == 3
+    assert progress[-1]["documents_per_second"] > 0
+    assert progress[-1]["elapsed_seconds"] >= 0

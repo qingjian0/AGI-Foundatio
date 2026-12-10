@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import re
+import time
 import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -230,6 +231,8 @@ def main() -> None:
                         help="JSON mapping input path, basename, or * to source/license metadata")
     parser.add_argument("--near-duplicate-distance", type=int, default=3,
                         help="SimHash Hamming threshold (0-7); use 0 to disable practical near matching.")
+    parser.add_argument("--progress-interval", type=int, default=10_000,
+                        help="Emit JSON progress after this many non-empty input records.")
     args = parser.parse_args()
     if args.min_chars < 1 or args.max_chars < args.min_chars:
         raise ValueError("invalid character length limits")
@@ -239,6 +242,8 @@ def main() -> None:
         raise ValueError("train + validation ratios must be below one")
     if not 0 <= args.near_duplicate_distance <= 7:
         raise ValueError("near-duplicate distance must be between 0 and 7")
+    if args.progress_interval < 1:
+        raise ValueError("progress interval must be at least one")
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     seen_exact: set[str] = set()
@@ -255,8 +260,33 @@ def main() -> None:
     source_metadata = load_source_metadata(args.source_metadata)
     source_records = []
     source_manifest = []
+    started_at = time.monotonic()
+    last_progress = 0
+    current_input = None
+
+    def emit_progress(force: bool = False) -> None:
+        nonlocal last_progress
+        processed = counts["input"]
+        if processed == last_progress or (not force and processed % args.progress_interval != 0):
+            return
+        elapsed = max(time.monotonic() - started_at, 1e-9)
+        print(json.dumps({
+            "event": "curation_progress",
+            "current_file": current_input,
+            "processed_input_documents": processed,
+            "documents_per_second": round(processed / elapsed, 2),
+            "elapsed_seconds": round(elapsed, 2),
+            "exact_duplicates": counts["duplicates_exact"],
+            "near_duplicates": counts["duplicates_near"],
+            "accepted_train": counts["train"],
+            "accepted_validation": counts["validation"],
+            "accepted_test": counts["test"],
+        }, ensure_ascii=False), flush=True)
+        last_progress = processed
+
     try:
         for path in args.input:
+            current_input = str(path)
             provenance = source_record(path, source_metadata)
             source_records.append(provenance)
             source_manifest.append(provenance)
@@ -265,6 +295,7 @@ def main() -> None:
                     if not line.strip():
                         continue
                     counts["input"] += 1
+                    emit_progress()
                     record = json.loads(line)
                     text = record.get("text")
                     if not isinstance(text, str):
@@ -308,6 +339,7 @@ def main() -> None:
                         quality_totals["40_to_69"] += 1
                     else:
                         quality_totals["70_plus"] += 1
+            emit_progress(force=True)
     finally:
         for handle in outputs.values():
             handle.close()

@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: agi-100m-corpus-curation
+  group: agi-100m-corpus-curation-v2
   cancel-in-progress: false
 
 jobs:
