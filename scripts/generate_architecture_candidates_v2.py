@@ -85,7 +85,7 @@ def _variants() -> dict[str, list[dict[str, Any]]]:
         {"gate": "update", "policy": "fixed_depth"},
         {"gate": "retain_write", "policy": "fixed_depth"},
         {"gate": "early_exit", "policy": "adaptive_depth"},
-        {"gate": "token_router", "policy": "conditional"},
+        {"gate": "token_router", "policy": "adaptive_depth"},
     ]
     rows["mixture_of_experts"] = [
         {"router": router, "experts": experts, "balance": balance}

@@ -25,6 +25,7 @@ def test_v2_has_100_unique_ids_and_ten_per_family() -> None:
     assert len(rows) == 100
     assert len({row["candidate_id"] for row in rows}) == 100
     assert {row["catalog_version"] for row in rows} == {"arch-search-v2"}
+    assert all(row["factors"]["policy"] == "adaptive_depth" for row in rows if row["family"] == "dynamic_compute" and row["factors"]["gate"] == "token_router")
     assert {family: sum(row["family"] == family for row in rows) for family in {r["family"] for r in rows}} == {
         family: 10 for family in {r["family"] for r in rows}
     }
