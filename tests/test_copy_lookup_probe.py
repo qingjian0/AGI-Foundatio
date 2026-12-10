@@ -12,8 +12,13 @@ def test_copy_suite_is_deterministic_and_has_disjoint_payloads() -> None:
     assert {item.target for item in train}.isdisjoint({item.target for item in ood})
     assert all(item.prompt.endswith("<ANSWER>") for item in train + ood)
     assert all(item.prompt.split()[1] == item.target for item in train + ood)
+    alphabet = set("ABCDWXYZ")
+    assert set("".join(item.target for item in train)) <= alphabet
+    assert set("".join(item.target for item in ood)) <= alphabet
 
 
-def test_copy_suite_rejects_empty_split() -> None:
-    with pytest.raises(ValueError, match="must be positive"):
+def test_copy_suite_rejects_invalid_split_size() -> None:
+    with pytest.raises(ValueError, match=r"\[1, 288\]"):
         build_copy_suite(seed=1, examples_per_split=0)
+    with pytest.raises(ValueError, match=r"\[1, 288\]"):
+        build_copy_suite(seed=1, examples_per_split=289)

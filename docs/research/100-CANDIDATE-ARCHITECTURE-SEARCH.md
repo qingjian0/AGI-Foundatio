@@ -93,7 +93,8 @@ Promote a candidate only if it beats a relevant matched baseline on a preregiste
 - A/B: implemented historical baselines; neither is promoted on current retrieval evidence.
 - C-J and remaining search families: hypotheses/blueprints, not completed models.
 - The 100-candidate generator creates reproducible blueprints only; it does not claim to instantiate 100 networks.
-- Implemented: deterministic short-string copy train/OOD generator, A/B probe runner, and tests for disjoint alphabets and deterministic samples. The probe reports loss plus train/OOD exact match; no learned copy result is claimed until an actual run is inspected.
+- Implemented: deterministic short-string copy train/OOD generator, A/B probe runner, and tests for disjoint payload sequences over a shared byte alphabet. The probe reports loss plus train/OOD exact match; no learned copy result is claimed until an actual run is inspected.
+- Queued: six 200-step runs (A/B × seeds 17/29/43), with per-run reports and checkpoints.
 - Next engineering gates: execute the copy probe across multiple seeds, establish parameter-matched MLP/GRU controls, then implement the first executable Transformer candidate (C).
 
  

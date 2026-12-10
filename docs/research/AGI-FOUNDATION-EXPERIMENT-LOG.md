@@ -261,3 +261,12 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Added tests for deterministic generation, split separation, and invalid sample counts.
 - Added CI smoke execution for both candidates (one optimizer step, two examples). This checks the executable path only; it is not evidence of learned copying.
 - The substantive probe protocol is 200 steps and at least 3 seeds per candidate. Results remain pending until the reports are executed and inspected.
+
+
+## Copy/lookup experiment protocol correction and multi-seed run (2026-12-10)
+
+- The initial draft used disjoint train/OOD alphabets, which would make OOD prediction depend on output symbols never trained. That split is unsuitable for measuring sequence-copy generalization.
+- Corrected the generator to use a shared eight-byte alphabet and disjoint 2–3 byte payload sequences. The OOD set now tests recombination of known symbols into held-out sequences rather than unseen-token prediction.
+- The generator rejects sample counts above the finite candidate-payload budget and verifies deterministic, non-overlapping splits.
+- Added a six-job CPU matrix: candidates A/B × seeds 17/29/43, four training examples per split, 200 optimizer steps, learning rate 1e-3. Each job uploads its report and checkpoint.
+- This is an end-to-end memorization/generalization diagnostic, not a broad architecture comparison. Results are pending until all six artifacts are inspected.

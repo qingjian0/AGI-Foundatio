@@ -9,6 +9,7 @@ import json
 import random
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
+from itertools import product
 
 
 @dataclass(frozen=True)
@@ -32,23 +33,36 @@ def _example(task: str, split: str, prompt: str, target: str, **metadata: str) -
 def build_copy_suite(
     seed: int = 0, examples_per_split: int = 16
 ) -> tuple[list[TaskExample], list[TaskExample]]:
-    """Build short-string copy examples with disjoint train/OOD alphabets."""
-    if examples_per_split < 1:
-        raise ValueError("examples_per_split must be positive")
+    """Build short copy examples with shared symbols and disjoint payload sequences."""
+    if examples_per_split < 1 or examples_per_split > 288:
+        raise ValueError("examples_per_split must be in [1, 288]")
 
-    def make_split(split_seed: int, split: str, alphabet: str) -> list[TaskExample]:
-        rng = random.Random(split_seed)
-        examples = []
-        for _ in range(examples_per_split):
-            length = rng.randint(1, 3)
-            payload = "".join(rng.choice(alphabet) for _ in range(length))
-            prompt = f"<COPY> {payload} <ANSWER>"
-            examples.append(_example("copy", split, prompt, payload, length=str(length)))
-        return examples
+    alphabet = "ABCDWXYZ"
+    payloads = [
+        "".join(chars)
+        for length in (2, 3)
+        for chars in product(alphabet, repeat=length)
+    ]
+    rng = random.Random(seed)
+    rng.shuffle(payloads)
+    train_payloads = payloads[:examples_per_split]
+    remaining = payloads[examples_per_split:]
+    random.Random(seed + 1000).shuffle(remaining)
+    ood_payloads = remaining[:examples_per_split]
 
-    train = make_split(seed, "train", "ABCD")
-    ood = make_split(seed + 1000, "ood", "WXYZ")
-    return train, ood
+    def make_split(split: str, values: list[str]) -> list[TaskExample]:
+        return [
+            _example(
+                "copy",
+                split,
+                f"<COPY> {payload} <ANSWER>",
+                payload,
+                length=str(len(payload)),
+            )
+            for payload in values
+        ]
+
+    return make_split("train", train_payloads), make_split("ood", ood_payloads)
 
 
 def delayed_retrieval(seed: int, count: int, split: str) -> list[TaskExample]:
