@@ -129,16 +129,20 @@ def compile_candidate(candidate: dict[str, Any], width_override: int | None = No
         params += _memory_controller(width, depth, hierarchical=True)
     elif family == "retrieval_augmented":
         learned = factors["retriever"] in {"learned", "hybrid"}
-        fusion = 4 * width * width + 4 * width if factors["fusion"] == "cross_attention" else 2 * width * width + 2 * width
+        fusion_per_layer = (
+            4 * width * width + 4 * width
+            if factors["fusion"] == "cross_attention"
+            else 2 * width * width + 2 * width
+        )
         retriever = _linear(width, width) if learned else 0
         graph["components"] = [
             {"type": "retriever", "kind": factors["retriever"], "embedding_dim": width,
              "top_k": 4, "index": factors["index"]},
-            {"type": "fusion", "kind": factors["fusion"], "layers": 1, "dim": width},
+            {"type": "fusion", "kind": factors["fusion"], "layers": depth, "dim": width},
         ]
         graph["runtime_state"]["retrieval_index"] = factors["index"]
         graph["runtime_state"]["retrieval_top_k"] = 4
-        params += retriever + fusion
+        params += retriever + depth * fusion_per_layer
     elif family == "state_space":
         state_dim = max(8, width // 4)
         kernel = 4
