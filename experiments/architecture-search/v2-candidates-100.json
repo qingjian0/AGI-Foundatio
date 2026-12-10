@@ -141,8 +141,8 @@
         "attention": "full",
         "position": "relative",
         "norm": "layer",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
@@ -161,8 +161,8 @@
         "attention": "full",
         "position": "relative",
         "norm": "layer",
-        "width_profile": "wide",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
@@ -181,9 +181,9 @@
         "attention": "full",
         "position": "relative",
         "norm": "layer",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
       "parameter_target": 129600,
@@ -202,7 +202,7 @@
         "position": "relative",
         "norm": "layer",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
@@ -243,7 +243,7 @@
         "norm": "layer",
         "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
       "parameter_target": 129600,
@@ -261,8 +261,8 @@
         "attention": "full",
         "position": "alibi",
         "norm": "rms",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
@@ -281,8 +281,8 @@
         "attention": "full",
         "position": "alibi",
         "norm": "rms",
-        "width_profile": "wide",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
@@ -301,9 +301,9 @@
         "attention": "full",
         "position": "alibi",
         "norm": "rms",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
       "parameter_target": 129600,
@@ -322,7 +322,7 @@
         "position": "alibi",
         "norm": "rms",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
@@ -340,26 +340,7 @@
       "factors": {
         "cell": "gru",
         "state": "multi_scale",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_profile": "long"
-      },
-      "hypothesis": "Persistent recurrent hidden state.",
-      "parameter_target": 129600,
-      "parameter_status": "requires_implementation_audit",
-      "lifecycle_status": "blueprint_only",
-      "compatibility": "valid_blueprint"
-    },
-    {
-      "candidate_id": "V2-012",
-      "catalog_version": "arch-search-v2",
-      "seed": 20261211,
-      "family": "recurrent",
-      "backbone": "gru_or_rnn",
-      "factors": {
-        "cell": "gru",
-        "state": "multi_scale",
-        "width_profile": "wide",
+        "width_profile": "narrow",
         "depth_profile": "deep",
         "context_profile": "short"
       },
@@ -370,7 +351,7 @@
       "compatibility": "valid_blueprint"
     },
     {
-      "candidate_id": "V2-013",
+      "candidate_id": "V2-012",
       "catalog_version": "arch-search-v2",
       "seed": 20261211,
       "family": "recurrent",
@@ -389,6 +370,25 @@
       "compatibility": "valid_blueprint"
     },
     {
+      "candidate_id": "V2-013",
+      "catalog_version": "arch-search-v2",
+      "seed": 20261211,
+      "family": "recurrent",
+      "backbone": "gru_or_rnn",
+      "factors": {
+        "cell": "gru",
+        "state": "multi_scale",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "long"
+      },
+      "hypothesis": "Persistent recurrent hidden state.",
+      "parameter_target": 129600,
+      "parameter_status": "requires_implementation_audit",
+      "lifecycle_status": "blueprint_only",
+      "compatibility": "valid_blueprint"
+    },
+    {
       "candidate_id": "V2-014",
       "catalog_version": "arch-search-v2",
       "seed": 20261211,
@@ -397,9 +397,9 @@
       "factors": {
         "cell": "lstm",
         "state": "single",
-        "width_profile": "wide",
+        "width_profile": "narrow",
         "depth_profile": "deep",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "Persistent recurrent hidden state.",
       "parameter_target": 129600,
@@ -416,9 +416,9 @@
       "factors": {
         "cell": "lstm",
         "state": "single",
-        "width_profile": "wide",
+        "width_profile": "narrow",
         "depth_profile": "deep",
-        "context_profile": "long"
+        "context_profile": "short"
       },
       "hypothesis": "Persistent recurrent hidden state.",
       "parameter_target": 129600,
@@ -454,8 +454,8 @@
       "factors": {
         "cell": "lstm",
         "state": "multi_scale",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Persistent recurrent hidden state.",
@@ -466,44 +466,6 @@
     },
     {
       "candidate_id": "V2-018",
-      "catalog_version": "arch-search-v2",
-      "seed": 20261211,
-      "family": "recurrent",
-      "backbone": "gru_or_rnn",
-      "factors": {
-        "cell": "lstm",
-        "state": "multi_scale",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "short"
-      },
-      "hypothesis": "Persistent recurrent hidden state.",
-      "parameter_target": 129600,
-      "parameter_status": "requires_implementation_audit",
-      "lifecycle_status": "blueprint_only",
-      "compatibility": "valid_blueprint"
-    },
-    {
-      "candidate_id": "V2-019",
-      "catalog_version": "arch-search-v2",
-      "seed": 20261211,
-      "family": "recurrent",
-      "backbone": "gru_or_rnn",
-      "factors": {
-        "cell": "lstm",
-        "state": "multi_scale",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
-      },
-      "hypothesis": "Persistent recurrent hidden state.",
-      "parameter_target": 129600,
-      "parameter_status": "requires_implementation_audit",
-      "lifecycle_status": "blueprint_only",
-      "compatibility": "valid_blueprint"
-    },
-    {
-      "candidate_id": "V2-020",
       "catalog_version": "arch-search-v2",
       "seed": 20261211,
       "family": "recurrent",
@@ -522,6 +484,44 @@
       "compatibility": "valid_blueprint"
     },
     {
+      "candidate_id": "V2-019",
+      "catalog_version": "arch-search-v2",
+      "seed": 20261211,
+      "family": "recurrent",
+      "backbone": "gru_or_rnn",
+      "factors": {
+        "cell": "lstm",
+        "state": "multi_scale",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
+      },
+      "hypothesis": "Persistent recurrent hidden state.",
+      "parameter_target": 129600,
+      "parameter_status": "requires_implementation_audit",
+      "lifecycle_status": "blueprint_only",
+      "compatibility": "valid_blueprint"
+    },
+    {
+      "candidate_id": "V2-020",
+      "catalog_version": "arch-search-v2",
+      "seed": 20261211,
+      "family": "recurrent",
+      "backbone": "gru_or_rnn",
+      "factors": {
+        "cell": "lstm",
+        "state": "multi_scale",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_profile": "short"
+      },
+      "hypothesis": "Persistent recurrent hidden state.",
+      "parameter_target": 129600,
+      "parameter_status": "requires_implementation_audit",
+      "lifecycle_status": "blueprint_only",
+      "compatibility": "valid_blueprint"
+    },
+    {
       "candidate_id": "V2-021",
       "catalog_version": "arch-search-v2",
       "seed": 20261211,
@@ -531,9 +531,9 @@
         "memory": "key_value",
         "read": "cosine",
         "write": "gated",
-        "width_profile": "wide",
+        "width_profile": "narrow",
         "depth_profile": "deep",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
       "parameter_target": 129600,
@@ -551,7 +551,7 @@
         "memory": "key_value",
         "read": "cosine",
         "write": "gated",
-        "width_profile": "wide",
+        "width_profile": "medium",
         "depth_profile": "deep",
         "context_profile": "long"
       },
@@ -571,9 +571,9 @@
         "memory": "key_value",
         "read": "cosine",
         "write": "gated",
-        "width_profile": "narrow",
+        "width_profile": "medium",
         "depth_profile": "shallow",
-        "context_profile": "long"
+        "context_profile": "short"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
       "parameter_target": 129600,
@@ -612,8 +612,8 @@
         "read": "cosine",
         "write": "gated",
         "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_profile": "long"
+        "depth_profile": "deep",
+        "context_profile": "short"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
       "parameter_target": 129600,
@@ -631,7 +631,7 @@
         "memory": "key_value",
         "read": "cosine",
         "write": "gated",
-        "width_profile": "narrow",
+        "width_profile": "medium",
         "depth_profile": "deep",
         "context_profile": "short"
       },
@@ -652,7 +652,7 @@
         "read": "cosine",
         "write": "gated",
         "width_profile": "narrow",
-        "depth_profile": "deep",
+        "depth_profile": "shallow",
         "context_profile": "long"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
@@ -673,7 +673,7 @@
         "write": "gated",
         "width_profile": "medium",
         "depth_profile": "shallow",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
       "parameter_target": 129600,
@@ -691,8 +691,8 @@
         "memory": "key_value",
         "read": "cosine",
         "write": "gated",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
         "context_profile": "long"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
@@ -711,8 +711,8 @@
         "memory": "key_value",
         "read": "top_k",
         "write": "append",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "medium",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
@@ -730,8 +730,8 @@
       "factors": {
         "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
@@ -749,9 +749,9 @@
       "factors": {
         "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "wide",
+        "width_profile": "medium",
         "depth_profile": "deep",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
       "parameter_target": 129600,
@@ -768,9 +768,9 @@
       "factors": {
         "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "short"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
       "parameter_target": 129600,
@@ -787,7 +787,7 @@
       "factors": {
         "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "narrow",
+        "width_profile": "medium",
         "depth_profile": "shallow",
         "context_profile": "short"
       },
@@ -807,8 +807,8 @@
         "tiers": "working_episodic_long",
         "consolidation": "none",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_profile": "long"
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
       "parameter_target": 129600,
@@ -825,7 +825,7 @@
       "factors": {
         "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "narrow",
+        "width_profile": "medium",
         "depth_profile": "medium",
         "context_profile": "short"
       },
@@ -845,8 +845,8 @@
         "tiers": "working_episodic_long",
         "consolidation": "none",
         "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_profile": "long"
+        "depth_profile": "deep",
+        "context_profile": "short"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
       "parameter_target": 129600,
@@ -863,7 +863,7 @@
       "factors": {
         "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "narrow",
+        "width_profile": "medium",
         "depth_profile": "deep",
         "context_profile": "short"
       },
@@ -883,7 +883,7 @@
         "tiers": "working_episodic_long",
         "consolidation": "none",
         "width_profile": "narrow",
-        "depth_profile": "deep",
+        "depth_profile": "shallow",
         "context_profile": "long"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
@@ -903,7 +903,7 @@
         "consolidation": "none",
         "width_profile": "medium",
         "depth_profile": "shallow",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
       "parameter_target": 129600,
@@ -921,8 +921,8 @@
         "index": "sparse",
         "retriever": "learned",
         "fusion": "gated",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "External index retrieval followed by generation.",
@@ -941,8 +941,8 @@
         "index": "sparse",
         "retriever": "learned",
         "fusion": "gated",
-        "width_profile": "wide",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "External index retrieval followed by generation.",
@@ -961,9 +961,9 @@
         "index": "sparse",
         "retriever": "learned",
         "fusion": "gated",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "External index retrieval followed by generation.",
       "parameter_target": 129600,
@@ -982,7 +982,7 @@
         "retriever": "learned",
         "fusion": "gated",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "External index retrieval followed by generation.",
@@ -1023,7 +1023,7 @@
         "fusion": "gated",
         "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "External index retrieval followed by generation.",
       "parameter_target": 129600,
@@ -1041,8 +1041,8 @@
         "index": "sparse",
         "retriever": "hybrid",
         "fusion": "cross_attention",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "External index retrieval followed by generation.",
@@ -1061,8 +1061,8 @@
         "index": "sparse",
         "retriever": "hybrid",
         "fusion": "cross_attention",
-        "width_profile": "wide",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "External index retrieval followed by generation.",
@@ -1081,9 +1081,9 @@
         "index": "sparse",
         "retriever": "hybrid",
         "fusion": "cross_attention",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "External index retrieval followed by generation.",
       "parameter_target": 129600,
@@ -1102,7 +1102,7 @@
         "retriever": "hybrid",
         "fusion": "cross_attention",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "External index retrieval followed by generation.",
@@ -1120,8 +1120,8 @@
       "factors": {
         "ssm": "gated",
         "scan": "sequential",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Structured state-space sequence processing.",
@@ -1139,8 +1139,8 @@
       "factors": {
         "ssm": "gated",
         "scan": "sequential",
-        "width_profile": "wide",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Structured state-space sequence processing.",
@@ -1158,9 +1158,9 @@
       "factors": {
         "ssm": "gated",
         "scan": "sequential",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "Structured state-space sequence processing.",
       "parameter_target": 129600,
@@ -1178,7 +1178,7 @@
         "ssm": "gated",
         "scan": "sequential",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Structured state-space sequence processing.",
@@ -1217,7 +1217,7 @@
         "scan": "sequential",
         "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "Structured state-space sequence processing.",
       "parameter_target": 129600,
@@ -1234,8 +1234,8 @@
       "factors": {
         "ssm": "gated",
         "scan": "parallel",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Structured state-space sequence processing.",
@@ -1253,8 +1253,8 @@
       "factors": {
         "ssm": "gated",
         "scan": "parallel",
-        "width_profile": "wide",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Structured state-space sequence processing.",
@@ -1272,9 +1272,9 @@
       "factors": {
         "ssm": "gated",
         "scan": "parallel",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "Structured state-space sequence processing.",
       "parameter_target": 129600,
@@ -1292,7 +1292,7 @@
         "ssm": "gated",
         "scan": "parallel",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Structured state-space sequence processing.",
@@ -1310,8 +1310,8 @@
       "factors": {
         "refinement": "scratchpad",
         "halting": "adaptive",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
@@ -1329,8 +1329,8 @@
       "factors": {
         "refinement": "scratchpad",
         "halting": "adaptive",
-        "width_profile": "wide",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
@@ -1348,9 +1348,9 @@
       "factors": {
         "refinement": "scratchpad",
         "halting": "adaptive",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
       "parameter_target": 129600,
@@ -1368,7 +1368,7 @@
         "refinement": "scratchpad",
         "halting": "adaptive",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
@@ -1407,7 +1407,7 @@
         "halting": "adaptive",
         "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
       "parameter_target": 129600,
@@ -1424,9 +1424,9 @@
       "factors": {
         "refinement": "latent_recurrent",
         "halting": "fixed",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_profile": "short"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
       "parameter_target": 129600,
@@ -1443,9 +1443,9 @@
       "factors": {
         "refinement": "latent_recurrent",
         "halting": "fixed",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "long"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
       "parameter_target": 129600,
@@ -1463,7 +1463,7 @@
         "refinement": "latent_recurrent",
         "halting": "fixed",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "medium",
         "context_profile": "long"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
@@ -1481,9 +1481,9 @@
       "factors": {
         "refinement": "latent_recurrent",
         "halting": "adaptive",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_profile": "short"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
       "parameter_target": 129600,
@@ -1500,8 +1500,8 @@
       "factors": {
         "gate": "update",
         "policy": "fixed_depth",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Gated updates and adaptive computation.",
@@ -1519,8 +1519,8 @@
       "factors": {
         "gate": "update",
         "policy": "fixed_depth",
-        "width_profile": "wide",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Gated updates and adaptive computation.",
@@ -1538,9 +1538,9 @@
       "factors": {
         "gate": "update",
         "policy": "fixed_depth",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "Gated updates and adaptive computation.",
       "parameter_target": 129600,
@@ -1558,7 +1558,7 @@
         "gate": "update",
         "policy": "fixed_depth",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Gated updates and adaptive computation.",
@@ -1597,7 +1597,7 @@
         "policy": "fixed_depth",
         "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "Gated updates and adaptive computation.",
       "parameter_target": 129600,
@@ -1614,9 +1614,9 @@
       "factors": {
         "gate": "retain_write",
         "policy": "fixed_depth",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "short"
       },
       "hypothesis": "Gated updates and adaptive computation.",
       "parameter_target": 129600,
@@ -1633,7 +1633,7 @@
       "factors": {
         "gate": "retain_write",
         "policy": "fixed_depth",
-        "width_profile": "wide",
+        "width_profile": "narrow",
         "depth_profile": "deep",
         "context_profile": "short"
       },
@@ -1654,7 +1654,7 @@
         "policy": "fixed_depth",
         "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "Gated updates and adaptive computation.",
       "parameter_target": 129600,
@@ -1672,7 +1672,7 @@
         "gate": "retain_write",
         "policy": "fixed_depth",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "medium",
         "context_profile": "long"
       },
       "hypothesis": "Gated updates and adaptive computation.",
@@ -1691,8 +1691,8 @@
         "router": "top_1",
         "experts": 8,
         "balance": "expert_choice",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Sparse conditional expert activation.",
@@ -1711,8 +1711,8 @@
         "router": "top_1",
         "experts": 8,
         "balance": "expert_choice",
-        "width_profile": "wide",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Sparse conditional expert activation.",
@@ -1731,9 +1731,9 @@
         "router": "top_1",
         "experts": 8,
         "balance": "expert_choice",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "Sparse conditional expert activation.",
       "parameter_target": 129600,
@@ -1752,7 +1752,7 @@
         "experts": 8,
         "balance": "expert_choice",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Sparse conditional expert activation.",
@@ -1793,7 +1793,7 @@
         "balance": "expert_choice",
         "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "Sparse conditional expert activation.",
       "parameter_target": 129600,
@@ -1811,9 +1811,9 @@
         "router": "top_2",
         "experts": 4,
         "balance": "aux_loss",
-        "width_profile": "wide",
+        "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_profile": "long"
+        "context_profile": "short"
       },
       "hypothesis": "Sparse conditional expert activation.",
       "parameter_target": 129600,
@@ -1831,7 +1831,7 @@
         "router": "top_2",
         "experts": 4,
         "balance": "aux_loss",
-        "width_profile": "wide",
+        "width_profile": "narrow",
         "depth_profile": "deep",
         "context_profile": "short"
       },
@@ -1873,7 +1873,7 @@
         "balance": "aux_loss",
         "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "Sparse conditional expert activation.",
       "parameter_target": 129600,
@@ -1890,8 +1890,8 @@
       "factors": {
         "combination": "ssm_plus_retrieval",
         "interface": "gated_read_write",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
@@ -1909,8 +1909,8 @@
       "factors": {
         "combination": "ssm_plus_retrieval",
         "interface": "gated_read_write",
-        "width_profile": "wide",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
@@ -1928,9 +1928,9 @@
       "factors": {
         "combination": "ssm_plus_retrieval",
         "interface": "gated_read_write",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
       "parameter_target": 129600,
@@ -1948,7 +1948,7 @@
         "combination": "ssm_plus_retrieval",
         "interface": "gated_read_write",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
@@ -1987,7 +1987,7 @@
         "interface": "gated_read_write",
         "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
       "parameter_target": 129600,
@@ -2004,8 +2004,8 @@
       "factors": {
         "combination": "ssm_plus_retrieval",
         "interface": "latent_loop",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
@@ -2023,8 +2023,8 @@
       "factors": {
         "combination": "ssm_plus_retrieval",
         "interface": "latent_loop",
-        "width_profile": "wide",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
@@ -2042,9 +2042,9 @@
       "factors": {
         "combination": "ssm_plus_retrieval",
         "interface": "latent_loop",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
       "parameter_target": 129600,
@@ -2062,7 +2062,7 @@
         "combination": "ssm_plus_retrieval",
         "interface": "latent_loop",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
