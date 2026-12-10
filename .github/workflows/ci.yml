@@ -18,7 +18,7 @@ jobs:
       - name: Install CPU PyTorch
         run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Install package and development dependencies
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev,data]"
       - name: Run tests
         run: python -m pytest
       - name: Smoke-train both candidates
@@ -54,6 +54,38 @@ jobs:
           manifest = json.loads(Path("/tmp/agi100m-splits/manifest.json").read_text())
           assert manifest["counts"]["duplicates_exact"] == 1
           assert sum(manifest["counts"].get(key, 0) for key in ("train", "validation", "test")) == 2
+          PY
+      - name: Smoke-test JSONL tokenizer and document-aware encoding
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows = [
+              {"id": "doc-1", "text": "Chinese language model research and data provenance.", "split": "train", "source": {"source_id": "fixture-zh"}},
+              {"id": "doc-2", "text": "English language modeling and tokenizer evaluation.", "split": "train", "source": {"source_id": "fixture-en"}},
+              {"id": "doc-3", "text": "A separate document about causal attention and transformers.", "split": "train", "source": {"source_id": "fixture-en"}},
+          ]
+          Path("/tmp/agi100m-tokenizer-input.jsonl").write_text(
+              "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+              encoding="utf-8",
+          )
+          PY
+          python scripts/train_tokenizer.py --input /tmp/agi100m-tokenizer-input.jsonl --input-format jsonl --model-prefix /tmp/agi100m-smoke-tokenizer --vocab-size 16384
+          python scripts/encode_corpus.py --input /tmp/agi100m-tokenizer-input.jsonl --input-format jsonl --tokenizer /tmp/agi100m-smoke-tokenizer.model --output /tmp/agi100m-jsonl-tokens.pt --manifest /tmp/agi100m-jsonl-manifest.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import torch
+          manifest = json.loads(Path("/tmp/agi100m-jsonl-manifest.json").read_text())
+          index = [json.loads(line) for line in Path(manifest["document_index"]).read_text().splitlines()]
+          tokens = torch.load("/tmp/agi100m-jsonl-tokens.pt", weights_only=True)
+          assert manifest["documents"] == 3
+          assert manifest["split"] == "train"
+          assert manifest["source_document_counts"] == {"fixture-en": 2, "fixture-zh": 1}
+          assert len(index) == 3
+          assert [item["record_id"] for item in index] == ["doc-1", "doc-2", "doc-3"]
+          assert index[0]["token_end_exclusive"] <= index[1]["token_start"]
+          assert tokens.numel() == manifest["tokens"]
           PY
       - name: Smoke-test AGI-100M pretraining and resume
         run: |
