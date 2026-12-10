@@ -88,7 +88,7 @@ jobs:
               {"id": "doc-3", "text": "A separate document about causal attention and transformers.", "split": "train", "source": {"source_id": "fixture-en"}},
           ]
           Path("/tmp/agi100m-tokenizer-input.jsonl").write_text(
-              "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+              "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
               encoding="utf-8",
           )
           PY
