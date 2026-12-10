@@ -493,3 +493,9 @@ def test_compiled_retrieval_candidate_passes_declared_factors() -> None:
     assert model.core.retriever_kind == candidate["factors"]["retriever"]
     assert model.core.index_kind == candidate["factors"]["index"]
     assert model.core.fusion_kind == candidate["factors"]["fusion"]
+    model.set_retrieval_index(
+        torch.randn(4, model.width),
+        token_documents=[bytes([1, 2]), bytes([3, 4]), bytes([5, 6]), bytes([7, 8])],
+    )
+    assert model.retrieval_sparse_index.shape == (4, 256)
+    assert model.retrieval_doc_lengths.shape == (4,)
