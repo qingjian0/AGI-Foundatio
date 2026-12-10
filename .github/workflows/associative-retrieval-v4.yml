@@ -51,7 +51,7 @@ jobs:
             --learning-rate 0.001 \
             --train-count 8 \
             --ood-maps-per-length 64 \
-            --ood-queries-per-map 8 \
+            --ood-queries-per-map 1 \
             --bootstrap-replicates 2000 \
             --output-dir artifacts/associative-retrieval-v4
       - name: Upload v4 reports and checkpoints

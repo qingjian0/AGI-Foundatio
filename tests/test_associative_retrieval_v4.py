@@ -17,7 +17,7 @@ def test_v4_uses_requested_number_of_independent_ood_maps() -> None:
         for item in examples:
             groups[item.metadata["map_id"]].append(item)
         assert len(groups) == 64
-        assert all(len(group) == 8 for group in groups.values())
+        assert all(len(group) == 1 for group in groups.values())
         assert all(len(group) <= length for group in groups.values())
 
 

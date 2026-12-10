@@ -453,7 +453,7 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 ## Shared-map associative retrieval v4 (2026-12-11)
 
 - v4 keeps the v3 training distribution and parameter-matched candidate set, but increases OOD replication to 64 independently generated maps per fact length (16 and 24 facts).
-- Each OOD map contributes eight distinct sampled key queries. Queries within a map remain a statistical cluster; the map, not the query, is the bootstrap sampling unit.
+- Each OOD map contributes one sampled key query. This keeps all 64 maps as independent evaluation units while keeping the 30-cell CPU budget bounded; position buckets are summarized across maps. Queries within a map remain a statistical cluster; the map, not the query, is the bootstrap sampling unit.
 - Each map receives a SHA-256 digest over its canonical sorted key/value bindings. The generator rejects any train/OOD digest overlap and reports the number of unique map hashes.
 - Per-map exact-match and byte-accuracy metrics are stored in each cell report. The 95% percentile interval is calculated from 2,000 map-level bootstrap replicates. Query-weighted accuracy and early/middle/late query-position metrics are also retained as descriptive diagnostics.
 - Five variants, three initialization seeds, two permutation seeds, 1,200 optimizer steps, batch size four, and learning rate 1e-3 remain the default comparison budget (30 cells).

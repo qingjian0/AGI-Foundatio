@@ -44,7 +44,7 @@ def main() -> None:
     parser.add_argument("--learning-rate", type=float, default=0.001)
     parser.add_argument("--train-count", type=int, default=8)
     parser.add_argument("--ood-maps-per-length", type=int, default=64)
-    parser.add_argument("--ood-queries-per-map", type=int, default=8)
+    parser.add_argument("--ood-queries-per-map", type=int, default=1)
     parser.add_argument("--bootstrap-replicates", type=int, default=2000)
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/associative-retrieval-v4"))
     args = parser.parse_args()
