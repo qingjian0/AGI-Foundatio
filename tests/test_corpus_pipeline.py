@@ -182,7 +182,7 @@ def test_filter_emits_machine_readable_progress(tmp_path: Path) -> None:
         for index in range(3)
     ]
     source.write_text(
-        "".join(json.dumps(row) + "\\n" for row in rows),
+        "".join(json.dumps(row) + "\n" for row in rows),
         encoding="utf-8",
     )
     script = Path(__file__).resolve().parents[1] / "scripts" / "filter_split_corpus.py"
