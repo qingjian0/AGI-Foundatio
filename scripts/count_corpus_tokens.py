@@ -27,7 +27,7 @@ def main() -> None:
     except ImportError as exc:
         raise SystemExit("Install optional data dependencies: pip install -e '.[data]'") from exc
     processor = spm.SentencePieceProcessor(model_file=str(args.tokenizer))
-    splits, languages, sources = Counter(), Counter(), Counter()
+    splits, languages, sources, categories = Counter(), Counter(), Counter(), Counter()
     documents = characters = 0
     for path in args.input:
         with path.open(encoding="utf-8") as handle:
@@ -46,6 +46,7 @@ def main() -> None:
                 classification = record.get("classification") or {}
                 languages[str(record.get("language_stratum") or classification.get("language", "unknown"))] += count
                 sources[str((record.get("source") or {}).get("source_id", "unknown"))] += count
+                categories[str(record.get("primary_category") or "unspecified")] += count
                 documents += 1
                 characters += len(text)
     report = {"format_version": 1, "tokenizer": str(args.tokenizer),
@@ -53,7 +54,8 @@ def main() -> None:
               "inputs": [{"path": str(path), "sha256": sha256_file(path)} for path in args.input],
               "documents": documents, "characters": characters,
               "tokens_by_split": dict(splits), "tokens_by_language": dict(languages),
-              "tokens_by_source": dict(sources), "total_tokens": sum(splits.values()),
+              "tokens_by_source": dict(sources), "tokens_by_primary_category": dict(categories),
+              "total_tokens": sum(splits.values()),
               "counting": "SentencePiece pieces plus one EOS per document when EOS exists."}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
