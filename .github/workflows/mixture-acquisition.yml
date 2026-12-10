@@ -215,35 +215,69 @@ jobs:
             "science-tech": 200_000_000, "books-encyclopedia": 160_000_000,
             "education-tutorials": 100_000_000, "other-languages": 100_000_000
           }
-          docs = defaultdict(dict)
-          sources = defaultdict(set)
+          totals = {category: {"tokens": 0, "documents": 0, "token_sum": 0,
+                    "sources": set(), "licenses": set()} for category in targets}
+          seen = set()
+          cross_category_duplicates = 0
+          duplicate_documents = 0
+          priority = {"zh-general": 0, "en-general": 1, "math-logic": 2, "code": 3,
+                      "science-tech": 4, "books-encyclopedia": 5,
+                      "education-tutorials": 6, "other-languages": 7}
+          paths = []
           for base in [root / "prior/raw", root / "expansion"]:
-            for path in sorted(base.glob("*.jsonl")):
-              for line in path.open(encoding="utf-8"):
-                if not line.strip(): continue
-                row = json.loads(line)
-                category = row.get("primary_category")
-                if category not in targets: continue
-                text = row["text"]
-                normalized = " ".join(unicodedata.normalize("NFKC", text).split())
-                digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-                docs[category].setdefault(digest, row)
-                sources[category].add(row["source"]["source_id"])
+            paths.extend(base.glob("*.jsonl"))
+          def path_priority(path):
+            name = path.stem
+            for category, rank in priority.items():
+              if name.startswith(category.split("-")[0]) or name.startswith(category):
+                return rank
+            return 99
+          paths = sorted(paths, key=lambda p: (path_priority(p), p.name))
+          batch = []
+          def flush_batch():
+            if not batch: return
+            encoded = tokenizer.encode([item[1] for item in batch], out_type=int)
+            for item, pieces in zip(batch, encoded):
+              category, source_id, license_status = item[0], item[2], item[3]
+              count = len(pieces) + 1
+              totals[category]["tokens"] += count
+              totals[category]["documents"] += 1
+              totals[category]["token_sum"] += count
+              totals[category]["sources"].add(source_id)
+              totals[category]["licenses"].add(license_status)
+            batch.clear()
+          for path in paths:
+            for line in path.open(encoding="utf-8"):
+              if not line.strip(): continue
+              row = json.loads(line)
+              category = row.get("primary_category")
+              if category not in targets: continue
+              text = row["text"]
+              normalized = " ".join(unicodedata.normalize("NFKC", text).split())
+              digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+              if digest in seen:
+                duplicate_documents += 1
+                continue
+              seen.add(digest)
+              source = row["source"]
+              batch.append((category, text, source["source_id"], source.get("license_review_status", "missing")))
+              if len(batch) >= 128: flush_batch()
+          flush_batch()
           report = {"status": "acquisition_expansion_pending_quality_and_rights_review",
                     "target_training_tokens": 2_000_000_000, "tokenizer_sha256": hashlib.sha256((root / "pilot/tokenizer/agi-bilingual-16k.model").read_bytes()).hexdigest(),
-                    "categories": {}, "unique_exact_documents": 0, "actual_tokens": 0}
+                    "categories": {}, "unique_exact_documents": len(seen), "actual_tokens": 0,
+                    "exact_duplicate_documents_removed": duplicate_documents,
+                    "cross_category_exact_duplicates_removed": cross_category_duplicates}
           for category, budget in targets.items():
-            rows = list(docs[category].values())
-            counts = [len(tokenizer.encode(row["text"], out_type=int)) + 1 for row in rows]
-            actual = sum(counts)
+            item = totals[category]
+            actual = item["tokens"]
             report["categories"][category] = {
               "target_tokens": budget, "actual_tokens": actual,
-              "coverage": round(actual / budget, 6), "unique_documents": len(rows),
-              "median_tokens_per_document": statistics.median(counts) if counts else 0,
-              "sources": sorted(sources[category]),
-              "license_review_statuses": sorted({row["source"]["license_review_status"] for row in rows})
+              "coverage": round(actual / budget, 6), "unique_documents": item["documents"],
+              "mean_tokens_per_document": round(item["token_sum"] / item["documents"], 2) if item["documents"] else 0,
+              "sources": sorted(item["sources"]),
+              "license_review_statuses": sorted(item["licenses"])
             }
-            report["unique_exact_documents"] += len(rows)
             report["actual_tokens"] += actual
           report["overall_target_coverage"] = round(report["actual_tokens"] / 2_000_000_000, 6)
           report["all_eight_categories_nonempty"] = all(x["unique_documents"] > 0 for x in report["categories"].values())
