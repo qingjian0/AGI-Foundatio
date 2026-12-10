@@ -333,3 +333,34 @@ def test_dynamic_compute_gate_kinds_have_distinct_runtime_paths() -> None:
     with torch.no_grad():
         model(inputs)
     assert model.last_executed_depth == len(model.core["blocks"])
+
+
+def test_recurrent_multiscale_state_uses_fast_and_slow_paths() -> None:
+    from agi_ai.architecture_modules import MultiScaleRecurrent, instantiate_candidate
+    from scripts.compile_architecture_candidates import compile_portfolio
+    from scripts.generate_architecture_candidates import generate_candidates
+
+    candidates = generate_candidates()
+    candidate = next(
+        item for item in candidates
+        if item["family"] == "recurrent" and item["factors"]["state"] == "multi_scale"
+    )
+    compiled = next(
+        item for item in compile_portfolio(candidates)
+        if item["candidate_id"] == candidate["candidate_id"]
+    )
+    model = instantiate_candidate(compiled).eval()
+    assert isinstance(model.core, MultiScaleRecurrent)
+    calls = {"fast": 0, "slow": 0}
+    fast_handle = model.core.fast.register_forward_hook(
+        lambda *_args: calls.__setitem__("fast", calls["fast"] + 1)
+    )
+    slow_handle = model.core.slow.register_forward_hook(
+        lambda *_args: calls.__setitem__("slow", calls["slow"] + 1)
+    )
+    with torch.no_grad():
+        logits = model(torch.randint(0, 256, (2, 9), dtype=torch.long))
+    fast_handle.remove()
+    slow_handle.remove()
+    assert logits.shape == (2, 9, 256)
+    assert calls == {"fast": 1, "slow": 1}
