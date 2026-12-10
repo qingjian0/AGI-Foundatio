@@ -179,47 +179,160 @@ class SSMBlock(nn.Module):
 
 
 class MemoryController(nn.Module):
-    """Per-example differentiable FIFO memory with content-addressed reads."""
+    """Per-example memory with factor-controlled reads, writes, and consolidation."""
 
     def __init__(
-        self, width: int, depth: int, hierarchical: bool = False, memory_slots: int = 64
+        self,
+        width: int,
+        depth: int,
+        hierarchical: bool = False,
+        memory_slots: int = 64,
+        memory_kind: str = "fifo",
+        read_policy: str = "content",
+        write_policy: str = "append",
+        tiers: str = "working_episodic_long",
+        consolidation: str = "none",
     ) -> None:
         super().__init__()
+        if memory_kind not in {"fifo", "ring", "key_value"}:
+            raise ValueError(f"unsupported memory kind: {memory_kind}")
+        if read_policy not in {"content", "cosine", "top_k"}:
+            raise ValueError(f"unsupported memory read policy: {read_policy}")
+        if write_policy not in {"append", "gated"}:
+            raise ValueError(f"unsupported memory write policy: {write_policy}")
+        if tiers not in {"working_episodic", "working_episodic_long"}:
+            raise ValueError(f"unsupported memory tiers: {tiers}")
+        if consolidation not in {"none", "periodic", "gated"}:
+            raise ValueError(f"unsupported consolidation policy: {consolidation}")
         self.controller = nn.GRU(width, width, num_layers=depth, batch_first=True)
-        self.read_write = nn.ModuleList(nn.Linear(width, width) for _ in range(4 if hierarchical else 3))
+        self.read_write = nn.ModuleList(
+            nn.Linear(width, width) for _ in range(4 if hierarchical else 3)
+        )
         self.memory_slots = max(1, memory_slots)
         self.hierarchical = hierarchical
+        self.memory_kind = memory_kind
+        self.read_policy = read_policy
+        self.write_policy = write_policy
+        self.tiers = tiers
+        self.consolidation = consolidation
+        self.last_consolidation_events = 0
+        self.last_memory_tier_sizes: tuple[int, int, int] = (0, 0, 0)
+
+    def _retrieve(self, state: Tensor, values: Tensor, stored_keys: Tensor | None = None) -> Tensor:
+        if values.shape[1] == 0:
+            return torch.zeros_like(state)
+        query = self.read_write[0](state)
+        keys = stored_keys if stored_keys is not None else self.read_write[1](values)
+        if self.read_policy == "cosine":
+            query = F.normalize(query, dim=-1)
+            keys = F.normalize(keys, dim=-1)
+        scores = torch.einsum("bd,bmd->bm", query, keys) / (self.width ** 0.5)
+        if self.memory_kind == "fifo":
+            recency = torch.linspace(
+                -0.05, 0.05, values.shape[1], device=values.device, dtype=values.dtype
+            )
+            scores = scores + recency.unsqueeze(0)
+        top_k = min(4, values.shape[1])
+        weights, indices = scores.topk(top_k, dim=-1)
+        if self.read_policy == "top_k":
+            weights = torch.full_like(weights, 1.0 / top_k)
+        else:
+            weights = torch.softmax(weights, dim=-1)
+        selected = values.gather(1, indices.unsqueeze(-1).expand(-1, -1, values.shape[-1]))
+        return torch.sum(selected * weights.unsqueeze(-1), dim=1)
+
+    def _append(self, memory: Tensor, values: Tensor, capacity: int) -> Tensor:
+        if capacity <= 0:
+            return memory[:, :0]
+        result = torch.cat((memory, values), dim=1)
+        return result[:, -capacity:, :]
 
     def forward(self, x: Tensor) -> Tensor:
         batch, length, width = x.shape
-        memory = x.new_zeros((batch, 0, width))
+        self.width = width
+        memory_values = x.new_zeros((batch, 0, width))
+        memory_keys = x.new_zeros((batch, 0, width))
+        working = x.new_zeros((batch, 0, width))
+        episodic = x.new_zeros((batch, 0, width))
+        long_term = x.new_zeros((batch, 0, width))
         hidden = None
+        ring_cursor = 0
         outputs = []
+        self.last_consolidation_events = 0
         for position in range(length):
             current, hidden = self.controller(x[:, position : position + 1], hidden)
             state = current[:, 0]
-            if memory.shape[1]:
-                query = self.read_write[0](state)
-                keys = self.read_write[1](memory)
-                scores = torch.einsum("bd,bmd->bm", query, keys) / (width ** 0.5)
-                top_k = min(4, memory.shape[1])
-                weights, indices = scores.topk(top_k, dim=-1)
-                weights = torch.softmax(weights, dim=-1)
-                selected = memory.gather(
-                    1, indices.unsqueeze(-1).expand(-1, -1, width)
-                )
-                retrieved = torch.sum(selected * weights.unsqueeze(-1), dim=1)
-                state = state + retrieved
-            write = self.read_write[2](state)
             if self.hierarchical:
-                gate = torch.sigmoid(self.read_write[3](state))
-                write = gate * write + (1.0 - gate) * state
-            memory = torch.cat((memory, write.unsqueeze(1)), dim=1)
-            if memory.shape[1] > self.memory_slots:
-                memory = memory[:, -self.memory_slots :, :]
-            outputs.append(state)
-        return torch.stack(outputs, dim=1) if outputs else x
+                visible_memory = torch.cat((long_term, episodic, working), dim=1)
+                retrieved = self._retrieve(state, visible_memory)
+            else:
+                retrieved = self._retrieve(
+                    state,
+                    memory_values,
+                    memory_keys if self.memory_kind == "key_value" else None,
+                )
+            state = state + retrieved
+            write = self.read_write[2](state)
+            if self.write_policy == "gated":
+                gate_layer = self.read_write[3] if self.hierarchical else self.read_write[0]
+                write_gate = torch.sigmoid(gate_layer(state))
+                write = write_gate * write + (1.0 - write_gate) * state
 
+            if self.hierarchical:
+                working = self._append(working, write.unsqueeze(1), 8)
+                # Evicted working items are consolidated according to the declared policy.
+                if position >= 8:
+                    evicted = x.new_zeros((batch, 1, width))
+                    if position == 8:
+                        evicted = working[:, :1]
+                    else:
+                        evicted = previous_working[:, :1]
+                    if self.consolidation == "none":
+                        episodic = self._append(episodic, evicted, 32)
+                        self.last_consolidation_events += 1
+                    elif self.consolidation == "periodic" and (position + 1) % 4 == 0:
+                        consolidated = working.mean(dim=1, keepdim=True)
+                        episodic = self._append(episodic, consolidated, 32)
+                        self.last_consolidation_events += 1
+                    elif self.consolidation == "gated":
+                        gate = torch.sigmoid(self.read_write[3](state)).mean(dim=-1, keepdim=True)
+                        if bool((gate > 0.5).any()):
+                            episodic = self._append(
+                                episodic, evicted * (gate > 0.5).to(evicted.dtype).unsqueeze(1), 32
+                            )
+                            self.last_consolidation_events += 1
+                    long_capacity = max(0, self.memory_slots - 40) if self.tiers == "working_episodic_long" else 0
+                    if episodic.shape[1] > 32:
+                        oldest = episodic[:, :1]
+                        episodic = episodic[:, 1:]
+                        if long_capacity:
+                            long_term = self._append(long_term, oldest, long_capacity)
+                previous_working = working
+            elif self.memory_kind == "ring":
+                if memory_values.shape[1] < self.memory_slots:
+                    memory_values = torch.cat((memory_values, write.unsqueeze(1)), dim=1)
+                else:
+                    memory_values = torch.cat(
+                        (
+                            memory_values[:, :ring_cursor],
+                            write.unsqueeze(1),
+                            memory_values[:, ring_cursor + 1 :],
+                        ),
+                        dim=1,
+                    )
+                    ring_cursor = (ring_cursor + 1) % self.memory_slots
+            else:
+                memory_values = self._append(
+                    memory_values, write.unsqueeze(1), self.memory_slots
+                )
+                if self.memory_kind == "key_value":
+                    key = self.read_write[1](state).unsqueeze(1)
+                    memory_keys = self._append(memory_keys, key, self.memory_slots)
+            outputs.append(state)
+        self.last_memory_tier_sizes = (
+            working.shape[1], episodic.shape[1], long_term.shape[1]
+        )
+        return torch.stack(outputs, dim=1) if outputs else x
 
 class RetrievalFusion(nn.Module):
     """Top-k retrieval over a caller-supplied, non-trainable vector index."""
