@@ -4,7 +4,7 @@ on:
   push:
     branches: [research/architecture-search-100]
     paths:
-      - "experiments/architecture-search/g1-pareto-40.json"
+      - "experiments/architecture-search/g1-pareto-38.json"
       - "scripts/aggregate_g2_multiseed.py"
       - "tests/test_g2_multiseed_aggregation.py"
       - ".github/workflows/architecture-g2-multiseed.yml"
@@ -28,20 +28,21 @@ jobs:
         with:
           python-version: "3.11"
       - id: candidates
-        name: Expand 40 Pareto survivors across three fixed seeds
+        name: Expand 38 Pareto survivors across three fixed seeds
         run: |
           python - <<'PY' >> "$GITHUB_OUTPUT"
           import json
           from pathlib import Path
-          manifest = json.loads(Path("experiments/architecture-search/g1-pareto-40.json").read_text())
+          manifest = json.loads(Path("experiments/architecture-search/g1-pareto-38.json").read_text())
           seeds = [17, 29, 43]
           matrix = [
               {"candidate_id": candidate_id, "seed": seed}
               for candidate_id in manifest["candidate_ids"]
               for seed in seeds
           ]
-          if len(matrix) != 120:
-              raise SystemExit(f"expected 120 jobs, got {len(matrix)}")
+          expected = manifest["candidate_count"] * len(seeds)
+          if len(matrix) != expected or expected != 114:
+              raise SystemExit(f"expected 114 jobs, got {len(matrix)}")
           print("matrix=" + json.dumps(matrix))
           PY
 
@@ -96,15 +97,15 @@ jobs:
           pattern: g2-*
           path: reports
           merge-multiple: true
-      - name: Validate 120 reports and aggregate three-seed metrics
+      - name: Validate 114 reports and aggregate three-seed metrics
         run: |
           python scripts/aggregate_g2_multiseed.py \
             --input-dir reports \
-            --manifest experiments/architecture-search/g1-pareto-40.json \
-            --output reports/g2-summary-40x3.json
+            --manifest experiments/architecture-search/g1-pareto-38.json \
+            --output reports/g2-summary-38x3.json
       - uses: actions/upload-artifact@v4
         with:
-          name: architecture-g2-multiseed-summary-40x3
-          path: reports/g2-summary-40x3.json
+          name: architecture-g2-multiseed-summary-38x3
+          path: reports/g2-summary-38x3.json
           if-no-files-found: error
           retention-days: 90
