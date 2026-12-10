@@ -18,6 +18,18 @@ class RMSNorm(nn.Module):
         return x * scale.to(x.dtype) * self.weight
 
 
+class AffineRMSNorm(nn.Module):
+    """RMS normalization with affine scale and bias."""
+
+    def __init__(self, width: int) -> None:
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(width))
+        self.bias = nn.Parameter(torch.zeros(width))
+
+    def forward(self, x: Tensor) -> Tensor:
+        scale = torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-6)
+        return x * scale.to(x.dtype) * self.weight + self.bias
+
 class TransformerBlock(nn.Module):
     def __init__(
         self,
@@ -27,6 +39,7 @@ class TransformerBlock(nn.Module):
         position: str = "rope",
         attention: str = "full",
         window: int | None = None,
+        norm_kind: str = "layer",
     ) -> None:
         super().__init__()
         self.width, self.heads, self.head_dim = width, 4, width // 4
@@ -34,7 +47,10 @@ class TransformerBlock(nn.Module):
         self.qkv = nn.Linear(width, 3 * width)
         self.attn_out = nn.Linear(width, width)
         self.ffn_up, self.ffn_down = nn.Linear(width, ffn), nn.Linear(ffn, width)
-        self.norm1, self.norm2 = nn.LayerNorm(width), nn.LayerNorm(width)
+        if norm_kind == "rms":
+            self.norm1, self.norm2 = AffineRMSNorm(width), AffineRMSNorm(width)
+        else:
+            self.norm1, self.norm2 = nn.LayerNorm(width), nn.LayerNorm(width)
         self.relative_bias = nn.Parameter(torch.zeros(4, 2 * relative_context - 1)) if relative_context else None
 
     def _apply_rope(self, tensor: Tensor) -> Tensor:
@@ -65,17 +81,34 @@ class TransformerBlock(nn.Module):
         q, k, v = split(q), split(k), split(v)
         if self.position == "rope":
             q, k = self._apply_rope(q), self._apply_rope(k)
-        scores = (q @ k.transpose(-2, -1)) * (self.head_dim ** -0.5)
         positions = torch.arange(length, device=x.device)
-        causal = positions[None, :] > positions[:, None]
-        if self.attention == "local" and self.window is not None:
-            causal = causal | ((positions[:, None] - positions[None, :]) >= self.window)
-        scores = scores.masked_fill(causal, torch.finfo(scores.dtype).min)
-        if self.relative_bias is not None:
-            radius = (self.relative_bias.shape[-1] - 1) // 2
-            offsets = (positions[:, None] - positions[None, :]).clamp(-radius, radius)
-            scores = scores + self.relative_bias[:, offsets + radius].unsqueeze(0)
-        attn = (torch.softmax(scores, dim=-1) @ v).transpose(1, 2).contiguous().view(batch, length, self.width)
+        if self.attention == "linear":
+            q_features, k_features = F.elu(q) + 1.0, F.elu(k) + 1.0
+            kv = torch.einsum("bhld,bhle->bhlde", k_features, v).cumsum(dim=2)
+            key_sum = k_features.cumsum(dim=2)
+            numerator = torch.einsum("bhld,bhlde->bhle", q_features, kv)
+            denominator = torch.einsum("bhld,bhld->bhl", q_features, key_sum).clamp_min(1e-6)
+            attn = numerator / denominator.unsqueeze(-1)
+        else:
+            scores = (q @ k.transpose(-2, -1)) * (self.head_dim ** -0.5)
+            causal = positions[None, :] > positions[:, None]
+            if self.attention == "local" and self.window is not None:
+                causal = causal | ((positions[:, None] - positions[None, :]) >= self.window)
+            if self.attention == "chunked":
+                chunk_size = min(64, self.window or 64)
+                causal = causal | ((positions[:, None] // chunk_size) != (positions[None, :] // chunk_size))
+            scores = scores.masked_fill(causal, torch.finfo(scores.dtype).min)
+            if self.relative_bias is not None:
+                radius = (self.relative_bias.shape[-1] - 1) // 2
+                offsets = (positions[:, None] - positions[None, :]).clamp(-radius, radius)
+                scores = scores + self.relative_bias[:, offsets + radius].unsqueeze(0)
+            if self.position == "alibi":
+                distance = (positions[:, None] - positions[None, :]).clamp_min(0).to(scores.dtype)
+                slopes = torch.pow(torch.tensor(2.0, device=x.device, dtype=scores.dtype),
+                    -8.0 * (torch.arange(self.heads, device=x.device, dtype=scores.dtype) + 1) / self.heads)
+                scores = scores - slopes.view(1, self.heads, 1, 1) * distance.view(1, 1, length, length)
+            attn = torch.softmax(scores, dim=-1) @ v
+        attn = attn.transpose(1, 2).contiguous().view(batch, length, self.width)
         x = x + self.attn_out(attn)
         return x + self.ffn_down(F.silu(self.ffn_up(self.norm2(x))))
 
@@ -91,7 +124,7 @@ class SSMBlock(nn.Module):
         self.last_scan_steps = 0
 
     def forward(self, x: Tensor) -> Tensor:
-        a, _, _ = (layer(x) for layer in self.in_proj)
+        a, gate_input, skip = (layer(x) for layer in self.in_proj)
         conv = self.depthwise(x.transpose(1, 2))[..., :x.shape[1]].transpose(1, 2)
         delta, drive, readout = (layer(x) for layer in self.state_proj)
         state = x.new_zeros((x.shape[0], delta.shape[-1]))
@@ -101,7 +134,10 @@ class SSMBlock(nn.Module):
             step = torch.sigmoid(delta[:, position])
             state = (1.0 - step) * state + step * torch.tanh(drive[:, position])
             visible = (state * torch.tanh(readout[:, position])).mean(dim=-1, keepdim=True)
-            outputs.append(x[:, position] + torch.tanh(a[:, position] + conv[:, position] + visible))
+            gated = torch.sigmoid(gate_input[:, position]) * torch.tanh(
+                a[:, position] + conv[:, position] + visible
+            )
+            outputs.append(x[:, position] + gated + 0.1 * skip[:, position])
         return torch.stack(outputs, dim=1) if outputs else x
 
 
@@ -264,6 +300,7 @@ class CompiledCandidateModel(nn.Module):
                     w, ffn, rel, position=factors["position"],
                     attention=factors["attention"],
                     window=graph["context_length"] if factors["attention"] == "local" else None,
+                    norm_kind=factors["norm"],
                 )
                 for _ in range(depth)
             ))
