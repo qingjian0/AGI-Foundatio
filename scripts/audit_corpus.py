@@ -1,4 +1,4 @@
-"""Create deterministic, stratified human-audit samples from filtered corpus JSONL."""
+"""Create deterministic, memory-bounded stratified human-audit samples."""
 
 from __future__ import annotations
 
@@ -18,8 +18,18 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def load_rows(paths: list[Path]) -> list[dict]:
-    rows = []
+def stratified_sample(
+    paths: list[Path], per_stratum: int, seed: int
+) -> tuple[list[dict], dict, int]:
+    """Stream JSONL inputs and retain only a reservoir per language/domain stratum."""
+    if per_stratum < 1:
+        raise ValueError("per-stratum sample size must be positive")
+
+    reservoirs: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    rngs: dict[tuple[str, str], random.Random] = {}
+    populations: dict[tuple[str, str], int] = defaultdict(int)
+    total_rows = 0
+
     for path in paths:
         with path.open("r", encoding="utf-8") as handle:
             for line_number, line in enumerate(handle, start=1):
@@ -28,45 +38,49 @@ def load_rows(paths: list[Path]) -> list[dict]:
                 row = json.loads(line)
                 if not isinstance(row, dict) or not isinstance(row.get("text"), str):
                     raise TypeError(f"{path}:{line_number} must be an object with string text")
-                row["_audit_input"] = str(path)
-                rows.append(row)
-    return rows
 
+                classification = row.get("classification") or {}
+                language = str(classification.get("language", "missing"))
+                domain = str(classification.get("domain", "missing"))
+                key = (language, domain)
+                populations[key] += 1
+                total_rows += 1
 
-def stratified_sample(rows: list[dict], per_stratum: int, seed: int) -> tuple[list[dict], dict]:
-    if per_stratum < 1:
-        raise ValueError("per-stratum sample size must be positive")
-    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
-    for row in rows:
-        classification = row.get("classification") or {}
-        language = str(classification.get("language", "missing"))
-        domain = str(classification.get("domain", "missing"))
-        groups[(language, domain)].append(row)
+                if key not in rngs:
+                    rngs[key] = random.Random(f"{seed}:{language}:{domain}")
+                reservoir = reservoirs[key]
+                item = {
+                    "text": row["text"],
+                    "source": row.get("source", {}),
+                    "input_split": row.get("split"),
+                    "input_file": str(path),
+                    "predicted_language": language,
+                    "predicted_domain": domain,
+                    "audited_language": None,
+                    "audited_domain": None,
+                    "audit_notes": "",
+                }
+                seen = populations[key]
+                if len(reservoir) < per_stratum:
+                    reservoir.append(item)
+                else:
+                    replacement = rngs[key].randrange(seen)
+                    if replacement < per_stratum:
+                        reservoir[replacement] = item
 
     selected = []
     report = {}
-    for key in sorted(groups):
-        members = groups[key]
-        rng = random.Random(f"{seed}:{key[0]}:{key[1]}")
-        chosen = sorted(rng.sample(members, min(per_stratum, len(members))),
-                         key=lambda item: (item.get("text", ""), item.get("_audit_input", "")))
+    for key in sorted(populations):
+        chosen = sorted(
+            reservoirs[key],
+            key=lambda item: (item.get("text", ""), item.get("input_file", "")),
+        )
         report[f"{key[0]}|{key[1]}"] = {
-            "population": len(members),
+            "population": populations[key],
             "sampled": len(chosen),
         }
-        for row in chosen:
-            selected.append({
-                "text": row["text"],
-                "source": row.get("source", {}),
-                "input_split": row.get("split"),
-                "input_file": row.get("_audit_input"),
-                "predicted_language": key[0],
-                "predicted_domain": key[1],
-                "audited_language": None,
-                "audited_domain": None,
-                "audit_notes": "",
-            })
-    return selected, report
+        selected.extend(chosen)
+    return selected, report, total_rows
 
 
 def main() -> None:
@@ -81,17 +95,17 @@ def main() -> None:
     missing = [str(path) for path in args.input if not path.is_file()]
     if missing:
         raise FileNotFoundError(f"input files not found: {missing}")
-    rows = load_rows(args.input)
-    selected, strata = stratified_sample(rows, args.per_stratum, args.seed)
+
+    selected, strata, population = stratified_sample(args.input, args.per_stratum, args.seed)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as handle:
         for row in selected:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
     report = {
-        "method": "deterministic-stratified-random-sampling",
+        "method": "deterministic-stratified-reservoir-sampling",
         "seed": args.seed,
         "per_stratum_cap": args.per_stratum,
-        "population": len(rows),
+        "population": population,
         "sample_count": len(selected),
         "input_sha256": {str(path): sha256_file(path) for path in args.input},
         "strata": strata,
@@ -103,7 +117,7 @@ def main() -> None:
     report_path = args.report or args.output.with_suffix(".report.json")
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                            encoding="utf-8")
-    print(json.dumps({"population": len(rows), "sample_count": len(selected),
+    print(json.dumps({"population": population, "sample_count": len(selected),
                       "strata": len(strata), "report": str(report_path)}, ensure_ascii=False))
 
 
