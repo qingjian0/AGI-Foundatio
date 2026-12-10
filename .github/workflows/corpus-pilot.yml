@@ -74,6 +74,7 @@ jobs:
             --dataset HuggingFaceFW/fineweb-edu --config sample-10BT --split train \
             --revision 87f09149ef4734204d70ed1d046ddc9ca3f2b8f9 \
             --language-field language --language en --source-language en \
+            --declared-license ODC-BY \
             --max-records 500 --max-bytes 52428800 --seed 17
       - name: Audit pilot sample metadata and text quality
         if: always()
