@@ -53,5 +53,5 @@ def test_symbol_copy_suite_is_deterministic_and_validates_count() -> None:
     from agi_ai.benchmark import build_symbol_copy_suite
 
     assert build_symbol_copy_suite(17, 12) == build_symbol_copy_suite(17, 12)
-    with pytest.raises(ValueError, match=r"\\[1, 288\\]"):
+    with pytest.raises(ValueError, match=r"\[1, 288\]"):
         build_symbol_copy_suite(17, 0)
