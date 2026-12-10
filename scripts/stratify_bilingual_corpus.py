@@ -1,0 +1,99 @@
+"""Deterministic zh/en quota selection and per-language train/validation/test splits."""
+from __future__ import annotations
+import argparse
+import hashlib
+import json
+from collections import Counter, defaultdict
+from pathlib import Path
+
+
+def classify_language(text: str) -> str:
+    letters = [char for char in text if char.isalpha()]
+    if not letters:
+        return "other"
+    han = sum("\u4e00" <= char <= "\u9fff" for char in letters)
+    latin = sum("a" <= char.casefold() <= "z" for char in letters)
+    if han / len(letters) >= 0.5:
+        return "zh"
+    if latin / len(letters) >= 0.5:
+        return "en"
+    return "other"
+
+
+def rank(record: dict, seed: int) -> str:
+    return hashlib.sha256(f"{seed}:{record.get('id') or record['text']}".encode()).hexdigest()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path, nargs="+", required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--max-docs-per-language", type=int, default=5000)
+    parser.add_argument("--zh-ratio", type=float, default=0.5)
+    parser.add_argument("--train-ratio", type=float, default=0.96)
+    parser.add_argument("--validation-ratio", type=float, default=0.02)
+    parser.add_argument("--seed", type=int, default=17)
+    args = parser.parse_args()
+    if args.max_docs_per_language < 1 or not 0 < args.zh_ratio < 1:
+        parser.error("document cap must be positive and zh ratio must be between zero and one")
+    if not 0 < args.train_ratio < 1 or not 0 < args.validation_ratio < 1 or args.train_ratio + args.validation_ratio >= 1:
+        parser.error("invalid split ratios")
+    groups = defaultdict(list)
+    input_counts = Counter()
+    for path in args.input:
+        with path.open(encoding="utf-8") as handle:
+            for number, line in enumerate(handle, 1):
+                if not line.strip():
+                    continue
+                record = json.loads(line)
+                if not isinstance(record, dict) or not isinstance(record.get("text"), str):
+                    raise ValueError(f"invalid text record at {path}:{number}")
+                language = classify_language(record["text"])
+                input_counts[language] += 1
+                if language in {"zh", "en"}:
+                    record["classification"] = {**(record.get("classification") or {}),
+                                                "language": language,
+                                                "language_method": "unicode-script-ratio-heuristic"}
+                    groups[language].append(record)
+    if not groups["zh"] or not groups["en"]:
+        raise ValueError("both zh and en documents are required")
+    total = min(args.max_docs_per_language * 2,
+                int(min(len(groups["zh"]), len(groups["en"])) / min(args.zh_ratio, 1 - args.zh_ratio)))
+    quotas = {"zh": min(len(groups["zh"]), round(total * args.zh_ratio)),
+              "en": min(len(groups["en"]), total - round(total * args.zh_ratio))}
+    if not all(quotas.values()):
+        raise ValueError("language quota produced an empty allocation")
+    selected = {lang: sorted(rows, key=lambda row: rank(row, args.seed))[:quotas[lang]]
+                for lang, rows in groups.items() if lang in quotas}
+    output = {split: [] for split in ("train", "validation", "test")}
+    for language, rows in selected.items():
+        rows.sort(key=lambda row: rank(row, args.seed + 1))
+        count = len(rows)
+        val_n = max(1, int(count * args.validation_ratio)) if count >= 3 else 0
+        test_n = max(1, count - int(count * args.train_ratio) - val_n) if count >= 3 else 0
+        train_end = count - val_n - test_n
+        for i, row in enumerate(rows):
+            split = "train" if i < train_end else "validation" if i < train_end + val_n else "test"
+            row["split"] = split
+            row["language_stratum"] = language
+            output[split].append(row)
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    split_counts = {}
+    for split, rows in output.items():
+        rows.sort(key=lambda row: (row["language_stratum"], rank(row, args.seed + 2)))
+        with (args.output_dir / f"{split}.jsonl").open("w", encoding="utf-8") as handle:
+            for row in rows:
+                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+        split_counts[split] = dict(Counter(row["language_stratum"] for row in rows))
+    manifest = {"format_version": 1, "seed": args.seed, "input_counts": dict(input_counts),
+                "selected_counts": {lang: len(rows) for lang, rows in selected.items()},
+                "actual_language_ratio_zh": len(selected["zh"]) / sum(map(len, selected.values())),
+                "requested_zh_ratio": args.zh_ratio, "split_language_counts": split_counts,
+                "language_detection": "Unicode script ratio heuristic; audit before production use."}
+    (args.output_dir / "bilingual-manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(manifest, ensure_ascii=False, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
