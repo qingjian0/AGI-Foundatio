@@ -449,14 +449,14 @@ class RetrievalFusion(nn.Module):
                 )
                 sparse_scores = sparse_scores.unsqueeze(1).expand(-1, x.shape[1], -1)
 
-            use_sparse = self.index_kind in {"sparse", "hybrid"} or self.retriever_kind in {"bm25", "hybrid"}
-            use_dense = self.index_kind in {"dense", "hybrid"} or self.retriever_kind in {"learned", "hybrid"}
+            use_sparse_only = self.index_kind == "sparse" or self.retriever_kind == "bm25"
+            use_hybrid = self.index_kind == "hybrid" or self.retriever_kind == "hybrid"
             if sparse_scores is None:
                 scores = dense_scores
-            elif use_sparse and use_dense:
-                scores = dense_scores + sparse_scores
-            elif use_sparse:
+            elif use_sparse_only:
                 scores = sparse_scores
+            elif use_hybrid:
+                scores = dense_scores + sparse_scores
             else:
                 scores = dense_scores
             top_k = min(4, index.shape[0])
