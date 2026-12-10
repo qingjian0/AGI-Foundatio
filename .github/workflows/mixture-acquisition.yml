@@ -14,81 +14,125 @@ permissions:
   contents: read
 
 concurrency:
-  group: agi-100m-mixture-parallel
+  group: agi-100m-mixture-expansion
   cancel-in-progress: false
 
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 12
       matrix:
         include:
-          - category: zh-general
+          - shard: zh-general-extra
+            category: zh-general
             dataset: wikimedia/wikipedia
             config: 20231101.zh
             revision: b04c8d1ceb2f5cd4588862100d08de323dccfbaa
             lang: zh
             license: "CC-BY-SA-3.0 AND GFDL"
-            records: 5000
+            records: 100000
             extra: ""
-          - category: en-general
+          - shard: en-general-extra
+            category: en-general
             dataset: allenai/dolma3.5_pool
             config: cc_all_dressed
             revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
             lang: en
             license: ODC-BY
-            records: 3000
+            records: 100000
             extra: ""
-          - category: math-logic
+          - shard: math-orca-extra
+            category: math-logic
             dataset: microsoft/orca-math-word-problems-200k
             config: ""
             revision: 29255d1770cc4eac66e5e7fa378cba542c026350
             lang: en
             license: MIT
-            records: 3000
+            records: 100000
             extra: "--text-fields question answer"
-          - category: code
+          - shard: math-finemath
+            category: math-logic
+            dataset: allenai/dolma3.5_pool
+            config: finemath
+            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            lang: en
+            license: ODC-BY
+            records: 100000
+            extra: ""
+          - shard: math-swallow
+            category: math-logic
+            dataset: allenai/dolma3.5_pool
+            config: swallow-math
+            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            lang: en
+            license: ODC-BY
+            records: 100000
+            extra: ""
+          - shard: math-proofpile
+            category: math-logic
+            dataset: allenai/dolma3.5_pool
+            config: proofpile2
+            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            lang: en
+            license: ODC-BY
+            records: 50000
+            extra: ""
+          - shard: code-extra
+            category: code
             dataset: allenai/dolma3.5_pool
             config: swallow-code
             revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
             lang: en
             license: ODC-BY
-            records: 3000
+            records: 100000
             extra: ""
-          - category: science-tech
-            dataset: RimshaAIWizard/armanc_scientific_papers_arxiv_dataset
-            config: ""
-            revision: 77c09cb7d24d02ef959ce8065490568a95c4e966
+          - shard: science-arxiv-extra
+            category: science-tech
+            dataset: armanc/scientific_papers
+            config: arxiv
+            revision: ebf46851f7c2d994773a7076a472deeeb434361c
             lang: en
             license: unknown
-            records: 3000
+            records: 10000
             extra: "--text-fields article abstract section_names"
-          - category: books-encyclopedia
+          - shard: science-pubmed-extra
+            category: science-tech
+            dataset: armanc/scientific_papers
+            config: pubmed
+            revision: ebf46851f7c2d994773a7076a472deeeb434361c
+            lang: en
+            license: unknown
+            records: 10000
+            extra: "--text-fields article abstract section_names"
+          - shard: books-encyclopedia-extra
+            category: books-encyclopedia
             dataset: wikimedia/wikipedia
             config: 20231101.en
             revision: b04c8d1ceb2f5cd4588862100d08de323dccfbaa
             lang: en
             license: "CC-BY-SA-3.0 AND GFDL"
-            records: 3000
+            records: 100000
             extra: ""
-          - category: education-tutorials
+          - shard: education-extra
+            category: education-tutorials
             dataset: allenai/dolma3.5_pool
             config: common_pile_textbook
             revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
             lang: en
             license: ODC-BY
-            records: 3000
+            records: 50000
             extra: ""
-          - category: other-languages
+          - shard: other-languages-extra
+            category: other-languages
             dataset: allenai/dolma3.5_pool
             config: hplt
             revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
             lang: und
             license: ODC-BY
-            records: 3000
+            records: 100000
             extra: "--language-field lang"
     steps:
       - uses: actions/checkout@v4
@@ -98,12 +142,13 @@ jobs:
           cache: pip
       - name: Install streaming dependencies
         run: python -m pip install -e '.[data]'
-      - name: Collect category shard
+      - name: Collect pinned category shard
         env:
           DATASET: ${{ matrix.dataset }}
           CONFIG: ${{ matrix.config }}
           REVISION: ${{ matrix.revision }}
           CATEGORY: ${{ matrix.category }}
+          SHARD: ${{ matrix.shard }}
           SOURCE_LANGUAGE: ${{ matrix.lang }}
           DECLARED_LICENSE: ${{ matrix.license }}
           MAX_RECORDS: ${{ matrix.records }}
@@ -119,13 +164,13 @@ jobs:
             --dataset "$DATASET" "${config_args[@]}" --split train \
             --revision "$REVISION" --category "$CATEGORY" \
             --source-language "$SOURCE_LANGUAGE" --declared-license "$DECLARED_LICENSE" \
-            --max-records "$MAX_RECORDS" --max-bytes 500000000 --seed 17 \
-            "${extra_args[@]}" --output "out/$CATEGORY.jsonl"
+            --max-records "$MAX_RECORDS" --max-bytes 500000000 --seed 29 \
+            "${extra_args[@]}" --output "out/$SHARD.jsonl"
       - name: Upload category shard
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mixture-${{ matrix.category }}
+          name: mixture-expansion-${{ matrix.shard }}
           path: out/
           if-no-files-found: ignore
           retention-days: 14
@@ -134,20 +179,28 @@ jobs:
     if: always()
     needs: collect
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install tokenizer dependency
+      - name: Install audit dependencies
         run: python -m pip install sentencepiece
-      - name: Download category shards
+      - name: Download expansion shards
         uses: actions/download-artifact@v4
         with:
-          path: /tmp/agi-mixture/raw
-          pattern: mixture-*
+          path: /tmp/agi-mixture/expansion
+          pattern: mixture-expansion-*
           merge-multiple: true
+      - name: Download previous eight-category pilot
+        uses: actions/download-artifact@v4
+        with:
+          name: agi-100m-mixture-parallel-v1
+          repository: ${{ github.repository }}
+          run-id: 48521272740
+          github-token: ${{ github.token }}
+          path: /tmp/agi-mixture/prior
       - name: Download fixed pilot tokenizer
         uses: actions/download-artifact@v4
         with:
@@ -156,50 +209,61 @@ jobs:
           run-id: 48503844139
           github-token: ${{ github.token }}
           path: /tmp/agi-mixture/pilot
-      - name: Audit actual tokens and category completeness
+      - name: Audit deduplicated actual tokens against 2B budgets
         run: |
           python - <<'PY'
-          import hashlib, json, statistics
+          import hashlib, json, re, statistics, unicodedata
+          from collections import defaultdict
           from pathlib import Path
           import sentencepiece as spm
           root = Path("/tmp/agi-mixture")
-          raw = root / "raw"
-          model = root / "pilot/tokenizer/agi-bilingual-16k.model"
-          tokenizer = spm.SentencePieceProcessor(model_file=str(model))
+          tokenizer = spm.SentencePieceProcessor(model_file=str(root / "pilot/tokenizer/agi-bilingual-16k.model"))
           targets = {
-            "zh-general": .32, "en-general": .18, "math-logic": .10,
-            "code": .12, "science-tech": .10, "books-encyclopedia": .08,
-            "education-tutorials": .05, "other-languages": .05
+            "zh-general": 640_000_000, "en-general": 360_000_000,
+            "math-logic": 200_000_000, "code": 240_000_000,
+            "science-tech": 200_000_000, "books-encyclopedia": 160_000_000,
+            "education-tutorials": 100_000_000, "other-languages": 100_000_000
           }
-          report = {"status": "sample_pending_quality_and_rights_review", "target_weights": targets,
-                    "tokenizer_sha256": hashlib.sha256(model.read_bytes()).hexdigest(), "categories": {}}
-          for category, weight in targets.items():
-            path = raw / f"{category}.jsonl"
-            metadata_path = path.with_suffix(path.suffix + ".metadata.json")
-            if not path.is_file() or not metadata_path.is_file():
-              report["categories"][category] = {"present": False, "target_weight": weight, "documents": 0}
-              continue
-            rows = [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
+          docs = defaultdict(dict)
+          sources = defaultdict(set)
+          for base in [root / "prior/raw", root / "expansion"]:
+            for path in sorted(base.glob("*.jsonl")):
+              for line in path.open(encoding="utf-8"):
+                if not line.strip(): continue
+                row = json.loads(line)
+                category = row.get("primary_category")
+                if category not in targets: continue
+                text = row["text"]
+                normalized = " ".join(unicodedata.normalize("NFKC", text).split())
+                digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+                docs[category].setdefault(digest, row)
+                sources[category].add(row["source"]["source_id"])
+          report = {"status": "acquisition_expansion_pending_quality_and_rights_review",
+                    "target_training_tokens": 2_000_000_000, "tokenizer_sha256": hashlib.sha256((root / "pilot/tokenizer/agi-bilingual-16k.model").read_bytes()).hexdigest(),
+                    "categories": {}, "unique_exact_documents": 0, "actual_tokens": 0}
+          for category, budget in targets.items():
+            rows = list(docs[category].values())
             counts = [len(tokenizer.encode(row["text"], out_type=int)) + 1 for row in rows]
+            actual = sum(counts)
             report["categories"][category] = {
-              "present": bool(rows), "target_weight": weight, "documents": len(rows),
-              "actual_tokens_with_eos": sum(counts),
-              "document_id_coverage": sum(bool(row.get("document_id")) for row in rows),
+              "target_tokens": budget, "actual_tokens": actual,
+              "coverage": round(actual / budget, 6), "unique_documents": len(rows),
               "median_tokens_per_document": statistics.median(counts) if counts else 0,
-              "license_review_statuses": sorted({row["source"]["license_review_status"] for row in rows}),
-              "sha256": hashlib.sha256(path.read_bytes()).hexdigest()
+              "sources": sorted(sources[category]),
+              "license_review_statuses": sorted({row["source"]["license_review_status"] for row in rows})
             }
-          report["all_eight_categories_present"] = all(x.get("present") for x in report["categories"].values())
-          report["total_documents"] = sum(x.get("documents",0) for x in report["categories"].values())
-          report["total_actual_tokens"] = sum(x.get("actual_tokens_with_eos",0) for x in report["categories"].values())
-          (root / "mixture-acquisition-audit.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+            report["unique_exact_documents"] += len(rows)
+            report["actual_tokens"] += actual
+          report["overall_target_coverage"] = round(report["actual_tokens"] / 2_000_000_000, 6)
+          report["all_eight_categories_nonempty"] = all(x["unique_documents"] > 0 for x in report["categories"].values())
+          (root / "expansion-audit.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
           print(json.dumps(report,ensure_ascii=False,indent=2))
           PY
-      - name: Upload combined mixture artifact
+      - name: Upload expansion and deduplicated audit
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: agi-100m-mixture-parallel-v1
+          name: agi-100m-mixture-expansion-v1
           path: /tmp/agi-mixture/
           if-no-files-found: error
           retention-days: 14
