@@ -10,6 +10,12 @@ def solve_example(example: TaskExample) -> str:
     """Solve an example from its prompt only; never read its target or metadata."""
     prompt = example.prompt
 
+    if example.task == "copy_lookup":
+        match = re.fullmatch(r"<COPY> source=([A-Z]) <QUERY> copy source <ANSWER>", prompt)
+        if match is None:
+            raise ValueError("malformed copy-lookup prompt")
+        return match.group(1)
+
     if example.task == "delayed_retrieval":
         query = re.search(r"<QUERY> retrieve (K\d+) <ANSWER>$", prompt)
         facts = re.search(r"<FACTS> (.*?) <QUERY>", prompt)

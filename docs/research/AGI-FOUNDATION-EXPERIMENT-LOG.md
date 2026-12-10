@@ -242,3 +242,13 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Corrected five-seed pilot artifact (ID `16363998036`) independently reproduced 0% exact match for both candidates. Mean CPU time was A 15.97s/seed and B 51.80s/seed; mean teacher-forced byte accuracy remained A 14.64%/9.29% and B 13.57%/7.50%.
 - All 12 workflow jobs passed. Foundation validation [48466399960](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48466399960) also passed.
 - Decision: stop repeating the same byte-retrieval recipe. Next implement a tiny deterministic copy/lookup trainer sanity test, then parameter-matched GRU/MLP controls and B-specific memory read/shuffle/capacity ablations.
+
+
+## Minimal single-symbol copy/lookup sanity experiment queued (2026-12-10)
+
+- Added a separate synthetic task where each prompt contains one uppercase symbol and requests that exact symbol as the completion. Train and OOD use disjoint symbol alphabets with identical prompt syntax.
+- Added a prompt-only symbolic oracle for the task; tests cover deterministic generation, train/OOD symbol disjointness, malformed prompts, and target/metadata poisoning.
+- Added `scripts/run_copy_lookup_sanity.py`: Candidate A/B; seeds 17/29/43; eight train and eight OOD examples; 500 steps; batch 4; learning rate 1e-3; two-byte generation cap; CPU. Reports include Oracle validity, train/OOD exact match, teacher-forced byte metrics, elapsed time, and checkpoints.
+- Added a dedicated CI job uploading six per-seed reports, six checkpoints, and one summary. A green workflow means execution completed; model success is determined from exact-match metrics, not job status.
+- Acceptance: train exact match tests whether the candidate fits the simplest copy set; OOD exact match tests copying held-out symbols. Failure blocks the larger GRU/MLP and memory-ablation comparison until the trainer/task interface is diagnosed.
+- Results are pending; this protocol has not yet run.
