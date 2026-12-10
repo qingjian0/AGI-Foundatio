@@ -99,7 +99,7 @@ jobs:
           long_text = "long-document-token " * 3000
           row = {"id": "long-doc", "text": long_text, "split": "train"}
           Path("/tmp/agi100m-long-tokenizer-input.jsonl").write_text(
-              json.dumps(row) + "\\n", encoding="utf-8"
+              json.dumps(row) + "\n", encoding="utf-8"
           )
           PY
           long_run=$(python scripts/train_tokenizer.py \
