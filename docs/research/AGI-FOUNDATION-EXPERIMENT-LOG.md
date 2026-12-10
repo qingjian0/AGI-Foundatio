@@ -328,3 +328,13 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Candidate B beat A in all 12 paired seed splits. Mean paired OOD exact-match difference was 47.92 percentage points; paired t interval across seed-level differences was approximately 31.4–64.4 points (95%). B was about 1.61× slower on this CPU runner.
 - This strengthens the evidence for Candidate B on the specific compositional copy benchmark, but does not establish broad reasoning, memory consolidation, or AGI. Next compare with parameter-matched GRU/MLP controls and expand task families.
 - At the time of inspection, the full workflow still had other diagnostic jobs running; the copy/lookup job and its artifact were complete.
+
+
+## Parameter-matched GRU/MLP controls queued (2026-12-10)
+
+- Added a sparse GRU control with 127 hidden units and 448 fixed-zero recurrent weights. Its trainable count is exactly 129,600.
+- Added a causal three-byte-window MLP with 64-dimensional tied byte embeddings, 440 hidden units, and a learned position bias. Its trainable count is exactly 129,600.
+- Added stateful incremental-forward tests, parameter-budget tests, and gradient-finiteness tests for both controls.
+- Added `scripts/run_copy_lookup_controls.py` to compare A/B/GRU/MLP on the vocabulary-matched compositional copy task. Protocol: five initialization seeds (17/29/43/71/101) × three data permutations (101/202/303), eight train and eight OOD examples, 500 steps, batch 4, LR 1e-3, two-byte decode cap, CPU. This yields 60 per-seed/permutation reports and checkpoints.
+- All four models are asserted to have exactly 129,600 trainable parameters and use identical data/optimizer/decode settings within each seed/permutation cell. GRU is explicitly sparse with 448 fixed-zero recurrent weights; MLP uses a fixed three-byte causal context.
+- Results are pending; no control-model superiority is claimed before artifacts are inspected.

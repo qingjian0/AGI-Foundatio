@@ -12,6 +12,9 @@ on:
       - "scripts/run_copy_lookup_sanity.py"
       - "src/agi_ai/copy_lookup.py"
       - "tests/test_copy_lookup.py"
+      - "src/agi_ai/control_models.py"
+      - "scripts/run_copy_lookup_controls.py"
+      - "tests/test_control_models.py"
       - "scripts/train_task_model.py"
       - "scripts/run_task_experiments.py"
       - "scripts/run_memorization_curve.py"
@@ -294,5 +297,39 @@ jobs:
         with:
           name: copy-lookup-v3-twelve-seed-replication
           path: artifacts/copy-lookup/
+          if-no-files-found: error
+          retention-days: 30
+
+
+  copy-lookup-controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run four-way parameter-matched compositional copy comparison
+        run: |
+          python scripts/run_copy_lookup_controls.py \
+            --candidates a b gru mlp \
+            --seeds 17 29 43 71 101 \
+            --permutations 101 202 303 \
+            --examples-per-split 8 \
+            --steps 500 \
+            --batch-size 4 \
+            --learning-rate 0.001 \
+            --max-new-bytes 2 \
+            --output-dir artifacts/copy-lookup-controls
+      - name: Upload per-seed/permutation reports and checkpoints
+        uses: actions/upload-artifact@v4
+        with:
+          name: copy-lookup-controls-v1
+          path: artifacts/copy-lookup-controls/
           if-no-files-found: error
           retention-days: 30

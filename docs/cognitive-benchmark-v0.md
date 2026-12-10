@@ -131,3 +131,13 @@ Candidate B exceeded A in all 12 paired seed splits. Mean paired OOD-accuracy di
 
 - Workflow: [48475089627](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48475089627)
 - Artifact: `copy-lookup-v3-twelve-seed-replication` (24 JSON reports, 24 checkpoints, one summary).
+
+
+## Parameter-matched control comparison queued
+
+The next comparison adds two exact-budget controls to the vocabulary-matched compositional copy task:
+
+- Sparse GRU: 127 hidden units, 448 fixed-zero recurrent weights, exactly 129,600 trainable parameters.
+- Causal MLP: three-byte context window, tied 64-dimensional byte embeddings, 440-unit hidden layer, exactly 129,600 trainable parameters.
+
+Protocol: A/B/GRU/MLP; five initialization seeds × three data permutations; eight train and eight OOD examples; 500 steps; batch 4; LR 1e-3; identical decode cap. The GRU sparsity constraint and MLP context window are part of the model definitions and will be reported alongside scores.
