@@ -460,8 +460,15 @@ class CompiledCandidateModel(nn.Module):
             return cls(w, w, num_layers=depth, batch_first=True, bias=True)
         if family in {"episodic_memory", "hierarchical_memory"}:
             return MemoryController(
-                w, depth, hierarchical=family == "hierarchical_memory",
+                w,
+                depth,
+                hierarchical=family == "hierarchical_memory",
                 memory_slots=int(graph["runtime_state"].get("external_memory_slots", 64)),
+                memory_kind=factors.get("memory", "fifo"),
+                read_policy=factors.get("read", "content"),
+                write_policy=factors.get("write", "append"),
+                tiers=factors.get("tiers", "working_episodic_long"),
+                consolidation=factors.get("consolidation", "none"),
             )
         if family == "retrieval_augmented":
             return RetrievalFusion(w, factors["retriever"] in {"learned", "hybrid"}, factors["fusion"] == "cross_attention")
@@ -485,7 +492,13 @@ class CompiledCandidateModel(nn.Module):
             elif combo in {"transformer_plus_episodic", "transformer_plus_gated_memory"}:
                 modules = [
                     *(TransformerBlock(w, ffn) for _ in range(depth)),
-                    MemoryController(w, depth, memory_slots=int(graph["runtime_state"].get("external_memory_slots", 64))),
+                    MemoryController(
+                        w, depth,
+                        memory_slots=int(graph["runtime_state"].get("external_memory_slots", 64)),
+                        memory_kind="fifo" if combo == "transformer_plus_episodic" else "ring",
+                        read_policy="content" if combo == "transformer_plus_episodic" else "cosine",
+                        write_policy="append" if combo == "transformer_plus_episodic" else "gated",
+                    ),
                     interface,
                 ]
             elif combo == "transformer_plus_gru":
@@ -498,6 +511,8 @@ class CompiledCandidateModel(nn.Module):
                     MemoryController(
                         w, depth, hierarchical=True,
                         memory_slots=int(graph["runtime_state"].get("external_memory_slots", 40)),
+                        tiers="working_episodic_long",
+                        consolidation="gated",
                     ),
                     interface,
                 ]
