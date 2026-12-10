@@ -94,7 +94,7 @@ def test_corpus_filter_records_provenance_and_heuristic_labels(tmp_path: Path) -
 def _legacy_simhash64(text: str, ngram_size: int = 3) -> int:
     import re
 
-    compact = re.sub(r"\\s+", " ", text)
+    compact = re.sub(r"\s+", " ", text)
     features = [compact] if len(compact) < ngram_size else [
         compact[index:index + ngram_size]
         for index in range(len(compact) - ngram_size + 1)
@@ -118,7 +118,8 @@ def test_bit_sliced_simhash_matches_legacy_fingerprint() -> None:
         "abc" * 200,
         "中文字符与English混合文本。" * 40,
         "repeated words repeated words repeated words " * 80,
-        "line one\\nline two\\tline three",
+        "line one\nline two\tline three",
+        "line one   line two\t\tline three",
     ]
     for sample in samples:
         assert filter_split_corpus.simhash64(sample) == _legacy_simhash64(sample)
