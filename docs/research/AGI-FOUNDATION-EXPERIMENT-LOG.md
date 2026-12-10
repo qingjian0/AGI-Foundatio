@@ -293,3 +293,32 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Teacher-forced exact match was zero for all 12 candidate/seed/split combinations. Candidate B had some partial-byte correctness in two seeds; Candidate A had zero byte accuracy in all six split reports.
 - Interpretation: loss decreased substantially, but neither candidate memorized the four-example copy set. Candidate B's partial-byte accuracy did not yield a complete output and came at about 2.64× the CPU time. Neither candidate passes the micro-task gate.
 - Decision: do not promote A or B. Add literal generated outputs to subsequent reports and run a stricter one-example 500-step overfit test to isolate whether the issue is multi-example fitting, optimization, or the model/trainer interface. The symbolic oracle is not a learned baseline.
+
+
+## Single-example copy memorization completed (2026-12-10)
+
+- Workflow: [48477792585](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48477792585).
+- Evaluated revision: `e14a5783ad326e1e1955233678039dc852cbd400`.
+- All 13 jobs passed: foundation validation, six 200-step four-example runs, and six 500-step single-example runs. All 12 reports and checkpoints were downloaded and inspected.
+- Single-example protocol: A/B, seeds 17/29/43, one training prompt, one disjoint OOD prompt, 500 steps, learning rate 1e-3, 129,600 trainable parameters.
+- Every run memorized its one training sample exactly (6/6 total), but every run failed the disjoint OOD sample (0/6 total).
+
+| Candidate | Seed | Initial loss | Final loss | Train EM | OOD EM | Mean runtime |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 17 | 5.5053 | 0.1193 | 1/1 | 0/1 | 1.72 s |
+| A | 29 | 5.7055 | 0.0007 | 1/1 | 0/1 | 1.70 s |
+| A | 43 | 5.5855 | 0.0006 | 1/1 | 0/1 | 2.12 s |
+| B | 17 | 5.5351 | 0.5276 | 1/1 | 0/1 | 5.60 s |
+| B | 29 | 5.4739 | 0.0014 | 1/1 | 0/1 | 5.08 s |
+| B | 43 | 5.3510 | 0.3364 | 1/1 | 0/1 | 4.24 s |
+
+- Both candidates achieved 100% teacher-forced train byte accuracy, but OOD exact match remained zero. The literal predictions repeatedly reproduced the one training answer for the different OOD payload.
+- A averaged about 1.85 seconds/run; B averaged about 4.97 seconds/run (about 2.69× slower on this hosted CPU configuration).
+- Decision: the trainer/model path can memorize a single prompt-answer pair. It has not learned the general copy operation. Four-example runs at 200 steps also scored 0/12 train and 0/12 OOD for both candidates. The next test increases the four-example budget to 1000 steps and forces single-thread deterministic CPU execution to separate insufficient optimization from unstable execution.
+
+## Four-example repeat-run diagnostics (2026-12-10)
+
+- The second workflow's six 200-step four-example reports include literal generations. Exact match remained 0/12 train and 0/12 OOD.
+- Observed failure modes included a repeated fixed string across all prompts (for example, `ZZX` or `ZZZZZZZZ`) and empty generations. This is output collapse, not copying.
+- The same seed-17 A run had a different final loss in the repeat run than the earlier run despite identical initial loss to displayed precision. This indicates the current experiment setup needs a deterministic execution audit before interpreting small loss differences. The next runner revision pins CPU execution to one thread and enables deterministic algorithms.
+- Added a six-job 1000-step four-example matrix (A/B × seeds 17/29/43). Results are pending.

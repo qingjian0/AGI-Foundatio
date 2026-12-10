@@ -95,8 +95,9 @@ Promote a candidate only if it beats a relevant matched baseline on a preregiste
 - The 100-candidate generator creates reproducible blueprints only; it does not claim to instantiate 100 networks.
 - Implemented: deterministic short-string copy train/OOD generator, A/B probe runner, and tests for disjoint payload sequences over a shared byte alphabet. The probe reports loss plus train/OOD exact match; no learned copy result is claimed until an actual run is inspected.
 - Queued: six 200-step runs (A/B × seeds 17/29/43), with per-run reports and checkpoints.
-- First four-example probe: both A and B scored 0/12 exact match on train and OOD across three seeds; no candidate passed. See the experiment log for measured loss, byte-accuracy, and runtime.
-- Next gate: single-example 500-step copy overfit for A/B, with literal generated outputs recorded; then establish parameter-matched MLP/GRU controls.
+- Four-example/200-step probe: both A and B scored 0/12 exact match on train and OOD across three seeds. Literal outputs showed collapse to a repeated string or empty output.
+- Single-example/500-step probe: both A and B memorized 3/3 training samples but scored 0/3 on OOD. This validates single-prompt memorization, not the copy rule.
+- Next gate: deterministic single-thread CPU rerun of four-example overfit at 1000 steps, then parameter-matched MLP/GRU controls.
 
  
 ## Checked-in candidate manifest

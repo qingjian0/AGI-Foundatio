@@ -47,6 +47,9 @@ def main() -> None:
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
+    if device.type == "cpu":
+        torch.set_num_threads(1)
+        torch.use_deterministic_algorithms(True)
     train, ood = build_copy_suite(args.seed, args.examples)
     model: nn.Module = FoundationModel() if args.candidate == "a" else FoundationMemoryModel()
     model.to(device)
