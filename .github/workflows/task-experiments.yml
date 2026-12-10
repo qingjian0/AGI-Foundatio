@@ -8,6 +8,10 @@ on:
       - research/task-experiments-v0
       - research/agi-100m-from-scratch-v1
     paths:
+      - ".github/workflows/task-experiments.yml"
+      - "scripts/run_copy_lookup_sanity.py"
+      - "src/agi_ai/copy_lookup.py"
+      - "tests/test_copy_lookup.py"
       - "scripts/train_task_model.py"
       - "scripts/run_task_experiments.py"
       - "scripts/run_memorization_curve.py"
