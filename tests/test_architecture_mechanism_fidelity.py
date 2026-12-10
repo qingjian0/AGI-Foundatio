@@ -159,3 +159,112 @@ def test_dynamic_compute_skips_inactive_blocks() -> None:
     assert calls[0] == 1
     assert all(count == 0 for count in calls[1:])
 
+
+
+def _paired_memory_controllers(**kwargs: object) -> tuple[MemoryController, MemoryController]:
+    torch.manual_seed(41)
+    reference = MemoryController(width=8, depth=1, memory_slots=8, **kwargs)
+    candidate = MemoryController(width=8, depth=1, memory_slots=8, **kwargs)
+    candidate.load_state_dict(copy.deepcopy(reference.state_dict()))
+    return reference, candidate
+
+
+@pytest.mark.parametrize(
+    ("left_kind", "right_kind"),
+    [("fifo", "ring"), ("fifo", "key_value"), ("ring", "key_value")],
+)
+def test_memory_storage_kinds_change_runtime_behavior(
+    left_kind: str, right_kind: str
+) -> None:
+    torch.manual_seed(43)
+    left = MemoryController(8, 1, memory_slots=3, memory_kind=left_kind).eval()
+    right = MemoryController(8, 1, memory_slots=3, memory_kind=right_kind).eval()
+    right.load_state_dict(copy.deepcopy(left.state_dict()))
+    inputs = torch.randn(2, 12, 8)
+    with torch.no_grad():
+        left_output, right_output = left(inputs), right(inputs)
+    assert not torch.allclose(left_output, right_output)
+
+
+@pytest.mark.parametrize(
+    ("left_policy", "right_policy"),
+    [("content", "cosine"), ("content", "top_k"), ("cosine", "top_k")],
+)
+def test_memory_read_policies_change_runtime_behavior(
+    left_policy: str, right_policy: str
+) -> None:
+    torch.manual_seed(47)
+    left = MemoryController(8, 1, memory_slots=8, read_policy=left_policy).eval()
+    right = MemoryController(8, 1, memory_slots=8, read_policy=right_policy).eval()
+    right.load_state_dict(copy.deepcopy(left.state_dict()))
+    inputs = torch.randn(2, 12, 8)
+    with torch.no_grad():
+        left_output, right_output = left(inputs), right(inputs)
+    assert not torch.allclose(left_output, right_output)
+
+
+def test_memory_gated_write_changes_runtime_behavior() -> None:
+    torch.manual_seed(53)
+    append = MemoryController(8, 1, memory_slots=8, write_policy="append").eval()
+    gated = MemoryController(8, 1, memory_slots=8, write_policy="gated").eval()
+    gated.load_state_dict(copy.deepcopy(append.state_dict()))
+    inputs = torch.randn(2, 12, 8)
+    with torch.no_grad():
+        append_output, gated_output = append(inputs), gated(inputs)
+    assert not torch.allclose(append_output, gated_output)
+
+
+def test_hierarchical_memory_tiers_and_consolidation_are_effective() -> None:
+    torch.manual_seed(59)
+    short = MemoryController(
+        8, 1, hierarchical=True, memory_slots=40,
+        tiers="working_episodic", consolidation="none",
+    ).eval()
+    long = MemoryController(
+        8, 1, hierarchical=True, memory_slots=168,
+        tiers="working_episodic_long", consolidation="none",
+    ).eval()
+    long.load_state_dict(copy.deepcopy(short.state_dict()))
+    periodic = MemoryController(
+        8, 1, hierarchical=True, memory_slots=168,
+        tiers="working_episodic_long", consolidation="periodic",
+    ).eval()
+    periodic.load_state_dict(copy.deepcopy(short.state_dict()))
+    gated = MemoryController(
+        8, 1, hierarchical=True, memory_slots=168,
+        tiers="working_episodic_long", consolidation="gated",
+    ).eval()
+    gated.load_state_dict(copy.deepcopy(short.state_dict()))
+    with torch.no_grad():
+        gated.read_write[3].weight.zero_()
+        gated.read_write[3].bias.fill_(-10.0)
+    inputs = torch.randn(2, 80, 8)
+    with torch.no_grad():
+        short_output = short(inputs)
+        long_output = long(inputs)
+        periodic_output = periodic(inputs)
+        gated_output = gated(inputs)
+    assert long.last_memory_tier_sizes[2] > 0
+    assert short.last_memory_tier_sizes[2] == 0
+    assert short.last_consolidation_events > periodic.last_consolidation_events
+    assert gated.last_consolidation_events == 0
+    assert not torch.allclose(short_output, long_output)
+    assert not torch.allclose(long_output, periodic_output)
+    assert not torch.allclose(periodic_output, gated_output)
+
+
+def test_compiled_memory_candidate_passes_all_declared_factors() -> None:
+    from agi_ai.architecture_modules import instantiate_candidate
+    from scripts.compile_architecture_candidates import compile_portfolio
+    from scripts.generate_architecture_candidates import generate_candidates
+
+    candidates = generate_candidates()
+    candidate = next(item for item in candidates if item["candidate_id"] == "EPI-006")
+    compiled = next(
+        item for item in compile_portfolio(candidates)
+        if item["candidate_id"] == candidate["candidate_id"]
+    )
+    model = instantiate_candidate(compiled)
+    assert model.core.memory_kind == candidate["factors"]["memory"]
+    assert model.core.read_policy == candidate["factors"]["read"]
+    assert model.core.write_policy == candidate["factors"]["write"]
