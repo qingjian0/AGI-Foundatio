@@ -54,7 +54,7 @@ def write_language_disagreement_audit(output_dir: Path, rows: list[dict]) -> Pat
     path = output_dir / "language-disagreement-audit.jsonl"
     with path.open("w", encoding="utf-8") as handle:
         for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\\n")
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
     return path
 
 
