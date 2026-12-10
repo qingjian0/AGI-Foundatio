@@ -96,7 +96,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          long_text = "long-document-token " * 3000
+          long_text = "𠮷" * 3000
           row = {"id": "long-doc", "text": long_text, "split": "train"}
           Path("/tmp/agi100m-long-tokenizer-input.jsonl").write_text(
               json.dumps(row) + "\n", encoding="utf-8"
@@ -105,9 +105,10 @@ jobs:
           long_run=$(python scripts/train_tokenizer.py \
             --input /tmp/agi100m-long-tokenizer-input.jsonl --input-format jsonl \
             --model-prefix /tmp/agi100m-long-tokenizer --vocab-size 16384 \
-            --chunk-chars 1024 --max-sentence-length 2048)
+            --chunk-bytes 1024 --max-sentence-length 2048 2>&1)
           echo "$long_run"
-          echo "$long_run" | grep -Eq 'documents=1 chunks=[2-9][0-9]*'
+          echo "$long_run" | grep -Eq 'documents=1 chunks=12'
+          echo "$long_run" | grep -Eq 'preprocessed 12 sentences'
           python scripts/encode_corpus.py --input /tmp/agi100m-tokenizer-input.jsonl --input-format jsonl --tokenizer /tmp/agi100m-smoke-tokenizer.model --output /tmp/agi100m-jsonl-tokens.pt --manifest /tmp/agi100m-jsonl-manifest.json
           python - <<'PY'
           import json

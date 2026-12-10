@@ -54,18 +54,26 @@ def iter_text_documents(
                     yield text, metadata
 
 
-def iter_tokenizer_chunks(text: str, chunk_chars: int = 32768) -> Iterator[str]:
-    """Split long documents into bounded, whitespace-aware tokenizer training chunks."""
-    if chunk_chars < 1:
-        raise ValueError("chunk_chars must be positive")
+def iter_tokenizer_chunks(text: str, chunk_bytes: int = 32768) -> Iterator[str]:
+    """Split documents into UTF-8 byte-bounded, whitespace-aware tokenizer chunks."""
+    if chunk_bytes < 4:
+        raise ValueError("chunk_bytes must be at least 4 to fit one Unicode code point")
     remaining = " ".join(text.split())
     while remaining:
-        if len(remaining) <= chunk_chars:
+        if len(remaining.encode("utf-8")) <= chunk_bytes:
             yield remaining
             break
-        boundary = remaining.rfind(" ", 0, chunk_chars + 1)
+        used_bytes = 0
+        end = 0
+        for index, character in enumerate(remaining):
+            character_bytes = len(character.encode("utf-8"))
+            if used_bytes + character_bytes > chunk_bytes:
+                break
+            used_bytes += character_bytes
+            end = index + 1
+        boundary = remaining.rfind(" ", 0, end)
         if boundary <= 0:
-            boundary = chunk_chars
+            boundary = end
         chunk = remaining[:boundary].strip()
         if chunk:
             yield chunk

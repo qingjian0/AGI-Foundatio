@@ -144,7 +144,7 @@ jobs:
             --input /tmp/agi-corpus-pilot/processed/train.jsonl \
             --input-format jsonl \
             --model-prefix /tmp/agi-corpus-pilot/tokenizer/agi-bilingual-16k \
-            --vocab-size 16384 --chunk-chars 32768 --max-sentence-length 65536
+            --vocab-size 16384 --chunk-bytes 32768 --max-sentence-length 65536
           python scripts/count_corpus_tokens.py \
             --input /tmp/agi-corpus-pilot/processed/train.jsonl \
                    /tmp/agi-corpus-pilot/processed/validation.jsonl \

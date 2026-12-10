@@ -23,11 +23,11 @@ def main() -> None:
     parser.add_argument("--vocab-size", type=int, choices=(16_384, 24_576, 32_768),
                         default=16_384)
     parser.add_argument("--character-coverage", type=float, default=0.9995)
-    parser.add_argument("--chunk-chars", type=int, default=32768)
+    parser.add_argument("--chunk-bytes", type=int, default=32768)
     parser.add_argument("--max-sentence-length", type=int, default=65536)
     args = parser.parse_args()
-    if args.chunk_chars < 1 or args.max_sentence_length < args.chunk_chars:
-        parser.error("--chunk-chars must be positive and no greater than --max-sentence-length")
+    if args.chunk_bytes < 4 or args.max_sentence_length < args.chunk_bytes:
+        parser.error("--chunk-bytes must be at least 4 and no greater than --max-sentence-length")
     missing = [str(path) for path in args.input if not path.is_file()]
     if missing:
         raise FileNotFoundError(f"input files not found: {missing}")
@@ -42,7 +42,7 @@ def main() -> None:
             for text, metadata in iter_text_documents(args.input, args.input_format):
                 split_value = metadata.get("split")
                 split_values.add(str(split_value) if split_value is not None else None)
-                for chunk in iter_tokenizer_chunks(text, args.chunk_chars):
+                for chunk in iter_tokenizer_chunks(text, args.chunk_bytes):
                     handle.write(chunk + "\n")
                     chunks += 1
                 documents += 1

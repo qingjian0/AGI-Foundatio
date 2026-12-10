@@ -3,7 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from agi_ai.corpus_io import iter_text_documents, validate_tokenizer_training_splits
+from agi_ai.corpus_io import (
+    iter_text_documents,
+    iter_tokenizer_chunks,
+    validate_tokenizer_training_splits,
+)
 
 
 def test_jsonl_reader_extracts_text_and_provenance_only(tmp_path: Path) -> None:
@@ -80,18 +84,23 @@ def test_tokenizer_rejects_mixed_splits() -> None:
 
 
 def test_tokenizer_chunks_preserve_long_document_content() -> None:
-    from agi_ai.corpus_io import iter_tokenizer_chunks
-
     document = ("alpha beta gamma " * 12000).strip()
-    chunks = list(iter_tokenizer_chunks(document, chunk_chars=4096))
+    chunks = list(iter_tokenizer_chunks(document, chunk_bytes=4096))
 
     assert len(chunks) > 1
-    assert all(0 < len(chunk) <= 4096 for chunk in chunks)
+    assert all(0 < len(chunk.encode("utf-8")) <= 4096 for chunk in chunks)
     assert " ".join(chunks) == document
 
 
-def test_tokenizer_chunker_rejects_non_positive_limit() -> None:
-    from agi_ai.corpus_io import iter_tokenizer_chunks
+def test_tokenizer_chunks_respect_utf8_byte_limit() -> None:
+    document = "𠮷" * 12000
+    chunks = list(iter_tokenizer_chunks(document, chunk_bytes=4096))
 
-    with pytest.raises(ValueError, match="positive"):
-        list(iter_tokenizer_chunks("text", chunk_chars=0))
+    assert len(chunks) == 12
+    assert all(len(chunk.encode("utf-8")) <= 4096 for chunk in chunks)
+    assert "".join(chunks) == document
+
+
+def test_tokenizer_chunker_rejects_too_small_limit() -> None:
+    with pytest.raises(ValueError, match="at least 4"):
+        list(iter_tokenizer_chunks("text", chunk_bytes=3))
