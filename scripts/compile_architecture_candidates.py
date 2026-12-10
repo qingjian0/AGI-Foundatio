@@ -175,12 +175,18 @@ def compile_candidate(candidate: dict[str, Any], width_override: int | None = No
         router = _linear(width, experts)
         expert = 2 * width * ffn + ffn + width
         graph["components"] = [
-            {"type": "shared_attention", "hidden": width, "heads": 4},
+            {"type": "shared_attention", "hidden": width, "heads": 4, "layers": depth},
             {"type": "sparse_experts", "count": experts, "top_k": 1 if factors["router"] == "top_1" else 2,
-             "expert_hidden": ffn, "router": factors["router"], "balance": factors["balance"]},
+             "expert_hidden": ffn, "router": factors["router"], "balance": factors["balance"],
+             "layers": depth},
         ]
-        params += 4 * width * width + 4 * width + experts * expert + router
-        active_params += 4 * width * width + 4 * width + (1 if factors["router"] == "top_1" else 2) * expert + router
+        per_layer = 4 * width * width + 4 * width + experts * expert + router
+        active_per_layer = (
+            4 * width * width + 4 * width
+            + (1 if factors["router"] == "top_1" else 2) * expert + router
+        )
+        params += depth * per_layer
+        active_params += depth * active_per_layer
     elif family == "hybrid":
         combination = factors["combination"]
         graph["components"] = [{"type": "hybrid", "combination": combination,
