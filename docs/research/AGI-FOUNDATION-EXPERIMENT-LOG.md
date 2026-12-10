@@ -338,3 +338,11 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Added `scripts/run_copy_lookup_controls.py` to compare A/B/GRU/MLP on the vocabulary-matched compositional copy task. Protocol: five initialization seeds (17/29/43/71/101) × three data permutations (101/202/303), eight train and eight OOD examples, 500 steps, batch 4, LR 1e-3, two-byte decode cap, CPU. This yields 60 per-seed/permutation reports and checkpoints.
 - All four models are asserted to have exactly 129,600 trainable parameters and use identical data/optimizer/decode settings within each seed/permutation cell. GRU is explicitly sparse with 448 fixed-zero recurrent weights; MLP uses a fixed three-byte causal context.
 - Results are pending; no control-model superiority is claimed before artifacts are inspected.
+
+
+## Isolated GRU/MLP control workflow (2026-12-10)
+
+- The first four-way control workflow run (48475868401) was cancelled by the broad cognitive workflow concurrency group before the control job began; no control-model results were produced.
+- Moved the 4-way A/B/GRU/MLP comparison into a dedicated workflow with its own non-cancelling concurrency group. This prevents unrelated cognitive diagnostic updates from cancelling the 60-cell comparison.
+- Protocol remains five initialization seeds (17/29/43/71/101) × three data permutations (101/202/303), four models, 8 train + 8 OOD examples, 500 steps, batch 4, LR 1e-3, CPU, and exact 129,600 trainable parameters.
+- The broad cognitive workflow no longer schedules the same controls job, avoiding duplicate execution. Dedicated workflow results are pending.
