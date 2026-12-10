@@ -129,3 +129,24 @@ Run the audit with:
 ```bash
 python scripts/audit_architecture_candidates.py --output artifacts/architecture_search/g0-static-audit.v1.json
 ```
+
+
+## 9. G0 graph compiler and parameter formulas
+
+Added `scripts/compile_architecture_candidates.py`. It deterministically compiles every catalog blueprint into a family-specific graph specification: byte input/output contract, width, depth, context, module dimensions, residual/norm/activation policy, runtime-state accounting, and a versioned parameter formula.
+
+Important accounting boundaries:
+
+- Trainable parameter count includes declared embedding/output tensors and family modules.
+- MoE reports total parameters separately from per-token active parameters.
+- Episodic and hierarchical memory slots, plus retrieval indexes, are runtime state and are not silently counted as trainable weights.
+- The compiler emits `formula_counted_not_instantiated`; it does not claim that 100 PyTorch modules have been built or trained.
+- The 129,600 budget remains a target. The compiler reports exact formula counts and a ±20% budget band rather than forcing every design to an artificial equal count.
+
+Run:
+
+```bash
+python scripts/compile_architecture_candidates.py --output artifacts/architecture_search/compiled-candidates.g0.json
+```
+
+The next G0 gate is independent verification of formula counts against instantiated modules, then hardware-independent shape/forward tests before G1 training.
