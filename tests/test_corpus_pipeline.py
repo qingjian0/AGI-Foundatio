@@ -156,7 +156,7 @@ def test_audit_sampler_is_streaming_deterministic_and_stratified(tmp_path: Path)
             "classification": {"language": language, "domain": domain},
         })
     source.write_text(
-        "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
         encoding="utf-8",
     )
 
