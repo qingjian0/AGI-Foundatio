@@ -242,3 +242,13 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Corrected five-seed pilot artifact (ID `16363998036`) independently reproduced 0% exact match for both candidates. Mean CPU time was A 15.97s/seed and B 51.80s/seed; mean teacher-forced byte accuracy remained A 14.64%/9.29% and B 13.57%/7.50%.
 - All 12 workflow jobs passed. Foundation validation [48466399960](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48466399960) also passed.
 - Decision: stop repeating the same byte-retrieval recipe. Next implement a tiny deterministic copy/lookup trainer sanity test, then parameter-matched GRU/MLP controls and B-specific memory read/shuffle/capacity ablations.
+
+
+## 100-candidate architecture search protocol (2026-12-10)
+
+- Added `docs/research/100-CANDIDATE-ARCHITECTURE-SEARCH.md` and deterministic generator `scripts/generate_architecture_candidates.py`.
+- The catalog allocates 100 unique blueprints across ten architecture families: 15 Transformer, 12 recurrent, 12 episodic-memory, 10 hierarchical-memory, 10 retrieval-augmented, 10 state-space, 10 iterative-reasoning, 8 dynamic-compute, 7 MoE, and 6 hybrid.
+- Candidate lifecycle is explicitly `blueprint_only`; the generator does not instantiate 100 neural networks, certify parameter matching, or claim measured performance. Every blueprint requires implementation and parameter audit.
+- Added tests for exact count, unique IDs and factor configurations, family allocation, deterministic generation, and invalid retrieval configurations.
+- Screening prioritizes end-to-end copy/lookup overfit and trainer/decoder validation, then parameter-matched MLP/GRU controls and B-memory ablations, before broad architecture expansion.
+- No model capability result is claimed by this search-space change.

@@ -1,0 +1,96 @@
+# 100-Candidate Architecture Search Protocol
+
+**Status:** blueprint generator and search protocol; candidates are not yet 100 implemented/trainable models.  
+**Current baseline:** A and B are implemented 129,600-parameter byte-level recurrent candidates. Their tested retrieval recipes have not achieved non-zero full-sequence exact match.  
+**Goal:** create a reproducible, resource-bounded search over 100 distinct architecture blueprints, then implement only candidates that pass static and micro-task gates.
+
+## 1. Search-space design
+
+Represent the search space with orthogonal factors rather than arbitrary names:
+
+- **Backbone:** Transformer, recurrent, state-space, convolutional/linear sequence, hybrid.
+- **Memory:** none, recurrent state, FIFO episodic, associative key/value, hierarchical, retrieval index.
+- **Compute policy:** fixed depth, recurrent refinement, gated update, adaptive depth, sparse experts.
+- **Attention policy:** full, local, linear, chunked, none (where the backbone permits it).
+- **Read/write policy:** no memory, append-only, gated write, content-addressed read, retrieve-then-generate.
+
+A candidate is a typed configuration with compatibility constraints. Retrieval indexes require retrievers; sparse experts require expert-capable backbones; attention policies are not applied to pure recurrent baselines. Invalid combinations are rejected before implementation.
+
+The initial allocation is stratified across ten families:
+
+| Family | Count |
+|---|---:|
+| Transformer variants | 15 |
+| Recurrent networks | 12 |
+| External episodic memory | 12 |
+| Hierarchical memory | 10 |
+| Retrieval-augmented models | 10 |
+| State-space models | 10 |
+| Iterative reasoning | 10 |
+| Gated/dynamic computation | 8 |
+| Mixture of experts | 7 |
+| Hybrid combinations | 6 |
+| **Total** | **100** |
+
+This is a coverage-oriented portfolio, not a claim that these are the 100 globally best architectures. Later rounds should reserve exploration capacity for novelty to reduce premature convergence.
+
+## 2. Candidate generation and identity
+
+- Generate exactly 100 unique JSON blueprints from a versioned catalog and fixed seed.
+- Each blueprint records factors, compatibility validation, parameter target, implementation status, and hypothesis.
+- Candidate IDs are stable within catalog version; changing factor definitions increments the catalog version.
+- The generator must not label a blueprint implemented, trainable, or evaluated.
+- Current lifecycle is `blueprint_only`; implementation and measured performance are separate lifecycle states.
+
+## 3. Multi-fidelity screening
+
+| Gate | Candidates | Work | Promotion condition |
+|---|---:|---|---|
+| G0 static | 100 | schema, compatibility, parameter formula, dependency and shape audit | valid, unique, implementable |
+| G1 micro | up to 100 | forward/backward, finite-gradient check, tiny copy/lookup overfit | optimizer path passes and exact-match improves |
+| G2 task | 30 | memory, distractor, composition, short OOD suite | full-answer success, not token loss alone |
+| G3 robust | 10 | at least five seeds, longer contexts, interference and ablations | repeatable improvement over matched controls |
+| G4 integration | 3 | broader reasoning/planning/transfer and continual-learning tests | Pareto advantage with regression checks |
+| G5 promotion | 1 or more | scale through 1M/10M, then 97.632M target | capability and compute evidence supports promotion |
+
+Gates are successive resource ceilings, not a requirement to spend the same budget on every candidate. Failed candidates retain their reports and failure reasons.
+
+## 4. Fair comparison contract
+
+At the 129,600-parameter screening tier:
+- Match trainable scalar count exactly where practical; otherwise report the deviation and do not call it parameter-matched.
+- Separately report non-parametric memory/index bytes, active parameters per token, FLOPs, optimizer state, peak memory, wall-clock and throughput.
+- Use the same task instances, split hashes, token/byte exposure, optimizer updates, batch size, optimizer search budget, decoding cap and seed list.
+- Use at least five seeds for promotion claims. Fewer-seed runs are exploratory.
+- Primary metric: free-running exact match or environment success. Secondary metrics: OOD success, calibration, forgetting, latency and throughput. Loss and teacher-forced token accuracy are diagnostics only.
+- Compare against a standard Transformer, GRU, MLP/copy baseline, A/B historical candidates, and task oracle. The oracle is an upper-bound validity check, not a learned-model competitor.
+
+## 5. Critical diagnostic order
+
+Before implementing the full portfolio:
+1. Prove a tiny deterministic copy/lookup example can be overfit end-to-end.
+2. Verify input/target alignment, teacher-forcing shift, autoregressive stop condition, and exact-match scorer.
+3. Establish parameter-matched MLP and GRU baselines.
+4. Run B memory ablations: no-read, shuffled memory, capacity sweep and write-policy sweep.
+5. Only then spend compute on broad architecture screening.
+
+This order distinguishes architecture limitations from data, objective, optimizer, or decoder defects.
+
+## 6. Selection policy
+
+Do not rank candidates by a single weighted score before measurements are stable. Use a Pareto frontier across:
+- in-distribution exact match,
+- OOD exact match,
+- long-context/interference robustness,
+- continual-learning retention,
+- inference latency,
+- active FLOPs and memory footprint.
+
+Promote a candidate only if it beats a relevant matched baseline on a preregistered primary metric and survives ablation. Report confidence intervals and per-seed results; preserve negative results.
+
+## 7. Current status and next implementation
+
+- A/B: implemented historical baselines; neither is promoted on current retrieval evidence.
+- C-J and remaining search families: hypotheses/blueprints, not completed models.
+- The 100-candidate generator creates reproducible blueprints only; it does not claim to instantiate 100 networks.
+- Next engineering gates: generator tests, copy/lookup path validation, MLP/GRU controls, then the first executable Transformer candidate (C).
