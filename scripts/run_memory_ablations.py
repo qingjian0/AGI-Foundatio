@@ -10,11 +10,11 @@ from pathlib import Path
 
 import torch
 from torch import nn
+from train_task_model import evaluate, example_loss
 
 from agi_ai.copy_lookup import build_copy_lookup_splits
 from agi_ai.foundation_memory import MEMORY_PARAMETER_BUDGET, FoundationMemoryModel
 from agi_ai.symbolic_oracle import solve_example
-from train_task_model import evaluate, example_loss
 
 VARIANTS = {
     "learned-cap256": ("learned", 256),
