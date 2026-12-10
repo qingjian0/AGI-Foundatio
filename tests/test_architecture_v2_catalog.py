@@ -4,7 +4,7 @@ import json
 
 from scripts.compile_architecture_candidates import compile_portfolio
 from scripts.generate_architecture_candidates import generate_candidates
-from scripts.generate_architecture_candidates_v2 import generate_candidates_v2
+from scripts.generate_architecture_candidates_v2 import generate_candidates_v2, _runtime_signature
 
 
 def _compiled_signature(row: dict) -> str:
@@ -33,16 +33,7 @@ def test_v2_has_100_unique_ids_and_ten_per_family() -> None:
 def test_v2_runtime_factor_signatures_are_disjoint_from_v1() -> None:
     v1 = generate_candidates()
     v2 = generate_candidates_v2()
-    signature = lambda row: (
-        row["family"],
-        json.dumps(
-            {
-                key: value for key, value in row["factors"].items()
-                if key != "width_profile"
-            },
-            sort_keys=True,
-        ),
-    )
+    signature = lambda row: _runtime_signature(row["family"], row["factors"])
     assert {signature(row) for row in v1}.isdisjoint({signature(row) for row in v2})
 
 
