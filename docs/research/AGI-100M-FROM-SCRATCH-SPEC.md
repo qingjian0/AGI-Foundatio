@@ -261,3 +261,8 @@ Overall completion toward the stated outcome — a genuinely pretrained and eval
 7. Only after the pilot gates pass, progress through 100M/300M/1B/2B tokens and publish the trained checkpoint with full provenance.
 
 The synthetic retrieval experiments do not block the separate base-language-model track; they remain a cognitive-architecture research lane. Do not substitute more synthetic retrieval runs for corpus preparation and the GPU pretraining pilot.
+
+### Dataset source review
+- Added [AGI-100M dataset candidate review](AGI-100M-DATASET-SOURCE-REVIEW.md), with pinned Hub revisions and access/license/provenance checks for FineWeb-Edu, Dolma, CulturaX and Wikimedia.
+- No candidate is promoted to production. ODC-BY database licensing does not by itself clear all independent source contents; Dolma explicitly retains original-source terms; CulturaX is auto-gated for this connection.
+- FineWeb-Edu's 10BT sample is 14 Parquet shards totaling 28,518,193,415 bytes at the inspected revision, so do not treat it as a small local pilot download.
