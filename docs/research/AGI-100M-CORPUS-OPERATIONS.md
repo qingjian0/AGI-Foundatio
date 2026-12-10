@@ -73,7 +73,10 @@ The frozen release gate remains mandatory. Store raw corpus outside Git.
 
 ## 4. Tokenizer and actual token counts
 
-Fit SentencePiece on train only. Long documents are normalized and split into\nwhitespace-aware chunks (default 32,768 characters) before SentencePiece input;\nthe default SentencePiece maximum sentence length is 65,536. CI includes a long\ndocument integration smoke test and asserts that multiple chunks are consumed:
+Fit SentencePiece on train only. Long documents are normalized and split into
+whitespace-aware chunks (default 32,768 characters) before SentencePiece input;
+the default SentencePiece maximum sentence length is 65,536. CI includes a long
+document integration smoke test and asserts that multiple chunks are consumed:
 
     python scripts/train_tokenizer.py --input /data/processed/v1/train.jsonl \
       --model-prefix /data/tokenizer/agi-bilingual-16k --vocab-size 16384
@@ -88,7 +91,13 @@ Count train, validation and test with the trained tokenizer:
 Counts are SentencePiece pieces plus one EOS per document. Character counts
 and byte estimates are not model token counts.
 
-Tokenizer fitting must report both source-document and chunk counts. Chunking\nprevents SentencePiece's default 4,192-character sentence cap from silently\nskipping long documents; it does not imply every chunk contributes equally to\nBPE merges. The first tokenizer pilot previously skipped 118 of 960 training\ndocuments under the old default and must be regenerated with the chunked path.\n\n## 5. 10M-token pilot gate
+Tokenizer fitting reports source-document and chunk counts. Chunking prevents
+SentencePiece's default 4,192-character sentence cap from silently skipping
+long documents; it does not imply every chunk contributes equally to BPE
+merges. The first tokenizer pilot previously skipped 118 of 960 training
+documents under the old default and must be regenerated with the chunked path.
+
+## 5. 10M-token pilot gate
 
 Start the pilot only after source review, human language/quality audit, frozen
 split hashes/counts, train-only tokenizer fitting, contamination checks and
