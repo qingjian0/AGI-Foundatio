@@ -13,8 +13,22 @@ class FakeTokenizer:
         self.pad_token_id = pad
         self.eos_token = "<eos>" if eos is not None else None
         self.unk_token = "<unk>" if unk is not None else None
-        self.pad_token = "<pad>" if pad is not None else None
+        self._pad_token = "<pad>" if pad is not None else None
         self.added = 0
+
+    @property
+    def pad_token(self):
+        return self._pad_token
+
+    @pad_token.setter
+    def pad_token(self, value):
+        self._pad_token = value
+        if value is None:
+            self.pad_token_id = None
+        elif value == self.eos_token:
+            self.pad_token_id = self.eos_token_id
+        elif value == self.unk_token:
+            self.pad_token_id = self.unk_token_id
 
     def add_special_tokens(self, values):
         self.added += 1
