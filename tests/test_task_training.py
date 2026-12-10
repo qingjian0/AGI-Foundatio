@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import torch
+from torch import nn
 
 from agi_ai.benchmark import TaskExample
 from agi_ai.foundation import FoundationModel
@@ -57,8 +58,6 @@ def test_task_selector_rejects_missing_family() -> None:
 
 
 def test_teacher_forced_metrics_localize_byte_errors() -> None:
-    from torch import nn
-
     class FirstByteModel(nn.Module):
         def forward(self, input_ids: torch.Tensor, state: torch.Tensor | None = None):
             logits = torch.full(
@@ -76,3 +75,32 @@ def test_teacher_forced_metrics_localize_byte_errors() -> None:
     assert teacher["byte_accuracy"] == 0.5
     assert teacher["per_position"]["0"]["accuracy"] == 1.0
     assert teacher["per_position"]["1"]["accuracy"] == 0.0
+
+
+def test_teacher_forcing_alignment_predicts_first_target_from_last_prompt_position() -> None:
+    class PositionOracle(nn.Module):
+        def forward(self, input_ids: torch.Tensor, state: torch.Tensor | None = None):
+            logits = torch.zeros((*input_ids.shape, 256), device=input_ids.device)
+            prompt_length = len("<ANSWER>")
+            expected = (ord("O"), ord("K"), 10)
+            for offset, byte in enumerate(expected):
+                logits[:, prompt_length - 1 + offset, byte] = 20.0
+            return logits, torch.zeros((input_ids.shape[0], 1), device=input_ids.device)
+
+    item = TaskExample("copy", "train", "<ANSWER>", "OK", {})
+    loss = example_loss(PositionOracle(), item, torch.device("cpu"))
+    assert float(loss) < 0.001
+
+
+def test_autoregressive_decoder_stops_before_newline() -> None:
+    class FixedCompletionModel(nn.Module):
+        def forward(self, input_ids: torch.Tensor, state: torch.Tensor | None = None):
+            logits = torch.full((*input_ids.shape, 256), -20.0, device=input_ids.device)
+            next_index = 0 if state is None else int(state[0].item())
+            token = ord("x") if next_index == 0 else 10
+            logits[:, -1, token] = 20.0
+            next_state = torch.full((input_ids.shape[0],), next_index + 1, device=input_ids.device)
+            return logits, next_state
+
+    result = generate(FixedCompletionModel(), "<ANSWER>", torch.device("cpu"), max_new_bytes=4)
+    assert result == "x"
