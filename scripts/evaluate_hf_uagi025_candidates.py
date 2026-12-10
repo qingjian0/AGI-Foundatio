@@ -10,7 +10,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from scripts.evaluate_hf_uagi025 import load_partition
+from scripts.evaluate_hf_uagi025 import configure_generation_tokenizer, load_partition
 from scripts.uagi025_candidate_scoring import rank_candidates, score_candidate_nlls
 from scripts.uagi025_candidates import candidate_set
 
@@ -58,10 +58,7 @@ def main() -> None:
         revision=tokenizer_revision,
         trust_remote_code=args.trust_remote_code,
     )
-    if tokenizer.pad_token_id is None:
-        if tokenizer.eos_token_id is None:
-            raise ValueError("tokenizer has neither pad_token_id nor eos_token_id")
-        tokenizer.pad_token = tokenizer.eos_token
+    added_pad_token = configure_generation_tokenizer(tokenizer)
 
     load_started = time.perf_counter()
     model = AutoModelForCausalLM.from_pretrained(
@@ -73,8 +70,10 @@ def main() -> None:
     )
     if device == "cpu":
         model.to(device)
+    if added_pad_token:
+        model.resize_token_embeddings(len(tokenizer))
     model.eval()
-    load_seconds = time.perf_counter() - load_started
+    load_seconds = time.perf_counter()
     parameter_count = sum(parameter.numel() for parameter in model.parameters())
     resolved_revision = getattr(model.config, "_commit_hash", None) or args.revision
     resolved_tokenizer_revision = tokenizer.init_kwargs.get("_commit_hash") or tokenizer_revision
