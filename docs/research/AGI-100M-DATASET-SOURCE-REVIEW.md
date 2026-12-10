@@ -62,7 +62,10 @@
 
 - 现有 `validate_source_registry.py` 和 `validate_corpus_release.py` 仍是发布门禁；Hub的license tag不能自动映射成 `license_review_status=verified`。
 - 当前 `corpus/source-metadata.example.json` 继续作为占位模板，不代表已批准来源。
-- `encode_corpus.py` 需要在下一轮增强：保留逐文档ID和source_id映射，避免只输出单个扁平Token Tensor后丢失文档边界；验证集/测试集独立编码，并生成可追溯的token-span索引。
+- `src/agi_ai/corpus_io.py` 现已统一读取过滤器输出的 JSONL（默认）与纯文本（显式 `--input-format text`），只抽取正文 `text` 字段，不把质量分数、来源元数据和split字段拼入训练文本。
+- `train_tokenizer.py` 先提取文档正文到临时纯文本文件，再调用SentencePiece；`encode_corpus.py` 输出EOS分隔Token流、逐文档token span索引和来源/split摘要。
+- 编码入口拒绝混合split或缺少split标签的混合输入；train/validation/test应分开运行，文档边界和token偏移保留在index中。
+- CI新增JSONL→Tokenizer→Token IDs→document index端到端smoke。该测试只证明格式/管线连通，不代表生产语料许可审核或真实预训练。
 - 预训练窗口采样必须在各split内部独立进行，禁止跨split拼接；文档EOS可保留，文档边界必须进入manifest。
 - FineWeb-Edu的10BT样本约28.52GB，当前本地小磁盘环境不应整包下载。先做小样本、流式schema检查与token计数，不把完整样本包当作10M pilot的前置下载目标。
 

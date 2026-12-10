@@ -219,7 +219,7 @@ B/C 的最终 FFN 宽度不能凭估算写死；先由脚本枚举可整除的�
 
 当前状态：E1 核心工程原型已实现。仓库已有约 97.6M 参数随机初始化 Decoder-only Transformer、精确参数核算、模型测试、SentencePiece 16K/24K/32K 训练入口、语料过滤/切分/来源元数据、启发式语言领域标签、可恢复预训练入口、CPU smoke 与 checkpoint 恢复测试。新增人工审计抽样、人工标签指标计算和同语料 Tokenizer 对照工具。
 
-尚未完成：固定且许可审阅的真实语料集、人工标注结果、分类器真实 precision/recall/F1、16K/24K/32K 真实 Tokenizer 对照数据、架构对照训练、GPU throughput/显存实测、10M Token GPU pilot、正式训练 checkpoint 与下游能力评测。工程 CI 通过不等于上述实验完成。
+尚未完成：固定且许可审阅的真实语料集、人工标注结果、分类器真实 precision/recall/F1、16K/24K/32K 真实 Tokenizer 对照数据、架构对照训练、GPU throughput/显存实测、10M Token GPU pilot、正式训练 checkpoint 与下游能力评测。JSONL读取、Tokenizer正文提取、逐文档token span和split隔离的工程接口已补齐，仍需真实数据验收。工程 CI 通过不等于上述实验完成。
 
 执行顺序（沿用 UAGI-Ω 主线门槛）：
 1. 完成 P0 仓库审计与 P1 统一评测基线，确认现有组件复用边界；
