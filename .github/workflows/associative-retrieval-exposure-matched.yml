@@ -1,0 +1,66 @@
+name: Associative retrieval exposure-matched scaling
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/associative-retrieval-exposure-matched.yml"
+      - "scripts/run_associative_retrieval.py"
+      - "src/agi_ai/associative_retrieval.py"
+permissions:
+  contents: read
+concurrency:
+  group: associative-retrieval-exposure-matched-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  exposure-matched:
+    name: Train count ${{ matrix.train_count }} / ${{ matrix.steps }} steps
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - train_count: 2
+            steps: 1200
+          - train_count: 4
+            steps: 2400
+          - train_count: 8
+            steps: 4800
+          - train_count: 16
+            steps: 9600
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Validate associative retrieval task contract
+        run: |
+          python -m pytest tests/test_associative_retrieval.py
+          ruff check scripts/run_associative_retrieval.py src/agi_ai/associative_retrieval.py src/agi_ai/foundation.py src/agi_ai/foundation_memory.py
+      - name: Train with matched expected sample exposures
+        run: |
+          python scripts/run_associative_retrieval.py \\
+            --variants recurrent-a memory-b-cap256 \\
+            --seeds 17 29 \\
+            --permutations 101 202 \\
+            --steps ${{ matrix.steps }} \\
+            --batch-size 4 \\
+            --learning-rate 0.001 \\
+            --train-count ${{ matrix.train_count }} \\
+            --eval-count 32 \\
+            --output-dir artifacts/associative-exposure-matched
+      - name: Upload exposure-matched reports and checkpoints
+        uses: actions/upload-artifact@v4
+        with:
+          name: associative-retrieval-exposure-count-${{ matrix.train_count }}
+          path: artifacts/associative-exposure-matched/
+          if-no-files-found: error
+          retention-days: 30
