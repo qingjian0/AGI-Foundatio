@@ -102,9 +102,12 @@ jobs:
           if [ -n "$SOURCE_ID" ]; then source_args+=(--source-id "$SOURCE_ID"); fi
           if [ -n "$DATA_FILES" ]; then source_args+=(--data-files "$DATA_FILES"); fi
           text_args=()
-          if [ -n "$TEXT_FIELDS" ]; then read -r -a text_args <<< "$TEXT_FIELDS"; fi
+          if [ -n "$TEXT_FIELDS" ]; then
+            read -r -a text_fields <<< "$TEXT_FIELDS"
+            text_args=(--text-fields "${text_fields[@]}")
+          fi
           python scripts/collect_hf_corpus.py \
-            --dataset "$DATASET" "${config_args[@]}" "${source_args[@]}" "${text_args[@]/#/--text-fields}" --split train \
+            --dataset "$DATASET" "${config_args[@]}" "${source_args[@]}" "${text_args[@]}" --split train \
             --revision "$REVISION" --category "$CATEGORY" \
             --source-language "$SOURCE_LANGUAGE" --declared-license "$DECLARED_LICENSE" \
             --max-records "$MAX_RECORDS" --max-bytes "$MAX_BYTES" --seed 31 \
