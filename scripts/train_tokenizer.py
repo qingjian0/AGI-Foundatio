@@ -43,8 +43,7 @@ def main() -> None:
                 split_value = metadata.get("split")
                 split_values.add(str(split_value) if split_value is not None else None)
                 for chunk in iter_tokenizer_chunks(text, args.chunk_chars):
-                    handle.write(chunk + "
-")
+                    handle.write(chunk + "\n")
                     chunks += 1
                 documents += 1
         if documents == 0:
