@@ -166,3 +166,19 @@ Archived workflow artifact `architecture-g0-compiled-100` for the calibrated run
 - All entries remain `formula_counted_not_instantiated`; no real PyTorch parameter totals have been measured yet.
 
 The ±10% condition is the current G0 formula-budget gate. The next gate is to instantiate modules from these graph specifications and compare `sum(p.numel())` against the formula count, with per-family forward/backward and finite-gradient checks before any G1 task training.
+
+
+## 11. G0 PyTorch instantiation audit — exact parameter parity
+
+All 100 compiled candidate specifications now instantiate as executable PyTorch modules across all 10 architecture families. The audited portfolio was run through an 8-token, batch-2 forward pass and backward pass for every candidate.
+
+Verified by the CI artifact `architecture-instantiation-audit-100`:
+- Instantiated candidates: 100/100.
+- Exact formula-to-`sum(p.numel())` matches: 100/100.
+- Parameter-count delta: minimum 0, maximum 0.
+- Forward output: `[2, 8, 256]` for every candidate; all values finite.
+- Gradient tensors: all present and finite for every trainable tensor.
+- External episodic/hierarchical memory is registered as runtime buffers and excluded from trainable parameters.
+- Family allocation remains Transformer 15, recurrent 12, episodic memory 12, hierarchical memory 10, retrieval augmented 10, state-space 10, iterative reasoning 10, dynamic compute 8, MoE 7, hybrid 6.
+
+This closes the G0 formula-vs-instantiation parity gate. It does not establish training quality or OOD generalization. Next: standardized G1 task training across all 100 instantiated candidates, with compute, memory, latency, and accuracy measured under matched budgets.

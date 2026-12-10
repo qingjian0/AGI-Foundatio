@@ -1,9 +1,10 @@
 """Executable PyTorch modules for compiled 100-candidate architecture graphs."""
 from __future__ import annotations
 from typing import Any
+
 import torch
-from torch import Tensor, nn
 import torch.nn.functional as F
+from torch import Tensor, nn
 
 class RMSNorm(nn.Module):
     def __init__(self, width: int) -> None:
