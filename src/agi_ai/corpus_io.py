@@ -54,6 +54,24 @@ def iter_text_documents(
                     yield text, metadata
 
 
+def iter_tokenizer_chunks(text: str, chunk_chars: int = 32768) -> Iterator[str]:
+    """Split long documents into bounded, whitespace-aware tokenizer training chunks."""
+    if chunk_chars < 1:
+        raise ValueError("chunk_chars must be positive")
+    remaining = " ".join(text.split())
+    while remaining:
+        if len(remaining) <= chunk_chars:
+            yield remaining
+            break
+        boundary = remaining.rfind(" ", 0, chunk_chars + 1)
+        if boundary <= 0:
+            boundary = chunk_chars
+        chunk = remaining[:boundary].strip()
+        if chunk:
+            yield chunk
+        remaining = remaining[boundary:].strip()
+
+
 def validate_tokenizer_training_splits(
     split_values: set[str | None], require_train_label: bool = False
 ) -> None:

@@ -5,6 +5,7 @@ on:
     branches: [research/agi-100m-from-scratch-v1]
     paths:
       - "scripts/collect_hf_corpus.py"
+      - "scripts/stratify_bilingual_corpus.py"
       - ".github/workflows/corpus-pilot.yml"
   workflow_dispatch:
 
@@ -118,6 +119,15 @@ jobs:
           )
           print(json.dumps(report, ensure_ascii=False, indent=2))
           PY
+      - name: Build deterministic bilingual splits
+        if: success()
+        run: |
+          python scripts/stratify_bilingual_corpus.py \
+            --input /tmp/agi-corpus-pilot/wikipedia-zh.jsonl \
+                    /tmp/agi-corpus-pilot/wikipedia-en.jsonl \
+                    /tmp/agi-corpus-pilot/fineweb-edu-en.jsonl \
+            --output-dir /tmp/agi-corpus-pilot/processed \
+            --max-docs-per-language 500 --zh-ratio 0.5 --seed 17
       - name: Upload bounded sample and audit report
         if: always()
         uses: actions/upload-artifact@v4

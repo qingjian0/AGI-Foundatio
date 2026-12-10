@@ -77,3 +77,21 @@ def test_tokenizer_rejects_validation_or_test_data() -> None:
 def test_tokenizer_rejects_mixed_splits() -> None:
     with pytest.raises(ValueError, match="exactly one split"):
         validate_tokenizer_training_splits({"train", "validation"})
+
+
+def test_tokenizer_chunks_preserve_long_document_content() -> None:
+    from agi_ai.corpus_io import iter_tokenizer_chunks
+
+    document = ("alpha beta gamma " * 12000).strip()
+    chunks = list(iter_tokenizer_chunks(document, chunk_chars=4096))
+
+    assert len(chunks) > 1
+    assert all(0 < len(chunk) <= 4096 for chunk in chunks)
+    assert " ".join(chunks) == document
+
+
+def test_tokenizer_chunker_rejects_non_positive_limit() -> None:
+    from agi_ai.corpus_io import iter_tokenizer_chunks
+
+    with pytest.raises(ValueError, match="positive"):
+        list(iter_tokenizer_chunks("text", chunk_chars=0))

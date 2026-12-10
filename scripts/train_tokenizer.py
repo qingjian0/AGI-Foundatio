@@ -8,7 +8,7 @@ from pathlib import Path
 
 import sentencepiece as spm
 
-from agi_ai.corpus_io import iter_text_documents, validate_tokenizer_training_splits
+from agi_ai.corpus_io import (\n    iter_text_documents,\n    iter_tokenizer_chunks,\n    validate_tokenizer_training_splits,\n)
 
 
 def main() -> None:
@@ -19,7 +19,11 @@ def main() -> None:
     parser.add_argument("--vocab-size", type=int, choices=(16_384, 24_576, 32_768),
                         default=16_384)
     parser.add_argument("--character-coverage", type=float, default=0.9995)
+    parser.add_argument("--chunk-chars", type=int, default=32768)
+    parser.add_argument("--max-sentence-length", type=int, default=65536)
     args = parser.parse_args()
+    if args.chunk_chars < 1 or args.max_sentence_length < args.chunk_chars:
+        parser.error("--chunk-chars must be positive and no greater than --max-sentence-length")
     missing = [str(path) for path in args.input if not path.is_file()]
     if missing:
         raise FileNotFoundError(f"input files not found: {missing}")
@@ -28,6 +32,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="agi100m-tokenizer-") as temp_dir:
         training_text = Path(temp_dir) / "documents.txt"
         documents = 0
+        chunks = 0
         split_values: set[str | None] = set()
         with training_text.open("w", encoding="utf-8") as handle:
             for text, metadata in iter_text_documents(args.input, args.input_format):
@@ -53,8 +58,11 @@ def main() -> None:
             bos_id=2,
             eos_id=3,
             shuffle_input_sentence=True,
+            max_sentence_length=args.max_sentence_length,
         )
-    print(f"documents={documents} model={args.model_prefix}.model vocab_size={args.vocab_size}")
+    print(\n        f"documents={documents} chunks={chunks} model={args.model_prefix}.model "
+        f"vocab_size={args.vocab_size} max_sentence_length={args.max_sentence_length}"
+    )
 
 
 if __name__ == "__main__":
