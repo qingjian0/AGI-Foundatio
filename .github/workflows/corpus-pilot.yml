@@ -66,15 +66,15 @@ jobs:
           PY
             fi
           }
-          run_collector /tmp/agi-corpus-pilot/wikipedia-zh-5k.jsonl \
+          run_collector /tmp/agi-corpus-expansion/wikipedia-zh-5k.jsonl \
             --dataset wikimedia/wikipedia --config 20231101.zh --split train \
             --revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa \
             --source-language zh --declared-license "CC-BY-SA-3.0 AND GFDL" --max-records 5000 --max-bytes 524288000 --seed 17
-          run_collector /tmp/agi-corpus-pilot/wikipedia-en-5k.jsonl \
+          run_collector /tmp/agi-corpus-expansion/wikipedia-en-5k.jsonl \
             --dataset wikimedia/wikipedia --config 20231101.en --split train \
             --revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa \
             --source-language en --declared-license "CC-BY-SA-3.0 AND GFDL" --max-records 5000 --max-bytes 524288000 --seed 17
-          run_collector /tmp/agi-corpus-pilot/fineweb-edu-en-5k.jsonl \
+          run_collector /tmp/agi-corpus-expansion/fineweb-edu-en-5k.jsonl \
             --dataset HuggingFaceFW/fineweb-edu --config sample-10BT --split train \
             --revision 87f09149ef4734204d70ed1d046ddc9ca3f2b8f9 \
             --language-field language --language en --source-language en \
@@ -90,11 +90,12 @@ jobs:
           import unicodedata
           from pathlib import Path
 
-          root = Path("/tmp/agi-corpus-pilot")
+          root = Path("/tmp/agi-corpus-expansion")
           report = {"status": "sample_only_pending_source_review", "sources": {}}
           normalized_sources = {}
           for path in sorted(root.glob("*.jsonl")):
-              rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+              with path.open(encoding="utf-8") as handle:
+                  rows = [json.loads(line) for line in handle if line.strip()]
               texts = [row["text"] for row in rows]
               lengths = [len(text) for text in texts]
               text_hashes = [hashlib.sha256(text.encode("utf-8")).hexdigest() for text in texts]
@@ -144,31 +145,31 @@ jobs:
         if: success()
         run: |
           python scripts/stratify_bilingual_corpus.py \
-            --input /tmp/agi-corpus-pilot/wikipedia-zh.jsonl \
-                    /tmp/agi-corpus-pilot/wikipedia-en.jsonl \
-                    /tmp/agi-corpus-pilot/fineweb-edu-en.jsonl \
-            --output-dir /tmp/agi-corpus-pilot/processed \
+            --input /tmp/agi-corpus-expansion/wikipedia-zh.jsonl \
+                    /tmp/agi-corpus-expansion/wikipedia-en.jsonl \
+                    /tmp/agi-corpus-expansion/fineweb-edu-en.jsonl \
+            --output-dir /tmp/agi-corpus-expansion/processed \
             --max-docs-per-language 5000 --zh-ratio 0.5 --seed 17
       - name: Train train-only tokenizer and count actual tokens
         if: success()
         run: |
-          mkdir -p /tmp/agi-corpus-pilot/tokenizer
+          mkdir -p /tmp/agi-corpus-expansion/tokenizer
           python scripts/train_tokenizer.py \
-            --input /tmp/agi-corpus-pilot/processed/train.jsonl \
+            --input /tmp/agi-corpus-expansion/processed/train.jsonl \
             --input-format jsonl \
-            --model-prefix /tmp/agi-corpus-pilot/tokenizer/agi-bilingual-16k \
+            --model-prefix /tmp/agi-corpus-expansion/tokenizer/agi-bilingual-16k \
             --vocab-size 16384 --chunk-bytes 32768 --max-sentence-length 65536
           python scripts/count_corpus_tokens.py \
-            --input /tmp/agi-corpus-pilot/processed/train.jsonl \
-                   /tmp/agi-corpus-pilot/processed/validation.jsonl \
-                   /tmp/agi-corpus-pilot/processed/test.jsonl \
-            --tokenizer /tmp/agi-corpus-pilot/tokenizer/agi-bilingual-16k.model \
-            --output /tmp/agi-corpus-pilot/processed/token-counts.json
+            --input /tmp/agi-corpus-expansion/processed/train.jsonl \
+                   /tmp/agi-corpus-expansion/processed/validation.jsonl \
+                   /tmp/agi-corpus-expansion/processed/test.jsonl \
+            --tokenizer /tmp/agi-corpus-expansion/tokenizer/agi-bilingual-16k.model \
+            --output /tmp/agi-corpus-expansion/processed/token-counts.json
       - name: Upload expanded corpus batch, splits, tokenizer and audit
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: agi-100m-corpus-expansion-5k
-          path: /tmp/agi-corpus-pilot/
+          path: /tmp/agi-corpus-expansion/
           if-no-files-found: error
           retention-days: 7
