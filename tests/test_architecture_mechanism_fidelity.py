@@ -536,3 +536,23 @@ def test_compiled_retrieval_candidate_uses_depth_profile() -> None:
     )
     model = instantiate_candidate(compiled)
     assert model.core.depth == compiled["compiled_graph"]["depth"]
+
+
+def test_moe_depth_profile_controls_number_of_sparse_blocks() -> None:
+    from agi_ai.architecture_modules import MoEStack, instantiate_candidate
+    from scripts.compile_architecture_candidates import compile_portfolio
+    from scripts.generate_architecture_candidates import generate_candidates
+
+    candidates = generate_candidates()
+    candidate = next(
+        item for item in candidates
+        if item["family"] == "mixture_of_experts"
+        and item["factors"]["depth_profile"] == "deep"
+    )
+    compiled = next(
+        item for item in compile_portfolio(candidates)
+        if item["candidate_id"] == candidate["candidate_id"]
+    )
+    model = instantiate_candidate(compiled)
+    assert isinstance(model.core, MoEStack)
+    assert len(model.core.blocks) == compiled["compiled_graph"]["depth"]
