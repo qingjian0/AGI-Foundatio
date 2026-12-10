@@ -364,3 +364,44 @@ def test_recurrent_multiscale_state_uses_fast_and_slow_paths() -> None:
     slow_handle.remove()
     assert logits.shape == (2, 9, 256)
     assert calls == {"fast": 1, "slow": 1}
+
+
+def test_hybrid_interface_factors_have_distinct_runtime_behavior() -> None:
+    from agi_ai.architecture_modules import HybridInterface
+
+    kinds = (
+        "cross_attention",
+        "segment_state",
+        "retrieval_fusion",
+        "gated_read_write",
+        "latent_loop",
+        "multi_tier_read",
+    )
+    torch.manual_seed(67)
+    reference = HybridInterface(8, kinds[0]).eval()
+    inputs = torch.randn(2, 5, 8)
+    outputs = {}
+    for kind in kinds:
+        module = HybridInterface(8, kind).eval()
+        module.load_state_dict(copy.deepcopy(reference.state_dict()))
+        with torch.no_grad():
+            outputs[kind] = module(inputs)
+    for index, left_kind in enumerate(kinds):
+        for right_kind in kinds[index + 1 :]:
+            assert not torch.allclose(outputs[left_kind], outputs[right_kind])
+
+
+def test_compiled_hybrid_candidate_passes_interface_factor() -> None:
+    from agi_ai.architecture_modules import HybridInterface, instantiate_candidate
+    from scripts.compile_architecture_candidates import compile_portfolio
+    from scripts.generate_architecture_candidates import generate_candidates
+
+    candidates = generate_candidates()
+    candidate = next(item for item in candidates if item["family"] == "hybrid")
+    compiled = next(
+        item for item in compile_portfolio(candidates)
+        if item["candidate_id"] == candidate["candidate_id"]
+    )
+    model = instantiate_candidate(compiled)
+    assert isinstance(model.core[-1], HybridInterface)
+    assert model.core[-1].kind == candidate["factors"]["interface"]
