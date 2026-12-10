@@ -499,3 +499,40 @@ def test_compiled_retrieval_candidate_passes_declared_factors() -> None:
     )
     assert model.retrieval_sparse_index.shape == (4, 256)
     assert model.retrieval_doc_lengths.shape == (4,)
+
+
+def test_retrieval_depth_profile_controls_fusion_stack() -> None:
+    shallow = RetrievalFusion(
+        8, retriever_kind="learned", index_kind="dense",
+        fusion_kind="gated", depth=1,
+    )
+    deep = RetrievalFusion(
+        8, retriever_kind="learned", index_kind="dense",
+        fusion_kind="gated", depth=3,
+    )
+    assert shallow.depth == 1
+    assert deep.depth == 3
+    assert len(shallow.fusion_blocks) == 1
+    assert len(deep.fusion_blocks) == 3
+    assert sum(p.numel() for p in deep.parameters()) > sum(
+        p.numel() for p in shallow.parameters()
+    )
+
+
+def test_compiled_retrieval_candidate_uses_depth_profile() -> None:
+    from agi_ai.architecture_modules import instantiate_candidate
+    from scripts.compile_architecture_candidates import compile_portfolio
+    from scripts.generate_architecture_candidates import generate_candidates
+
+    candidates = generate_candidates()
+    candidate = next(
+        item for item in candidates
+        if item["family"] == "retrieval_augmented"
+        and item["factors"]["depth_profile"] == "deep"
+    )
+    compiled = next(
+        item for item in compile_portfolio(candidates)
+        if item["candidate_id"] == candidate["candidate_id"]
+    )
+    model = instantiate_candidate(compiled)
+    assert model.core.depth == compiled["compiled_graph"]["depth"]
