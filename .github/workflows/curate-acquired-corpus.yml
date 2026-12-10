@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/curate-acquired-corpus.yml"
       - "scripts/count_corpus_tokens.py"
+      - "scripts/filter_split_corpus.py"
   workflow_dispatch:
 
 permissions:
