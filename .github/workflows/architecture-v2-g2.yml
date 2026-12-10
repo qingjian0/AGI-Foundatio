@@ -10,7 +10,7 @@ on:
       - ".github/workflows/architecture-v2-g2.yml"
   workflow_dispatch:
 concurrency:
-  group: architecture-v2-g2-${{ github.ref }}
+  group: architecture-v2-g2-${{ github.run_id }}
   cancel-in-progress: false
 permissions:
   contents: read
