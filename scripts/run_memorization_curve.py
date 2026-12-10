@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from scripts.run_task_experiments import aggregate
+from run_task_experiments import aggregate
 
 
 def parse_args() -> argparse.Namespace:

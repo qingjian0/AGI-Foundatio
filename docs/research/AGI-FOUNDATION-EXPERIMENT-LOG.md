@@ -102,3 +102,8 @@ The run used Candidate B's 128-state FIFO memory while delayed-retrieval prompts
 - Added independent train/OOD per-task sample limits to the task trainer. The train set is a deterministic prefix of the same eight-example pool at sizes 1/2/4/8; the OOD set is held fixed at eight examples per task for every size.
 - Added a multi-seed curve runner for Candidates A/B, seeds 17/29/43, 100 optimizer steps, batch size 4, and an eight-byte generation cap. It records free-running exact match, teacher-forced diagnostics, per-seed reports, checkpoints, and aggregate seed intervals at each sample size.
 - The new GitHub Actions job is a controlled memorization diagnostic, not an architecture comparison against GRU/MLP and not an OOD-generalization claim. Results are pending until the artifact is downloaded and inspected.
+
+
+### Memorization-curve runner bootstrap correction
+
+The first workflow attempt exposed a script-import assumption: GitHub Actions executes the runner with the `scripts/` directory as `sys.path[0]`, so importing it as a `scripts` package failed. The runner now imports the sibling module directly. The corrected runner is being revalidated; no curve metrics are claimed from the failed bootstrap attempt.
