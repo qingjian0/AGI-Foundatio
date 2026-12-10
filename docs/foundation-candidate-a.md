@@ -101,3 +101,8 @@ In corrected Run #82, the four-stage curriculum had 0% train/OOD free-running an
 ### Vocabulary-matched copy/lookup V3
 
 Candidate A achieved 24/24 train exact match and 7/24 OOD exact match (29.17%) across seeds 17/29/43. Per-seed OOD was 3/8, 1/8, and 3/8. Mean CPU time was 2.18 seconds/seed. Candidate A learned the seen examples but generalized only partially to held-out prefix/symbol pairings; this is a narrow synthetic result, not a broad capability claim.
+
+
+### Twelve-seed compositional copy replication
+
+Across 12 seed/permutation splits, Candidate A achieved 96/96 train exact match and 37/96 OOD exact match (38.54%). Candidate B achieved 83/96 OOD exact match. A's OOD result was lower than B's in all 12 paired splits. Mean CPU time was 1.40 seconds/seed. This establishes a reproducible baseline gap on the current synthetic pairing task, not a general capability score.

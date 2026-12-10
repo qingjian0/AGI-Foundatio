@@ -89,3 +89,8 @@ In corrected Run #82, the four-stage curriculum had 0% train/OOD free-running an
 ### Vocabulary-matched copy/lookup V3
 
 Candidate B achieved 24/24 train exact match and 20/24 OOD exact match (83.33%) across seeds 17/29/43. Per-seed OOD was 6/8, 8/8, and 6/8. Mean CPU time was 4.10 seconds/seed (~1.88× Candidate A). Because train and OOD share the same target-byte vocabulary and prefix vocabulary, this measures generalization to held-out prefix/symbol combinations rather than unseen byte IDs. The result is promising evidence for the memory candidate on this specific task; replication with more seeds, permutations, and parameter-matched GRU/MLP controls is still required.
+
+
+### Twelve-seed compositional copy replication
+
+Across 12 seed/permutation splits, Candidate B achieved 96/96 train exact match and 83/96 OOD exact match (86.46%), versus Candidate A's 37/96 (38.54%). B outperformed A in all 12 paired splits. Mean CPU time was 2.26 seconds/seed (~1.61× A). This is stronger evidence that external memory helps on this specific compositional copy task; broader tasks and parameter-matched controls remain necessary.

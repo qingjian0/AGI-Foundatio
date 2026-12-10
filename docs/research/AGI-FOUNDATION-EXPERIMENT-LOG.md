@@ -311,3 +311,20 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - This replication tests whether the initial B-over-A gap persists across more pairings and random initializations. It does not broaden the task beyond the same synthetic one-byte copy operation.
 - Pending: workflow completion and artifact inspection. The three-seed V3 result remains preliminary until replication is complete.
 - Follow-on after replication: parameter-matched GRU and MLP controls, then B memory ablations (no read, shuffled memory, and capacity sweep) under the same split/seed protocol.
+
+
+## Copy/lookup V3 twelve-seed replication result (2026-12-10)
+
+- Workflow: [48475089627](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48475089627); copy/lookup job completed successfully.
+- Artifact: `copy-lookup-v3-twelve-seed-replication` (ID `16367982739`), 24 per-seed JSON reports, 24 checkpoints, one summary. All reports were downloaded and inspected.
+- Protocol: candidates A/B; 12 seeds/permutations (11, 17, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61); 8 train + 8 OOD examples per split; shared target symbols A-H and prefixes P/Q; held-out prefix/symbol combinations; 500 steps; batch 4; LR 1e-3; max-new-bytes 2; 129,600 parameters per model.
+- Oracle exact match: 100% for all 192 train/OOD examples.
+
+| Candidate | Train exact | OOD exact | OOD per seed | Mean seconds/seed | Mean final loss |
+|---|---:|---:|---|---:|---:|
+| A | 96/96 (100%) | 37/96 (38.54%) | 1, 3, 7, 1, 4, 2, 3, 3, 3, 4, 5, 1 | 1.40 | 0.001139 |
+| B | 96/96 (100%) | 83/96 (86.46%) | 8, 6, 8, 8, 5, 7, 6, 6, 7, 8, 7, 7 | 2.26 | 0.002213 |
+
+- Candidate B beat A in all 12 paired seed splits. Mean paired OOD exact-match difference was 47.92 percentage points; paired t interval across seed-level differences was approximately 31.4–64.4 points (95%). B was about 1.61× slower on this CPU runner.
+- This strengthens the evidence for Candidate B on the specific compositional copy benchmark, but does not establish broad reasoning, memory consolidation, or AGI. Next compare with parameter-matched GRU/MLP controls and expand task families.
+- At the time of inspection, the full workflow still had other diagnostic jobs running; the copy/lookup job and its artifact were complete.

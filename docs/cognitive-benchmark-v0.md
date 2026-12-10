@@ -116,3 +116,18 @@ Both candidates have 129,600 parameters; protocol is 500 steps, batch 4, learnin
 - Workflow: [48473705600](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48473705600)
 - Artifact: `copy-lookup-sanity-v3` (6 per-seed JSON reports, 6 checkpoints, 1 summary).
 - Foundation validation: [48473851831](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48473851831).
+
+
+### Twelve-seed replication of compositional copy V3
+
+The expanded replication used 12 initialization/data permutations (11, 17, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61), retaining the same three-byte prompt, shared target vocabulary, held-out prefix/symbol pairings, 500 steps, batch 4, and 1e-3 learning rate.
+
+| Candidate | Train exact match | OOD exact match | Mean seconds/seed |
+|---|---:|---:|---:|
+| A | 96/96 (100%) | 37/96 (38.54%) | 1.40 |
+| B | 96/96 (100%) | 83/96 (86.46%) | 2.26 |
+
+Candidate B exceeded A in all 12 paired seed splits. Mean paired OOD-accuracy difference was 47.92 percentage points; a paired t interval across the 12 seed-level differences was approximately 31.4–64.4 points (95%). Candidate B took about 1.61× as long on this CPU runner. This strengthens the V3 result but remains a small synthetic benchmark with eight symbols and one held-out pairing scheme.
+
+- Workflow: [48475089627](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48475089627)
+- Artifact: `copy-lookup-v3-twelve-seed-replication` (24 JSON reports, 24 checkpoints, one summary).
