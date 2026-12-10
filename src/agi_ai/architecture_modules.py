@@ -628,6 +628,9 @@ class CompiledCandidateModel(nn.Module):
         slots = int(graph["runtime_state"].get("external_memory_slots", 0))
         self.register_buffer("external_memory", torch.zeros(slots, w), persistent=False)
         self.register_buffer("retrieval_index", torch.empty(0, w), persistent=False)
+        self.register_buffer("retrieval_sparse_index", torch.empty(0, 256), persistent=False)
+        self.register_buffer("retrieval_doc_lengths", torch.empty(0), persistent=False)
+        self.register_buffer("retrieval_idf", torch.ones(256), persistent=False)
         self.core = self._build_core(graph)
         self.formula_parameter_count = int(graph["parameter_count"])
         self.last_executed_depth = 0
@@ -666,7 +669,12 @@ class CompiledCandidateModel(nn.Module):
                 consolidation=factors.get("consolidation", "none"),
             )
         if family == "retrieval_augmented":
-            return RetrievalFusion(w, factors["retriever"] in {"learned", "hybrid"}, factors["fusion"] == "cross_attention")
+            return RetrievalFusion(
+                w,
+                retriever_kind=factors["retriever"],
+                index_kind=factors["index"],
+                fusion_kind=factors["fusion"],
+            )
         if family == "state_space":
             return nn.Sequential(*(SSMBlock(w, max(8, w // 4), 4, factors["scan"], factors["ssm"]) for _ in range(depth)))
         if family == "iterative_reasoning":
@@ -689,7 +697,10 @@ class CompiledCandidateModel(nn.Module):
             combo = factors["combination"]
             interface = HybridInterface(w, factors["interface"])
             if combo == "ssm_plus_retrieval":
-                modules = [*(SSMBlock(w, max(8, w // 4), 4) for _ in range(depth)), RetrievalFusion(w, True, True), interface]
+                modules = [*(SSMBlock(w, max(8, w // 4), 4) for _ in range(depth)), RetrievalFusion(
+                    w, retriever_kind="learned", index_kind="dense",
+                    fusion_kind="cross_attention",
+                ), interface]
             elif combo in {"transformer_plus_episodic", "transformer_plus_gated_memory"}:
                 modules = [
                     *(TransformerBlock(w, ffn) for _ in range(depth)),
@@ -722,13 +733,39 @@ class CompiledCandidateModel(nn.Module):
             return nn.ModuleList(modules)
         raise ValueError(f"unsupported family: {family}")
 
-    def set_retrieval_index(self, vectors: Tensor) -> None:
-        """Replace the non-trainable retrieval index with [documents, width] vectors."""
+    def set_retrieval_index(
+        self, vectors: Tensor, token_documents: list[bytes | Tensor] | None = None
+    ) -> None:
+        """Set dense document vectors and an optional byte-token BM25 index."""
         if vectors.ndim != 2 or vectors.shape[1] != self.width:
             raise ValueError(f"retrieval index must have shape [documents, {self.width}]")
-        self.retrieval_index = vectors.detach().to(
-            device=self.embedding.weight.device, dtype=self.embedding.weight.dtype
+        device = self.embedding.weight.device
+        dtype = self.embedding.weight.dtype
+        self.retrieval_index = vectors.detach().to(device=device, dtype=dtype)
+        if token_documents is None:
+            self.retrieval_sparse_index = torch.empty((0, 256), device=device, dtype=dtype)
+            self.retrieval_doc_lengths = torch.empty(0, device=device, dtype=dtype)
+            self.retrieval_idf = torch.ones(256, device=device, dtype=dtype)
+            return
+        if len(token_documents) != vectors.shape[0]:
+            raise ValueError("token_documents must align one-to-one with retrieval vectors")
+        rows = []
+        for document in token_documents:
+            tokens = (
+                torch.tensor(list(document), device=device, dtype=torch.long)
+                if isinstance(document, bytes)
+                else torch.as_tensor(document, device=device, dtype=torch.long).flatten()
+            )
+            rows.append(torch.bincount(tokens.clamp(0, 255), minlength=256).to(dtype))
+        term_frequency = torch.stack(rows) if rows else torch.empty((0, 256), device=device, dtype=dtype)
+        document_frequency = (term_frequency > 0).sum(dim=0).to(dtype)
+        document_count = max(1, term_frequency.shape[0])
+        inverse_document_frequency = torch.log(
+            1.0 + (document_count - document_frequency + 0.5) / (document_frequency + 0.5)
         )
+        self.retrieval_sparse_index = term_frequency
+        self.retrieval_doc_lengths = term_frequency.sum(dim=1)
+        self.retrieval_idf = inverse_document_frequency
 
     def trainable_parameter_count(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
@@ -810,13 +847,27 @@ class CompiledCandidateModel(nn.Module):
         elif self.family == "hybrid":
             for module in self.core:
                 result = (
-                    module(x, self.retrieval_index)
+                    module(
+                        x,
+                        self.retrieval_index,
+                        self.retrieval_sparse_index,
+                        self.retrieval_doc_lengths,
+                        self.retrieval_idf,
+                        input_ids,
+                    )
                     if isinstance(module, RetrievalFusion)
                     else module(x)
                 )
                 x = result[0] if isinstance(result, tuple) else result
         elif self.family == "retrieval_augmented":
-            x = self.core(x, self.retrieval_index)
+            x = self.core(
+                x,
+                self.retrieval_index,
+                self.retrieval_sparse_index,
+                self.retrieval_doc_lengths,
+                self.retrieval_idf,
+                input_ids,
+            )
         else:
             x = self.core(x)
         return self.output_projection(self.output_norm(x))
