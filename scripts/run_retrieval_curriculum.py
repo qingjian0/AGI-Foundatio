@@ -11,11 +11,11 @@ from pathlib import Path
 
 import torch
 from torch import nn
+from train_task_model import evaluate, example_loss
 
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
 from agi_ai.retrieval_curriculum import build_retrieval_curriculum
-from train_task_model import evaluate, example_loss
 
 
 def parse_args() -> argparse.Namespace:
