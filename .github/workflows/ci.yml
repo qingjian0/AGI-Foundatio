@@ -109,6 +109,20 @@ jobs:
           assert index[0]["token_end_exclusive"] <= index[1]["token_start"]
           assert tokens.numel() == manifest["tokens"]
           PY
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("/tmp/agi100m-heldout.jsonl").write_text(
+              json.dumps({"id": "heldout-1", "text": "Held out validation document.", "split": "validation"}) + "\\n",
+              encoding="utf-8",
+          )
+          PY
+          if python scripts/train_tokenizer.py --input /tmp/agi100m-heldout.jsonl --input-format jsonl --model-prefix /tmp/agi100m-invalid-tokenizer --vocab-size 16384; then
+            echo "Tokenizer unexpectedly accepted validation data"
+            exit 1
+          else
+            echo "Tokenizer correctly rejected held-out data"
+          fi
       - name: Smoke-test AGI-100M pretraining and resume
         run: |
           python - <<'PY'
