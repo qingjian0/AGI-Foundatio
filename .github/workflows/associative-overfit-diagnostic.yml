@@ -1,0 +1,50 @@
+name: Associative retrieval single-example fit diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/associative-overfit-diagnostic.yml"
+permissions:
+  contents: read
+concurrency:
+  group: associative-overfit-diagnostic-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  overfit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Validate associative retrieval task contract
+        run: |
+          python -m pytest tests/test_associative_retrieval.py
+          ruff check scripts/run_associative_retrieval.py src/agi_ai/associative_retrieval.py src/agi_ai/foundation.py src/agi_ai/foundation_memory.py
+      - name: Overfit one two-fact associative retrieval example
+        run: |
+          python scripts/run_associative_retrieval.py \
+            --variants recurrent-a memory-b-cap256 \
+            --seeds 17 29 43 \
+            --permutations 101 202 \
+            --steps 1200 \
+            --batch-size 4 \
+            --learning-rate 0.001 \
+            --train-count 1 \
+            --eval-count 32 \
+            --output-dir artifacts/associative-overfit
+      - name: Upload per-cell reports and checkpoints
+        uses: actions/upload-artifact@v4
+        with:
+          name: associative-retrieval-single-example-overfit
+          path: artifacts/associative-overfit/
+          if-no-files-found: error
+          retention-days: 30
