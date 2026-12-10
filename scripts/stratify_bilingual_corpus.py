@@ -1,8 +1,4 @@
 """Deterministic zh/en quota selection and per-language train/validation/test splits."""
-from __future__ import annotations
-
-from __future__ import annotations
-
 import argparse
 import hashlib
 import json

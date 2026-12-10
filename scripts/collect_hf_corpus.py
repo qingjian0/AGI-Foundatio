@@ -1,8 +1,4 @@
 """Bounded Hugging Face streaming collector; acquired sources remain pending review."""
-from __future__ import annotations
-
-from __future__ import annotations
-
 import argparse
 import hashlib
 import json
