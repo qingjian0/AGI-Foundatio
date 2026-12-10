@@ -168,7 +168,6 @@ def _active_parameters_per_token(
     depths: list[int],
     expert_counts: list[int],
 ) -> tuple[float, str]:
-    graph = item["compiled_graph"]
     family = item["family"]
     total = model.trainable_parameter_count()
     if family == "mixture_of_experts":
