@@ -45,10 +45,33 @@ def build_copy_suite(
     ]
     rng = random.Random(seed)
     rng.shuffle(payloads)
-    train_payloads = payloads[:examples_per_split]
-    remaining = payloads[examples_per_split:]
-    random.Random(seed + 1000).shuffle(remaining)
-    ood_payloads = remaining[:examples_per_split]
+    remaining = list(payloads)
+
+    def take_symbol_cover(pool: list[str], count: int, salt: int) -> list[str]:
+        # For multi-example probes, make symbol coverage explicit so OOD is
+        # not accidentally an unseen-token test. Tiny one-example historical
+        # probes retain their original single-sample semantics.
+        if count < 3:
+            chosen = pool[:count]
+        else:
+            chosen = []
+            uncovered = set(alphabet)
+            while uncovered and len(chosen) < count:
+                best = max(pool, key=lambda value: (len(set(value) & uncovered), -pool.index(value)))
+                chosen.append(best)
+                uncovered.difference_update(best)
+                pool.remove(best)
+            if uncovered:
+                raise ValueError("examples_per_split is too small to cover the alphabet")
+            chosen.extend(pool[: count - len(chosen)])
+        return chosen
+
+    train_pool = list(remaining)
+    train_payloads = take_symbol_cover(train_pool, examples_per_split, seed)
+    train_set = set(train_payloads)
+    ood_pool = [value for value in remaining if value not in train_set]
+    random.Random(seed + 1000).shuffle(ood_pool)
+    ood_payloads = take_symbol_cover(ood_pool, examples_per_split, seed + 1000)
 
     def make_split(split: str, values: list[str]) -> list[TaskExample]:
         return [

@@ -22,3 +22,12 @@ def test_copy_suite_rejects_invalid_split_size() -> None:
         build_copy_suite(seed=1, examples_per_split=0)
     with pytest.raises(ValueError, match=r"\[1, 288\]"):
         build_copy_suite(seed=1, examples_per_split=289)
+
+
+def test_multi_example_copy_splits_cover_shared_alphabet() -> None:
+    train, ood = build_copy_suite(seed=17, examples_per_split=4)
+    alphabet = set("ABCDWXYZ")
+    assert set("".join(item.target for item in train)) == alphabet
+    assert set("".join(item.target for item in ood)) == alphabet
+    assert {item.target for item in train}.isdisjoint({item.target for item in ood})
+    assert all(2 <= len(item.target) <= 3 for item in train + ood)

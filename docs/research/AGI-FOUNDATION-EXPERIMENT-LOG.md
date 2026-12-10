@@ -365,3 +365,12 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Aggregate: 12/12 train exact matches, 0/12 OOD exact matches. Train teacher-forced byte accuracy was 100% in all three seeds.
 - Interpretation: the standard GRU control consistently memorizes the four training examples, while A/B do not reliably do so at 1000 steps. However, GRU does not generalize to unseen sequence combinations either. This points to a gap between prompt-conditioned memorization and algorithmic copying, rather than a simple optimizer or evaluator failure.
 - CI lint initially failed only because the new GRU import was out of Ruff's required order; all pytest/smoke checks and all three GRU experiment jobs passed. Import order was corrected in the follow-up commit.
+
+
+## Copy benchmark symbol-coverage correction (2026-12-10)
+
+- Audit finding: the previous four-example copy split sampled payloads randomly from a shared eight-symbol alphabet. Although train and OOD shared the same *possible* alphabet, a particular training sample was not guaranteed to expose every symbol. Consequently, a held-out example could still contain a symbol absent from that run's training examples.
+- Updated multi-example split construction to select a deterministic symbol-covering training subset, then select a disjoint OOD subset that independently covers the same eight symbols. The four-example probe now tests recombination of seen symbols, rather than accidentally mixing recombination with unseen-symbol prediction.
+- Historical one-example probes retain their single-example semantics; symbol coverage is enforced for multi-example probes (the four-example comparison is the target protocol).
+- Added regression tests asserting full alphabet coverage on both splits, disjoint payloads, and the expected payload length.
+- This is a benchmark correction, not a model-performance result. The A/B/GRU results from the earlier protocol remain historically valid for that earlier split definition and must not be pooled with reruns under the corrected protocol.
