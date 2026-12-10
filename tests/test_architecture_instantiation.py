@@ -6,6 +6,7 @@ from agi_ai.architecture_modules import instantiate_candidate
 from scripts.compile_architecture_candidates import compile_portfolio
 from scripts.generate_architecture_candidates import generate_candidates
 
+
 def test_all_100_candidates_match_formula_parameter_counts_and_forward() -> None:
     compiled = compile_portfolio(generate_candidates())
     assert len(compiled) == 100

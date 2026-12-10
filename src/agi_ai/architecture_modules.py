@@ -7,6 +7,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
+
 class RMSNorm(nn.Module):
     def __init__(self, width: int) -> None:
         super().__init__()
