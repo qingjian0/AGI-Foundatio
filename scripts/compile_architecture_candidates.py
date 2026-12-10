@@ -61,11 +61,12 @@ def _memory_controller(width: int, depth: int, hierarchical: bool = False) -> in
     return controller
 
 
-def compile_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
+def compile_candidate(candidate: dict[str, Any], width_override: int | None = None) -> dict[str, Any]:
     """Return a concrete graph specification and exact formula count."""
     family = candidate["family"]
     factors = candidate["factors"]
-    width = WIDTHS[factors["width_profile"]]
+    profile_width = WIDTHS[factors["width_profile"]]
+    width = profile_width if width_override is None else width_override
     depth = DEPTHS[factors["depth_profile"]]
     context = CONTEXTS[factors["context_profile"]]
     ffn = 4 * width
@@ -74,6 +75,7 @@ def compile_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
         "input": {"type": "byte_ids", "vocab_size": VOCAB_SIZE, "embedding_dim": width},
         "output": {"type": "autoregressive_byte_logits", "vocab_size": VOCAB_SIZE, "projection_dim": width},
         "width": width,
+        "profile_width": profile_width,
         "depth": depth,
         "context_length": context,
         "normalization": "rms_norm",
@@ -135,7 +137,7 @@ def compile_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
         graph["runtime_state"]["retrieval_top_k"] = 4
         params += retriever + fusion
     elif family == "state_space":
-        state_dim = 8 if factors["width_profile"] == "narrow" else 16
+        state_dim = max(8, width // 4)
         kernel = 4
         graph["components"] = [{
             "type": factors["ssm"], "layers": depth, "hidden": width,
@@ -179,7 +181,7 @@ def compile_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
                                 "component_order": combination.split("_plus_")}]
         interface = 2 * width * width + 2 * width
         if combination == "ssm_plus_retrieval":
-            params += _ssm(width, depth, 8 if width == 32 else 16, 4) + _linear(width, width) + 4 * width * width + 4 * width + interface
+            params += _ssm(width, depth, max(8, width // 4), 4) + _linear(width, width) + 4 * width * width + 4 * width + interface
         elif combination in {"transformer_plus_episodic", "transformer_plus_gated_memory"}:
             params += _transformer(width, depth, ffn, "rope", context) + _memory_controller(width, depth) + interface
             graph["runtime_state"]["external_memory_slots"] = 32 if width == 32 else 64
@@ -209,9 +211,41 @@ def compile_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
     return {**candidate, "compiled_graph": graph, "parameter_status": "formula_counted_not_instantiated"}
 
 
-def compile_portfolio(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def compile_portfolio(candidates: list[dict[str, Any]], match_budget: bool = True) -> list[dict[str, Any]]:
+    """Compile all candidates, optionally calibrating width to a common budget.
+
+    Width is searched in multiples of four so four-head attention remains valid.
+    The original width profile remains a prior/tie-breaker; family topology,
+    depth, memory policy and context remain distinct across candidates.
+    """
     validate_candidates(candidates)
-    return [compile_candidate(item) for item in candidates]
+    compiled: list[dict[str, Any]] = []
+    for item in candidates:
+        if not match_budget:
+            compiled.append(compile_candidate(item))
+            continue
+        profile_width = WIDTHS[item["factors"]["width_profile"]]
+        options = [compile_candidate(item, width_override=width) for width in range(16, 513, 4)]
+        best = min(
+            options,
+            key=lambda row: (
+                abs(row["compiled_graph"]["parameter_delta"]),
+                abs(row["compiled_graph"]["width"] - profile_width),
+                row["compiled_graph"]["width"],
+            ),
+        )
+        graph = best["compiled_graph"]
+        graph["budget_calibration"] = {
+            "method": "nearest_formula_count_over_width_grid",
+            "profile_width": profile_width,
+            "selected_width": graph["width"],
+            "search_min_width": 16,
+            "search_max_width": 512,
+            "search_step": 4,
+            "absolute_error_ratio": round(abs(graph["parameter_delta"]) / graph["parameter_target"], 6),
+        }
+        compiled.append(best)
+    return compiled
 
 
 def main() -> None:
@@ -227,6 +261,9 @@ def main() -> None:
         "candidate_count": len(compiled),
         "formula_counted": len(counts),
         "within_20_percent": within,
+        "within_5_percent": sum(abs(item["compiled_graph"]["parameter_delta"]) <= item["compiled_graph"]["parameter_target"] * 0.05 for item in compiled),
+        "min_width": min(item["compiled_graph"]["width"] for item in compiled),
+        "max_width": max(item["compiled_graph"]["width"] for item in compiled),
         "min_parameters": min(counts),
         "max_parameters": max(counts),
         "mean_parameters": round(sum(counts) / len(counts)),
