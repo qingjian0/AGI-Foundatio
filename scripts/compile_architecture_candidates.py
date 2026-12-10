@@ -262,6 +262,7 @@ def main() -> None:
         "formula_counted": len(counts),
         "within_20_percent": within,
         "within_5_percent": sum(abs(item["compiled_graph"]["parameter_delta"]) <= item["compiled_graph"]["parameter_target"] * 0.05 for item in compiled),
+        "within_10_percent": sum(abs(item["compiled_graph"]["parameter_delta"]) <= item["compiled_graph"]["parameter_target"] * 0.10 for item in compiled),
         "min_width": min(item["compiled_graph"]["width"] for item in compiled),
         "max_width": max(item["compiled_graph"]["width"] for item in compiled),
         "min_parameters": min(counts),

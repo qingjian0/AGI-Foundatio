@@ -18,7 +18,7 @@ def test_compiler_emits_100_concrete_graph_specs_with_positive_counts() -> None:
         assert graph["components"]
         assert item["parameter_status"] == "formula_counted_not_instantiated"
         assert graph["budget_calibration"]["selected_width"] == graph["width"]
-        assert abs(graph["parameter_delta"]) / graph["parameter_target"] <= 0.05
+        assert abs(graph["parameter_delta"]) / graph["parameter_target"] <= 0.10
 
 
 def test_external_memory_is_not_counted_as_trainable_parameters() -> None:

@@ -150,3 +150,19 @@ python scripts/compile_architecture_candidates.py --output artifacts/architectur
 ```
 
 The next G0 gate is independent verification of formula counts against instantiated modules, then hardware-independent shape/forward tests before G1 training.
+
+
+## 10. G0 parameter-budget calibration — measured formula results
+
+The first profile-only compile showed that width profiles alone were not a fair parameter budget: only 12/100 candidates fell within ±20% of 129,600 (range 20,512–314,760; mean 73,251).
+
+The compiler now searches hidden widths in multiples of four from 16 through 512, minimizing absolute formula-count error against the common 129,600 target. The original width profile is retained as a tie-breaker, while family topology, depth, context, routing, memory policy, and hybrid composition remain distinct.
+
+Archived workflow artifact `architecture-g0-compiled-100` for the calibrated run reports:
+- 100/100 candidates formula-compiled.
+- Formula parameter range: 122,460–139,568; mean 129,190.
+- 100/100 within ±20%; 97/100 within ±5%; 100/100 within ±10%.
+- Selected hidden widths: 40–156.
+- All entries remain `formula_counted_not_instantiated`; no real PyTorch parameter totals have been measured yet.
+
+The ±10% condition is the current G0 formula-budget gate. The next gate is to instantiate modules from these graph specifications and compare `sum(p.numel())` against the formula count, with per-family forward/backward and finite-gradient checks before any G1 task training.

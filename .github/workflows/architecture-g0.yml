@@ -42,6 +42,7 @@ jobs:
           counts = [row["compiled_graph"]["parameter_count"] for row in rows]
           within = sum(row["compiled_graph"]["budget_status"] == "within_20_percent" for row in rows)
           within_5 = sum(abs(row["compiled_graph"]["parameter_delta"]) <= row["compiled_graph"]["parameter_target"] * 0.05 for row in rows)
+          within_10 = sum(abs(row["compiled_graph"]["parameter_delta"]) <= row["compiled_graph"]["parameter_target"] * 0.10 for row in rows)
           families = defaultdict(list)
           for row in rows:
               families[row["family"]].append(row["compiled_graph"]["parameter_count"])
@@ -51,6 +52,7 @@ jobs:
               "family_counts": dict(Counter(row["family"] for row in rows)),
               "within_20_percent": within,
               "within_5_percent": within_5,
+              "within_10_percent": within_10,
               "outside_20_percent": len(rows) - within,
               "min_width": min(row["compiled_graph"]["width"] for row in rows),
               "max_width": max(row["compiled_graph"]["width"] for row in rows),
