@@ -19,14 +19,41 @@ class RMSNorm(nn.Module):
 
 
 class TransformerBlock(nn.Module):
-    def __init__(self, width: int, ffn: int, relative_context: int | None = None) -> None:
+    def __init__(
+        self,
+        width: int,
+        ffn: int,
+        relative_context: int | None = None,
+        position: str = "rope",
+        attention: str = "full",
+        window: int | None = None,
+    ) -> None:
         super().__init__()
         self.width, self.heads, self.head_dim = width, 4, width // 4
+        self.position, self.attention, self.window = position, attention, window
         self.qkv = nn.Linear(width, 3 * width)
         self.attn_out = nn.Linear(width, width)
         self.ffn_up, self.ffn_down = nn.Linear(width, ffn), nn.Linear(ffn, width)
         self.norm1, self.norm2 = nn.LayerNorm(width), nn.LayerNorm(width)
         self.relative_bias = nn.Parameter(torch.zeros(4, 2 * relative_context - 1)) if relative_context else None
+
+    def _apply_rope(self, tensor: Tensor) -> Tensor:
+        rotary_dim = self.head_dim - self.head_dim % 2
+        if rotary_dim == 0:
+            return tensor
+        length = tensor.shape[-2]
+        inv_freq = torch.exp(
+            torch.arange(0, rotary_dim, 2, device=tensor.device, dtype=torch.float32)
+            * (-torch.log(torch.tensor(10000.0, device=tensor.device)) / rotary_dim)
+        )
+        angles = torch.arange(length, device=tensor.device, dtype=torch.float32).unsqueeze(1) * inv_freq.unsqueeze(0)
+        cos, sin = angles.cos().to(tensor.dtype)[None, None], angles.sin().to(tensor.dtype)[None, None]
+        paired = tensor[..., :rotary_dim].reshape(*tensor.shape[:-1], rotary_dim // 2, 2)
+        even, odd = paired[..., 0], paired[..., 1]
+        rotated = torch.stack((even * cos - odd * sin, even * sin + odd * cos), dim=-1).flatten(-2)
+        if rotary_dim == self.head_dim:
+            return rotated
+        return torch.cat((rotated, tensor[..., rotary_dim:]), dim=-1)
 
     def forward(self, x: Tensor) -> Tensor:
         batch, length, _ = x.shape
@@ -36,13 +63,17 @@ class TransformerBlock(nn.Module):
             return t.view(batch, length, 4, self.head_dim).transpose(1, 2)
 
         q, k, v = split(q), split(k), split(v)
+        if self.position == "rope":
+            q, k = self._apply_rope(q), self._apply_rope(k)
         scores = (q @ k.transpose(-2, -1)) * (self.head_dim ** -0.5)
-        causal = torch.triu(torch.ones(length, length, device=x.device, dtype=torch.bool), diagonal=1)
+        positions = torch.arange(length, device=x.device)
+        causal = positions[None, :] > positions[:, None]
+        if self.attention == "local" and self.window is not None:
+            causal = causal | ((positions[:, None] - positions[None, :]) >= self.window)
         scores = scores.masked_fill(causal, torch.finfo(scores.dtype).min)
         if self.relative_bias is not None:
-            pos = torch.arange(length, device=x.device)
             radius = (self.relative_bias.shape[-1] - 1) // 2
-            offsets = (pos[:, None] - pos[None, :]).clamp(-radius, radius)
+            offsets = (positions[:, None] - positions[None, :]).clamp(-radius, radius)
             scores = scores + self.relative_bias[:, offsets + radius].unsqueeze(0)
         attn = (torch.softmax(scores, dim=-1) @ v).transpose(1, 2).contiguous().view(batch, length, self.width)
         x = x + self.attn_out(attn)
@@ -50,17 +81,28 @@ class TransformerBlock(nn.Module):
 
 
 class SSMBlock(nn.Module):
+    """Input-selective recurrent state scan with a causal local convolution."""
+
     def __init__(self, width: int, state_dim: int, kernel: int) -> None:
         super().__init__()
         self.in_proj = nn.ModuleList(nn.Linear(width, width) for _ in range(3))
         self.depthwise = nn.Conv1d(width, width, kernel, groups=width, bias=False, padding=kernel - 1)
         self.state_proj = nn.ModuleList(nn.Linear(width, state_dim, bias=False) for _ in range(3))
+        self.last_scan_steps = 0
 
     def forward(self, x: Tensor) -> Tensor:
-        a, b, c = (layer(x) for layer in self.in_proj)
+        a, _, _ = (layer(x) for layer in self.in_proj)
         conv = self.depthwise(x.transpose(1, 2))[..., :x.shape[1]].transpose(1, 2)
-        state = sum(layer(x) for layer in self.state_proj).mean(dim=-1, keepdim=True)
-        return x + torch.tanh(a + b * torch.sigmoid(c) + conv + state)
+        delta, drive, readout = (layer(x) for layer in self.state_proj)
+        state = x.new_zeros((x.shape[0], delta.shape[-1]))
+        outputs = []
+        self.last_scan_steps = x.shape[1]
+        for position in range(x.shape[1]):
+            step = torch.sigmoid(delta[:, position])
+            state = (1.0 - step) * state + step * torch.tanh(drive[:, position])
+            visible = (state * torch.tanh(readout[:, position])).mean(dim=-1, keepdim=True)
+            outputs.append(x[:, position] + torch.tanh(a[:, position] + conv[:, position] + visible))
+        return torch.stack(outputs, dim=1) if outputs else x
 
 
 class MemoryController(nn.Module):
@@ -136,19 +178,43 @@ class IterativeCore(nn.Module):
         self.updates = nn.ModuleList(nn.Linear(width, width) for _ in range(6)) if refinement == "latent_recurrent" else nn.ModuleList(nn.Linear(width, width, bias=i < 5) for i in range(8))
         self.halting = nn.Linear(width, 1) if adaptive else None
         self.steps = steps
+        self.last_executed_steps = 0
+        self.last_sample_steps: tuple[int, ...] = ()
 
     def forward(self, x: Tensor) -> Tensor:
         state = x
+        active = torch.ones(x.shape[0], dtype=torch.bool, device=x.device)
+        sample_steps = torch.zeros(x.shape[0], dtype=torch.long, device=x.device)
+        self.last_executed_steps = 0
         for _ in range(self.steps):
-            delta = state
+            if not bool(active.any()):
+                break
+            selected = state[active]
+            delta = selected
             for layer in self.updates:
                 delta = torch.tanh(layer(delta))
             if self.halting is None:
-                state = state + delta / self.steps
+                updated = selected + delta / self.steps
             else:
-                keep = torch.sigmoid(self.halting(state))
-                state = keep * state + (1 - keep) * delta
-        return state
+                halt_probability = torch.sigmoid(self.halting(selected))
+                updated = halt_probability * selected + (1.0 - halt_probability) * delta
+                active_indices = torch.where(active)[0]
+                still_running = halt_probability.squeeze(-1) < 0.5
+                active = active.clone()
+                active[active_indices] = still_running
+            state = state.clone()
+            state[torch.where(sample_steps == self.last_executed_steps)[0]] = state[torch.where(sample_steps == self.last_executed_steps)[0]]
+            active_indices = torch.where(sample_steps == self.last_executed_steps)[0]
+            # Only rows active at the beginning of this iteration receive updates.
+            prior_active = sample_steps == self.last_executed_steps
+            state[prior_active] = updated
+            sample_steps[prior_active] += 1
+            self.last_executed_steps += 1
+        anchor = sum(parameter.sum() * 0.0 for parameter in self.updates.parameters())
+        if self.halting is not None:
+            anchor = anchor + sum(parameter.sum() * 0.0 for parameter in self.halting.parameters())
+        self.last_sample_steps = tuple(int(value) for value in sample_steps.detach().cpu().tolist())
+        return state + anchor
 
 
 class MoEBlock(nn.Module):
@@ -199,7 +265,14 @@ class CompiledCandidateModel(nn.Module):
         ffn, factors = 4 * self.width, self.factors
         if family == "transformer":
             rel = graph["context_length"] if factors["position"] == "relative" else None
-            return nn.Sequential(*(TransformerBlock(w, ffn, rel) for _ in range(depth)))
+            return nn.Sequential(*(
+                TransformerBlock(
+                    w, ffn, rel, position=factors["position"],
+                    attention=factors["attention"],
+                    window=graph["context_length"] if factors["attention"] == "local" else None,
+                )
+                for _ in range(depth)
+            ))
         if family == "recurrent":
             cls = {"simple_rnn": nn.RNN, "gru": nn.GRU, "lstm": nn.LSTM}[factors["cell"]]
             return cls(w, w, num_layers=depth, batch_first=True, bias=True)
