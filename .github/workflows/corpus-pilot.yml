@@ -1,4 +1,4 @@
-name: Bounded corpus pilot
+name: Expanded corpus acquisition batch
 
 on:
   push:
@@ -23,7 +23,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,7 +34,7 @@ jobs:
       - name: Collect bounded source samples
         run: |
           set -euo pipefail
-          mkdir -p /tmp/agi-corpus-pilot
+          mkdir -p /tmp/agi-corpus-expansion
           run_collector() {
             output="$1"
             shift
@@ -66,20 +66,20 @@ jobs:
           PY
             fi
           }
-          run_collector /tmp/agi-corpus-pilot/wikipedia-zh.jsonl \
+          run_collector /tmp/agi-corpus-pilot/wikipedia-zh-5k.jsonl \
             --dataset wikimedia/wikipedia --config 20231101.zh --split train \
             --revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa \
-            --source-language zh --declared-license "CC-BY-SA-3.0 AND GFDL" --max-records 500 --max-bytes 52428800 --seed 17
-          run_collector /tmp/agi-corpus-pilot/wikipedia-en.jsonl \
+            --source-language zh --declared-license "CC-BY-SA-3.0 AND GFDL" --max-records 5000 --max-bytes 524288000 --seed 17
+          run_collector /tmp/agi-corpus-pilot/wikipedia-en-5k.jsonl \
             --dataset wikimedia/wikipedia --config 20231101.en --split train \
             --revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa \
-            --source-language en --declared-license "CC-BY-SA-3.0 AND GFDL" --max-records 500 --max-bytes 52428800 --seed 17
-          run_collector /tmp/agi-corpus-pilot/fineweb-edu-en.jsonl \
+            --source-language en --declared-license "CC-BY-SA-3.0 AND GFDL" --max-records 5000 --max-bytes 524288000 --seed 17
+          run_collector /tmp/agi-corpus-pilot/fineweb-edu-en-5k.jsonl \
             --dataset HuggingFaceFW/fineweb-edu --config sample-10BT --split train \
             --revision 87f09149ef4734204d70ed1d046ddc9ca3f2b8f9 \
             --language-field language --language en --source-language en \
             --declared-license ODC-BY \
-            --max-records 500 --max-bytes 52428800 --seed 17
+            --max-records 5000 --max-bytes 524288000 --seed 17
       - name: Audit pilot sample metadata and text quality
         if: always()
         run: |
@@ -140,7 +140,7 @@ jobs:
           )
           print(json.dumps(report, ensure_ascii=False, indent=2))
           PY
-      - name: Build deterministic bilingual splits
+      - name: Build deterministic bilingual splits (up to 5,000 documents per language)
         if: success()
         run: |
           python scripts/stratify_bilingual_corpus.py \
@@ -148,7 +148,7 @@ jobs:
                     /tmp/agi-corpus-pilot/wikipedia-en.jsonl \
                     /tmp/agi-corpus-pilot/fineweb-edu-en.jsonl \
             --output-dir /tmp/agi-corpus-pilot/processed \
-            --max-docs-per-language 500 --zh-ratio 0.5 --seed 17
+            --max-docs-per-language 5000 --zh-ratio 0.5 --seed 17
       - name: Train train-only tokenizer and count actual tokens
         if: success()
         run: |
@@ -164,11 +164,11 @@ jobs:
                    /tmp/agi-corpus-pilot/processed/test.jsonl \
             --tokenizer /tmp/agi-corpus-pilot/tokenizer/agi-bilingual-16k.model \
             --output /tmp/agi-corpus-pilot/processed/token-counts.json
-      - name: Upload bounded sample and audit report
+      - name: Upload expanded corpus batch, splits, tokenizer and audit
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: agi-100m-corpus-pilot
+          name: agi-100m-corpus-expansion-5k
           path: /tmp/agi-corpus-pilot/
           if-no-files-found: error
           retention-days: 7

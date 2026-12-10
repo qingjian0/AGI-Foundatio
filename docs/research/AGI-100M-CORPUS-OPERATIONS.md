@@ -44,6 +44,19 @@ pending; review exact dataset terms, underlying content rights, attribution,
 share-alike/database obligations, and any source-specific exceptions before
 promoting records to an approved training corpus.
 
+## 2A. Expanded acquisition batch (5,000 records per source)
+
+The next collection batch keeps the same immutable dataset revisions and seed
+but raises each source cap from 500 to 5,000 records and 500 MiB. This yields
+up to 15,000 raw records (5,000 zh Wikipedia, 5,000 en Wikipedia, 5,000
+FineWeb-Edu English). The deterministic bilingual selector caps the balanced
+working set at 5,000 documents per language (up to 10,000 selected documents).
+The workflow performs metadata/text audit, writes the language-disagreement
+audit, builds 96/2/2 per-language splits, fits SentencePiece on train only,
+counts actual tokens, and uploads the batch artifact. The run is still a
+pending-review acquisition batch; reaching 10M measured tokens does not waive
+the source-review, human-audit, contamination, or freeze gates in section 5.
+
 ## 2. Balanced bilingual splits
 
     python scripts/stratify_bilingual_corpus.py --input /data/raw/*.jsonl \
