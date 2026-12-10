@@ -481,6 +481,43 @@ class MoEBlock(nn.Module):
         )
         return routed + output.view_as(routed) + zero_anchor
 
+class HybridInterface(nn.Module):
+    """Factor-specific two-projection interface for hybrid architecture branches."""
+
+    def __init__(self, width: int, kind: str) -> None:
+        super().__init__()
+        supported = {
+            "cross_attention",
+            "segment_state",
+            "retrieval_fusion",
+            "gated_read_write",
+            "latent_loop",
+            "multi_tier_read",
+        }
+        if kind not in supported:
+            raise ValueError(f"unsupported hybrid interface: {kind}")
+        self.kind = kind
+        self.first = nn.Linear(width, width)
+        self.second = nn.Linear(width, width)
+
+    def forward(self, x: Tensor) -> Tensor:
+        first = self.first(x)
+        if self.kind == "cross_attention":
+            second = self.second(x)
+            return x + torch.tanh(first * torch.sigmoid(second))
+        if self.kind == "segment_state":
+            return x + torch.tanh(first) + 0.5 * torch.tanh(self.second(x))
+        if self.kind == "retrieval_fusion":
+            return x + torch.tanh(first + self.second(x))
+        if self.kind == "gated_read_write":
+            gate = torch.sigmoid(first)
+            return gate * torch.tanh(self.second(x)) + (1.0 - gate) * x
+        if self.kind == "latent_loop":
+            state = x + torch.tanh(first)
+            return state + torch.tanh(self.second(state))
+        return x + 0.75 * torch.tanh(first) + 0.25 * torch.tanh(self.second(x))
+
+
 class CompiledCandidateModel(nn.Module):
     def __init__(self, item: dict[str, Any]) -> None:
         super().__init__()
@@ -553,7 +590,7 @@ class CompiledCandidateModel(nn.Module):
             )
         if family == "hybrid":
             combo = factors["combination"]
-            interface = nn.Sequential(nn.Linear(w, w), nn.Linear(w, w))
+            interface = HybridInterface(w, factors["interface"])
             if combo == "ssm_plus_retrieval":
                 modules = [*(SSMBlock(w, max(8, w // 4), 4) for _ in range(depth)), RetrievalFusion(w, True, True), interface]
             elif combo in {"transformer_plus_episodic", "transformer_plus_gated_memory"}:
