@@ -9,11 +9,17 @@ from typing import Any
 
 try:
     from scripts.generate_architecture_candidates import (
-        FAMILIES, _BACKBONE, generate_candidates, validate_candidates,
+        _BACKBONE,
+        FAMILIES,
+        generate_candidates,
+        validate_candidates,
     )
 except ModuleNotFoundError:  # Direct script execution places scripts/ on sys.path.
     from generate_architecture_candidates import (
-        FAMILIES, _BACKBONE, generate_candidates, validate_candidates,
+        _BACKBONE,
+        FAMILIES,
+        generate_candidates,
+        validate_candidates,
     )
 
 CATALOG_VERSION = "arch-search-v2"

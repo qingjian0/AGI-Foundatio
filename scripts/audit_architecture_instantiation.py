@@ -8,6 +8,7 @@ from pathlib import Path
 import torch
 
 from agi_ai.architecture_modules import instantiate_candidate
+
 try:
     from scripts.compile_architecture_candidates import compile_portfolio
     from scripts.generate_architecture_candidates import generate_candidates
