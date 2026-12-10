@@ -8,7 +8,11 @@ from pathlib import Path
 
 import sentencepiece as spm
 
-from agi_ai.corpus_io import (\n    iter_text_documents,\n    iter_tokenizer_chunks,\n    validate_tokenizer_training_splits,\n)
+from agi_ai.corpus_io import (
+    iter_text_documents,
+    iter_tokenizer_chunks,
+    validate_tokenizer_training_splits,
+)
 
 
 def main() -> None:
@@ -38,7 +42,10 @@ def main() -> None:
             for text, metadata in iter_text_documents(args.input, args.input_format):
                 split_value = metadata.get("split")
                 split_values.add(str(split_value) if split_value is not None else None)
-                handle.write(" ".join(text.splitlines()) + "\n")
+                for chunk in iter_tokenizer_chunks(text, args.chunk_chars):
+                    handle.write(chunk + "
+")
+                    chunks += 1
                 documents += 1
         if documents == 0:
             raise ValueError("no non-empty documents found in tokenizer input")
@@ -60,7 +67,8 @@ def main() -> None:
             shuffle_input_sentence=True,
             max_sentence_length=args.max_sentence_length,
         )
-    print(\n        f"documents={documents} chunks={chunks} model={args.model_prefix}.model "
+    print(
+        f"documents={documents} chunks={chunks} model={args.model_prefix}.model "
         f"vocab_size={args.vocab_size} max_sentence_length={args.max_sentence_length}"
     )
 
