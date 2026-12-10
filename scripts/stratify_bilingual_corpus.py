@@ -49,6 +49,15 @@ def build_disagreement_audit_entry(
     }
 
 
+def write_language_disagreement_audit(output_dir: Path, rows: list[dict]) -> Path:
+    """Write disagreement entries as one valid JSON object per line."""
+    path = output_dir / "language-disagreement-audit.jsonl"
+    with path.open("w", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\\n")
+    return path
+
+
 def rank(record: dict, seed: int) -> str:
     return hashlib.sha256(
         f"{seed}:{record.get('document_id') or record.get('id') or record['text']}".encode()
