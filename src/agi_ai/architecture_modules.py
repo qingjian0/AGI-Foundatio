@@ -592,6 +592,54 @@ class MoEBlock(nn.Module):
         )
         return routed + output.view_as(routed) + zero_anchor
 
+class MoEStack(nn.Module):
+    """Depth-scaled stack of sparse MoE blocks."""
+
+    def __init__(
+        self, width: int, ffn: int, experts: int, top_k: int, balance: str, depth: int
+    ) -> None:
+        super().__init__()
+        self.blocks = nn.ModuleList(
+            MoEBlock(width, ffn, experts, top_k, balance=balance)
+            for _ in range(depth)
+        )
+        self.last_aux_loss: Tensor | None = None
+        self.last_expert_loads: tuple[int, ...] = ()
+
+    @property
+    def router(self) -> nn.Linear:
+        return self.blocks[0].router
+
+    @property
+    def experts(self) -> nn.ModuleList:
+        return self.blocks[0].experts
+
+    @property
+    def top_k(self) -> int:
+        return self.blocks[0].top_k
+
+    @property
+    def balance(self) -> str:
+        return self.blocks[0].balance
+
+    def forward(self, x: Tensor) -> Tensor:
+        auxiliary_losses = []
+        aggregate_loads = [0 for _ in self.blocks[0].experts]
+        for block in self.blocks:
+            x = block(x)
+            if block.last_aux_loss is not None:
+                auxiliary_losses.append(block.last_aux_loss)
+            for index, load in enumerate(block.last_expert_loads):
+                aggregate_loads[index] += load
+        self.last_aux_loss = (
+            torch.stack(auxiliary_losses).mean()
+            if auxiliary_losses
+            else x.sum() * 0.0
+        )
+        self.last_expert_loads = tuple(aggregate_loads)
+        return x
+
+
 class HybridInterface(nn.Module):
     """Factor-specific two-projection interface for hybrid architecture branches."""
 
@@ -701,12 +749,13 @@ class CompiledCandidateModel(nn.Module):
                 "gate": nn.Linear(w, w),
             })
         if family == "mixture_of_experts":
-            return MoEBlock(
+            return MoEStack(
                 w,
                 ffn,
                 int(factors["experts"]),
                 1 if factors["router"] == "top_1" else 2,
-                balance=factors["balance"],
+                factors["balance"],
+                depth,
             )
         if family == "hybrid":
             combo = factors["combination"]
