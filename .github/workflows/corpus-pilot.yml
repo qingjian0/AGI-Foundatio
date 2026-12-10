@@ -145,9 +145,9 @@ jobs:
         if: success()
         run: |
           python scripts/stratify_bilingual_corpus.py \
-            --input /tmp/agi-corpus-expansion/wikipedia-zh.jsonl \
-                    /tmp/agi-corpus-expansion/wikipedia-en.jsonl \
-                    /tmp/agi-corpus-expansion/fineweb-edu-en.jsonl \
+            --input /tmp/agi-corpus-expansion/wikipedia-zh-5k.jsonl \
+                    /tmp/agi-corpus-expansion/wikipedia-en-5k.jsonl \
+                    /tmp/agi-corpus-expansion/fineweb-edu-en-5k.jsonl \
             --output-dir /tmp/agi-corpus-expansion/processed \
             --max-docs-per-language 5000 --zh-ratio 0.5 --seed 17
       - name: Train train-only tokenizer and count actual tokens
