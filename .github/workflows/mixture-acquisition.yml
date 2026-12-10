@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -110,6 +111,15 @@ jobs:
             --language-field lang --source-language und --category other_languages --declared-license ODC-BY \
             --max-records 3000 --max-bytes 300000000 --seed 17
           if [ "$failures" -gt 0 ]; then echo "$failures category collectors failed"; exit 1; fi
+      - name: Download fixed pilot tokenizer for comparable token accounting
+        if: always()
+        uses: actions/download-artifact@v4
+        with:
+          name: agi-100m-corpus-expansion-5k
+          repository: ${{ github.repository }}
+          run-id: 48503844139
+          github-token: ${{ github.token }}
+          path: /tmp/agi-100m-mixture/pilot
       - name: Audit category acquisition and write exact token-mix policy
         if: always()
         run: |
@@ -117,7 +127,10 @@ jobs:
           import hashlib, json, statistics
           from collections import Counter
           from pathlib import Path
+          import sentencepiece as spm
           root = Path("/tmp/agi-100m-mixture")
+          model_path = root / "pilot/tokenizer/agi-bilingual-16k.model"
+          tokenizer = spm.SentencePieceProcessor(model_file=str(model_path)) if model_path.is_file() else None
           policy = {
             "version": 1,
             "target_training_tokens": 2000000000,
@@ -147,13 +160,21 @@ jobs:
             rows = [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
             lengths = [len(row["text"]) for row in rows]
             categories = Counter(row.get("primary_category", "missing") for row in rows)
+            token_count = (sum(len(tokenizer.encode(row["text"], out_type=int)) + 1 for row in rows)
+                           if tokenizer is not None else None)
             report["sources"][path.name] = {
-              "records": len(rows), "primary_categories": dict(categories),
+              "records": len(rows), "actual_tokens_with_eos": token_count,
+              "primary_categories": dict(categories),
               "characters": {"min": min(lengths, default=0), "median": statistics.median(lengths) if lengths else 0, "max": max(lengths, default=0)},
               "document_id_coverage": sum(row.get("document_id") is not None for row in rows),
               "license_review_statuses": sorted({row["source"]["license_review_status"] for row in rows}),
               "sha256": hashlib.sha256(path.read_bytes()).hexdigest()
             }
+          report["tokenizer"] = {
+            "path": str(model_path.relative_to(root)) if tokenizer is not None else None,
+            "sha256": hashlib.sha256(model_path.read_bytes()).hexdigest() if tokenizer is not None else None,
+            "method": "SentencePiece pieces plus one EOS per document" if tokenizer is not None else "unavailable"
+          }
           (root / "acquisition-audit.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
           print(json.dumps(report, ensure_ascii=False, indent=2))
           PY
