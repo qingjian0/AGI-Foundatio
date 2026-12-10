@@ -553,6 +553,7 @@ class MoEBlock(nn.Module):
         self.balance = balance
         self.last_aux_loss: Tensor | None = None
         self.last_expert_loads: tuple[int, ...] = ()
+        self.last_token_expert_counts: tuple[int, ...] = ()
 
     def forward(self, x: Tensor) -> Tensor:
         routed = x + sum(layer(x) for layer in self.attention) / 4
@@ -560,6 +561,7 @@ class MoEBlock(nn.Module):
         probs = torch.softmax(self.router(flat), dim=-1)
         output = torch.zeros_like(flat)
         loads = [0 for _ in self.experts]
+        token_counts = torch.zeros(flat.shape[0], dtype=torch.long, device=flat.device)
         if self.balance == "expert_choice":
             capacity = max(1, (flat.shape[0] * self.top_k + len(self.experts) - 1) // len(self.experts))
             for expert_id, expert in enumerate(self.experts):
@@ -569,6 +571,7 @@ class MoEBlock(nn.Module):
                 expert_output = expert(flat.index_select(0, token_ids))
                 output = output.index_add(0, token_ids, expert_output * weights.unsqueeze(-1))
                 loads[expert_id] = int(token_ids.numel())
+                token_counts.index_add_(0, token_ids, torch.ones_like(token_ids))
             self.last_aux_loss = probs.sum() * 0.0
         else:
             weights, indices = probs.topk(min(self.top_k, len(self.experts)), dim=-1)
@@ -580,11 +583,15 @@ class MoEBlock(nn.Module):
                 weighted = expert_output * weights[token_ids, route_ids].unsqueeze(-1)
                 output = output.index_add(0, token_ids, weighted)
                 loads[expert_id] = int(token_ids.numel())
+            token_counts.fill_(min(self.top_k, len(self.experts)))
             importance = probs.mean(dim=0)
             load_fraction = torch.tensor(loads, device=probs.device, dtype=probs.dtype)
             load_fraction = load_fraction / max(1, sum(loads))
             self.last_aux_loss = len(self.experts) * torch.sum(load_fraction * importance)
         self.last_expert_loads = tuple(loads)
+        self.last_token_expert_counts = tuple(
+            int(value) for value in token_counts.detach().cpu().tolist()
+        )
         zero_anchor = sum(
             parameter.sum() * 0.0
             for expert in self.experts
@@ -605,6 +612,7 @@ class MoEStack(nn.Module):
         )
         self.last_aux_loss: Tensor | None = None
         self.last_expert_loads: tuple[int, ...] = ()
+        self.last_token_expert_counts: tuple[int, ...] = ()
 
     @property
     def router(self) -> nn.Linear:
@@ -625,12 +633,21 @@ class MoEStack(nn.Module):
     def forward(self, x: Tensor) -> Tensor:
         auxiliary_losses = []
         aggregate_loads = [0 for _ in self.blocks[0].experts]
+        aggregate_token_counts: list[int] = []
         for block in self.blocks:
             x = block(x)
             if block.last_aux_loss is not None:
                 auxiliary_losses.append(block.last_aux_loss)
             for index, load in enumerate(block.last_expert_loads):
                 aggregate_loads[index] += load
+            if not aggregate_token_counts:
+                aggregate_token_counts = list(block.last_token_expert_counts)
+            else:
+                aggregate_token_counts = [
+                    left + right
+                    for left, right in zip(aggregate_token_counts, block.last_token_expert_counts)
+                ]
+        self.last_token_expert_counts = tuple(aggregate_token_counts)
         self.last_aux_loss = (
             torch.stack(auxiliary_losses).mean()
             if auxiliary_losses
