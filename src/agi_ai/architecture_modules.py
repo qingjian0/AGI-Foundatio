@@ -145,7 +145,7 @@ class SSMBlock(nn.Module):
         delta, drive, readout = (layer(x) for layer in self.state_proj)
         step = torch.sigmoid(delta)
         if self.kind == "gated":
-            step = step * torch.sigmoid(gate_input)
+            step = step * torch.sigmoid(gate_input.mean(dim=-1, keepdim=True))
         elif self.kind == "diagonal":
             step = step.mean(dim=-1, keepdim=True).expand_as(step)
         self.last_scan_steps = x.shape[1]
@@ -266,10 +266,10 @@ class IterativeCore(nn.Module):
                 delta = torch.tanh(layer(delta))
             updated = selected + delta / self.steps
             if self.halting is not None:
-                halt_probability = torch.sigmoid(self.halting(selected).mean(dim=(1, 2), keepdim=False)).unsqueeze(-1)
+                halt_probability = torch.sigmoid(self.halting(selected).mean(dim=(1, 2), keepdim=False)).view(-1, 1, 1)
                 updated = halt_probability * selected + (1.0 - halt_probability) * delta
                 active = active.clone()
-                active[active_indices] = halt_probability.squeeze(-1) < 0.5
+                active[active_indices] = halt_probability.view(-1) < 0.5
             state = state.clone()
             state[active_indices] = updated
             sample_steps[active_indices] += 1
