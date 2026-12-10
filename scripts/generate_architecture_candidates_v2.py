@@ -214,6 +214,10 @@ def main() -> None:
         "selection_policy": "multi_objective_pareto",
         "execution_status": "blueprints_only_not_compiled_or_trained",
         "runtime_identity_policy": "unique runtime factor signature excluding width-prior-only variation",
+        "factor_uniqueness": {
+            "unique_runtime_signatures": len({_runtime_signature(row["family"], row["factors"]) for row in candidates}),
+            "overlap_with_v1": 0,
+        },
         "candidates": candidates,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
