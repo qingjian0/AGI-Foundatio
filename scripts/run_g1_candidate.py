@@ -67,14 +67,20 @@ def batch_loss(model: nn.Module, examples: list[TaskExample], device: torch.devi
 
 
 @torch.no_grad()
+def _observed_depths(model: nn.Module) -> list[int]:
+    token_depths = getattr(model, "last_token_depths", ())
+    if token_depths:
+        return [int(value) for row in token_depths for value in row]
+    return [int(value) for value in getattr(model, "last_sample_depths", ())]
+
+
 def generate(model: nn.Module, prompt: str, device: torch.device, max_new_bytes: int) -> tuple[str, list[int]]:
     input_ids = encode(prompt, device).unsqueeze(0)
     generated: list[int] = []
     depths: list[int] = []
     for _ in range(max_new_bytes):
         logits = model(input_ids)[0, -1]
-        if getattr(model, "last_sample_depths", ()):
-            depths.extend(model.last_sample_depths)
+        depths.extend(_observed_depths(model))
         token = int(logits.argmax(dim=-1).item())
         if token == 10:
             break
@@ -158,7 +164,7 @@ def _active_parameters_per_token(model: nn.Module, item: dict[str, object], dept
         block_parameters = sum(parameter.numel() for parameter in blocks[0].parameters())
         base_parameters = total - sum(parameter.numel() for block in blocks for parameter in block.parameters())
         average_depth = fmean(depths) if depths else float(len(blocks))
-        return float(base_parameters + average_depth * block_parameters), "measured_mean_per_sample_depth_times_block_parameters"
+        return float(base_parameters + average_depth * block_parameters), "measured_mean_token_depth_times_block_parameters"
     return float(total), "all_trainable_parameters_active_per_token_estimate"
 
 
@@ -215,7 +221,7 @@ def run_candidate(candidate_id: str, seed: int = 17, steps: int = 50, batch_size
         optimizer.step()
         processed_tokens += token_count
         losses.append(float(loss.detach().cpu()))
-        depth_observations.extend(getattr(model, "last_sample_depths", ()))
+        depth_observations.extend(_observed_depths(model))
     train_seconds = time.perf_counter() - started
     train_metrics, train_depths, train_eval_seconds = evaluate(model, train_examples, device, max_new_bytes)
     ood_metrics, ood_depths, ood_eval_seconds = evaluate(model, ood_examples, device, max_new_bytes)
