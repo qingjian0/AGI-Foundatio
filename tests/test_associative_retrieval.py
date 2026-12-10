@@ -38,7 +38,9 @@ def test_training_maps_are_shared_across_all_key_queries() -> None:
             if any(f"K{index:02d}=" in item.prompt for item in group)
         }
         fact_sets = {
-            frozenset(item.prompt.split("<FACTS> ", 1)[1].split(" <QUERY>", 1)[0].split(";"))
+            frozenset(
+                item.prompt.split("<FACTS> ", 1)[1].split(" <QUERY>", 1)[0].split(";")
+            )
             for item in group
         }
         normalized = fact_sets
