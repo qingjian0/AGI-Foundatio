@@ -70,3 +70,28 @@ This is a stronger negative result than the earlier seed-17 diagnostic: the fail
 
 The run used Candidate B's 128-state FIFO memory while delayed-retrieval prompts are 189 bytes. This truncates the oldest 61 states and creates a known retrieval-window confound for Candidate B. The corrected 256-state, task-scoped pilot described below supersedes the old retrieval comparison. The old all-task scores remain the recorded baseline for the original configuration.
 
+## Corrected five-seed delayed-retrieval pilot (256-state memory)
+
+- Workflow: [48390952505](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48390952505)
+- Evaluated revision: `ead0b4ea1c062dfb0ffbd0104b203a95833aa2bd`.
+- All seven workflow jobs completed successfully. Downloaded and inspected all five artifacts, including the ten candidate/seed JSON reports and aggregate summary.
+- Protocol: synthetic delayed retrieval only; seeds 17, 29, 43, 71, 101; 100 optimizer steps; batch size 4; 8 train and 8 OOD examples per seed; learning rate 3e-4; maximum generation 8 bytes; CPU runner.
+- Both candidates have 129,600 trainable parameters. Candidate B's non-parametric FIFO capacity is 256 states, sufficient for the 189-byte prompt under the current byte-level input path.
+
+| Candidate | Train free-running EM | OOD free-running EM | Teacher-forced train byte accuracy | Teacher-forced OOD byte accuracy | Mean elapsed/seed |
+|---|---:|---:|---:|---:|---:|
+| A | 0/40 (0%) | 0/40 (0%) | 14.64% | 9.29% | 16.34 s |
+| B | 0/40 (0%) | 0/40 (0%) | 13.57% | 7.50% | 51.23 s |
+
+- No seed achieved a train or OOD exact match for either candidate.
+- Teacher-forced accuracy is non-zero, but the full answer is not generated correctly. The teacher-forced signal is also weak and does not establish that the key/value retrieval operation was learned.
+- Candidate B did not outperform A on this corrected pilot and required about 3.13x the mean CPU wall time per seed. This ratio is specific to this workflow runner and configuration.
+- Decision: do not select either architecture. The 256-state fix removes the known memory-window truncation confound, but does not rescue retrieval performance. The earlier 128-state all-task results remain a separate historical baseline and are not pooled with this run.
+
+### Diagnostic interpretation and next gates
+
+1. Treat this as a negative result for the tested 100-step/8-example recipe, not as a proof of architectural impossibility.
+2. Before increasing model size or starting a larger pretraining run, validate the benchmark with a deterministic symbolic oracle that must achieve 100% on train and OOD. A failed oracle means the task generator/evaluator contract is defective.
+3. Add a controlled memorization curve at 1/2/4/8 examples with fixed examples, fixed prompt/value mapping, matched seeds, and enough optimization steps to distinguish failure to memorize from failure to generalize.
+4. Add parameter-matched GRU/MLP baselines and Candidate B memory ablations only after the oracle and memorization controls pass.
+5. Keep free-running exact match as the primary capability metric; report teacher-forced byte accuracy and per-position accuracy as diagnostics, never as substitutes for successful retrieval.
