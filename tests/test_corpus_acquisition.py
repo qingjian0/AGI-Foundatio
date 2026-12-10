@@ -3,6 +3,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scripts.collect_hf_corpus import build_record
 from scripts.stratify_bilingual_corpus import classify_language, rank
 
 
@@ -12,6 +13,36 @@ def test_language_classifier_and_stable_rank() -> None:
     row = {"id": "x", "text": "sample"}
     assert rank(row, 17) == rank(row, 17)
     assert rank(row, 17) != rank(row, 18)
+
+
+def test_collector_preserves_document_provenance() -> None:
+    record = build_record(
+        {"id": "wiki-123", "url": "https://example.org/article",
+         "title": "Example title", "language": "en", "text": " body "},
+        " body ", dataset="example/data", revision="deadbeef", config="en",
+        split="train", language_filter="all", language_field=None,
+        collected_at="2026-12-10T00:00:00+00:00",
+    )
+    assert record["text"] == "body"
+    assert record["document_id"] == "wiki-123"
+    assert record["document_url"] == "https://example.org/article"
+    assert record["title"] == "Example title"
+    assert record["source_language"] == "en"
+    assert record["source"]["dataset_revision"] == "deadbeef"
+    assert record["source"]["license_review_status"] == "pending"
+
+
+def test_collector_handles_missing_optional_provenance() -> None:
+    record = build_record(
+        {"text": "English text", "language": "en"}, "English text",
+        dataset="example/data", revision="deadbeef", config=None, split="train",
+        language_filter="all", language_field="language",
+        collected_at="2026-12-10T00:00:00+00:00",
+    )
+    assert record["document_id"] is None
+    assert record["document_url"] is None
+    assert record["title"] is None
+    assert record["source_language"] == "en"
 
 
 def _run_splitter(source: Path, output: Path, *extra: str) -> subprocess.CompletedProcess:

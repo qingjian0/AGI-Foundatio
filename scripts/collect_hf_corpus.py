@@ -14,6 +14,43 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _first_value(row: dict, *keys: str):
+    for key in keys:
+        value = row.get(key)
+        if value is not None and value != "":
+            return value
+    return None
+
+
+def build_record(
+    row: dict, text: str, *, dataset: str, revision: str, config: str | None,
+    split: str, language_filter: str, language_field: str | None,
+    collected_at: str,
+) -> dict:
+    """Keep document-level provenance without copying the full source row."""
+    source_language = (
+        row.get(language_field) if language_field else
+        _first_value(row, "language", "lang", "source_language")
+    )
+    return {
+        "text": text.strip(),
+        "document_id": _first_value(row, "id", "document_id", "doc_id"),
+        "document_url": _first_value(row, "url", "document_url", "source_url"),
+        "title": _first_value(row, "title", "document_title"),
+        "source_language": source_language,
+        "source": {
+            "source_id": dataset,
+            "source_url": f"https://huggingface.co/datasets/{dataset}",
+            "dataset_revision": revision,
+            "config": config,
+            "split": split,
+            "language_filter": language_filter,
+            "collected_at": collected_at,
+            "license_review_status": "pending",
+        },
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True)
@@ -50,6 +87,7 @@ def main() -> None:
                 "en": {"en", "en-us", "en-gb", "english"}}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     count = size = skipped_empty = skipped_language = 0
+    collected_at = datetime.now(UTC).isoformat()
     with args.output.open("w", encoding="utf-8") as handle:
         for row in stream:
             value = row.get(args.text_field)
@@ -60,16 +98,13 @@ def main() -> None:
                 args.language != "all"
                 and str(row.get(args.language_field, "")).casefold() not in accepted[args.language]
             ):
-                    skipped_language += 1
-                    continue
-            record = {"text": value.strip(), "source": {
-                "source_id": args.dataset,
-                "source_url": f"https://huggingface.co/datasets/{args.dataset}",
-                "dataset_revision": args.revision, "config": args.config, "split": args.split,
-                "language_filter": args.language,
-                "collected_at": datetime.now(UTC).isoformat(),
-                "license_review_status": "pending",
-            }}
+                skipped_language += 1
+                continue
+            record = build_record(
+                row, value, dataset=args.dataset, revision=args.revision,
+                config=args.config, split=args.split, language_filter=args.language,
+                language_field=args.language_field, collected_at=collected_at,
+            )
             line = json.dumps(record, ensure_ascii=False) + "\n"
             encoded = len(line.encode("utf-8"))
             if size + encoded > args.max_bytes:
