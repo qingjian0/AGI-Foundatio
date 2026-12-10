@@ -276,7 +276,6 @@ def main() -> None:
     parser.add_argument("--max-new-bytes", type=int, default=6)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--report", type=Path, required=True)
-    parser.add_argument("--checkpoint", type=Path, default=None)
     parser.add_argument("--skip-flops-profile", action="store_true")
     args = parser.parse_args()
     report = run_candidate(
@@ -286,12 +285,6 @@ def main() -> None:
     )
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    if args.checkpoint is not None:
-        candidates = compile_portfolio(generate_candidates())
-        item = next(row for row in candidates if row["candidate_id"] == args.candidate_id)
-        model = instantiate_candidate(item)
-        args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
-        torch.save({"candidate_id": args.candidate_id, "state_dict": model.state_dict()}, args.checkpoint)
     print(json.dumps({"candidate_id": args.candidate_id, "report": str(args.report), "ood_exact_match": report["ood"]["exact_match"]}), flush=True)
 
 
