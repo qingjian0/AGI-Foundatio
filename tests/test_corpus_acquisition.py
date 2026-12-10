@@ -14,45 +14,74 @@ def test_language_classifier_and_stable_rank() -> None:
     assert rank(row, 17) != rank(row, 18)
 
 
+def _run_splitter(source: Path, output: Path, *extra: str) -> subprocess.CompletedProcess:
+    script = Path(__file__).resolve().parents[1] / "scripts" / "stratify_bilingual_corpus.py"
+    return subprocess.run(
+        [sys.executable, str(script), "--input", str(source), "--output-dir", str(output), *extra],
+        check=False, capture_output=True, text=True,
+    )
+
+
 def test_bilingual_splits_are_balanced_and_deterministic(tmp_path) -> None:
     source = tmp_path / "input.jsonl"
     rows = ([{"text": f"这是第{i}条中文样本内容。"} for i in range(20)]
             + [{"text": f"This is English sample number {i} with enough words."} for i in range(20)])
     source.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
                       encoding="utf-8")
-    script = Path(__file__).resolve().parents[1] / "scripts" / "stratify_bilingual_corpus.py"
     output = tmp_path / "out"
-    subprocess.run([sys.executable, str(script), "--input", str(source), "--output-dir",
-                    str(output), "--max-docs-per-language", "10", "--seed", "9"], check=True)
+    result = _run_splitter(source, output, "--max-docs-per-language", "10", "--seed", "9")
+    assert result.returncode == 0, result.stderr
     manifest = json.loads((output / "bilingual-manifest.json").read_text(encoding="utf-8"))
     assert manifest["selected_counts"] == {"zh": 10, "en": 10}
     assert manifest["split_language_counts"] == {
         "train": {"en": 8, "zh": 8}, "validation": {"en": 1, "zh": 1},
         "test": {"en": 1, "zh": 1}}
     second = tmp_path / "second"
-    subprocess.run([sys.executable, str(script), "--input", str(source), "--output-dir",
-                    str(second), "--max-docs-per-language", "10", "--seed", "9"], check=True)
+    result = _run_splitter(source, second, "--max-docs-per-language", "10", "--seed", "9")
+    assert result.returncode == 0, result.stderr
     assert (output / "train.jsonl").read_bytes() == (second / "train.jsonl").read_bytes()
+
+
+def test_non_fifty_fifty_quota_respects_available_language_counts(tmp_path) -> None:
+    source = tmp_path / "imbalanced.jsonl"
+    rows = ([{"text": f"中文内容样本 {i}"} for i in range(30)]
+            + [{"text": f"English sample content {i}"} for i in range(100)])
+    source.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+                      encoding="utf-8")
+    output = tmp_path / "out"
+    result = _run_splitter(source, output, "--max-docs-per-language", "50", "--zh-ratio", "0.7")
+    assert result.returncode == 0, result.stderr
+    manifest = json.loads((output / "bilingual-manifest.json").read_text(encoding="utf-8"))
+    assert manifest["selected_counts"] == {"zh": 30, "en": 13}
+    assert manifest["actual_language_ratio_zh"] == 30 / 43
 
 
 def test_bilingual_split_requires_both_languages(tmp_path) -> None:
     source = tmp_path / "zh.jsonl"
     source.write_text(json.dumps({"text": "只有中文文本样本。"}, ensure_ascii=False) + "\n",
                       encoding="utf-8")
-    script = Path(__file__).resolve().parents[1] / "scripts" / "stratify_bilingual_corpus.py"
-    result = subprocess.run([sys.executable, str(script), "--input", str(source),
-                             "--output-dir", str(tmp_path / "out")], check=False, capture_output=True, text=True)
+    result = _run_splitter(source, tmp_path / "out")
     assert result.returncode != 0
     assert "both zh and en" in result.stderr
 
 
-def test_hf_collector_dry_run_needs_no_network(tmp_path) -> None:
+def test_collector_dry_run_needs_no_network(tmp_path) -> None:
     script = Path(__file__).resolve().parents[1] / "scripts" / "collect_hf_corpus.py"
     result = subprocess.run([
         sys.executable, str(script), "--dataset", "example/dataset", "--revision", "abc123",
         "--output", str(tmp_path / "sample.jsonl"), "--dry-run",
-    ], capture_output=True, text=True, check=True)
+    ], check=True, capture_output=True, text=True)
     payload = json.loads(result.stdout)
     assert payload["dry_run"] is True
     assert payload["revision"] == "abc123"
     assert not (tmp_path / "sample.jsonl").exists()
+
+
+def test_collector_requires_language_field_for_filtering(tmp_path) -> None:
+    script = Path(__file__).resolve().parents[1] / "scripts" / "collect_hf_corpus.py"
+    result = subprocess.run([
+        sys.executable, str(script), "--dataset", "example/dataset", "--revision", "abc123",
+        "--language", "zh", "--output", str(tmp_path / "sample.jsonl"), "--dry-run",
+    ], check=False, capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "--language-field" in result.stderr

@@ -1,6 +1,8 @@
 """Deterministic zh/en quota selection and per-language train/validation/test splits."""
 from __future__ import annotations
 
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
@@ -58,10 +60,13 @@ def main() -> None:
                     groups[language].append(record)
     if not groups["zh"] or not groups["en"]:
         raise ValueError("both zh and en documents are required")
-    total = min(args.max_docs_per_language * 2,
-                int(min(len(groups["zh"]), len(groups["en"])) / min(args.zh_ratio, 1 - args.zh_ratio)))
-    quotas = {"zh": min(len(groups["zh"]), round(total * args.zh_ratio)),
-              "en": min(len(groups["en"]), total - round(total * args.zh_ratio))}
+    total = min(
+        int(len(groups["zh"]) / args.zh_ratio),
+        int(len(groups["en"]) / (1 - args.zh_ratio)),
+        int(args.max_docs_per_language / min(args.zh_ratio, 1 - args.zh_ratio)),
+    )
+    zh_quota = round(total * args.zh_ratio)
+    quotas = {"zh": zh_quota, "en": total - zh_quota}
     if not all(quotas.values()):
         raise ValueError("language quota produced an empty allocation")
     selected = {lang: sorted(rows, key=lambda row: rank(row, args.seed))[:quotas[lang]]
@@ -70,8 +75,10 @@ def main() -> None:
     for language, rows in selected.items():
         rows.sort(key=lambda row: rank(row, args.seed + 1))
         count = len(rows)
-        val_n = max(1, int(count * args.validation_ratio)) if count >= 3 else 0
-        test_n = max(1, count - int(count * args.train_ratio) - val_n) if count >= 3 else 0
+        if count < 3:
+            raise ValueError(f"at least three {language} documents are required for non-empty splits")
+        val_n = max(1, int(count * args.validation_ratio))
+        test_n = max(1, count - int(count * args.train_ratio) - val_n)
         train_end = count - val_n - test_n
         for i, row in enumerate(rows):
             split = "train" if i < train_end else "validation" if i < train_end + val_n else "test"

@@ -1,6 +1,8 @@
 """Bounded Hugging Face streaming collector; acquired sources remain pending review."""
 from __future__ import annotations
 
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
@@ -33,6 +35,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.max_records < 1 or args.max_bytes < 1:
         parser.error("record and byte limits must be positive")
+    if args.language != "all" and not args.language_field:
+        parser.error("--language-field is required when --language is zh or en")
     if args.dry_run:
         print(json.dumps({"dry_run": True, "dataset": args.dataset, "revision": args.revision,
                           "config": args.config, "split": args.split, "language": args.language,
@@ -58,7 +62,6 @@ def main() -> None:
                 continue
             if (
                 args.language != "all"
-                and args.language_field
                 and str(row.get(args.language_field, "")).casefold() not in accepted[args.language]
             ):
                     skipped_language += 1
