@@ -412,7 +412,7 @@ def test_sparse_retrieval_uses_byte_token_bm25_scores() -> None:
     fusion = RetrievalFusion(
         width=8, retriever_kind="bm25", index_kind="sparse", fusion_kind="gated"
     ).eval()
-    documents = (b"\\x01\\x02", b"\\x03\\x04", b"\\x05\\x06", b"\\x07\\x08")
+    documents = (bytes([1, 2]), bytes([3, 4]), bytes([5, 6]), bytes([7, 8]))
     term_frequency = torch.zeros(4, 256)
     for row, document in enumerate(documents):
         for token in document:
