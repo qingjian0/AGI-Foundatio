@@ -1,5 +1,7 @@
 """Tests for deterministic bilingual corpus stratification."""
 
+import json
+
 from scripts.stratify_bilingual_corpus import (
     build_disagreement_audit_entry,
     classify_record_language,
