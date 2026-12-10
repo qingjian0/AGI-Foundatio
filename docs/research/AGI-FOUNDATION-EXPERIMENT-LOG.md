@@ -138,3 +138,12 @@ The first workflow attempt exposed a script-import assumption: GitHub Actions ex
 - The symbolic oracle remains a separate task-validity check; this curve does not substitute for oracle validation or a parameter-matched GRU/MLP comparison.
 
 Foundation validation passed on the same workflow cycle: [48463048252](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48463048252). No real-corpus training, GPU benchmark, or AGI capability claim is made.
+
+
+## Staged retrieval curriculum added (2026-12-10; validation queued)
+
+- Added `src/agi_ai/retrieval_curriculum.py` with four controlled difficulty levels: (0) one key/value fact, (1) two distractors, (2) eight distractors with randomized target position, and (3) eight fully shuffled facts.
+- Added `scripts/run_retrieval_curriculum.py` to train both parameter-matched candidates on eight fixed train examples and evaluate eight disjoint-key OOD examples per seed. Protocol: seeds 17/29/43, 250 optimizer steps, batch 2, learning rate 1e-3, 8-byte generation cap, CPU.
+- Added tests requiring the prompt-only symbolic oracle to solve every generated train/OOD example at all four stages, plus deterministic generation and invalid-input checks.
+- Added a dedicated three-seed symbolic-oracle workflow gate (128 examples/task on each split) and a staged-curriculum workflow job. Reports and checkpoints are uploaded as artifacts.
+- Push workflow: [48465994016](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48465994016). Foundation validation: [48465996599](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48465996599). Both were queued at the time this entry was written; no staged-model results are claimed yet.
