@@ -87,15 +87,21 @@ jobs:
           import hashlib
           import json
           import statistics
+          import unicodedata
           from pathlib import Path
 
           root = Path("/tmp/agi-corpus-pilot")
           report = {"status": "sample_only_pending_source_review", "sources": {}}
+          normalized_sources = {}
           for path in sorted(root.glob("*.jsonl")):
               rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
               texts = [row["text"] for row in rows]
               lengths = [len(text) for text in texts]
               text_hashes = [hashlib.sha256(text.encode("utf-8")).hexdigest() for text in texts]
+              for text in texts:
+                  normalized = " ".join(unicodedata.normalize("NFKC", text).split())
+                  digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+                  normalized_sources.setdefault(digest, set()).add(path.name)
               languages = {}
               for row in rows:
                   lang = str(row.get("source_language") or "und")
@@ -122,6 +128,13 @@ jobs:
               }
               assert rows and all(row["text"].strip() for row in rows)
               assert all(row["source"]["license_review_status"] == "pending" for row in rows)
+          cross_source_groups = [
+              sources for sources in normalized_sources.values() if len(sources) > 1
+          ]
+          report["cross_source_normalized_exact_duplicate_groups"] = len(cross_source_groups)
+          report["cross_source_normalized_exact_duplicate_records"] = sum(
+              len(sources) for sources in cross_source_groups
+          )
           (root / "pilot-audit.json").write_text(
               json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )

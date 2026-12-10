@@ -59,12 +59,12 @@ counts, heuristic counts, disagreement counts, and actual per-split counts.
 The first bounded pilot contained 1,500 records: 500 zh Wikipedia, 500 en
 Wikipedia, and 500 en FineWeb-Edu. The deterministic 50:50 selection produced
 500 zh and 500 en records: 480 per language for train, 10 per language for
-validation, and 10 per language for test. The source metadata disagreed with
-the heuristic for 13 zh Wikipedia records (12 classified heuristically as en,
-one as other); these are retained for manual audit, not silently relabeled.
-The pilot audit reported zero within-source exact duplicate texts and zero
-cross-source normalized exact duplicates. These figures describe only this
-bounded sample, not a corpus-wide deduplication result.
+validation, and 10 per language for test. In the latest repeatable run, source metadata disagreed with the Unicode
+heuristic on 18 zh Wikipedia records (16 classified heuristically as en, 2 as
+other); these are retained for manual audit, not silently relabeled. The audit
+now reports within-source exact duplicates and cross-source NFKC/whitespace-
+normalized exact duplicate groups separately. Treat these as sample-only
+measurements, not corpus-wide deduplication results.
 
 All sampled source records remain license_review_status=pending. Do not use
 this sample as release-approved training data until dataset terms, underlying
@@ -79,9 +79,11 @@ The frozen release gate remains mandatory. Store raw corpus outside Git.
 ## 4. Tokenizer and actual token counts
 
 Fit SentencePiece on train only. Long documents are normalized and split into
-whitespace-aware chunks (default 32,768 characters) before SentencePiece input;
-the default SentencePiece maximum sentence length is 65,536. CI includes a long
-document integration smoke test and asserts that multiple chunks are consumed:
+whitespace-aware chunks (default 32,768 UTF-8 bytes) before SentencePiece input;
+the default SentencePiece maximum sentence length is 65,536. Chunk limits are
+byte-aware so CJK and other multibyte text cannot exceed the sentence cap merely
+because the character count is small. CI includes a 4-byte Unicode long-document
+integration test and asserts that every chunk is preprocessed:
 
     python scripts/train_tokenizer.py --input /data/processed/v1/train.jsonl \
       --model-prefix /data/tokenizer/agi-bilingual-16k --vocab-size 16384
@@ -96,20 +98,29 @@ Count train, validation and test with the trained tokenizer:
 Counts are SentencePiece pieces plus one EOS per document. Character counts
 and byte estimates are not model token counts.
 
-Tokenizer fitting reports source-document and chunk counts. Chunking prevents
-SentencePiece's default 4,192-character sentence cap from silently skipping
-long documents; it does not imply every chunk contributes equally to BPE
-merges. The first tokenizer pilot previously skipped 118 of 960 training
-documents under the old default and must be regenerated with the chunked path.
+Tokenizer fitting reports source-document and chunk counts. The initial
+character-bounded implementation had 965 chunks but SentencePiece preprocessed
+only 961; inspection showed the need to enforce the limit in UTF-8 bytes. The
+byte-bounded implementation now reports 982 chunks and SentencePiece confirms
+"preprocessed 982 sentences"—all generated chunks reached tokenizer training.
+The original pre-chunking pilot had skipped 118 of 960 training documents.
 
-The regenerated bounded pilot tokenizer (SentencePiece 0.2.1, BPE 16,384,
-byte fallback) consumed all 960 train documents as 966 chunks; maximum chunk
-length was 32,767 characters, with no empty documents skipped. Actual counts
-including one EOS per document were: train 481,845; validation 8,672; test
-23,995 (514,512 total). The earlier tokenizer produced 530,927 / 9,100 /
-24,884 respectively. These differences reflect a changed tokenizer fit and
-must not be interpreted as changes in corpus size or model quality. This is
-still a 1,000-document bounded pilot, not the 10M-token training corpus.
+Latest bounded pilot measurement (BPE 16,384, byte fallback, 32,768-byte chunks,
+65,536 SentencePiece sentence cap; tokenizer SHA-256
+`746049d13fa870e90cb9156a71425c84d23cd202afbdd4eaf11690ac9ee2bc18`):
+- Train: 926,617 tokens
+- Validation: 25,243 tokens
+- Test: 49,048 tokens
+- Total: 1,000,908 tokens across 1,000 documents and 2,493,159 characters
+- By language: zh 571,869; en 429,039 tokens
+- By source: Wikimedia 718,192; FineWeb-Edu 282,716 tokens
+
+Counts include one EOS per document. A 50:50 document split is not a 50:50
+token split: this sample is approximately 57.1% zh and 42.9% en by tokens.
+The preceding character-bounded run counted 1,005,055 tokens with a different
+tokenizer; the difference reflects tokenizer fitting, not corpus-size change
+or model quality. This is still a 1,000-document bounded pilot, not the
+10M-token pilot.
 
 ## 5. 10M-token pilot gate
 
