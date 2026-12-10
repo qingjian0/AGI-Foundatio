@@ -31,6 +31,7 @@ jobs:
           set -euo pipefail
           root=/tmp/agi-100m-mixture
           mkdir -p "$root/raw"
+          failures=0
           run_collector() {
             output="$1"
             shift
@@ -39,15 +40,17 @@ jobs:
             status=$?
             set -e
             if [ "$status" -ne 0 ]; then
+              if [ ! -f "$output" ] || [ ! -f "$output.metadata.json" ]; then
+                echo "CATEGORY_FAILED: $output (exit $status)"
+                failures=$((failures + 1))
+                return 0
+              fi
               python - "$output" "$status" <<'PY'
           import hashlib, json, sys
           from pathlib import Path
           output = Path(sys.argv[1])
           status = int(sys.argv[2])
-          sidecar = output.with_suffix(output.suffix + ".metadata.json")
-          if not output.is_file() or not sidecar.is_file():
-              raise SystemExit(f"collector failed with {status}; no complete output")
-          meta = json.loads(sidecar.read_text(encoding="utf-8"))
+          meta = json.loads(output.with_suffix(output.suffix + ".metadata.json").read_text(encoding="utf-8"))
           count = sum(1 for line in output.open(encoding="utf-8") if line.strip())
           digest = hashlib.sha256(output.read_bytes()).hexdigest()
           if count != meta["records"] or digest != meta["output_sha256"]:
@@ -83,9 +86,10 @@ jobs:
             --max-records 3000 --max-bytes 300000000 --seed 17
           # 10% science and technology
           run_collector "$root/raw/science-tech.jsonl" \
-            --dataset allenai/dolma3.5_pool --config dolma4pdfs --split train \
-            --revision d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279 \
-            --source-language en --category science_technology --declared-license ODC-BY \
+            --dataset armanc/scientific_papers --config arxiv --split train \
+            --revision ebf46851f7c2d994773a7076a472deeeb434361c \
+            --text-fields article abstract section_names \
+            --source-language en --category science_technology --declared-license unknown \
             --max-records 3000 --max-bytes 300000000 --seed 17
           # 8% books and encyclopedia: curated wiki-text pool
           run_collector "$root/raw/books-encyclopedia.jsonl" \
@@ -103,8 +107,9 @@ jobs:
           run_collector "$root/raw/other-languages.jsonl" \
             --dataset allenai/dolma3.5_pool --config hplt --split train \
             --revision d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279 \
-            --language-field language --source-language und --category other_languages --declared-license ODC-BY \
+            --language-field lang --source-language und --category other_languages --declared-license ODC-BY \
             --max-records 3000 --max-bytes 300000000 --seed 17
+          if [ "$failures" -gt 0 ]; then echo "$failures category collectors failed"; exit 1; fi
       - name: Audit category acquisition and write exact token-mix policy
         if: always()
         run: |
