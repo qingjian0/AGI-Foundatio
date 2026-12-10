@@ -60,13 +60,20 @@ def main() -> None:
                     groups[language].append(record)
     if not groups["zh"] or not groups["en"]:
         raise ValueError("both zh and en documents are required")
-    total = min(
-        int(len(groups["zh"]) / args.zh_ratio),
-        int(len(groups["en"]) / (1 - args.zh_ratio)),
-        int(args.max_docs_per_language / min(args.zh_ratio, 1 - args.zh_ratio)),
-    )
-    zh_quota = round(total * args.zh_ratio)
-    quotas = {"zh": zh_quota, "en": total - zh_quota}
+    max_total = min(len(groups["zh"]) + len(groups["en"]), args.max_docs_per_language * 2)
+    quotas = None
+    for total in range(max_total, 1, -1):
+        zh_quota = round(total * args.zh_ratio)
+        candidate = {"zh": zh_quota, "en": total - zh_quota}
+        if (
+            min(candidate.values()) > 0
+            and candidate["zh"] <= min(len(groups["zh"]), args.max_docs_per_language)
+            and candidate["en"] <= min(len(groups["en"]), args.max_docs_per_language)
+        ):
+            quotas = candidate
+            break
+    if quotas is None:
+        raise ValueError("available documents cannot satisfy non-empty language quotas")
     if not all(quotas.values()):
         raise ValueError("language quota produced an empty allocation")
     selected = {lang: sorted(rows, key=lambda row: rank(row, args.seed))[:quotas[lang]]

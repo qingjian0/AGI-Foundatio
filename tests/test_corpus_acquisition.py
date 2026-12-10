@@ -53,6 +53,7 @@ def test_non_fifty_fifty_quota_respects_available_language_counts(tmp_path) -> N
     assert result.returncode == 0, result.stderr
     manifest = json.loads((output / "bilingual-manifest.json").read_text(encoding="utf-8"))
     assert manifest["selected_counts"] == {"zh": 30, "en": 13}
+    assert max(manifest["selected_counts"].values()) <= 50
     assert manifest["actual_language_ratio_zh"] == 30 / 43
 
 
