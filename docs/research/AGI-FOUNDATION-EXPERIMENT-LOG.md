@@ -442,3 +442,9 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - The symbolic Oracle continues to parse prompt text only. Tests verify complete per-map key coverage, identical underlying facts across queries, disjoint train/OOD map IDs, full OOD map query coverage, one-byte targets, and exact 129,600-parameter matching.
 - Existing five model variants, three seeds, two permutation seeds, 1,200 steps, batch size 4, and learning rate 1e-3 are retained for comparability. All architecture rankings remain gated on 100% training exact match.
 - This is a protocol correction, not a measured result. No model outcome is claimed until the v3 workflow completes and its reports/checkpoints are inspected.
+
+## Shared-map v3 sample-count clarification
+
+- `train_count` and `eval_count` now mean minimum query examples **per fact-count length**, not total examples. The generator rounds each length up to complete maps, with one query per key.
+- The v3 context-extrapolation workflow uses `--train-count 8`, yielding 24 training queries: 4 maps × 2 facts, 2 maps × 4 facts, and 1 map × 8 facts.
+- Scaling workflow levels 2/4/8/16 therefore yield 14/28/56/112 training queries respectively, rather than silently collapsing the lower levels to the same dataset size.

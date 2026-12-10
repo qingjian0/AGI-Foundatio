@@ -92,7 +92,7 @@ def build_associative_retrieval_splits(
     """
     if train_count < 1 or eval_count_per_length < 1:
         raise ValueError("training and evaluation counts must be positive")
-    per_length_target = max(1, train_count // 3)
+    per_length_target = train_count
     train = build_associative_retrieval_examples(
         seed, per_length_target, (2, 4, 8), "train"
     )

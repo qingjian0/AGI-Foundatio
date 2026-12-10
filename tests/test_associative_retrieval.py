@@ -16,7 +16,7 @@ from agi_ai.symbolic_oracle import solve_example
 
 def test_associative_retrieval_oracle_solves_prompt_only() -> None:
     train, evaluations = build_associative_retrieval_splits(17, 24, 8)
-    assert len(train) == 24
+    assert len(train) == 72
     assert {len(items) for items in evaluations.values()} == {16, 24}
     for example in train + [item for items in evaluations.values() for item in items]:
         assert solve_example(example) == example.target
@@ -27,7 +27,7 @@ def test_training_maps_are_shared_across_all_key_queries() -> None:
     grouped = defaultdict(list)
     for item in train:
         grouped[item.metadata["map_id"]].append(item)
-    assert sorted(len(group) for group in grouped.values()) == [2, 2, 2, 2, 4, 4, 8]
+    assert sorted(len(group) for group in grouped.values()) == [2] * 12 + [4] * 6 + [8] * 3
     for group in grouped.values():
         fact_count = int(group[0].metadata["fact_count"])
         query_keys = {item.metadata["query_key"] for item in group}

@@ -55,7 +55,7 @@ jobs:
             --steps 1200 \
             --batch-size 4 \
             --learning-rate 0.001 \
-            --train-count 24 \
+            --train-count 8 \
             --eval-count 32 \
             --output-dir artifacts/associative-retrieval
       - name: Upload reports and checkpoints
