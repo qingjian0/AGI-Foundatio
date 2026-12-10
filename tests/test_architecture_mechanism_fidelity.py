@@ -556,3 +556,32 @@ def test_moe_depth_profile_controls_number_of_sparse_blocks() -> None:
     model = instantiate_candidate(compiled)
     assert isinstance(model.core, MoEStack)
     assert len(model.core.blocks) == compiled["compiled_graph"]["depth"]
+
+
+def test_context_profile_limits_runtime_sequence_length() -> None:
+    from agi_ai.architecture_modules import instantiate_candidate
+    from scripts.compile_architecture_candidates import compile_portfolio
+    from scripts.generate_architecture_candidates import generate_candidates
+
+    candidates = generate_candidates()
+    short_candidate = next(
+        item for item in candidates
+        if item["family"] == "transformer" and item["factors"]["context_profile"] == "short"
+    )
+    long_candidate = next(
+        item for item in candidates
+        if item["family"] == "transformer" and item["factors"]["context_profile"] == "long"
+    )
+    compiled = compile_portfolio(candidates)
+    short_graph = next(item for item in compiled if item["candidate_id"] == short_candidate["candidate_id"])
+    long_graph = next(item for item in compiled if item["candidate_id"] == long_candidate["candidate_id"])
+    short_model = instantiate_candidate(short_graph).eval()
+    long_model = instantiate_candidate(long_graph).eval()
+    inputs = torch.randint(0, 256, (1, 160), dtype=torch.long)
+    with torch.no_grad():
+        short_logits = short_model(inputs)
+        long_logits = long_model(inputs)
+    assert short_model.context_length == short_graph["compiled_graph"]["context_length"] == 128
+    assert long_model.context_length == long_graph["compiled_graph"]["context_length"] == 256
+    assert short_logits.shape == (1, 128, 256)
+    assert long_logits.shape == (1, 160, 256)
