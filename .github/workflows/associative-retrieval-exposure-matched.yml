@@ -47,15 +47,15 @@ jobs:
           ruff check scripts/run_associative_retrieval.py src/agi_ai/associative_retrieval.py src/agi_ai/foundation.py src/agi_ai/foundation_memory.py
       - name: Train with matched expected sample exposures
         run: |
-          python scripts/run_associative_retrieval.py \\
-            --variants recurrent-a memory-b-cap256 \\
-            --seeds 17 29 \\
-            --permutations 101 202 \\
-            --steps ${{ matrix.steps }} \\
-            --batch-size 4 \\
-            --learning-rate 0.001 \\
-            --train-count ${{ matrix.train_count }} \\
-            --eval-count 32 \\
+          python scripts/run_associative_retrieval.py \
+            --variants recurrent-a memory-b-cap256 \
+            --seeds 17 29 \
+            --permutations 101 202 \
+            --steps ${{ matrix.steps }} \
+            --batch-size 4 \
+            --learning-rate 0.001 \
+            --train-count ${{ matrix.train_count }} \
+            --eval-count 32 \
             --output-dir artifacts/associative-exposure-matched
       - name: Upload exposure-matched reports and checkpoints
         uses: actions/upload-artifact@v4
