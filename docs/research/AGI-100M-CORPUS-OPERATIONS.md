@@ -83,6 +83,37 @@ All sampled source records remain license_review_status=pending. Do not use
 this sample as release-approved training data until dataset terms, underlying
 content rights, attribution, and source-specific restrictions are reviewed.
 
+## 2B. Expanded acquisition results (run 48503844139)
+
+The 5k-per-source batch completed successfully on the pinned revisions:
+- Raw acquisition: 5,000 zh Wikipedia + 5,000 en Wikipedia + 5,000 FineWeb-Edu en = 15,000 records.
+- Each source had zero within-source exact duplicate texts; document IDs were
+  present on all 5,000 records in each source. Cross-source NFKC/whitespace
+  normalized exact duplicate groups: 0.
+- Source metadata / Unicode heuristic disagreement: 239 zh Wikipedia records
+  (182 heuristic-en, 57 heuristic-other). These records are retained in
+  `processed/language-disagreement-audit.jsonl` for human review.
+- Deterministic selection: 5,000 zh + 5,000 en = 10,000 documents.
+  Train: 4,800 per language; validation: 100 per language; test: 100 per
+  language.
+- Tokenizer fit: BPE 16,384, byte fallback; 9,600 train documents became
+  9,824 UTF-8-byte-bounded chunks, and SentencePiece preprocessed all 9,824.
+  Tokenizer SHA-256:
+  `f3634fe460d204d679d5d5365df94c7e99137d5a6b90a05b0bf30ba20dc9668f`.
+- Actual measured tokens (SentencePiece pieces plus EOS per document):
+  train 9,658,589; validation 201,794; test 221,683; total 10,082,066.
+- Token distribution: zh 5,532,192 (54.9%); en 4,549,874 (45.1%).
+  By source: Wikimedia 7,062,879; FineWeb-Edu 3,019,187.
+- Processed text: 24,952,733 characters across 10,000 selected documents.
+
+This batch crosses the 10M-token *measurement* threshold and validates the
+expanded collection/split/tokenizer/count pipeline. It does not pass the
+release gate: all 15,000 raw records still carry
+`license_review_status=pending`; the 239 language disagreements need review,
+and contamination, privacy/sensitive-data, quality, and source-rights audits
+remain outstanding. The tokenizer and splits are provisional until those
+checks and hash freeze are complete.
+
 ## 3. Existing filter, audit and freeze
 
 Run the existing deduplication, quality filter and source-registry checks.
