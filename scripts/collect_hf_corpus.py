@@ -25,10 +25,10 @@ def _first_value(row: dict, *keys: str):
 def build_record(
     row: dict, text: str, *, dataset: str, revision: str, config: str | None,
     split: str, language_filter: str, language_field: str | None,
-    collected_at: str,
+    source_language: str | None, collected_at: str,
 ) -> dict:
     """Keep document-level provenance without copying the full source row."""
-    source_language = (
+    row_language = (
         row.get(language_field) if language_field else
         _first_value(row, "language", "lang", "source_language")
     )
@@ -37,7 +37,7 @@ def build_record(
         "document_id": _first_value(row, "id", "document_id", "doc_id"),
         "document_url": _first_value(row, "url", "document_url", "source_url"),
         "title": _first_value(row, "title", "document_title"),
-        "source_language": source_language,
+        "source_language": row_language or source_language,
         "source": {
             "source_id": dataset,
             "source_url": f"https://huggingface.co/datasets/{dataset}",
@@ -59,6 +59,7 @@ def main() -> None:
     parser.add_argument("--revision", required=True)
     parser.add_argument("--text-field", default="text")
     parser.add_argument("--language-field")
+    parser.add_argument("--source-language", choices=("zh", "en", "und"))
     parser.add_argument("--language", choices=("zh", "en", "all"), default="all")
     parser.add_argument("--max-records", type=int, default=1000)
     parser.add_argument("--max-bytes", type=int, default=50 * 1024 * 1024)
@@ -73,6 +74,7 @@ def main() -> None:
     if args.dry_run:
         print(json.dumps({"dry_run": True, "dataset": args.dataset, "revision": args.revision,
                           "config": args.config, "split": args.split, "language": args.language,
+                          "source_language": args.source_language,
                           "max_records": args.max_records, "max_bytes": args.max_bytes}))
         return
     try:
@@ -103,7 +105,8 @@ def main() -> None:
             record = build_record(
                 row, value, dataset=args.dataset, revision=args.revision,
                 config=args.config, split=args.split, language_filter=args.language,
-                language_field=args.language_field, collected_at=collected_at,
+                language_field=args.language_field, source_language=args.source_language,
+                collected_at=collected_at,
             )
             line = json.dumps(record, ensure_ascii=False) + "\n"
             encoded = len(line.encode("utf-8"))

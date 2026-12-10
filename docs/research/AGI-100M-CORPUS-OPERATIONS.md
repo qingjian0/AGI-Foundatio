@@ -3,17 +3,41 @@
 ## 1. Bounded acquisition
 
 Install optional data dependencies with `pip install -e '.[data]'`. Pin the
-Hugging Face dataset to an immutable commit SHA and start with 1,000 records
-or 50 MiB, not a full-dataset download:
+Hugging Face dataset to an immutable commit SHA. The collector streams records
+and enforces both record and byte limits; do not download a full dataset.
 
-    python scripts/collect_hf_corpus.py --dataset DATASET_ID --config CONFIG --split train \
-      --revision IMMUTABLE_REVISION --text-field text --language all \
-      --max-records 1000 --max-bytes 52428800 --seed 17 \
-      --output /data/raw/SOURCE_ID.jsonl
+Verified dataset repository revisions at the time of this run:
+- `wikimedia/wikipedia`: `b04c8d1ceb2f5cd4588862100d08de323dccfbaa`
+- `HuggingFaceFW/fineweb-edu`: `87f09149ef4734204d70ed1d046ddc9ca3f2b8f9`
 
-The collector writes a sidecar containing the revision, record/byte counts and
-SHA-256. It records license review as pending. Collection is not source
-approval; review exact dataset terms, underlying content rights and attribution.
+The Dataset Viewer sample confirms that Wikipedia configs expose `id`, `url`,
+`title`, and `text`, but no language column. Set `--source-language` from
+the selected config; do not pass a nonexistent language field. FineWeb-Edu
+exposes `id`, `url`, `language`, and `text`; use its language column for
+filtering and preserve the row language.
+
+Example first-pass collection (500 records per source, 50 MiB cap each):
+
+    python scripts/collect_hf_corpus.py --dataset wikimedia/wikipedia \
+      --config 20231101.zh --split train --revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa \
+      --source-language zh --max-records 500 --max-bytes 52428800 --seed 17 \
+      --output /data/raw/wikipedia-zh.jsonl
+
+    python scripts/collect_hf_corpus.py --dataset wikimedia/wikipedia \
+      --config 20231101.en --split train --revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa \
+      --source-language en --max-records 500 --max-bytes 52428800 --seed 17 \
+      --output /data/raw/wikipedia-en.jsonl
+
+    python scripts/collect_hf_corpus.py --dataset HuggingFaceFW/fineweb-edu \
+      --config sample-10BT --split train --revision 87f09149ef4734204d70ed1d046ddc9ca3f2b8f9 \
+      --language-field language --language en --source-language en \
+      --max-records 500 --max-bytes 52428800 --seed 17 \
+      --output /data/raw/fineweb-edu-en.jsonl
+
+The collector writes a sidecar with revision, counts, byte size and SHA-256.
+Each record retains document ID, original URL, title, language, and dataset
+provenance. Source review remains pending. Collection is not source approval;
+review exact dataset terms, underlying content rights and attribution.
 
 ## 2. Balanced bilingual splits
 

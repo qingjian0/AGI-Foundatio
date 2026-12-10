@@ -21,7 +21,7 @@ def test_collector_preserves_document_provenance() -> None:
          "title": "Example title", "language": "en", "text": " body "},
         " body ", dataset="example/data", revision="deadbeef", config="en",
         split="train", language_filter="all", language_field=None,
-        collected_at="2026-12-10T00:00:00+00:00",
+        source_language="zh", collected_at="2026-12-10T00:00:00+00:00",
     )
     assert record["text"] == "body"
     assert record["document_id"] == "wiki-123"
@@ -32,11 +32,23 @@ def test_collector_preserves_document_provenance() -> None:
     assert record["source"]["license_review_status"] == "pending"
 
 
+def test_collector_uses_config_language_when_row_has_no_language() -> None:
+    record = build_record(
+        {"id": "13", "url": "https://zh.wikipedia.org/wiki/example",
+         "title": "中文条目", "text": "中文正文"},
+        "中文正文", dataset="wikimedia/wikipedia", revision="deadbeef",
+        config="20231101.zh", split="train", language_filter="all",
+        language_field=None, source_language="zh",
+        collected_at="2026-12-10T00:00:00+00:00",
+    )
+    assert record["source_language"] == "zh"
+
+
 def test_collector_handles_missing_optional_provenance() -> None:
     record = build_record(
         {"text": "English text", "language": "en"}, "English text",
         dataset="example/data", revision="deadbeef", config=None, split="train",
-        language_filter="all", language_field="language",
+        language_filter="all", language_field="language", source_language=None,
         collected_at="2026-12-10T00:00:00+00:00",
     )
     assert record["document_id"] is None
@@ -101,11 +113,12 @@ def test_collector_dry_run_needs_no_network(tmp_path) -> None:
     script = Path(__file__).resolve().parents[1] / "scripts" / "collect_hf_corpus.py"
     result = subprocess.run([
         sys.executable, str(script), "--dataset", "example/dataset", "--revision", "abc123",
-        "--output", str(tmp_path / "sample.jsonl"), "--dry-run",
+        "--source-language", "zh", "--output", str(tmp_path / "sample.jsonl"), "--dry-run",
     ], check=True, capture_output=True, text=True)
     payload = json.loads(result.stdout)
     assert payload["dry_run"] is True
     assert payload["revision"] == "abc123"
+    assert payload["source_language"] == "zh"
     assert not (tmp_path / "sample.jsonl").exists()
 
 
