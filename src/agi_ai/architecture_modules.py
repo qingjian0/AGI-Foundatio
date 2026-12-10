@@ -266,7 +266,7 @@ class IterativeCore(nn.Module):
                 delta = torch.tanh(layer(delta))
             updated = selected + delta / self.steps
             if self.halting is not None:
-                halt_probability = torch.sigmoid(self.halting(selected))
+                halt_probability = torch.sigmoid(self.halting(selected).mean(dim=(1, 2), keepdim=False)).unsqueeze(-1)
                 updated = halt_probability * selected + (1.0 - halt_probability) * delta
                 active = active.clone()
                 active[active_indices] = halt_probability.squeeze(-1) < 0.5
