@@ -25,7 +25,7 @@ def _first_value(row: dict, *keys: str):
 def build_record(
     row: dict, text: str, *, dataset: str, revision: str, config: str | None,
     split: str, language_filter: str, language_field: str | None,
-    source_language: str | None, collected_at: str,
+    source_language: str | None, declared_license: str | None, collected_at: str,
 ) -> dict:
     """Keep document-level provenance without copying the full source row."""
     row_language = (
@@ -46,6 +46,7 @@ def build_record(
             "split": split,
             "language_filter": language_filter,
             "collected_at": collected_at,
+            "declared_license": declared_license,
             "license_review_status": "pending",
         },
     }
@@ -60,6 +61,7 @@ def main() -> None:
     parser.add_argument("--text-field", default="text")
     parser.add_argument("--language-field")
     parser.add_argument("--source-language", choices=("zh", "en", "und"))
+    parser.add_argument("--declared-license")
     parser.add_argument("--language", choices=("zh", "en", "all"), default="all")
     parser.add_argument("--max-records", type=int, default=1000)
     parser.add_argument("--max-bytes", type=int, default=50 * 1024 * 1024)
@@ -75,6 +77,7 @@ def main() -> None:
         print(json.dumps({"dry_run": True, "dataset": args.dataset, "revision": args.revision,
                           "config": args.config, "split": args.split, "language": args.language,
                           "source_language": args.source_language,
+                          "declared_license": args.declared_license,
                           "max_records": args.max_records, "max_bytes": args.max_bytes}))
         return
     try:
@@ -106,7 +109,7 @@ def main() -> None:
                 row, value, dataset=args.dataset, revision=args.revision,
                 config=args.config, split=args.split, language_filter=args.language,
                 language_field=args.language_field, source_language=args.source_language,
-                collected_at=collected_at,
+                declared_license=args.declared_license, collected_at=collected_at,
             )
             line = json.dumps(record, ensure_ascii=False) + "\n"
             encoded = len(line.encode("utf-8"))
@@ -122,6 +125,7 @@ def main() -> None:
                 "skipped_empty": skipped_empty, "skipped_language": skipped_language,
                 "output": str(args.output), "output_sha256": sha256_file(args.output),
                 "collected_at": datetime.now(UTC).isoformat(),
+                "declared_license": args.declared_license,
                 "license_review_status": "pending"}
     sidecar = args.output.with_suffix(args.output.suffix + ".metadata.json")
     sidecar.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -65,11 +65,11 @@ jobs:
           run_collector /tmp/agi-corpus-pilot/wikipedia-zh.jsonl \
             --dataset wikimedia/wikipedia --config 20231101.zh --split train \
             --revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa \
-            --source-language zh --max-records 500 --max-bytes 52428800 --seed 17
+            --source-language zh --declared-license "CC-BY-SA-3.0 AND GFDL" --max-records 500 --max-bytes 52428800 --seed 17
           run_collector /tmp/agi-corpus-pilot/wikipedia-en.jsonl \
             --dataset wikimedia/wikipedia --config 20231101.en --split train \
             --revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa \
-            --source-language en --max-records 500 --max-bytes 52428800 --seed 17
+            --source-language en --declared-license "CC-BY-SA-3.0 AND GFDL" --max-records 500 --max-bytes 52428800 --seed 17
           run_collector /tmp/agi-corpus-pilot/fineweb-edu-en.jsonl \
             --dataset HuggingFaceFW/fineweb-edu --config sample-10BT --split train \
             --revision 87f09149ef4734204d70ed1d046ddc9ca3f2b8f9 \
@@ -107,6 +107,9 @@ jobs:
                   "document_url_coverage": sum(row.get("document_url") is not None for row in rows),
                   "title_coverage": sum(row.get("title") is not None for row in rows),
                   "language_counts": languages,
+                  "declared_licenses": sorted({
+                      row["source"].get("declared_license") or "unspecified" for row in rows
+                  }),
                   "license_review_statuses": sorted({
                       row["source"]["license_review_status"] for row in rows
                   }),

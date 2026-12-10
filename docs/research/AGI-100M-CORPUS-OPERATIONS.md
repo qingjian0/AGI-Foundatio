@@ -35,9 +35,14 @@ Example first-pass collection (500 records per source, 50 MiB cap each):
       --output /data/raw/fineweb-edu-en.jsonl
 
 The collector writes a sidecar with revision, counts, byte size and SHA-256.
-Each record retains document ID, original URL, title, language, and dataset
-provenance. Source review remains pending. Collection is not source approval;
-review exact dataset terms, underlying content rights and attribution.
+Each record retains document ID, original URL, title, language, dataset
+provenance, and the dataset repository's declared license identifier. The
+current repository cards declare `CC-BY-SA-3.0` and `GFDL` for Wikimedia
+Wikipedia, and `ODC-BY` for FineWeb-Edu. This is provenance metadata, not a
+legal determination about every underlying document. Source review remains
+pending; review exact dataset terms, underlying content rights, attribution,
+share-alike/database obligations, and any source-specific exceptions before
+promoting records to an approved training corpus.
 
 ## 2. Balanced bilingual splits
 
