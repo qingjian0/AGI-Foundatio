@@ -57,6 +57,8 @@ def build_record(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True)
+    parser.add_argument("--source-id")
+    parser.add_argument("--data-files")
     parser.add_argument("--config")
     parser.add_argument("--split", default="train")
     parser.add_argument("--revision", required=True)
@@ -88,8 +90,9 @@ def main() -> None:
         from datasets import load_dataset
     except ImportError as exc:
         raise SystemExit("Install optional data dependencies: pip install -e '.[data]'") from exc
-    stream = load_dataset(args.dataset, name=args.config, split=args.split,
-                          revision=args.revision, streaming=True)
+    stream = load_dataset(args.dataset, name=args.config, data_files=args.data_files,
+                          split=args.split, revision=args.revision, streaming=True)
+    source_id = args.source_id or args.dataset
     if hasattr(stream, "shuffle"):
         stream = stream.shuffle(seed=args.seed, buffer_size=min(args.max_records * 10, 10_000))
     accepted = {"zh": {"zh", "zh-cn", "zh-tw", "chinese"},
@@ -116,7 +119,7 @@ def main() -> None:
                 skipped_language += 1
                 continue
             record = build_record(
-                row, value, dataset=args.dataset, revision=args.revision,
+                row, value, dataset=source_id, revision=args.revision,
                 config=args.config, split=args.split, language_filter=args.language,
                 language_field=args.language_field, source_language=args.source_language,
                 declared_license=args.declared_license,
@@ -131,7 +134,7 @@ def main() -> None:
             count += 1
             if count >= args.max_records:
                 break
-    metadata = {"dataset": args.dataset, "config": args.config, "split": args.split,
+    metadata = {"dataset": source_id, "config": args.config, "split": args.split,
                 "revision": args.revision, "seed": args.seed, "records": count, "bytes": size,
                 "skipped_empty": skipped_empty, "skipped_language": skipped_language,
                 "output": str(args.output), "output_sha256": sha256_file(args.output),
