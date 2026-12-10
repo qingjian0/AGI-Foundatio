@@ -362,28 +362,125 @@ class MemoryController(nn.Module):
 
 
 class RetrievalFusion(nn.Module):
-    """Top-k retrieval over a caller-supplied, non-trainable vector index."""
+    """Dense, sparse BM25-style, or hybrid retrieval followed by factorized fusion."""
 
-    def __init__(self, width: int, learned: bool, cross_attention: bool) -> None:
+    def __init__(
+        self,
+        width: int,
+        learned: bool | None = None,
+        cross_attention: bool | None = None,
+        *,
+        retriever_kind: str | None = None,
+        index_kind: str = "dense",
+        fusion_kind: str | None = None,
+    ) -> None:
         super().__init__()
-        self.retriever = nn.Linear(width, width) if learned else None
-        self.fusion = nn.ModuleList(nn.Linear(width, width) for _ in range(4 if cross_attention else 2))
+        if retriever_kind is None:
+            retriever_kind = "learned" if learned else "bm25"
+        if fusion_kind is None:
+            fusion_kind = "cross_attention" if cross_attention else "gated"
+        if retriever_kind not in {"learned", "bm25", "hybrid"}:
+            raise ValueError(f"unsupported retriever: {retriever_kind}")
+        if index_kind not in {"dense", "sparse", "hybrid"}:
+            raise ValueError(f"unsupported retrieval index: {index_kind}")
+        if fusion_kind not in {"cross_attention", "gated"}:
+            raise ValueError(f"unsupported retrieval fusion: {fusion_kind}")
+        self.retriever_kind = retriever_kind
+        self.index_kind = index_kind
+        self.fusion_kind = fusion_kind
+        self.retriever = nn.Linear(width, width) if retriever_kind in {"learned", "hybrid"} else None
+        self.fusion = nn.ModuleList(
+            nn.Linear(width, width) for _ in range(4 if fusion_kind == "cross_attention" else 2)
+        )
+        self.last_retrieved_indices: tuple[tuple[int, ...], ...] = ()
 
-    def forward(self, x: Tensor, retrieval_index: Tensor | None = None) -> Tensor:
+    def _bm25_scores(
+        self,
+        query_token_ids: Tensor,
+        sparse_index: Tensor,
+        document_lengths: Tensor,
+        inverse_document_frequency: Tensor,
+    ) -> Tensor:
+        query = F.one_hot(query_token_ids.clamp(0, 255), num_classes=256).sum(dim=1)
+        query = query.to(dtype=sparse_index.dtype)
+        average_length = document_lengths.float().mean().clamp_min(1.0)
+        k1, b = 1.2, 0.75
+        length_norm = k1 * (
+            1.0 - b + b * document_lengths.to(sparse_index.dtype) / average_length
+        )
+        denominator = sparse_index + length_norm.unsqueeze(-1)
+        term_scores = (
+            inverse_document_frequency.unsqueeze(0)
+            * sparse_index
+            * (k1 + 1.0)
+            / denominator.clamp_min(1e-6)
+        )
+        return query @ term_scores.transpose(0, 1)
+
+    def forward(
+        self,
+        x: Tensor,
+        retrieval_index: Tensor | None = None,
+        sparse_index: Tensor | None = None,
+        document_lengths: Tensor | None = None,
+        inverse_document_frequency: Tensor | None = None,
+        query_token_ids: Tensor | None = None,
+    ) -> Tensor:
         result = self.retriever(x) if self.retriever is not None else x
+        retrieved_context = torch.zeros_like(result)
+        self.last_retrieved_indices = ()
         if retrieval_index is not None and retrieval_index.numel():
             index = F.normalize(retrieval_index.to(device=x.device, dtype=x.dtype), dim=-1)
             query = F.normalize(result, dim=-1)
-            scores = query @ index.transpose(0, 1)
+            dense_scores = query @ index.transpose(0, 1)
+            sparse_scores = None
+            if (
+                sparse_index is not None
+                and sparse_index.numel()
+                and document_lengths is not None
+                and inverse_document_frequency is not None
+                and query_token_ids is not None
+            ):
+                sparse_scores = self._bm25_scores(
+                    query_token_ids,
+                    sparse_index.to(device=x.device, dtype=x.dtype),
+                    document_lengths.to(device=x.device),
+                    inverse_document_frequency.to(device=x.device, dtype=x.dtype),
+                )
+                sparse_scores = sparse_scores.unsqueeze(1).expand(-1, x.shape[1], -1)
+
+            use_sparse = self.index_kind in {"sparse", "hybrid"} or self.retriever_kind in {"bm25", "hybrid"}
+            use_dense = self.index_kind in {"dense", "hybrid"} or self.retriever_kind in {"learned", "hybrid"}
+            if sparse_scores is None:
+                scores = dense_scores
+            elif use_sparse and use_dense:
+                scores = dense_scores + sparse_scores
+            elif use_sparse:
+                scores = sparse_scores
+            else:
+                scores = dense_scores
             top_k = min(4, index.shape[0])
             values, indices = scores.topk(top_k, dim=-1)
             weights = torch.softmax(values, dim=-1)
             retrieved = index[indices]
-            result = result + torch.sum(retrieved * weights.unsqueeze(-1), dim=-2)
-        for layer in self.fusion:
-            result = result + torch.tanh(layer(result)) / len(self.fusion)
-        return result
+            retrieved_context = torch.sum(retrieved * weights.unsqueeze(-1), dim=-2)
+            result = result + retrieved_context
+            self.last_retrieved_indices = tuple(
+                tuple(int(value) for value in row)
+                for row in indices[:, -1, :].detach().cpu().tolist()
+            )
 
+        if self.fusion_kind == "cross_attention":
+            query = self.fusion[0](result)
+            key = self.fusion[1](retrieved_context)
+            value = self.fusion[2](retrieved_context)
+            gate = torch.sigmoid(self.fusion[3](query + key))
+            result = result + gate * torch.tanh(value)
+        else:
+            gate = torch.sigmoid(self.fusion[0](result + retrieved_context))
+            value = torch.tanh(self.fusion[1](retrieved_context))
+            result = result + gate * value
+        return result
 
 class IterativeCore(nn.Module):
     def __init__(self, width: int, refinement: str, adaptive: bool, steps: int) -> None:
