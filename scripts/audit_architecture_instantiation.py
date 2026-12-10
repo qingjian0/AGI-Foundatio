@@ -8,9 +8,14 @@ from pathlib import Path
 import torch
 
 from agi_ai.architecture_modules import instantiate_candidate
-from scripts.compile_architecture_candidates import compile_portfolio
-from scripts.generate_architecture_candidates import generate_candidates
-from scripts.generate_architecture_candidates_v2 import generate_candidates_v2
+try:
+    from scripts.compile_architecture_candidates import compile_portfolio
+    from scripts.generate_architecture_candidates import generate_candidates
+    from scripts.generate_architecture_candidates_v2 import generate_candidates_v2
+except ModuleNotFoundError:  # Direct script execution places scripts/ on sys.path.
+    from compile_architecture_candidates import compile_portfolio
+    from generate_architecture_candidates import generate_candidates
+    from generate_architecture_candidates_v2 import generate_candidates_v2
 
 
 def run_audit(catalog: str = "v1") -> dict:
