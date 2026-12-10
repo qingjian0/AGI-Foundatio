@@ -34,6 +34,21 @@ def classify_record_language(record: dict) -> tuple[str, str, str]:
     return heuristic, heuristic, "unicode-script-ratio-heuristic"
 
 
+def build_disagreement_audit_entry(
+    record: dict, language: str, heuristic: str, method: str
+) -> dict:
+    """Return a compact, reviewable record for metadata/heuristic disagreements."""
+    return {
+        "document_id": record.get("document_id") or record.get("id"),
+        "title": record.get("title"),
+        "source_language": language,
+        "heuristic_language": heuristic,
+        "language_method": method,
+        "text_preview": " ".join(record["text"].split())[:400],
+        "review_status": "pending",
+    }
+
+
 def rank(record: dict, seed: int) -> str:
     return hashlib.sha256(
         f"{seed}:{record.get('document_id') or record.get('id') or record['text']}".encode()
@@ -59,6 +74,7 @@ def main() -> None:
     heuristic_counts = Counter()
     metadata_counts = Counter()
     metadata_disagreements = Counter()
+    disagreement_audit = []
     for path in args.input:
         with path.open(encoding="utf-8") as handle:
             for number, line in enumerate(handle, 1):
@@ -74,6 +90,9 @@ def main() -> None:
                     metadata_counts[language] += 1
                     if heuristic != language:
                         metadata_disagreements[f"{language}->{heuristic}"] += 1
+                        disagreement_audit.append(
+                            build_disagreement_audit_entry(record, language, heuristic, method)
+                        )
                 if language in {"zh", "en"}:
                     record["classification"] = {
                         **(record.get("classification") or {}),
@@ -126,6 +145,12 @@ def main() -> None:
             for row in rows:
                 handle.write(json.dumps(row, ensure_ascii=False) + "\n")
         split_counts[split] = dict(Counter(row["language_stratum"] for row in rows))
+    disagreement_audit.sort(key=lambda row: str(row.get("document_id") or row.get("title") or ""))
+    with (args.output_dir / "language-disagreement-audit.jsonl").open(
+        "w", encoding="utf-8"
+    ) as handle:
+        for row in disagreement_audit:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\\n")
     manifest = {
         "format_version": 2,
         "seed": args.seed,
@@ -133,6 +158,7 @@ def main() -> None:
         "heuristic_language_counts": dict(heuristic_counts),
         "source_metadata_language_counts": dict(metadata_counts),
         "source_metadata_heuristic_disagreements": dict(metadata_disagreements),
+        "source_metadata_heuristic_disagreement_records": len(disagreement_audit),
         "selected_counts": {lang: len(rows) for lang, rows in selected.items()},
         "actual_language_ratio_zh": len(selected["zh"]) / sum(map(len, selected.values())),
         "requested_zh_ratio": args.zh_ratio,
