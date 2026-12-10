@@ -132,7 +132,7 @@ def aggregate_reports(
             ],
         }
         metrics = {f"{key}_stats": _mean_std(values) for key, values in metric_sources.items()}
-        metrics.update({f"{key}_mean": values["mean"] for key, values in metrics.items()})
+        metrics.update({f"{key}_mean": fmean(values) for key, values in metric_sources.items()})
         metrics["total_trainable_parameters"] = int(reference["parameters"]["total_trainable"])
         rows.append({
             "candidate_id": candidate_id,
