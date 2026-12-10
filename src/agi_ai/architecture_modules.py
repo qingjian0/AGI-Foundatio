@@ -178,6 +178,30 @@ class SSMBlock(nn.Module):
         return torch.stack(outputs, dim=1) if outputs else x
 
 
+class MultiScaleRecurrent(nn.Module):
+    """Parallel fast and half-rate recurrent state paths."""
+
+    def __init__(self, width: int, depth: int, cell: str) -> None:
+        super().__init__()
+        recurrent = {"simple_rnn": nn.RNN, "gru": nn.GRU, "lstm": nn.LSTM}[cell]
+        self.fast = recurrent(width, width, num_layers=depth, batch_first=True)
+        self.slow = recurrent(width, width, num_layers=depth, batch_first=True)
+
+    @staticmethod
+    def _sequence(module: nn.Module, x: Tensor) -> Tensor:
+        result = module(x)
+        return result[0] if isinstance(result, tuple) else result
+
+    def forward(self, x: Tensor) -> Tensor:
+        fast_state = self._sequence(self.fast, x)
+        slow_input = x[:, ::2]
+        slow_state = self._sequence(self.slow, slow_input)
+        slow_state = F.interpolate(
+            slow_state.transpose(1, 2), size=x.shape[1], mode="nearest"
+        ).transpose(1, 2)
+        return 0.5 * (fast_state + slow_state)
+
+
 class MemoryController(nn.Module):
     """Per-example memory with factor-controlled reads, writes, and consolidation."""
 
@@ -491,6 +515,8 @@ class CompiledCandidateModel(nn.Module):
                 for _ in range(depth)
             ))
         if family == "recurrent":
+            if factors["state"] == "multi_scale":
+                return MultiScaleRecurrent(w, depth, factors["cell"])
             cls = {"simple_rnn": nn.RNN, "gru": nn.GRU, "lstm": nn.LSTM}[factors["cell"]]
             return cls(w, w, num_layers=depth, batch_first=True, bias=True)
         if family in {"episodic_memory", "hierarchical_memory"}:
