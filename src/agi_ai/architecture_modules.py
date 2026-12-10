@@ -323,6 +323,7 @@ class CompiledCandidateModel(nn.Module):
         self.core = self._build_core(graph)
         self.formula_parameter_count = int(graph["parameter_count"])
         self.last_executed_depth = 0
+        self.last_sample_depths: tuple[int, ...] = ()
 
     def _build_core(self, graph: dict[str, Any]) -> nn.Module:
         family, w, depth = self.family, self.width, int(graph["depth"])
@@ -405,6 +406,7 @@ class CompiledCandidateModel(nn.Module):
         gate = self.core["gate"]
         policy = self.factors["policy"]
         active = torch.ones(x.shape[0], dtype=torch.bool, device=x.device)
+        sample_depths = torch.zeros(x.shape[0], dtype=torch.long, device=x.device)
         self.last_executed_depth = 0
         for index, block in enumerate(blocks):
             if policy == "fixed_depth" and index > 0:
@@ -419,7 +421,11 @@ class CompiledCandidateModel(nn.Module):
             updated = block(selected)
             x = x.clone()
             x[active] = updated
+            sample_depths[active] += 1
             self.last_executed_depth += 1
+        self.last_sample_depths = tuple(
+            int(value) for value in sample_depths.detach().cpu().tolist()
+        )
         zero_anchor = sum(parameter.sum() * 0.0 for block in blocks for parameter in block.parameters())
         zero_anchor = zero_anchor + sum(parameter.sum() * 0.0 for parameter in gate.parameters())
         return x + zero_anchor
