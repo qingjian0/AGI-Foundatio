@@ -459,3 +459,24 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Five variants, three initialization seeds, two permutation seeds, 1,200 optimizer steps, batch size four, and learning rate 1e-3 remain the default comparison budget (30 cells).
 - The v4 workflow is separate from the in-flight v3 run. No model is ranked unless its training exact match is 100%; map-level uncertainty and independent-map coverage must accompany any OOD claim.
 - The 64-map design improves on v3's two OOD maps per length and permutation, but intervals remain conditional on the deterministic seed family and should be complemented by additional independent permutation seeds before a final architecture decision.
+
+
+## Shared-map v3 completed results (Run 48623062422)
+
+- The workflow completed successfully. Artifact 16450743040 contains 30 per-cell JSON reports, 30 checkpoints, and summary.json; the downloaded ZIP SHA-256 is 3ca1b44753f2987b51382378b929b4eba359b0459c6381f21ce0a15670f1099a.
+- All 30 JSON reports and 30 checkpoints were present. All checkpoints load as PyTorch state dictionaries with the expected variant/seed/permutation metadata and 129,600 trainable parameters.
+- None of the 30 cells passed the 100% training exact-match gate. Therefore no architecture ranking or winner is declared.
+- Aggregate results across six cells per variant:
+
+| Variant | Train exact | OOD 16 facts | OOD 24 facts | Mean CPU seconds/cell |
+|---|---:|---:|---:|---:|
+| Recurrent A | 10/144 (6.94%) | 6/192 (3.13%) | 9/288 (3.13%) | 52.0 |
+| Memory B cap64 | 17/144 (11.81%) | 1/192 (0.52%) | 1/288 (0.35%) | 153.8 |
+| Memory B cap256 | 13/144 (9.03%) | 6/192 (3.13%) | 11/288 (3.82%) | 152.1 |
+| Memory B no-read | 17/144 (11.81%) | 5/192 (2.60%) | 10/288 (3.47%) | 52.3 |
+| Memory B shuffled | 13/144 (9.03%) | 6/192 (3.13%) | 11/288 (3.82%) | 160.0 |
+
+- The target alphabet contains 32 symbols, giving a uniform random-guess reference of 3.125%. OOD exact match is near this reference for all variants. Training accuracy is above that reference but far below the required fit gate.
+- Each permutation/fact-length combination contains only two independent OOD maps. The query totals above are descriptive counts, not independent-map sample sizes. In particular, v3 cannot support narrow confidence intervals or a robust cross-map ranking.
+- Memory B shuffled and cap256 have identical aggregate exact-match counts in this run. This does not establish that the memory reader learned key/value binding. No-read also remains close to the learned-memory variants.
+- Decision: reject v3 for architecture selection; retain its data as a negative optimization/generalization result. Continue with v4's expanded independent-map sampling and map-level bootstrap, and add binding/update/interference interventions before claiming content-addressed associative retrieval.

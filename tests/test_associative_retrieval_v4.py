@@ -32,7 +32,7 @@ def test_v4_hashes_are_unique_and_train_ood_content_is_disjoint() -> None:
 
 def test_v4_samples_distinct_keys_and_oracle_solves() -> None:
     _, evaluations = build_associative_retrieval_splits_v4(31, 8, 4, 6)
-    for length, examples in evaluations.items():
+    for examples in evaluations.values():
         groups = defaultdict(list)
         for item in examples:
             groups[item.metadata["map_id"]].append(item)
