@@ -4,7 +4,7 @@ import json
 
 from scripts.compile_architecture_candidates import compile_portfolio
 from scripts.generate_architecture_candidates import generate_candidates
-from scripts.generate_architecture_candidates_v2 import generate_candidates_v2, _runtime_signature
+from scripts.generate_architecture_candidates_v2 import _runtime_signature, generate_candidates_v2
 
 
 def _compiled_signature(row: dict) -> str:

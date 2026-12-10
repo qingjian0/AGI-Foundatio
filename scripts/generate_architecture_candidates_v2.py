@@ -13,7 +13,7 @@ try:
     )
 except ModuleNotFoundError:  # Direct script execution places scripts/ on sys.path.
     from generate_architecture_candidates import (
-        FAMILIES, _BACKBONE, _variant_for, generate_candidates, validate_candidates,
+        FAMILIES, _BACKBONE, generate_candidates, validate_candidates,
     )
 
 CATALOG_VERSION = "arch-search-v2"
