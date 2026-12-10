@@ -17,8 +17,12 @@ from torch import Tensor, nn
 
 from agi_ai.architecture_modules import instantiate_candidate
 from agi_ai.benchmark import TaskExample, build_symbol_copy_suite
-from scripts.compile_architecture_candidates import compile_portfolio
-from scripts.generate_architecture_candidates import generate_candidates
+try:
+    from scripts.compile_architecture_candidates import compile_portfolio
+    from scripts.generate_architecture_candidates import generate_candidates
+except ModuleNotFoundError:  # Direct script execution places scripts/ on sys.path.
+    from compile_architecture_candidates import compile_portfolio
+    from generate_architecture_candidates import generate_candidates
 
 
 def encode(text: str, device: torch.device) -> Tensor:
