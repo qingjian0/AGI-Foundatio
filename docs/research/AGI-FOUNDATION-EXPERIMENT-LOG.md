@@ -107,3 +107,34 @@ The run used Candidate B's 128-state FIFO memory while delayed-retrieval prompts
 ### Memorization-curve runner bootstrap correction
 
 The first workflow attempt exposed a script-import assumption: GitHub Actions executes the runner with the `scripts/` directory as `sys.path[0]`, so importing it as a `scripts` package failed. The runner now imports the sibling module directly. The corrected runner is being revalidated; no curve metrics are claimed from the failed bootstrap attempt.
+
+
+## Completed nested memorization curve (2026-12-10)
+
+- Workflow: [48463041741](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48463041741)
+- Evaluated revision: `8749539c53fc40f0320ce964f71835d119a49dfb`.
+- All 8 workflow jobs completed successfully. Downloaded and inspected the complete artifact: 24 per-seed JSON reports (2 candidates × 4 sample sizes × 3 seeds), 24 checkpoints, and one aggregate summary.
+- Protocol: synthetic delayed retrieval; candidates A/B; seeds 17, 29, 43; nested train examples per task 1/2/4/8; fixed 8 OOD examples per seed; 100 optimizer steps; batch size 4; learning rate 3e-4; maximum generation 8 bytes; CPU runner. Both candidates have exactly 129,600 trainable parameters.
+- All 24 reports were checked for candidate, seed, sample count, task, parameter count, OOD count, and metric presence. Every report used the intended delayed-retrieval task, 8 OOD examples, and the same 129,600-parameter budget.
+
+| Candidate | Train examples/task | Teacher-forced train byte accuracy | Teacher-forced OOD byte accuracy | Train/OOD free-running exact match | Mean elapsed/seed |
+|---|---:|---:|---:|---:|---:|
+| A | 1 | 33.33% | 11.31% | 0% / 0% | 10.49 s |
+| A | 2 | 35.71% | 8.33% | 0% / 0% | 10.19 s |
+| A | 4 | 16.67% | 7.74% | 0% / 0% | 10.41 s |
+| A | 8 | 7.74% | 2.38% | 0% / 0% | 10.27 s |
+| B | 1 | 38.10% | 8.33% | 0% / 0% | 33.30 s |
+| B | 2 | 30.95% | 8.33% | 0% / 0% | 34.33 s |
+| B | 4 | 16.67% | 10.12% | 0% / 0% | 33.71 s |
+| B | 8 | 11.90% | 4.17% | 0% / 0% | 33.00 s |
+
+### Interpretation and decision
+
+- Every candidate/sample-size/seed combination had zero free-running exact matches on both train and OOD.
+- Increasing the nested training set from 1 to 8 examples did not produce a memorization curve. Teacher-forced byte accuracy generally deteriorated as sample count increased; partial-byte accuracy is not retrieval success.
+- Candidate B did not establish a measurable advantage over A. Across the four sample sizes, its mean CPU elapsed time was about 33.59 s/seed versus 10.34 s/seed for A (about 3.25× in this workflow environment).
+- With only three seeds and a synthetic task, these are diagnostic estimates, not broad generalization claims. The result rejects the tested 100-step recipe as a useful retrieval baseline; it does not prove either architecture fundamentally incapable.
+- Decision: do not scale these candidates or increase the corpus/pretraining budget on the strength of these results. Next isolate the task interface with a staged retrieval curriculum (single fact → distractors → shuffled facts → longer contexts), and require exact memorization of the smallest task before introducing OOD. Keep exact match primary; retain teacher-forced metrics as diagnostics.
+- The symbolic oracle remains a separate task-validity check; this curve does not substitute for oracle validation or a parameter-matched GRU/MLP comparison.
+
+Foundation validation passed on the same workflow cycle: [48463048252](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48463048252). No real-corpus training, GPU benchmark, or AGI capability claim is made.
