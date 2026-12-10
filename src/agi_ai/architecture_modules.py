@@ -131,28 +131,47 @@ class TransformerBlock(nn.Module):
 class SSMBlock(nn.Module):
     """Input-selective recurrent state scan with a causal local convolution."""
 
-    def __init__(self, width: int, state_dim: int, kernel: int) -> None:
+    def __init__(self, width: int, state_dim: int, kernel: int, scan_mode: str = "sequential", kind: str = "selective") -> None:
         super().__init__()
         self.in_proj = nn.ModuleList(nn.Linear(width, width) for _ in range(3))
         self.depthwise = nn.Conv1d(width, width, kernel, groups=width, bias=False, padding=kernel - 1)
         self.state_proj = nn.ModuleList(nn.Linear(width, state_dim, bias=False) for _ in range(3))
+        self.scan_mode, self.kind = scan_mode, kind
         self.last_scan_steps = 0
 
     def forward(self, x: Tensor) -> Tensor:
         a, gate_input, skip = (layer(x) for layer in self.in_proj)
         conv = self.depthwise(x.transpose(1, 2))[..., :x.shape[1]].transpose(1, 2)
         delta, drive, readout = (layer(x) for layer in self.state_proj)
+        step = torch.sigmoid(delta)
+        if self.kind == "gated":
+            step = step * torch.sigmoid(gate_input)
+        elif self.kind == "diagonal":
+            step = step.mean(dim=-1, keepdim=True).expand_as(step)
+        self.last_scan_steps = x.shape[1]
+        if self.scan_mode == "parallel" and x.shape[1]:
+            log_decay = torch.log((1.0 - step).clamp_min(1e-6))
+            prefix = log_decay.cumsum(dim=1)
+            log_weights = prefix[:, :, None] - prefix[:, None, :]
+            positions = torch.arange(x.shape[1], device=x.device)
+            causal = positions[None, :] <= positions[:, None]
+            weights = torch.exp(log_weights) * step[:, None, :] * causal.to(x.dtype)
+            state_sequence = weights @ torch.tanh(drive)
+            visible = (state_sequence * torch.tanh(readout)).mean(dim=-1, keepdim=True)
+            gated = torch.sigmoid(gate_input) * torch.tanh(a + conv + visible)
+            return x + gated + 0.1 * skip
         state = x.new_zeros((x.shape[0], delta.shape[-1]))
         outputs = []
-        self.last_scan_steps = x.shape[1]
-        for position in range(x.shape[1]):
-            step = torch.sigmoid(delta[:, position])
-            state = (1.0 - step) * state + step * torch.tanh(drive[:, position])
-            visible = (state * torch.tanh(readout[:, position])).mean(dim=-1, keepdim=True)
-            gated = torch.sigmoid(gate_input[:, position]) * torch.tanh(
-                a[:, position] + conv[:, position] + visible
-            )
-            outputs.append(x[:, position] + gated + 0.1 * skip[:, position])
+        chunk = 64 if self.scan_mode == "chunked" else max(1, x.shape[1])
+        for chunk_start in range(0, x.shape[1], chunk):
+            chunk_end = min(x.shape[1], chunk_start + chunk)
+            for position in range(chunk_start, chunk_end):
+                state = (1.0 - step[:, position]) * state + step[:, position] * torch.tanh(drive[:, position])
+                visible = (state * torch.tanh(readout[:, position])).mean(dim=-1, keepdim=True)
+                gated = torch.sigmoid(gate_input[:, position]) * torch.tanh(
+                    a[:, position] + conv[:, position] + visible
+                )
+                outputs.append(x[:, position] + gated + 0.1 * skip[:, position])
         return torch.stack(outputs, dim=1) if outputs else x
 
 
@@ -330,7 +349,7 @@ class CompiledCandidateModel(nn.Module):
         if family == "retrieval_augmented":
             return RetrievalFusion(w, factors["retriever"] in {"learned", "hybrid"}, factors["fusion"] == "cross_attention")
         if family == "state_space":
-            return nn.Sequential(*(SSMBlock(w, max(8, w // 4), 4) for _ in range(depth)))
+            return nn.Sequential(*(SSMBlock(w, max(8, w // 4), 4, factors["scan"], factors["ssm"]) for _ in range(depth)))
         if family == "iterative_reasoning":
             steps = {"shallow": 2, "medium": 4, "deep": 6}[factors["depth_profile"]]
             return IterativeCore(w, factors["refinement"], factors["halting"] == "adaptive", steps)
