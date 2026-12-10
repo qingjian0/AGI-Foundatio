@@ -290,3 +290,46 @@ def test_moe_balance_policies_change_dispatch_and_auxiliary_loss() -> None:
     assert sum(token_choice.last_expert_loads) == inputs.shape[0] * inputs.shape[1]
     assert sum(expert_choice.last_expert_loads) == 4 * 3
     assert not torch.allclose(token_output, expert_output)
+
+
+def test_dynamic_compute_gate_kinds_have_distinct_runtime_paths() -> None:
+    from agi_ai.architecture_modules import instantiate_candidate
+    from scripts.compile_architecture_candidates import compile_portfolio
+    from scripts.generate_architecture_candidates import generate_candidates
+
+    candidates = generate_candidates()
+    candidate = next(item for item in candidates if item["candidate_id"] == "DYN-001")
+    compiled = next(
+        item for item in compile_portfolio(candidates)
+        if item["candidate_id"] == candidate["candidate_id"]
+    )
+    model = instantiate_candidate(compiled).eval()
+    with torch.no_grad():
+        model.core["gate"].weight.zero_()
+        model.core["gate"].bias.fill_(-10.0)
+    inputs = torch.randint(0, 256, (2, 7), dtype=torch.long)
+
+    model.factors["gate"] = "early_exit"
+    model.factors["policy"] = "adaptive_depth"
+    with torch.no_grad():
+        early_exit = model(inputs)
+    assert model.last_executed_depth == 1
+
+    model.factors["gate"] = "update"
+    with torch.no_grad():
+        update = model(inputs)
+    assert model.last_executed_depth == 1
+    assert not torch.allclose(early_exit, update)
+
+    model.factors["gate"] = "token_router"
+    with torch.no_grad():
+        token_routed = model(inputs)
+    assert model.last_executed_depth == 1
+    assert all(all(depth == 1 for depth in row) for row in model.last_token_depths)
+    assert not torch.allclose(early_exit, token_routed)
+
+    model.factors["gate"] = "retain_write"
+    model.factors["policy"] = "fixed_depth"
+    with torch.no_grad():
+        model(inputs)
+    assert model.last_executed_depth == len(model.core["blocks"])
