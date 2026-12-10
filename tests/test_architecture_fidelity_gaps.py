@@ -65,3 +65,38 @@ def test_dynamic_compute_can_exit_after_minimum_depth() -> None:
         handle.remove()
     assert model.last_executed_depth == 1
     assert len(calls) == 1
+
+
+def test_memory_candidates_read_and_write_per_example_runtime_memory() -> None:
+    item = _candidate("episodic_memory")
+    model = instantiate_candidate(item)
+    model.eval()
+    input_ids = torch.randint(0, 256, (2, 12), dtype=torch.long)
+    output = model(input_ids)
+    repeated = model(input_ids)
+    assert torch.allclose(output, repeated)
+    assert output.shape == (2, 12, 256)
+    assert model.external_memory.shape[0] > 0
+
+
+def test_retrieval_candidate_consumes_supplied_topk_index() -> None:
+    item = _candidate("retrieval_augmented")
+    model = instantiate_candidate(item)
+    input_ids = torch.randint(0, 256, (2, 8), dtype=torch.long)
+    baseline = model(input_ids)
+    index = torch.randn(7, model.width)
+    model.set_retrieval_index(index)
+    retrieved = model(input_ids)
+    assert retrieved.shape == baseline.shape
+    assert not torch.allclose(retrieved, baseline)
+    assert model.retrieval_index.shape == (7, model.width)
+
+
+def test_retrieval_index_rejects_wrong_width() -> None:
+    model = instantiate_candidate(_candidate("retrieval_augmented"))
+    try:
+        model.set_retrieval_index(torch.randn(3, model.width + 1))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("invalid retrieval index width was accepted")
