@@ -71,3 +71,11 @@ The next fidelity pass replaces two additional scaffold paths with observable ru
 - **Regression coverage:** tests check deterministic per-example memory behavior, retrieval-index consumption, and index-width validation. The complete 100-candidate gradient/parameter audit remains the CI acceptance gate.
 
 This closes the earlier "memory never addressed or written" and "retrieval index never queried" gaps at the mechanism level. It does not yet establish long-horizon memory quality, retrieval accuracy, hierarchical consolidation quality, or benchmark performance. Transformer variants, iterative early halting, and faithful selective SSM scan remain outstanding.
+
+
+## Transformer, iterative reasoning, and SSM follow-up (2026-12-10)
+
+- **Transformer:** RoPE is applied to query/key pairs; local attention uses a causal window; chunked attention restricts attention to causal 64-token chunks; linear attention uses a causal positive-feature scan, with a learned per-head exponential distance decay when relative-position factors are selected. ALiBi uses deterministic per-head slopes. RMS and LayerNorm variants have equal affine parameter counts; RMS uses an affine RMS normalization module.
+- **Iterative reasoning:** adaptive candidates now make one halt decision per sample from pooled token states, execute update blocks only for still-active samples, and expose both batch iteration count and per-sample executed-step counts.
+- **State-space:** the block now performs an input-dependent recurrent state update. Sequential and chunked modes carry state across positions; parallel mode evaluates the equivalent causal recurrence with a vectorized prefix-weight reference implementation. Gated and diagonal variants alter the state-step parameterization.
+- **Validation boundary:** these are mechanism-level implementations, not evidence of quality or efficiency. In particular, the parallel reference scan uses a pairwise prefix-weight matrix and is not yet an optimized linear-time associative scan. Candidate-family benchmarks, active FLOPs, throughput, memory use, and multi-seed results remain to be measured.
