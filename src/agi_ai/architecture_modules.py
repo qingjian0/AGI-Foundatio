@@ -518,7 +518,13 @@ class CompiledCandidateModel(nn.Module):
                 "gate": nn.Linear(w, w),
             })
         if family == "mixture_of_experts":
-            return MoEBlock(w, ffn, int(factors["experts"]), 1 if factors["router"] == "top_1" else 2)
+            return MoEBlock(
+                w,
+                ffn,
+                int(factors["experts"]),
+                1 if factors["router"] == "top_1" else 2,
+                balance=factors["balance"],
+            )
         if family == "hybrid":
             combo = factors["combination"]
             interface = nn.Sequential(nn.Linear(w, w), nn.Linear(w, w))
@@ -566,6 +572,11 @@ class CompiledCandidateModel(nn.Module):
 
     def trainable_parameter_count(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
+
+    def auxiliary_loss(self) -> Tensor:
+        if self.family == "mixture_of_experts" and self.core.last_aux_loss is not None:
+            return self.core.last_aux_loss
+        return self.embedding.weight.new_zeros(())
 
     def _forward_dynamic(self, x: Tensor) -> Tensor:
         blocks = self.core["blocks"]
