@@ -398,3 +398,22 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Reports include exact-match and teacher-forced metrics grouped by queried fact position (early/middle/late) for training and each OOD context length. The 100% train exact-match gate remains unchanged.
 - Oracle/tests enforce one-byte targets, query-position metadata, all three position buckets, and exact parameter matching.
 - Protocol implementation is committed separately from results. No V2 model outcome is claimed until all workflow artifacts are inspected.
+
+
+## Associative retrieval V2 measured result (2026-12-10)
+
+- Workflow: [48542329889](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48542329889); artifact ID `16406752663` contains 30 JSON reports, 30 checkpoints, and `summary.json`. The workflow completed successfully, and all reports/checkpoints were downloaded and inspected.
+- Protocol: five variants (recurrent A; memory B capacities 64 and 256; B read-disabled; B shuffled-values), three initialization seeds (17/29/43), two data permutations (101/202), 24 train examples, 32 evaluation examples at each of 16/24 facts, 1,200 steps, batch 4, LR 1e-3. Every cell has exactly 129,600 trainable parameters and one-byte targets.
+- **All 30 cells failed the 100% training exact-match gate.** Therefore OOD values are diagnostic only and must not be used to rank architectures.
+
+| Variant | Train exact | 16-fact OOD exact | 24-fact OOD exact | Mean CPU seconds/cell |
+|---|---:|---:|---:|---:|
+| Recurrent A | 16/144 (11.11%) | 5/192 (2.60%) | 4/192 (2.08%) | 38.62 |
+| Memory B cap64 | 23/144 (15.97%) | 4/192 (2.08%) | 2/192 (1.04%) | 111.43 |
+| Memory B cap256 | 16/144 (11.11%) | 8/192 (4.17%) | 8/192 (4.17%) | 110.47 |
+| B no-read | 18/144 (12.50%) | 5/192 (2.60%) | 4/192 (2.08%) | 39.24 |
+| B shuffled-values | 19/144 (13.19%) | 6/192 (3.13%) | 4/192 (2.08%) | 117.23 |
+
+- Because targets are one byte, teacher-forced byte accuracy equals exact-match in this protocol; it provides no separate multi-token generation signal.
+- Mean loss decreased in every variant, but this did not produce reliable exact retrieval. Candidate B capacity 256 has the highest OOD point estimates, but its training fit gate also failed; no architecture is selected.
+- Next diagnostic: isolate single-example memorization on the simplest two-fact prompt before changing architecture size or starting larger pretraining. Workflow [48551252723](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48551252723) runs recurrent A and memory B cap256 across 3 seeds × 2 permutations, 1 training example, and 1,200 steps. Its artifact and scores are pending.

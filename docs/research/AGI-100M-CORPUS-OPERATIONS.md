@@ -187,3 +187,11 @@ The uploaded artifact `agi-100m-corpus-expansion-5k` (artifact ID `16402009332`)
 - Raw source sidecars still mark every source `license_review_status=pending`. The artifact is a measured acquisition pilot, not an approved corpus release.
 
 This independent audit complements the workflow's own report. It does not replace source-rights review, human quality labeling, privacy review, or contamination checks.
+
+
+## SimHash performance optimization (2026-12-10)
+
+- Replaced the 64 per-feature Python vote updates with a bit-sliced accumulator. The implementation preserves the same 64-bit character 3-gram SimHash definition and threshold semantics; a regression test compares optimized fingerprints with the legacy implementation on empty, short, repeated, multiline, and mixed Chinese/English text.
+- Local microbenchmark on one 94,500-character mixed Chinese/English sample: legacy implementation 0.620 s; bit-sliced implementation 0.131 s (about 4.7x faster). Both produced fingerprint `6f6bddd9234a4631`.
+- This is a single-document microbenchmark, not end-to-end corpus throughput. The large curation workflow must still complete before reporting real dataset throughput or deduplication rates.
+- The optimized curation run is workflow 48549744427, pinned to commit `f9f3b96dd2a0e62058371570d2fb83730760824f`. It completed privacy quarantine/source-registry construction and entered exact/near deduplication; token counting and audit outputs are pending.
