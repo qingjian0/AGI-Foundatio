@@ -37,7 +37,9 @@ def main() -> None:
                 documents += 1
         if documents == 0:
             raise ValueError("no non-empty documents found in tokenizer input")
-        validate_tokenizer_training_splits(split_values)
+        validate_tokenizer_training_splits(
+            split_values, require_train_label=args.input_format == "jsonl"
+        )
         spm.SentencePieceTrainer.train(
             input=str(training_text),
             model_prefix=str(args.model_prefix),

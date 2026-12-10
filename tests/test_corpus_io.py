@@ -64,6 +64,11 @@ def test_tokenizer_accepts_unlabeled_plain_text() -> None:
     validate_tokenizer_training_splits({None})
 
 
+def test_tokenizer_requires_explicit_train_label_for_jsonl() -> None:
+    with pytest.raises(ValueError, match="explicit train split"):
+        validate_tokenizer_training_splits({None}, require_train_label=True)
+
+
 def test_tokenizer_rejects_validation_or_test_data() -> None:
     with pytest.raises(ValueError, match="train split"):
         validate_tokenizer_training_splits({"validation"})

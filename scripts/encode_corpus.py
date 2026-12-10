@@ -51,6 +51,8 @@ def main() -> None:
         for text, metadata in iter_text_documents(args.input, args.input_format):
             split_value = metadata.get("split")
             split = str(split_value) if split_value is not None else None
+            if args.input_format == "jsonl" and split is None:
+                raise ValueError("JSONL encoder input must carry an explicit split label")
             split_values.add(split)
             if len(split_values) > 1:
                 raise ValueError(

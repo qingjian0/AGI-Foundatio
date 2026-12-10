@@ -54,10 +54,14 @@ def iter_text_documents(
                     yield text, metadata
 
 
-def validate_tokenizer_training_splits(split_values: set[str | None]) -> None:
-    """Prevent tokenizer fitting on validation/test or mixed split inputs."""
+def validate_tokenizer_training_splits(
+    split_values: set[str | None], require_train_label: bool = False
+) -> None:
+    """Prevent tokenizer fitting on held-out or mixed split inputs."""
     if len(split_values) > 1:
         raise ValueError("tokenizer input must contain exactly one split")
     split = next(iter(split_values), None)
+    if require_train_label and split is None:
+        raise ValueError("JSONL tokenizer input must carry an explicit train split")
     if split is not None and split != "train":
         raise ValueError("tokenizer may only be trained on the train split")
