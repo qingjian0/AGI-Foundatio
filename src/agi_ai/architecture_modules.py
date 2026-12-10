@@ -64,24 +64,67 @@ class SSMBlock(nn.Module):
 
 
 class MemoryController(nn.Module):
-    def __init__(self, width: int, depth: int, hierarchical: bool = False) -> None:
+    """Per-example differentiable FIFO memory with content-addressed reads."""
+
+    def __init__(
+        self, width: int, depth: int, hierarchical: bool = False, memory_slots: int = 64
+    ) -> None:
         super().__init__()
         self.controller = nn.GRU(width, width, num_layers=depth, batch_first=True)
         self.read_write = nn.ModuleList(nn.Linear(width, width) for _ in range(4 if hierarchical else 3))
+        self.memory_slots = max(1, memory_slots)
+        self.hierarchical = hierarchical
 
     def forward(self, x: Tensor) -> Tensor:
-        hidden, _ = self.controller(x)
-        return hidden + sum(layer(hidden) for layer in self.read_write) / len(self.read_write)
+        batch, length, width = x.shape
+        memory = x.new_zeros((batch, 0, width))
+        hidden = None
+        outputs = []
+        for position in range(length):
+            current, hidden = self.controller(x[:, position : position + 1], hidden)
+            state = current[:, 0]
+            if memory.shape[1]:
+                query = self.read_write[0](state)
+                keys = self.read_write[1](memory)
+                scores = torch.einsum("bd,bmd->bm", query, keys) / (width ** 0.5)
+                top_k = min(4, memory.shape[1])
+                weights, indices = scores.topk(top_k, dim=-1)
+                weights = torch.softmax(weights, dim=-1)
+                selected = memory.gather(
+                    1, indices.unsqueeze(-1).expand(-1, -1, width)
+                )
+                retrieved = torch.sum(selected * weights.unsqueeze(-1), dim=1)
+                state = state + retrieved
+            write = self.read_write[2](state)
+            if self.hierarchical:
+                gate = torch.sigmoid(self.read_write[3](state))
+                write = gate * write + (1.0 - gate) * state
+            memory = torch.cat((memory, write.unsqueeze(1)), dim=1)
+            if memory.shape[1] > self.memory_slots:
+                memory = memory[:, -self.memory_slots :, :]
+            outputs.append(state)
+        return torch.stack(outputs, dim=1) if outputs else x
 
 
 class RetrievalFusion(nn.Module):
+    """Top-k retrieval over a caller-supplied, non-trainable vector index."""
+
     def __init__(self, width: int, learned: bool, cross_attention: bool) -> None:
         super().__init__()
         self.retriever = nn.Linear(width, width) if learned else None
         self.fusion = nn.ModuleList(nn.Linear(width, width) for _ in range(4 if cross_attention else 2))
 
-    def forward(self, x: Tensor) -> Tensor:
+    def forward(self, x: Tensor, retrieval_index: Tensor | None = None) -> Tensor:
         result = self.retriever(x) if self.retriever is not None else x
+        if retrieval_index is not None and retrieval_index.numel():
+            index = F.normalize(retrieval_index.to(device=x.device, dtype=x.dtype), dim=-1)
+            query = F.normalize(result, dim=-1)
+            scores = query @ index.transpose(0, 1)
+            top_k = min(4, index.shape[0])
+            values, indices = scores.topk(top_k, dim=-1)
+            weights = torch.softmax(values, dim=-1)
+            retrieved = index[indices]
+            result = result + torch.sum(retrieved * weights.unsqueeze(-1), dim=-2)
         for layer in self.fusion:
             result = result + torch.tanh(layer(result)) / len(self.fusion)
         return result
@@ -161,7 +204,10 @@ class CompiledCandidateModel(nn.Module):
             cls = {"simple_rnn": nn.RNN, "gru": nn.GRU, "lstm": nn.LSTM}[factors["cell"]]
             return cls(w, w, num_layers=depth, batch_first=True, bias=True)
         if family in {"episodic_memory", "hierarchical_memory"}:
-            return MemoryController(w, depth, hierarchical=family == "hierarchical_memory")
+            return MemoryController(
+                w, depth, hierarchical=family == "hierarchical_memory",
+                memory_slots=int(graph["runtime_state"].get("external_memory_slots", 64)),
+            )
         if family == "retrieval_augmented":
             return RetrievalFusion(w, factors["retriever"] in {"learned", "hybrid"}, factors["fusion"] == "cross_attention")
         if family == "state_space":
@@ -182,17 +228,36 @@ class CompiledCandidateModel(nn.Module):
             if combo == "ssm_plus_retrieval":
                 modules = [*(SSMBlock(w, max(8, w // 4), 4) for _ in range(depth)), RetrievalFusion(w, True, True), interface]
             elif combo in {"transformer_plus_episodic", "transformer_plus_gated_memory"}:
-                modules = [*(TransformerBlock(w, ffn) for _ in range(depth)), MemoryController(w, depth), interface]
+                modules = [
+                    *(TransformerBlock(w, ffn) for _ in range(depth)),
+                    MemoryController(w, depth, memory_slots=int(graph["runtime_state"].get("external_memory_slots", 64))),
+                    interface,
+                ]
             elif combo == "transformer_plus_gru":
                 modules = [*(TransformerBlock(w, ffn) for _ in range(depth)), nn.GRU(w, w, batch_first=True), interface]
             elif combo == "transformer_plus_iterative_reasoner":
                 modules = [*(TransformerBlock(w, ffn) for _ in range(depth)), nn.Sequential(*(nn.Linear(w, w) for _ in range(6))), interface]
             elif combo == "gru_plus_hierarchical_memory":
-                modules = [nn.GRU(w, w, num_layers=depth, batch_first=True), MemoryController(w, depth, hierarchical=True), interface]
+                modules = [
+                    nn.GRU(w, w, num_layers=depth, batch_first=True),
+                    MemoryController(
+                        w, depth, hierarchical=True,
+                        memory_slots=int(graph["runtime_state"].get("external_memory_slots", 40)),
+                    ),
+                    interface,
+                ]
             else:
                 raise ValueError(f"unsupported hybrid: {combo}")
             return nn.ModuleList(modules)
         raise ValueError(f"unsupported family: {family}")
+
+    def set_retrieval_index(self, vectors: Tensor) -> None:
+        """Replace the non-trainable retrieval index with [documents, width] vectors."""
+        if vectors.ndim != 2 or vectors.shape[1] != self.width:
+            raise ValueError(f"retrieval index must have shape [documents, {self.width}]")
+        self.retrieval_index = vectors.detach().to(
+            device=self.embedding.weight.device, dtype=self.embedding.weight.dtype
+        )
 
     def trainable_parameter_count(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
@@ -230,12 +295,16 @@ class CompiledCandidateModel(nn.Module):
             x = self._forward_dynamic(x)
         elif self.family == "hybrid":
             for module in self.core:
-                result = module(x)
+                result = (
+                    module(x, self.retrieval_index)
+                    if isinstance(module, RetrievalFusion)
+                    else module(x)
+                )
                 x = result[0] if isinstance(result, tuple) else result
+        elif self.family == "retrieval_augmented":
+            x = self.core(x, self.retrieval_index)
         else:
             x = self.core(x)
-        if self.external_memory.numel():
-            x = x + self.external_memory.mean(dim=0).view(1, 1, -1)
         return self.output_projection(self.output_norm(x))
 
 
