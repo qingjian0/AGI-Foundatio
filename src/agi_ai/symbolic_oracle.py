@@ -16,6 +16,21 @@ def solve_example(example: TaskExample) -> str:
             raise ValueError("malformed copy-lookup prompt")
         return match.group(1)
 
+    if example.task == "associative_retrieval":
+        facts = re.search(r"<FACTS> (.*?) <QUERY>", prompt)
+        query = re.search(r"<QUERY> (K\d{2}) <ANSWER>$", prompt)
+        if facts is None or query is None:
+            raise ValueError("malformed associative-retrieval prompt")
+        mapping = {}
+        for fact in facts.group(1).split(";"):
+            match = re.fullmatch(r"(K\d{2})=(V\d{2})", fact)
+            if match is None or match.group(1) in mapping:
+                raise ValueError("malformed or duplicate associative fact")
+            mapping[match.group(1)] = match.group(2)
+        if query.group(1) not in mapping:
+            raise ValueError("queried key is absent from facts")
+        return mapping[query.group(1)]
+
     if example.task == "delayed_retrieval":
         query = re.search(r"<QUERY> retrieve (K\d+) <ANSWER>$", prompt)
         facts = re.search(r"<FACTS> (.*?) <QUERY>", prompt)
