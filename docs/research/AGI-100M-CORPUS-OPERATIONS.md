@@ -45,9 +45,25 @@ review exact dataset terms, underlying content rights and attribution.
       --output-dir /data/processed/v1 --max-docs-per-language 5000 \
       --zh-ratio 0.5 --train-ratio 0.96 --validation-ratio 0.02 --seed 17
 
-The initial zh/en classifier uses Unicode script ratios. It is a heuristic and
-requires a manually audited sample. Each language is split independently and
-the manifest records actual language and per-split counts.
+The splitter prefers the source_language field (zh/en aliases) when present.
+It still computes the Unicode script-ratio heuristic and records disagreements
+in each record and the manifest. When source metadata is absent, the heuristic
+is used. Each language is split independently and the manifest records source
+counts, heuristic counts, disagreement counts, and actual per-split counts.
+
+The first bounded pilot contained 1,500 records: 500 zh Wikipedia, 500 en
+Wikipedia, and 500 en FineWeb-Edu. The deterministic 50:50 selection produced
+500 zh and 500 en records: 480 per language for train, 10 per language for
+validation, and 10 per language for test. The source metadata disagreed with
+the heuristic for 13 zh Wikipedia records (12 classified heuristically as en,
+one as other); these are retained for manual audit, not silently relabeled.
+The pilot audit reported zero within-source exact duplicate texts and zero
+cross-source normalized exact duplicates. These figures describe only this
+bounded sample, not a corpus-wide deduplication result.
+
+All sampled source records remain license_review_status=pending. Do not use
+this sample as release-approved training data until dataset terms, underlying
+content rights, attribution, and source-specific restrictions are reviewed.
 
 ## 3. Existing filter, audit and freeze
 
