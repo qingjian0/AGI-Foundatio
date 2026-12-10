@@ -100,8 +100,11 @@ def compile_candidate(candidate: dict[str, Any], width_override: int | None = No
             "type": factors["cell"], "layers": depth, "input_dim": width,
             "hidden_dim": width, "state": factors["state"], "state_dim": width,
             "state_handoff": "layerwise_hidden",
+            "parallel_scales": 2 if factors["state"] == "multi_scale" else 1,
         }]
-        params += _recurrent(width, depth, factors["cell"])
+        params += _recurrent(width, depth, factors["cell"]) * (
+            2 if factors["state"] == "multi_scale" else 1
+        )
     elif family == "episodic_memory":
         slots = 32 if factors["width_profile"] == "narrow" else 64
         graph["components"] = [
