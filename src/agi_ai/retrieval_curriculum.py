@@ -5,7 +5,6 @@ import random
 
 from agi_ai.benchmark import TaskExample
 
-
 _STAGE_DISTRACTORS = {0: 0, 1: 2, 2: 8, 3: 8}
 
 
