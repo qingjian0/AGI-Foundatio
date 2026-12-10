@@ -38,7 +38,10 @@ def test_associative_oracle_ignores_target_and_metadata() -> None:
 
 def test_associative_oracle_rejects_missing_query_key() -> None:
     examples = build_associative_retrieval_examples(37, 2, (2,), "train")
-    prompt = examples[0].prompt.replace(examples[0].metadata["query_key"], "K31", 1)
+    query_key = examples[0].metadata["query_key"]
+    prompt = examples[0].prompt.replace(
+        f"<QUERY> {query_key} <ANSWER>", "<QUERY> K99 <ANSWER>"
+    )
     malformed = replace(examples[0], prompt=prompt)
     with pytest.raises(ValueError, match="absent"):
         solve_example(malformed)
