@@ -141,3 +141,20 @@ The next comparison adds two exact-budget controls to the vocabulary-matched com
 - Causal MLP: three-byte context window, tied 64-dimensional byte embeddings, 440-unit hidden layer, exactly 129,600 trainable parameters.
 
 Protocol: A/B/GRU/MLP; five initialization seeds × three data permutations; eight train and eight OOD examples; 500 steps; batch 4; LR 1e-3; identical decode cap. The GRU sparsity constraint and MLP context window are part of the model definitions and will be reported alongside scores.
+
+
+### Five-seed parameter-matched control comparison
+
+The dedicated control workflows completed on the same commit. Each model had exactly 129,600 trainable parameters and used five initialization seeds × three data permutations, eight train and eight OOD examples per cell, 500 steps, batch 4, and LR 1e-3. Both independent artifacts contained 60 reports and reproduced the same metrics.
+
+| Model | Train exact | OOD exact | Mean seconds/cell |
+|---|---:|---:|---:|
+| Candidate A | 120/120 (100%) | 59/120 (49.17%) | 1.74 |
+| Candidate B | 120/120 (100%) | 106/120 (88.33%) | 2.84 |
+| Sparse GRU | 43/120 (35.83%) | 0/120 (0%) | 2.84 |
+| Causal MLP | 120/120 (100%) | 63/120 (52.50%) | 2.76 |
+
+B exceeded A by 39.17 percentage points over 15 matched seed/permutation cells (12 wins, 2 ties, 1 loss), and exceeded MLP by 35.83 points (13 wins, 2 ties, 0 losses). B was approximately 1.64× slower than A. GRU did not fit the training split (35.83% aggregate train exact match), so its 0% OOD score is not a valid generalization comparison. A/B/MLP passed the 100% train-fit gate. These results apply only to the narrow synthetic copy/lookup task.
+
+- Push workflow: [48479131168](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48479131168), artifact 16369825575.
+- PR workflow: [48479136196](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48479136196), artifact 16370025787.

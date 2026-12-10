@@ -94,3 +94,8 @@ Candidate B achieved 24/24 train exact match and 20/24 OOD exact match (83.33%) 
 ### Twelve-seed compositional copy replication
 
 Across 12 seed/permutation splits, Candidate B achieved 96/96 train exact match and 83/96 OOD exact match (86.46%), versus Candidate A's 37/96 (38.54%). B outperformed A in all 12 paired splits. Mean CPU time was 2.26 seconds/seed (~1.61× A). This is stronger evidence that external memory helps on this specific compositional copy task; broader tasks and parameter-matched controls remain necessary.
+
+
+### Five-seed parameter-matched controls
+
+Candidate B achieved 120/120 train exact match and 106/120 OOD exact match (88.33%) across five initialization seeds × three data permutations. It exceeded Candidate A (59/120, 49.17%) by 39.17 percentage points and the parameter-matched causal MLP (63/120, 52.50%) by 35.83 points. B won 12, tied 2, and lost 1 of 15 matched cells against A; against MLP it won 13 and tied 2. Mean runtime was 2.84 seconds/cell, about 1.64× A. This strengthens the evidence for B on the narrow synthetic copy/lookup pairing task, not for general reasoning or long-context retrieval. The sparse GRU control did not pass the train-fit gate (43/120 train exact), so its 0/120 OOD result is inconclusive.

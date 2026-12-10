@@ -106,3 +106,8 @@ Candidate A achieved 24/24 train exact match and 7/24 OOD exact match (29.17%) a
 ### Twelve-seed compositional copy replication
 
 Across 12 seed/permutation splits, Candidate A achieved 96/96 train exact match and 37/96 OOD exact match (38.54%). Candidate B achieved 83/96 OOD exact match. A's OOD result was lower than B's in all 12 paired splits. Mean CPU time was 1.40 seconds/seed. This establishes a reproducible baseline gap on the current synthetic pairing task, not a general capability score.
+
+
+### Five-seed parameter-matched controls
+
+Candidate A achieved 120/120 train exact match and 59/120 OOD exact match (49.17%), with mean runtime 1.74 seconds/cell. Candidate B scored 106/120 OOD (88.33%) and the parameter-matched causal MLP scored 63/120 (52.50%). A was below B by 39.17 percentage points and below MLP by 3.33 points on aggregate. This is a narrow synthetic held-out-pairing benchmark, not a broad capability result.

@@ -346,3 +346,22 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Moved the 4-way A/B/GRU/MLP comparison into a dedicated workflow with its own non-cancelling concurrency group. This prevents unrelated cognitive diagnostic updates from cancelling the 60-cell comparison.
 - Protocol remains five initialization seeds (17/29/43/71/101) × three data permutations (101/202/303), four models, 8 train + 8 OOD examples, 500 steps, batch 4, LR 1e-3, CPU, and exact 129,600 trainable parameters.
 - The broad cognitive workflow no longer schedules the same controls job, avoiding duplicate execution. Dedicated workflow results are pending.
+
+
+## Parameter-matched A/B/GRU/MLP control results (2026-12-10)
+
+- Dedicated push workflow [48479131168](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48479131168) and PR workflow [48479136196](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48479136196) both completed successfully on the same commit.
+- Artifacts: push ID 16369825575 and PR ID 16370025787. Each contains 60 per-cell JSON reports, 60 checkpoints, and one summary. Both artifacts reproduce identical aggregate metrics.
+- Protocol: A/B/GRU/MLP; five initialization seeds (17/29/43/71/101) × three data permutations (101/202/303); eight train and eight OOD examples per cell; 500 steps; batch 4; LR 1e-3; max-new-bytes 2; CPU. All 60 reports have exactly 129,600 trainable parameters, 100% prompt-only Oracle exact match on train/OOD, and identical optimizer settings.
+
+| Model | Train exact | OOD exact | OOD by permutation 101 / 202 / 303 | Mean seconds/cell | Mean final loss |
+|---|---:|---:|---:|---:|---:|
+| A | 120/120 (100%) | 59/120 (49.17%) | 18/40 / 21/40 / 20/40 | 1.74 | 0.001229 |
+| B | 120/120 (100%) | 106/120 (88.33%) | 37/40 / 35/40 / 34/40 | 2.84 | 0.002278 |
+| Sparse GRU | 43/120 (35.83%) | 0/120 (0%) | 0/40 / 0/40 / 0/40 | 2.84 | 0.699440 |
+| Causal MLP | 120/120 (100%) | 63/120 (52.50%) | 20/40 / 21/40 / 22/40 | 2.76 | 0.00000214 |
+
+- Across 15 matched B-vs-A seed/permutation cells, mean OOD difference was +39.17 percentage points (12 wins, 2 ties, 1 loss). B-vs-MLP difference was +35.83 points (13 wins, 2 ties, 0 losses). MLP-vs-A difference was +3.33 points (5 wins, 2 ties, 8 losses).
+- B averaged 2.84 seconds/cell versus A at 1.74 seconds/cell (~1.64×).
+- Fit-gate interpretation: A, B, and MLP reached 100% train exact match in all 15 cells. GRU reached only 35.83% aggregate train exact match and 0/15 cells at 100% train fit. Its 0% OOD score is therefore a failed-fit result, not evidence of zero generalization after learning; the GRU needs tuning or redesign under a matched search/compute budget.
+- This supports a robust B advantage over A and the current causal MLP on this narrow three-byte, one-byte-target synthetic held-out-pairing task. It does not establish delayed long-context retrieval, broad reasoning, language competence, or AGI. Next isolate B with no-read, shuffled-memory, and capacity ablations, and improve the GRU fit gate.
