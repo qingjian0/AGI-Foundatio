@@ -5,7 +5,12 @@ import copy
 import torch
 import torch.nn.functional as F
 
-from agi_ai.architecture_modules import MemoryController, RetrievalFusion, SSMBlock, TransformerBlock
+from agi_ai.architecture_modules import (
+    MemoryController,
+    RetrievalFusion,
+    SSMBlock,
+    TransformerBlock,
+)
 
 
 def test_memory_read_write_path_respects_fifo_capacity() -> None:
