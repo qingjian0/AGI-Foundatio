@@ -322,3 +322,26 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Observed failure modes included a repeated fixed string across all prompts (for example, `ZZX` or `ZZZZZZZZ`) and empty generations. This is output collapse, not copying.
 - The same seed-17 A run had a different final loss in the repeat run than the earlier run despite identical initial loss to displayed precision. This indicates the current experiment setup needs a deterministic execution audit before interpreting small loss differences. The next runner revision pins CPU execution to one thread and enables deterministic algorithms.
 - Added a six-job 1000-step four-example matrix (A/B × seeds 17/29/43). Results are pending.
+
+
+## Deterministic 1000-step four-example rerun (2026-12-10)
+
+- Workflow: [48478497561](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48478497561).
+- Evaluated revision: `db30e9bb4cc91bc0858b4bd55fa430f5ef6a24f6`.
+- All 19 jobs passed, including foundation validation and all 18 A/B diagnostic jobs (six 200-step, six 500-step single-example, six 1000-step four-example runs).
+- The six 1000-step four-example artifacts were downloaded and inspected. Each candidate had four train examples and four disjoint OOD examples, 129,600 trainable parameters, AdamW 1e-3, one CPU thread, deterministic algorithms enabled.
+- Results:
+
+| Candidate | Seed | Initial loss | Final loss | Train EM | OOD EM | Train TF byte accuracy | OOD TF byte accuracy | Seconds |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 17 | 5.4854 | 0.8589 | 1/4 | 0/4 | 50.00% | 9.09% | 9.71 |
+| A | 29 | 5.6047 | 0.9699 | 1/4 | 0/4 | 41.67% | 9.09% | 8.76 |
+| A | 43 | 5.5231 | 1.0775 | 0/4 | 0/4 | 33.33% | 0.00% | 12.79 |
+| B | 17 | 5.4944 | 0.8930 | 0/4 | 0/4 | 41.67% | 0.00% | 32.67 |
+| B | 29 | 5.4405 | 2.0197 | 0/4 | 0/4 | 0.00% | 0.00% | 21.38 |
+| B | 43 | 5.4125 | 1.9438 | 0/4 | 0/4 | 33.33% | 0.00% | 33.53 |
+
+- Aggregate: A train exact match 2/12, OOD 0/12; B train 0/12, OOD 0/12. Mean runtime: A 10.42s/run, B 29.19s/run.
+- Literal generations show output collapse: A seeds 17/29 repeatedly emitted a single memorized training string for all inputs; A seed 43 emitted repeated X; B seed 17 emitted a fixed string, B seed 29 emitted empty strings, and B seed 43 emitted repeated X bytes.
+- Interpretation: increasing the budget from 200 to 1000 steps does not produce multi-example copying. A can occasionally memorize one item from a four-example set; neither candidate generalizes to held-out combinations. B remains substantially slower.
+- Added a standard GRU control with 129,104 trainable parameters (0.38% below the 129,600 target), using byte embeddings, a one-layer GRU, and a byte output head. The next three-seed experiment uses the same four-example task, 1000 steps, AdamW 1e-3, deterministic single-thread CPU execution.
