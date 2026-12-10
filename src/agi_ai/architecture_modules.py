@@ -209,6 +209,7 @@ class MemoryController(nn.Module):
             nn.Linear(width, width) for _ in range(4 if hierarchical else 3)
         )
         self.memory_slots = max(1, memory_slots)
+        self.width = width
         self.hierarchical = hierarchical
         self.memory_kind = memory_kind
         self.read_policy = read_policy
@@ -279,34 +280,33 @@ class MemoryController(nn.Module):
                 write = write_gate * write + (1.0 - write_gate) * state
 
             if self.hierarchical:
+                evicted = previous_working[:, :1] if position >= 8 else None
                 working = self._append(working, write.unsqueeze(1), 8)
-                # Evicted working items are consolidated according to the declared policy.
-                if position >= 8:
-                    evicted = x.new_zeros((batch, 1, width))
-                    if position == 8:
-                        evicted = working[:, :1]
-                    else:
-                        evicted = previous_working[:, :1]
+                consolidated = None
+                if evicted is not None:
                     if self.consolidation == "none":
-                        episodic = self._append(episodic, evicted, 32)
-                        self.last_consolidation_events += 1
+                        consolidated = evicted
                     elif self.consolidation == "periodic" and (position + 1) % 4 == 0:
                         consolidated = working.mean(dim=1, keepdim=True)
-                        episodic = self._append(episodic, consolidated, 32)
-                        self.last_consolidation_events += 1
                     elif self.consolidation == "gated":
                         gate = torch.sigmoid(self.read_write[3](state)).mean(dim=-1, keepdim=True)
                         if bool((gate > 0.5).any()):
-                            episodic = self._append(
-                                episodic, evicted * (gate > 0.5).to(evicted.dtype).unsqueeze(1), 32
-                            )
-                            self.last_consolidation_events += 1
-                    long_capacity = max(0, self.memory_slots - 40) if self.tiers == "working_episodic_long" else 0
-                    if episodic.shape[1] > 32:
-                        oldest = episodic[:, :1]
-                        episodic = episodic[:, 1:]
-                        if long_capacity:
-                            long_term = self._append(long_term, oldest, long_capacity)
+                            consolidated = evicted * (gate > 0.5).to(evicted.dtype).unsqueeze(1)
+                    if consolidated is not None:
+                        long_capacity = (
+                            max(0, self.memory_slots - 40)
+                            if self.tiers == "working_episodic_long"
+                            else 0
+                        )
+                        combined = torch.cat((episodic, consolidated), dim=1)
+                        overflow = max(0, combined.shape[1] - 32)
+                        if overflow:
+                            oldest, episodic = combined[:, :overflow], combined[:, overflow:]
+                            if long_capacity:
+                                long_term = self._append(long_term, oldest, long_capacity)
+                        else:
+                            episodic = combined
+                        self.last_consolidation_events += 1
                 previous_working = working
             elif self.memory_kind == "ring":
                 if memory_values.shape[1] < self.memory_slots:
