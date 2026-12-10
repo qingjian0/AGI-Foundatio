@@ -7,6 +7,7 @@ on:
       - ".github/workflows/curate-acquired-corpus.yml"
       - "scripts/count_corpus_tokens.py"
       - "scripts/filter_split_corpus.py"
+      - "scripts/audit_corpus.py"
   workflow_dispatch:
 
 permissions:
@@ -87,8 +88,10 @@ jobs:
                   if first_source is None: first_source = source
                   hits = [name for name, pattern in (("email", email), ("private_ip", private_ip), ("credential", credential)) if pattern.search(text)]
                   if hits:
-                    q.write(json.dumps({"source_file": str(source_path), "line": line_number,
-                                        "findings": hits, "record_sha256": hashlib.sha256(line.encode("utf-8")).hexdigest()}, ensure_ascii=False) + "\n")
+                    q.write(json.dumps({"source_file": source_path.name, "line": line_number,
+                                        "source_id": source.get("source_id", "unknown"),
+                                        "findings": hits,
+                                        "record_sha256": hashlib.sha256(line.encode("utf-8")).hexdigest()}, ensure_ascii=False) + "\n")
                     totals["privacy_quarantined"] += 1
                     continue
                   dst.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -107,6 +110,8 @@ jobs:
                 totals["files"] += 1
               else:
                 target.unlink(missing_ok=True)
+              print(json.dumps({"processed_files": index + 1, "total_files": len(raw_paths),
+                                "current_file": source_path.name, **totals}, ensure_ascii=False), flush=True)
           (root / "source-metadata.json").write_text(json.dumps(registry, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
           (root / "privacy-scan-summary.json").write_text(json.dumps({
             **totals, "method": "email/private-IP/credential regex screen",
