@@ -1,5 +1,5 @@
 {
-  "schema_version": "architecture-search-v2-manifest-v2",
+  "schema_version": "architecture-search-v2-manifest-v3",
   "catalog_version": "arch-search-v2",
   "candidate_count": 100,
   "candidate_ids": [
@@ -125,8 +125,9 @@
   "parameter_target": 129600,
   "selection_policy": "multi_objective_pareto",
   "execution_status": "blueprints_only_not_compiled_or_trained",
+  "runtime_identity_policy": "unique runtime factor signature excluding width-prior-only variation",
   "factor_uniqueness": {
-    "unique_factor_signatures": 100,
+    "unique_runtime_signatures": 100,
     "overlap_with_v1": 0
   },
   "candidates": [
@@ -138,11 +139,11 @@
       "backbone": "transformer",
       "factors": {
         "attention": "full",
-        "position": "rope",
-        "norm": "rms",
-        "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_profile": "short"
+        "position": "relative",
+        "norm": "layer",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
       "parameter_target": 129600,
@@ -158,10 +159,10 @@
       "backbone": "transformer",
       "factors": {
         "attention": "full",
-        "position": "rope",
-        "norm": "rms",
+        "position": "relative",
+        "norm": "layer",
         "width_profile": "wide",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
@@ -178,11 +179,11 @@
       "backbone": "transformer",
       "factors": {
         "attention": "full",
-        "position": "rope",
-        "norm": "rms",
-        "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "position": "relative",
+        "norm": "layer",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "long"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
       "parameter_target": 129600,
@@ -198,10 +199,10 @@
       "backbone": "transformer",
       "factors": {
         "attention": "full",
-        "position": "rope",
-        "norm": "rms",
-        "width_profile": "medium",
-        "depth_profile": "medium",
+        "position": "relative",
+        "norm": "layer",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
@@ -218,11 +219,11 @@
       "backbone": "transformer",
       "factors": {
         "attention": "full",
-        "position": "rope",
-        "norm": "rms",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "position": "relative",
+        "norm": "layer",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "long"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
       "parameter_target": 129600,
@@ -238,10 +239,10 @@
       "backbone": "transformer",
       "factors": {
         "attention": "full",
-        "position": "rope",
-        "norm": "rms",
-        "width_profile": "medium",
-        "depth_profile": "deep",
+        "position": "relative",
+        "norm": "layer",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
         "context_profile": "short"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
@@ -258,11 +259,11 @@
       "backbone": "transformer",
       "factors": {
         "attention": "full",
-        "position": "rope",
+        "position": "alibi",
         "norm": "rms",
         "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
       "parameter_target": 129600,
@@ -278,11 +279,11 @@
       "backbone": "transformer",
       "factors": {
         "attention": "full",
-        "position": "rope",
+        "position": "alibi",
         "norm": "rms",
-        "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_profile": "long"
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "short"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
       "parameter_target": 129600,
@@ -298,10 +299,10 @@
       "backbone": "transformer",
       "factors": {
         "attention": "full",
-        "position": "rope",
+        "position": "alibi",
         "norm": "rms",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
+        "width_profile": "wide",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
@@ -318,11 +319,11 @@
       "backbone": "transformer",
       "factors": {
         "attention": "full",
-        "position": "rope",
+        "position": "alibi",
         "norm": "rms",
-        "width_profile": "wide",
+        "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_profile": "long"
+        "context_profile": "short"
       },
       "hypothesis": "Attention-based sequence modeling variants.",
       "parameter_target": 129600,
@@ -337,11 +338,11 @@
       "family": "recurrent",
       "backbone": "gru_or_rnn",
       "factors": {
-        "cell": "simple_rnn",
-        "state": "single",
-        "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_profile": "short"
+        "cell": "gru",
+        "state": "multi_scale",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Persistent recurrent hidden state.",
       "parameter_target": 129600,
@@ -356,10 +357,10 @@
       "family": "recurrent",
       "backbone": "gru_or_rnn",
       "factors": {
-        "cell": "simple_rnn",
-        "state": "single",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
+        "cell": "gru",
+        "state": "multi_scale",
+        "width_profile": "wide",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Persistent recurrent hidden state.",
@@ -375,11 +376,11 @@
       "family": "recurrent",
       "backbone": "gru_or_rnn",
       "factors": {
-        "cell": "simple_rnn",
-        "state": "single",
+        "cell": "gru",
+        "state": "multi_scale",
         "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "depth_profile": "shallow",
+        "context_profile": "long"
       },
       "hypothesis": "Persistent recurrent hidden state.",
       "parameter_target": 129600,
@@ -394,10 +395,10 @@
       "family": "recurrent",
       "backbone": "gru_or_rnn",
       "factors": {
-        "cell": "simple_rnn",
+        "cell": "lstm",
         "state": "single",
-        "width_profile": "medium",
-        "depth_profile": "medium",
+        "width_profile": "wide",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Persistent recurrent hidden state.",
@@ -413,11 +414,11 @@
       "family": "recurrent",
       "backbone": "gru_or_rnn",
       "factors": {
-        "cell": "simple_rnn",
+        "cell": "lstm",
         "state": "single",
         "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "depth_profile": "deep",
+        "context_profile": "long"
       },
       "hypothesis": "Persistent recurrent hidden state.",
       "parameter_target": 129600,
@@ -432,11 +433,11 @@
       "family": "recurrent",
       "backbone": "gru_or_rnn",
       "factors": {
-        "cell": "simple_rnn",
+        "cell": "lstm",
         "state": "single",
-        "width_profile": "medium",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "long"
       },
       "hypothesis": "Persistent recurrent hidden state.",
       "parameter_target": 129600,
@@ -451,11 +452,11 @@
       "family": "recurrent",
       "backbone": "gru_or_rnn",
       "factors": {
-        "cell": "simple_rnn",
-        "state": "single",
+        "cell": "lstm",
+        "state": "multi_scale",
         "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Persistent recurrent hidden state.",
       "parameter_target": 129600,
@@ -470,11 +471,11 @@
       "family": "recurrent",
       "backbone": "gru_or_rnn",
       "factors": {
-        "cell": "simple_rnn",
-        "state": "single",
-        "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_profile": "long"
+        "cell": "lstm",
+        "state": "multi_scale",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "short"
       },
       "hypothesis": "Persistent recurrent hidden state.",
       "parameter_target": 129600,
@@ -489,10 +490,10 @@
       "family": "recurrent",
       "backbone": "gru_or_rnn",
       "factors": {
-        "cell": "simple_rnn",
-        "state": "single",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
+        "cell": "lstm",
+        "state": "multi_scale",
+        "width_profile": "wide",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Persistent recurrent hidden state.",
@@ -508,11 +509,11 @@
       "family": "recurrent",
       "backbone": "gru_or_rnn",
       "factors": {
-        "cell": "simple_rnn",
-        "state": "single",
-        "width_profile": "wide",
+        "cell": "lstm",
+        "state": "multi_scale",
+        "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_profile": "long"
+        "context_profile": "short"
       },
       "hypothesis": "Persistent recurrent hidden state.",
       "parameter_target": 129600,
@@ -527,11 +528,11 @@
       "family": "episodic_memory",
       "backbone": "recurrent",
       "factors": {
-        "memory": "fifo",
-        "read": "content",
-        "write": "append",
-        "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "wide",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
@@ -547,12 +548,12 @@
       "family": "episodic_memory",
       "backbone": "recurrent",
       "factors": {
-        "memory": "fifo",
-        "read": "content",
-        "write": "append",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_profile": "short"
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "long"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
       "parameter_target": 129600,
@@ -567,12 +568,12 @@
       "family": "episodic_memory",
       "backbone": "recurrent",
       "factors": {
-        "memory": "fifo",
-        "read": "content",
-        "write": "append",
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
         "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "depth_profile": "shallow",
+        "context_profile": "long"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
       "parameter_target": 129600,
@@ -587,10 +588,10 @@
       "family": "episodic_memory",
       "backbone": "recurrent",
       "factors": {
-        "memory": "fifo",
-        "read": "content",
-        "write": "append",
-        "width_profile": "medium",
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "narrow",
         "depth_profile": "medium",
         "context_profile": "short"
       },
@@ -607,12 +608,12 @@
       "family": "episodic_memory",
       "backbone": "recurrent",
       "factors": {
-        "memory": "fifo",
-        "read": "content",
-        "write": "append",
-        "width_profile": "wide",
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
       "parameter_target": 129600,
@@ -627,10 +628,10 @@
       "family": "episodic_memory",
       "backbone": "recurrent",
       "factors": {
-        "memory": "fifo",
-        "read": "content",
-        "write": "append",
-        "width_profile": "medium",
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "narrow",
         "depth_profile": "deep",
         "context_profile": "short"
       },
@@ -647,12 +648,12 @@
       "family": "episodic_memory",
       "backbone": "recurrent",
       "factors": {
-        "memory": "fifo",
-        "read": "content",
-        "write": "append",
-        "width_profile": "wide",
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "narrow",
         "depth_profile": "deep",
-        "context_profile": "short"
+        "context_profile": "long"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
       "parameter_target": 129600,
@@ -667,12 +668,12 @@
       "family": "episodic_memory",
       "backbone": "recurrent",
       "factors": {
-        "memory": "fifo",
-        "read": "content",
-        "write": "append",
-        "width_profile": "narrow",
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "medium",
         "depth_profile": "shallow",
-        "context_profile": "long"
+        "context_profile": "short"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
       "parameter_target": 129600,
@@ -687,9 +688,9 @@
       "family": "episodic_memory",
       "backbone": "recurrent",
       "factors": {
-        "memory": "fifo",
-        "read": "content",
-        "write": "append",
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
         "width_profile": "medium",
         "depth_profile": "shallow",
         "context_profile": "long"
@@ -707,11 +708,11 @@
       "family": "episodic_memory",
       "backbone": "recurrent",
       "factors": {
-        "memory": "fifo",
-        "read": "content",
+        "memory": "key_value",
+        "read": "top_k",
         "write": "append",
         "width_profile": "wide",
-        "depth_profile": "shallow",
+        "depth_profile": "medium",
         "context_profile": "long"
       },
       "hypothesis": "External episodic storage and content-addressed reads.",
@@ -727,11 +728,11 @@
       "family": "hierarchical_memory",
       "backbone": "transformer",
       "factors": {
-        "tiers": "working_episodic",
+        "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_profile": "short"
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
       "parameter_target": 129600,
@@ -746,10 +747,10 @@
       "family": "hierarchical_memory",
       "backbone": "transformer",
       "factors": {
-        "tiers": "working_episodic",
+        "tiers": "working_episodic_long",
         "consolidation": "none",
         "width_profile": "wide",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
@@ -765,11 +766,11 @@
       "family": "hierarchical_memory",
       "backbone": "transformer",
       "factors": {
-        "tiers": "working_episodic",
+        "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "medium",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "long"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
       "parameter_target": 129600,
@@ -784,10 +785,10 @@
       "family": "hierarchical_memory",
       "backbone": "transformer",
       "factors": {
-        "tiers": "working_episodic",
+        "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
@@ -803,11 +804,11 @@
       "family": "hierarchical_memory",
       "backbone": "transformer",
       "factors": {
-        "tiers": "working_episodic",
+        "tiers": "working_episodic_long",
         "consolidation": "none",
         "width_profile": "narrow",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "depth_profile": "shallow",
+        "context_profile": "long"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
       "parameter_target": 129600,
@@ -822,10 +823,10 @@
       "family": "hierarchical_memory",
       "backbone": "transformer",
       "factors": {
-        "tiers": "working_episodic",
+        "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "medium",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
         "context_profile": "short"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
@@ -841,11 +842,11 @@
       "family": "hierarchical_memory",
       "backbone": "transformer",
       "factors": {
-        "tiers": "working_episodic",
+        "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
       "parameter_target": 129600,
@@ -860,11 +861,11 @@
       "family": "hierarchical_memory",
       "backbone": "transformer",
       "factors": {
-        "tiers": "working_episodic",
+        "tiers": "working_episodic_long",
         "consolidation": "none",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_profile": "long"
+        "depth_profile": "deep",
+        "context_profile": "short"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
       "parameter_target": 129600,
@@ -879,10 +880,10 @@
       "family": "hierarchical_memory",
       "backbone": "transformer",
       "factors": {
-        "tiers": "working_episodic",
+        "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
@@ -898,11 +899,11 @@
       "family": "hierarchical_memory",
       "backbone": "transformer",
       "factors": {
-        "tiers": "working_episodic",
+        "tiers": "working_episodic_long",
         "consolidation": "none",
-        "width_profile": "wide",
+        "width_profile": "medium",
         "depth_profile": "shallow",
-        "context_profile": "long"
+        "context_profile": "short"
       },
       "hypothesis": "Working, episodic, and consolidated memory tiers.",
       "parameter_target": 129600,
@@ -917,12 +918,12 @@
       "family": "retrieval_augmented",
       "backbone": "transformer",
       "factors": {
-        "index": "dense",
+        "index": "sparse",
         "retriever": "learned",
-        "fusion": "cross_attention",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_profile": "short"
+        "fusion": "gated",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "External index retrieval followed by generation.",
       "parameter_target": 129600,
@@ -937,11 +938,11 @@
       "family": "retrieval_augmented",
       "backbone": "transformer",
       "factors": {
-        "index": "dense",
+        "index": "sparse",
         "retriever": "learned",
-        "fusion": "cross_attention",
+        "fusion": "gated",
         "width_profile": "wide",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "External index retrieval followed by generation.",
@@ -957,12 +958,12 @@
       "family": "retrieval_augmented",
       "backbone": "transformer",
       "factors": {
-        "index": "dense",
+        "index": "sparse",
         "retriever": "learned",
-        "fusion": "cross_attention",
-        "width_profile": "medium",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "fusion": "gated",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "long"
       },
       "hypothesis": "External index retrieval followed by generation.",
       "parameter_target": 129600,
@@ -977,11 +978,11 @@
       "family": "retrieval_augmented",
       "backbone": "transformer",
       "factors": {
-        "index": "dense",
+        "index": "sparse",
         "retriever": "learned",
-        "fusion": "cross_attention",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "fusion": "gated",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "External index retrieval followed by generation.",
@@ -997,12 +998,12 @@
       "family": "retrieval_augmented",
       "backbone": "transformer",
       "factors": {
-        "index": "dense",
+        "index": "sparse",
         "retriever": "learned",
-        "fusion": "cross_attention",
+        "fusion": "gated",
         "width_profile": "narrow",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "depth_profile": "shallow",
+        "context_profile": "long"
       },
       "hypothesis": "External index retrieval followed by generation.",
       "parameter_target": 129600,
@@ -1017,11 +1018,11 @@
       "family": "retrieval_augmented",
       "backbone": "transformer",
       "factors": {
-        "index": "dense",
+        "index": "sparse",
         "retriever": "learned",
-        "fusion": "cross_attention",
-        "width_profile": "medium",
-        "depth_profile": "deep",
+        "fusion": "gated",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
         "context_profile": "short"
       },
       "hypothesis": "External index retrieval followed by generation.",
@@ -1037,12 +1038,12 @@
       "family": "retrieval_augmented",
       "backbone": "transformer",
       "factors": {
-        "index": "dense",
-        "retriever": "learned",
+        "index": "sparse",
+        "retriever": "hybrid",
         "fusion": "cross_attention",
         "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "External index retrieval followed by generation.",
       "parameter_target": 129600,
@@ -1057,12 +1058,12 @@
       "family": "retrieval_augmented",
       "backbone": "transformer",
       "factors": {
-        "index": "dense",
-        "retriever": "learned",
+        "index": "sparse",
+        "retriever": "hybrid",
         "fusion": "cross_attention",
-        "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_profile": "long"
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "short"
       },
       "hypothesis": "External index retrieval followed by generation.",
       "parameter_target": 129600,
@@ -1077,11 +1078,11 @@
       "family": "retrieval_augmented",
       "backbone": "transformer",
       "factors": {
-        "index": "dense",
-        "retriever": "learned",
+        "index": "sparse",
+        "retriever": "hybrid",
         "fusion": "cross_attention",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
+        "width_profile": "wide",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "External index retrieval followed by generation.",
@@ -1097,12 +1098,12 @@
       "family": "retrieval_augmented",
       "backbone": "transformer",
       "factors": {
-        "index": "dense",
-        "retriever": "learned",
+        "index": "sparse",
+        "retriever": "hybrid",
         "fusion": "cross_attention",
-        "width_profile": "wide",
+        "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_profile": "long"
+        "context_profile": "short"
       },
       "hypothesis": "External index retrieval followed by generation.",
       "parameter_target": 129600,
@@ -1117,11 +1118,11 @@
       "family": "state_space",
       "backbone": "state_space",
       "factors": {
-        "ssm": "selective",
+        "ssm": "gated",
         "scan": "sequential",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_profile": "short"
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Structured state-space sequence processing.",
       "parameter_target": 129600,
@@ -1136,10 +1137,10 @@
       "family": "state_space",
       "backbone": "state_space",
       "factors": {
-        "ssm": "selective",
+        "ssm": "gated",
         "scan": "sequential",
         "width_profile": "wide",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Structured state-space sequence processing.",
@@ -1155,11 +1156,11 @@
       "family": "state_space",
       "backbone": "state_space",
       "factors": {
-        "ssm": "selective",
+        "ssm": "gated",
         "scan": "sequential",
-        "width_profile": "medium",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "long"
       },
       "hypothesis": "Structured state-space sequence processing.",
       "parameter_target": 129600,
@@ -1174,10 +1175,10 @@
       "family": "state_space",
       "backbone": "state_space",
       "factors": {
-        "ssm": "selective",
+        "ssm": "gated",
         "scan": "sequential",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Structured state-space sequence processing.",
@@ -1193,11 +1194,11 @@
       "family": "state_space",
       "backbone": "state_space",
       "factors": {
-        "ssm": "selective",
+        "ssm": "gated",
         "scan": "sequential",
         "width_profile": "narrow",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "depth_profile": "shallow",
+        "context_profile": "long"
       },
       "hypothesis": "Structured state-space sequence processing.",
       "parameter_target": 129600,
@@ -1212,10 +1213,10 @@
       "family": "state_space",
       "backbone": "state_space",
       "factors": {
-        "ssm": "selective",
+        "ssm": "gated",
         "scan": "sequential",
-        "width_profile": "medium",
-        "depth_profile": "deep",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
         "context_profile": "short"
       },
       "hypothesis": "Structured state-space sequence processing.",
@@ -1231,11 +1232,11 @@
       "family": "state_space",
       "backbone": "state_space",
       "factors": {
-        "ssm": "selective",
-        "scan": "sequential",
+        "ssm": "gated",
+        "scan": "parallel",
         "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Structured state-space sequence processing.",
       "parameter_target": 129600,
@@ -1250,11 +1251,11 @@
       "family": "state_space",
       "backbone": "state_space",
       "factors": {
-        "ssm": "selective",
-        "scan": "sequential",
-        "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_profile": "long"
+        "ssm": "gated",
+        "scan": "parallel",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "short"
       },
       "hypothesis": "Structured state-space sequence processing.",
       "parameter_target": 129600,
@@ -1269,10 +1270,10 @@
       "family": "state_space",
       "backbone": "state_space",
       "factors": {
-        "ssm": "selective",
-        "scan": "sequential",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
+        "ssm": "gated",
+        "scan": "parallel",
+        "width_profile": "wide",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Structured state-space sequence processing.",
@@ -1288,11 +1289,11 @@
       "family": "state_space",
       "backbone": "state_space",
       "factors": {
-        "ssm": "selective",
-        "scan": "sequential",
-        "width_profile": "wide",
+        "ssm": "gated",
+        "scan": "parallel",
+        "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_profile": "long"
+        "context_profile": "short"
       },
       "hypothesis": "Structured state-space sequence processing.",
       "parameter_target": 129600,
@@ -1307,11 +1308,11 @@
       "family": "iterative_reasoning",
       "backbone": "transformer",
       "factors": {
-        "refinement": "latent_recurrent",
-        "halting": "fixed",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_profile": "short"
+        "refinement": "scratchpad",
+        "halting": "adaptive",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
       "parameter_target": 129600,
@@ -1326,10 +1327,10 @@
       "family": "iterative_reasoning",
       "backbone": "transformer",
       "factors": {
-        "refinement": "latent_recurrent",
-        "halting": "fixed",
+        "refinement": "scratchpad",
+        "halting": "adaptive",
         "width_profile": "wide",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
@@ -1345,11 +1346,11 @@
       "family": "iterative_reasoning",
       "backbone": "transformer",
       "factors": {
-        "refinement": "latent_recurrent",
-        "halting": "fixed",
-        "width_profile": "medium",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "refinement": "scratchpad",
+        "halting": "adaptive",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "long"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
       "parameter_target": 129600,
@@ -1364,10 +1365,10 @@
       "family": "iterative_reasoning",
       "backbone": "transformer",
       "factors": {
-        "refinement": "latent_recurrent",
-        "halting": "fixed",
-        "width_profile": "wide",
-        "depth_profile": "medium",
+        "refinement": "scratchpad",
+        "halting": "adaptive",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
@@ -1383,11 +1384,11 @@
       "family": "iterative_reasoning",
       "backbone": "transformer",
       "factors": {
-        "refinement": "latent_recurrent",
-        "halting": "fixed",
+        "refinement": "scratchpad",
+        "halting": "adaptive",
         "width_profile": "narrow",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "depth_profile": "shallow",
+        "context_profile": "long"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
       "parameter_target": 129600,
@@ -1402,10 +1403,10 @@
       "family": "iterative_reasoning",
       "backbone": "transformer",
       "factors": {
-        "refinement": "latent_recurrent",
-        "halting": "fixed",
-        "width_profile": "medium",
-        "depth_profile": "deep",
+        "refinement": "scratchpad",
+        "halting": "adaptive",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
         "context_profile": "short"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
@@ -1424,8 +1425,8 @@
         "refinement": "latent_recurrent",
         "halting": "fixed",
         "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
       "parameter_target": 129600,
@@ -1442,9 +1443,9 @@
       "factors": {
         "refinement": "latent_recurrent",
         "halting": "fixed",
-        "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_profile": "long"
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "short"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
       "parameter_target": 129600,
@@ -1461,7 +1462,7 @@
       "factors": {
         "refinement": "latent_recurrent",
         "halting": "fixed",
-        "width_profile": "medium",
+        "width_profile": "narrow",
         "depth_profile": "shallow",
         "context_profile": "long"
       },
@@ -1479,9 +1480,9 @@
       "backbone": "transformer",
       "factors": {
         "refinement": "latent_recurrent",
-        "halting": "fixed",
+        "halting": "adaptive",
         "width_profile": "wide",
-        "depth_profile": "shallow",
+        "depth_profile": "medium",
         "context_profile": "long"
       },
       "hypothesis": "Repeated latent refinement under a compute budget.",
@@ -1498,10 +1499,10 @@
       "backbone": "transformer",
       "factors": {
         "gate": "update",
-        "policy": "adaptive_depth",
-        "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_profile": "short"
+        "policy": "fixed_depth",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Gated updates and adaptive computation.",
       "parameter_target": 129600,
@@ -1517,9 +1518,9 @@
       "backbone": "transformer",
       "factors": {
         "gate": "update",
-        "policy": "adaptive_depth",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
+        "policy": "fixed_depth",
+        "width_profile": "wide",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Gated updates and adaptive computation.",
@@ -1536,10 +1537,10 @@
       "backbone": "transformer",
       "factors": {
         "gate": "update",
-        "policy": "adaptive_depth",
-        "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "policy": "fixed_depth",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "long"
       },
       "hypothesis": "Gated updates and adaptive computation.",
       "parameter_target": 129600,
@@ -1555,9 +1556,9 @@
       "backbone": "transformer",
       "factors": {
         "gate": "update",
-        "policy": "adaptive_depth",
-        "width_profile": "medium",
-        "depth_profile": "medium",
+        "policy": "fixed_depth",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Gated updates and adaptive computation.",
@@ -1574,10 +1575,10 @@
       "backbone": "transformer",
       "factors": {
         "gate": "update",
-        "policy": "adaptive_depth",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "policy": "fixed_depth",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "long"
       },
       "hypothesis": "Gated updates and adaptive computation.",
       "parameter_target": 129600,
@@ -1593,9 +1594,9 @@
       "backbone": "transformer",
       "factors": {
         "gate": "update",
-        "policy": "adaptive_depth",
+        "policy": "fixed_depth",
         "width_profile": "narrow",
-        "depth_profile": "deep",
+        "depth_profile": "medium",
         "context_profile": "short"
       },
       "hypothesis": "Gated updates and adaptive computation.",
@@ -1611,11 +1612,11 @@
       "family": "dynamic_compute",
       "backbone": "transformer",
       "factors": {
-        "gate": "update",
-        "policy": "adaptive_depth",
-        "width_profile": "medium",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "gate": "retain_write",
+        "policy": "fixed_depth",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Gated updates and adaptive computation.",
       "parameter_target": 129600,
@@ -1630,8 +1631,8 @@
       "family": "dynamic_compute",
       "backbone": "transformer",
       "factors": {
-        "gate": "update",
-        "policy": "adaptive_depth",
+        "gate": "retain_write",
+        "policy": "fixed_depth",
         "width_profile": "wide",
         "depth_profile": "deep",
         "context_profile": "short"
@@ -1649,11 +1650,11 @@
       "family": "dynamic_compute",
       "backbone": "transformer",
       "factors": {
-        "gate": "update",
-        "policy": "adaptive_depth",
+        "gate": "retain_write",
+        "policy": "fixed_depth",
         "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_profile": "long"
+        "context_profile": "short"
       },
       "hypothesis": "Gated updates and adaptive computation.",
       "parameter_target": 129600,
@@ -1668,9 +1669,9 @@
       "family": "dynamic_compute",
       "backbone": "transformer",
       "factors": {
-        "gate": "update",
-        "policy": "adaptive_depth",
-        "width_profile": "medium",
+        "gate": "retain_write",
+        "policy": "fixed_depth",
+        "width_profile": "narrow",
         "depth_profile": "shallow",
         "context_profile": "long"
       },
@@ -1688,11 +1689,11 @@
       "backbone": "transformer",
       "factors": {
         "router": "top_1",
-        "experts": 4,
-        "balance": "aux_loss",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_profile": "short"
+        "experts": 8,
+        "balance": "expert_choice",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Sparse conditional expert activation.",
       "parameter_target": 129600,
@@ -1708,10 +1709,10 @@
       "backbone": "transformer",
       "factors": {
         "router": "top_1",
-        "experts": 4,
-        "balance": "aux_loss",
+        "experts": 8,
+        "balance": "expert_choice",
         "width_profile": "wide",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Sparse conditional expert activation.",
@@ -1728,11 +1729,11 @@
       "backbone": "transformer",
       "factors": {
         "router": "top_1",
-        "experts": 4,
-        "balance": "aux_loss",
-        "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "experts": 8,
+        "balance": "expert_choice",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "long"
       },
       "hypothesis": "Sparse conditional expert activation.",
       "parameter_target": 129600,
@@ -1748,10 +1749,10 @@
       "backbone": "transformer",
       "factors": {
         "router": "top_1",
-        "experts": 4,
-        "balance": "aux_loss",
-        "width_profile": "medium",
-        "depth_profile": "medium",
+        "experts": 8,
+        "balance": "expert_choice",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Sparse conditional expert activation.",
@@ -1768,11 +1769,11 @@
       "backbone": "transformer",
       "factors": {
         "router": "top_1",
-        "experts": 4,
-        "balance": "aux_loss",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "experts": 8,
+        "balance": "expert_choice",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "long"
       },
       "hypothesis": "Sparse conditional expert activation.",
       "parameter_target": 129600,
@@ -1788,10 +1789,10 @@
       "backbone": "transformer",
       "factors": {
         "router": "top_1",
-        "experts": 4,
-        "balance": "aux_loss",
+        "experts": 8,
+        "balance": "expert_choice",
         "width_profile": "narrow",
-        "depth_profile": "deep",
+        "depth_profile": "medium",
         "context_profile": "short"
       },
       "hypothesis": "Sparse conditional expert activation.",
@@ -1807,12 +1808,12 @@
       "family": "mixture_of_experts",
       "backbone": "transformer",
       "factors": {
-        "router": "top_1",
+        "router": "top_2",
         "experts": 4,
         "balance": "aux_loss",
-        "width_profile": "medium",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Sparse conditional expert activation.",
       "parameter_target": 129600,
@@ -1827,7 +1828,7 @@
       "family": "mixture_of_experts",
       "backbone": "transformer",
       "factors": {
-        "router": "top_1",
+        "router": "top_2",
         "experts": 4,
         "balance": "aux_loss",
         "width_profile": "wide",
@@ -1847,7 +1848,7 @@
       "family": "mixture_of_experts",
       "backbone": "transformer",
       "factors": {
-        "router": "top_1",
+        "router": "top_2",
         "experts": 4,
         "balance": "aux_loss",
         "width_profile": "narrow",
@@ -1867,12 +1868,12 @@
       "family": "mixture_of_experts",
       "backbone": "transformer",
       "factors": {
-        "router": "top_1",
+        "router": "top_2",
         "experts": 4,
         "balance": "aux_loss",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_profile": "long"
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
       },
       "hypothesis": "Sparse conditional expert activation.",
       "parameter_target": 129600,
@@ -1887,11 +1888,11 @@
       "family": "hybrid",
       "backbone": "hybrid",
       "factors": {
-        "combination": "transformer_plus_episodic",
-        "interface": "cross_attention",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_profile": "short"
+        "combination": "ssm_plus_retrieval",
+        "interface": "gated_read_write",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
       "parameter_target": 129600,
@@ -1906,10 +1907,10 @@
       "family": "hybrid",
       "backbone": "hybrid",
       "factors": {
-        "combination": "transformer_plus_episodic",
-        "interface": "cross_attention",
+        "combination": "ssm_plus_retrieval",
+        "interface": "gated_read_write",
         "width_profile": "wide",
-        "depth_profile": "shallow",
+        "depth_profile": "deep",
         "context_profile": "short"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
@@ -1925,11 +1926,11 @@
       "family": "hybrid",
       "backbone": "hybrid",
       "factors": {
-        "combination": "transformer_plus_episodic",
-        "interface": "cross_attention",
-        "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "combination": "ssm_plus_retrieval",
+        "interface": "gated_read_write",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "long"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
       "parameter_target": 129600,
@@ -1944,10 +1945,10 @@
       "family": "hybrid",
       "backbone": "hybrid",
       "factors": {
-        "combination": "transformer_plus_episodic",
-        "interface": "cross_attention",
-        "width_profile": "medium",
-        "depth_profile": "medium",
+        "combination": "ssm_plus_retrieval",
+        "interface": "gated_read_write",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
         "context_profile": "short"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
@@ -1963,11 +1964,11 @@
       "family": "hybrid",
       "backbone": "hybrid",
       "factors": {
-        "combination": "transformer_plus_episodic",
-        "interface": "cross_attention",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_profile": "short"
+        "combination": "ssm_plus_retrieval",
+        "interface": "gated_read_write",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "long"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
       "parameter_target": 129600,
@@ -1982,10 +1983,10 @@
       "family": "hybrid",
       "backbone": "hybrid",
       "factors": {
-        "combination": "transformer_plus_episodic",
-        "interface": "cross_attention",
+        "combination": "ssm_plus_retrieval",
+        "interface": "gated_read_write",
         "width_profile": "narrow",
-        "depth_profile": "deep",
+        "depth_profile": "medium",
         "context_profile": "short"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
@@ -2001,11 +2002,11 @@
       "family": "hybrid",
       "backbone": "hybrid",
       "factors": {
-        "combination": "transformer_plus_episodic",
-        "interface": "cross_attention",
-        "width_profile": "medium",
-        "depth_profile": "deep",
-        "context_profile": "short"
+        "combination": "ssm_plus_retrieval",
+        "interface": "latent_loop",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "long"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
       "parameter_target": 129600,
@@ -2020,8 +2021,8 @@
       "family": "hybrid",
       "backbone": "hybrid",
       "factors": {
-        "combination": "transformer_plus_episodic",
-        "interface": "cross_attention",
+        "combination": "ssm_plus_retrieval",
+        "interface": "latent_loop",
         "width_profile": "wide",
         "depth_profile": "deep",
         "context_profile": "short"
@@ -2039,10 +2040,10 @@
       "family": "hybrid",
       "backbone": "hybrid",
       "factors": {
-        "combination": "transformer_plus_episodic",
-        "interface": "cross_attention",
-        "width_profile": "narrow",
-        "depth_profile": "shallow",
+        "combination": "ssm_plus_retrieval",
+        "interface": "latent_loop",
+        "width_profile": "wide",
+        "depth_profile": "deep",
         "context_profile": "long"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
@@ -2058,11 +2059,11 @@
       "family": "hybrid",
       "backbone": "hybrid",
       "factors": {
-        "combination": "transformer_plus_episodic",
-        "interface": "cross_attention",
-        "width_profile": "medium",
+        "combination": "ssm_plus_retrieval",
+        "interface": "latent_loop",
+        "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_profile": "long"
+        "context_profile": "short"
       },
       "hypothesis": "Cross-family combinations with explicit interfaces.",
       "parameter_target": 129600,
