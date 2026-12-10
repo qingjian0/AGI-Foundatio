@@ -150,7 +150,7 @@ def main() -> None:
         "w", encoding="utf-8"
     ) as handle:
         for row in disagreement_audit:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\\n")
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
     manifest = {
         "format_version": 2,
         "seed": args.seed,
