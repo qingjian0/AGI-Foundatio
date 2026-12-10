@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/mixture-acquisition.yml"
       - "scripts/collect_hf_corpus.py"
+      - "pyproject.toml"
   workflow_dispatch:
 
 permissions:
