@@ -1,4 +1,5 @@
 name: Architecture V2 G0 instantiation audit
+# Revalidate latest V2 generator, manifest parity and lint
 on:
   push:
     branches: [research/architecture-search-v2-100]
