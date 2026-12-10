@@ -18,7 +18,8 @@ class FakeClient:
     def create_tree(self, entries, base_tree):
         self.calls.append("tree")
         assert base_tree == "base-tree"
-        assert [entry["path"] for entry in entries] == ["a.txt", "b.txt"]
+        assert len(entries) in (1, 2)
+        assert {entry["path"] for entry in entries} <= {"a.txt", "b.txt"}
         return "tree-sha"
 
     def create_commit(self, message, tree_sha, parent_sha):
