@@ -68,7 +68,7 @@ class ParameterMatchedGRU(nn.Module):
     ) -> tuple[Tensor, Tensor]:
         if input_ids.ndim != 2 or input_ids.dtype != torch.long:
             raise ValueError("input_ids must be a rank-2 torch.long tensor")
-        batch, sequence = input_ids.shape
+        batch = input_ids.shape[0]
         if state is None:
             state = self.embedding.weight.new_zeros((batch, self.hidden_size))
         elif state.shape != (batch, self.hidden_size):
