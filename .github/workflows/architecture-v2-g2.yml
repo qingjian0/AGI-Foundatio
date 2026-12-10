@@ -1,13 +1,5 @@
 name: Architecture V2 G2 100-candidate three-seed screen
 on:
-  push:
-    branches: [research/architecture-search-v2-100]
-    paths:
-      - "experiments/architecture-search/v2-candidates-100.json"
-      - "scripts/generate_architecture_candidates_v2.py"
-      - "scripts/run_g1_candidate.py"
-      - "scripts/aggregate_g2_multiseed.py"
-      - ".github/workflows/architecture-v2-g2.yml"
   workflow_dispatch:
 concurrency:
   group: architecture-v2-g2-${{ github.ref }}

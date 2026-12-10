@@ -28,7 +28,7 @@ jobs:
       - name: Install project dependencies
         run: python -m pip install -e ".[dev,data]"
       - name: Run generator and compiler tests
-        run: pytest -q tests/test_architecture_candidate_generator.py tests/test_architecture_compiler.py
+        run: pytest -q tests/test_architecture_candidate_generator.py tests/test_architecture_compiler.py tests/test_architecture_v2_catalog.py
       - name: Regenerate V2 manifest
         run: python scripts/generate_architecture_candidates_v2.py
       - name: Audit all 100 V2 candidates

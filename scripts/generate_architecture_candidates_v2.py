@@ -3,7 +3,10 @@ from __future__ import annotations
 import argparse, json
 from pathlib import Path
 from typing import Any
-from scripts.generate_architecture_candidates import FAMILIES, _BACKBONE, _VARIANTS, _variant_for, generate_candidates, validate_candidates
+try:
+    from scripts.generate_architecture_candidates import FAMILIES, _BACKBONE, _VARIANTS, generate_candidates, validate_candidates
+except ModuleNotFoundError:  # Direct script execution places scripts/ on sys.path.
+    from generate_architecture_candidates import FAMILIES, _BACKBONE, _VARIANTS, generate_candidates, validate_candidates
 
 CATALOG_VERSION = "arch-search-v2"
 PROFILES = tuple((w,d,c) for c in ("short","long") for d in ("shallow","medium","deep") for w in ("narrow","medium","wide"))
