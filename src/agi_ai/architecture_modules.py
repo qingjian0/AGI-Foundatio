@@ -187,28 +187,22 @@ class IterativeCore(nn.Module):
         sample_steps = torch.zeros(x.shape[0], dtype=torch.long, device=x.device)
         self.last_executed_steps = 0
         for _ in range(self.steps):
-            if not bool(active.any()):
+            active_indices = torch.where(active)[0]
+            if active_indices.numel() == 0:
                 break
-            selected = state[active]
+            selected = state.index_select(0, active_indices)
             delta = selected
             for layer in self.updates:
                 delta = torch.tanh(layer(delta))
-            if self.halting is None:
-                updated = selected + delta / self.steps
-            else:
+            updated = selected + delta / self.steps
+            if self.halting is not None:
                 halt_probability = torch.sigmoid(self.halting(selected))
                 updated = halt_probability * selected + (1.0 - halt_probability) * delta
-                active_indices = torch.where(active)[0]
-                still_running = halt_probability.squeeze(-1) < 0.5
                 active = active.clone()
-                active[active_indices] = still_running
+                active[active_indices] = halt_probability.squeeze(-1) < 0.5
             state = state.clone()
-            state[torch.where(sample_steps == self.last_executed_steps)[0]] = state[torch.where(sample_steps == self.last_executed_steps)[0]]
-            active_indices = torch.where(sample_steps == self.last_executed_steps)[0]
-            # Only rows active at the beginning of this iteration receive updates.
-            prior_active = sample_steps == self.last_executed_steps
-            state[prior_active] = updated
-            sample_steps[prior_active] += 1
+            state[active_indices] = updated
+            sample_steps[active_indices] += 1
             self.last_executed_steps += 1
         anchor = sum(parameter.sum() * 0.0 for parameter in self.updates.parameters())
         if self.halting is not None:
