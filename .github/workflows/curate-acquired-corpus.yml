@@ -184,10 +184,31 @@ jobs:
           (root/"curation-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
           print(json.dumps(report,ensure_ascii=False,indent=2))
           PY
-      - name: Upload provisional curated candidate and audit
+      - name: Upload compact training candidate
         uses: actions/upload-artifact@v4
         with:
           name: agi-100m-curated-candidate-v1
-          path: /tmp/agi-curation/
+          path: |
+            /tmp/agi-curation/filtered/train.jsonl
+            /tmp/agi-curation/filtered/validation.jsonl
+            /tmp/agi-curation/filtered/test.jsonl
+            /tmp/agi-curation/filtered/manifest.json
+            /tmp/agi-curation/filtered/token-counts.json
+            /tmp/agi-curation/pilot/tokenizer/agi-bilingual-16k.model
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+      - name: Upload compact audit and provenance pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi-100m-audit-pack-v1
+          path: |
+            /tmp/agi-curation/curation-report.json
+            /tmp/agi-curation/human-audit-report.json
+            /tmp/agi-curation/human-audit-sample.jsonl
+            /tmp/agi-curation/privacy-scan-summary.json
+            /tmp/agi-curation/privacy-quarantine.jsonl
+            /tmp/agi-curation/source-metadata.json
+            /tmp/agi-curation/filtered/manifest.json
+            /tmp/agi-curation/filtered/token-counts.json
+          if-no-files-found: error
+          retention-days: 30
