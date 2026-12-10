@@ -218,6 +218,7 @@ class CompiledCandidateModel(nn.Module):
             x[active] = updated
             self.last_executed_depth += 1
         zero_anchor = sum(parameter.sum() * 0.0 for block in blocks for parameter in block.parameters())
+        zero_anchor = zero_anchor + sum(parameter.sum() * 0.0 for parameter in gate.parameters())
         return x + zero_anchor
 
     def forward(self, input_ids: Tensor) -> Tensor:
