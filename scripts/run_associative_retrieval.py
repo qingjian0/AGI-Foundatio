@@ -16,6 +16,7 @@ from agi_ai.associative_retrieval import build_associative_retrieval_splits
 from agi_ai.foundation import PARAMETER_BUDGET, FoundationModel
 from agi_ai.foundation_memory import MEMORY_PARAMETER_BUDGET, FoundationMemoryModel
 from agi_ai.symbolic_oracle import solve_example
+
 VARIANTS = {
     "recurrent-a": ("a", 0, "learned"),
     "memory-b-cap64": ("b", 64, "learned"),
