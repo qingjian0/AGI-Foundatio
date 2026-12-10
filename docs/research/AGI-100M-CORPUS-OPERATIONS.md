@@ -172,3 +172,18 @@ Start the pilot only after source review, human language/quality audit, frozen
 split hashes/counts, train-only tokenizer fitting, contamination checks and
 actual per-split token counts are complete. The pilot is a systems gate, not
 a capability milestone.
+
+
+## Independent audit of the 5k expansion artifact (run 48541007551)
+
+The uploaded artifact `agi-100m-corpus-expansion-5k` (artifact ID `16402009332`) was independently inspected after extraction:
+
+- The raw shard sidecars report 5,000 records each for zh Wikipedia, en Wikipedia, and FineWeb-Edu en (15,000 total).
+- The balanced processed corpus contains 9,600 train, 200 validation, and 200 test records. All 10,000 document IDs are present and unique; no document-ID or normalized exact-text overlap was found across the three splits.
+- Measured SentencePiece counts are 9,658,589 train, 201,794 validation, and 221,683 test tokens (10,082,066 total). The artifact's tokenizer SHA-256 is `4f6afe96002a814ac9c5add360ccbd2021962c6b4f543c5630841fe57bafe696`.
+- Train records by source: 7,221 Wikimedia and 2,379 FineWeb-Edu. Token counts by source: 7,062,879 Wikimedia and 3,019,187 FineWeb-Edu. Token counts by language: 5,532,192 zh and 4,549,874 en.
+- All 10,000 processed records retain `primary_category=unspecified`; the sample is therefore not yet a validated category-balanced training mixture. In the 9,600-record train split, 3,057 texts are shorter than 300 characters and 616 are shorter than 100 characters.
+- The source-metadata/Unicode-heuristic disagreement audit contains 239 zh-source records (182 predicted en and 57 predicted other). They remain in the audit file; source metadata was used for language stratification.
+- Raw source sidecars still mark every source `license_review_status=pending`. The artifact is a measured acquisition pilot, not an approved corpus release.
+
+This independent audit complements the workflow's own report. It does not replace source-rights review, human quality labeling, privacy review, or contamination checks.
