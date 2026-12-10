@@ -1,0 +1,162 @@
+name: AGI-100M mixture corpus acquisition
+
+on:
+  push:
+    branches: [research/agi-100m-from-scratch-v1]
+    paths:
+      - ".github/workflows/mixture-acquisition.yml"
+      - "scripts/collect_hf_corpus.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agi-100m-mixture-acquisition
+  cancel-in-progress: false
+
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install bounded streaming dependencies
+        run: python -m pip install -e '.[data]'
+      - name: Acquire eight mutually exclusive primary categories
+        run: |
+          set -euo pipefail
+          root=/tmp/agi-100m-mixture
+          mkdir -p "$root/raw"
+          run_collector() {
+            output="$1"
+            shift
+            set +e
+            python scripts/collect_hf_corpus.py "$@" --output "$output"
+            status=$?
+            set -e
+            if [ "$status" -ne 0 ]; then
+              python - "$output" "$status" <<'PY'
+          import hashlib, json, sys
+          from pathlib import Path
+          output = Path(sys.argv[1])
+          status = int(sys.argv[2])
+          sidecar = output.with_suffix(output.suffix + ".metadata.json")
+          if not output.is_file() or not sidecar.is_file():
+              raise SystemExit(f"collector failed with {status}; no complete output")
+          meta = json.loads(sidecar.read_text(encoding="utf-8"))
+          count = sum(1 for line in output.open(encoding="utf-8") if line.strip())
+          digest = hashlib.sha256(output.read_bytes()).hexdigest()
+          if count != meta["records"] or digest != meta["output_sha256"]:
+              raise SystemExit(f"collector failed with {status}; integrity check failed")
+          print(f"Accepted intact {count}-record output after exit {status}")
+          PY
+            fi
+          }
+          # 32% Chinese general text
+          run_collector "$root/raw/zh-general.jsonl" \
+            --dataset wikimedia/wikipedia --config 20231101.zh --split train \
+            --revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa \
+            --source-language zh --category zh_general \
+            --declared-license "CC-BY-SA-3.0 AND GFDL" \
+            --max-records 5000 --max-bytes 300000000 --seed 17
+          # 18% English general web text
+          run_collector "$root/raw/en-general.jsonl" \
+            --dataset allenai/dolma3.5_pool --config cc_all_dressed --split train \
+            --revision d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279 \
+            --source-language en --category en_general --declared-license ODC-BY \
+            --max-records 3000 --max-bytes 300000000 --seed 17
+          # 10% mathematics and logic; preserve both prompt and worked solution
+          run_collector "$root/raw/math-logic.jsonl" \
+            --dataset microsoft/orca-math-word-problems-200k --split train \
+            --revision 29255d1770cc4eac66e5e7fa378cba542c026350 \
+            --text-fields question answer --source-language en --category math_logic \
+            --declared-license MIT --max-records 3000 --max-bytes 200000000 --seed 17
+          # 12% programming and code
+          run_collector "$root/raw/code.jsonl" \
+            --dataset allenai/dolma3.5_pool --config swallow-code --split train \
+            --revision d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279 \
+            --source-language en --category code --declared-license ODC-BY \
+            --max-records 3000 --max-bytes 300000000 --seed 17
+          # 10% science and technology
+          run_collector "$root/raw/science-tech.jsonl" \
+            --dataset allenai/dolma3.5_pool --config dolma4pdfs --split train \
+            --revision d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279 \
+            --source-language en --category science_technology --declared-license ODC-BY \
+            --max-records 3000 --max-bytes 300000000 --seed 17
+          # 8% books and encyclopedia: curated wiki-text pool
+          run_collector "$root/raw/books-encyclopedia.jsonl" \
+            --dataset allenai/dolma3.5_pool --config common_pile_wiki --split train \
+            --revision d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279 \
+            --source-language en --category books_encyclopedia --declared-license ODC-BY \
+            --max-records 3000 --max-bytes 300000000 --seed 17
+          # 5% education and technical textbooks
+          run_collector "$root/raw/education-tutorials.jsonl" \
+            --dataset allenai/dolma3.5_pool --config common_pile_textbook --split train \
+            --revision d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279 \
+            --source-language en --category education_tutorials --declared-license ODC-BY \
+            --max-records 3000 --max-bytes 300000000 --seed 17
+          # 5% other languages; preserve source language metadata when present
+          run_collector "$root/raw/other-languages.jsonl" \
+            --dataset allenai/dolma3.5_pool --config hplt --split train \
+            --revision d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279 \
+            --source-language und --category other_languages --declared-license ODC-BY \
+            --max-records 3000 --max-bytes 300000000 --seed 17
+      - name: Audit category acquisition and write exact token-mix policy
+        if: always()
+        run: |
+          python - <<'PY'
+          import hashlib, json, statistics
+          from collections import Counter
+          from pathlib import Path
+          root = Path("/tmp/agi-100m-mixture")
+          policy = {
+            "version": 1,
+            "target_training_tokens": 2000000000,
+            "category_semantics": "one mutually exclusive primary category per token; language is an orthogonal tag",
+            "weights": {
+              "zh_general": 0.32, "en_general": 0.18, "math_logic": 0.10,
+              "code": 0.12, "science_technology": 0.10,
+              "books_encyclopedia": 0.08, "education_tutorials": 0.05,
+              "other_languages": 0.05
+            },
+            "token_budgets": {
+              "zh_general": 640000000, "en_general": 360000000,
+              "math_logic": 200000000, "code": 240000000,
+              "science_technology": 200000000, "books_encyclopedia": 160000000,
+              "education_tutorials": 100000000, "other_languages": 100000000
+            },
+            "schedule": [
+              {"from_token": 0, "to_token": 500000000, "policy": "balanced warm start"},
+              {"from_token": 500000000, "to_token": 1500000000, "policy": "adjust using held-out domain losses"},
+              {"from_token": 1500000000, "to_token": 2000000000, "policy": "target weak domains with repeat caps"}
+            ],
+            "status": "candidate baseline; not empirically optimized"
+          }
+          (root / "mixture-policy.json").write_text(json.dumps(policy, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+          report = {"policy": policy, "sources": {}, "status": "acquisition_sample_pending_audit"}
+          for path in sorted((root / "raw").glob("*.jsonl")):
+            rows = [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
+            lengths = [len(row["text"]) for row in rows]
+            categories = Counter(row.get("primary_category", "missing") for row in rows)
+            report["sources"][path.name] = {
+              "records": len(rows), "primary_categories": dict(categories),
+              "characters": {"min": min(lengths, default=0), "median": statistics.median(lengths) if lengths else 0, "max": max(lengths, default=0)},
+              "document_id_coverage": sum(row.get("document_id") is not None for row in rows),
+              "license_review_statuses": sorted({row["source"]["license_review_status"] for row in rows}),
+              "sha256": hashlib.sha256(path.read_bytes()).hexdigest()
+            }
+          (root / "acquisition-audit.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+          print(json.dumps(report, ensure_ascii=False, indent=2))
+          PY
+      - name: Upload mixture acquisition sample and policy
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi-100m-mixture-acquisition-v1
+          path: /tmp/agi-100m-mixture/
+          if-no-files-found: error
+          retention-days: 14
