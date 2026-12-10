@@ -2,7 +2,7 @@ from __future__ import annotations
 import torch
 from scripts.compile_architecture_candidates import compile_portfolio
 from scripts.generate_architecture_candidates import generate_candidates
-from src.agi_ai.architecture_modules import instantiate_candidate
+from agi_ai.architecture_modules import instantiate_candidate
 
 def test_all_100_candidates_match_formula_parameter_counts_and_forward() -> None:
     compiled = compile_portfolio(generate_candidates())
@@ -17,6 +17,9 @@ def test_all_100_candidates_match_formula_parameter_counts_and_forward() -> None
         logits = model(torch.randint(0,256,(2,8),dtype=torch.long))
         assert logits.shape == (2,8,256)
         assert torch.isfinite(logits).all()
+        logits.float().square().mean().backward()
+        gradients = [p.grad for p in model.parameters() if p.requires_grad]
+        assert gradients and all(g is not None and torch.isfinite(g).all() for g in gradients)
     assert len(families) == 10
 
 def test_memory_slots_are_runtime_buffers_not_trainable_parameters() -> None:

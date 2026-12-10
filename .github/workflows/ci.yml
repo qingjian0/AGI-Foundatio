@@ -43,6 +43,15 @@ jobs:
         run: python -m pip install -e ".[dev,data]"
       - name: Run tests
         run: python -m pytest
+      - name: Instantiate all 100 architecture candidates and audit gradients
+        run: python scripts/audit_architecture_instantiation.py --output /tmp/architecture-instantiation-audit.json
+      - name: Upload architecture instantiation audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: architecture-instantiation-audit-100
+          path: /tmp/architecture-instantiation-audit.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Smoke-train both candidates
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
