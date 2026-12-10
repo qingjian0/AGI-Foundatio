@@ -332,7 +332,9 @@ class MemoryController(nn.Module):
         self.last_memory_tier_sizes = (
             working.shape[1], episodic.shape[1], long_term.shape[1]
         )
-        return torch.stack(outputs, dim=1) if outputs else x
+        anchor = sum(parameter.sum() * 0.0 for parameter in self.parameters())
+        return (torch.stack(outputs, dim=1) if outputs else x) + anchor
+
 
 class RetrievalFusion(nn.Module):
     """Top-k retrieval over a caller-supplied, non-trainable vector index."""
