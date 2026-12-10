@@ -100,3 +100,43 @@ def test_retrieval_index_rejects_wrong_width() -> None:
         pass
     else:
         raise AssertionError("invalid retrieval index width was accepted")
+
+
+def test_transformer_rope_and_local_attention_are_active() -> None:
+    item = _candidate("transformer")
+    model = instantiate_candidate(item)
+    block = model.core[0]
+    assert block.position == item["factors"]["position"]
+    assert block.attention == item["factors"]["attention"]
+    ids = torch.randint(0, 256, (2, 12), dtype=torch.long)
+    logits = model(ids)
+    assert logits.shape == (2, 12, 256)
+    assert torch.isfinite(logits).all()
+
+
+def test_state_space_executes_causal_recurrent_scan() -> None:
+    item = _candidate("state_space")
+    model = instantiate_candidate(item)
+    block = model.core[0]
+    ids_a = torch.randint(0, 256, (1, 8), dtype=torch.long)
+    ids_b = ids_a.clone()
+    ids_b[:, -1] = (ids_b[:, -1] + 1) % 256
+    with torch.no_grad():
+        out_a = model(ids_a)
+        out_b = model(ids_b)
+    assert torch.allclose(out_a[:, :-1], out_b[:, :-1], atol=1e-6)
+    assert block.last_scan_steps == 8
+
+
+def test_iterative_reasoning_adaptive_halting_stops_early() -> None:
+    item = next(
+        row for row in compile_portfolio(generate_candidates())
+        if row["family"] == "iterative_reasoning" and row["factors"]["halting"] == "adaptive"
+    )
+    model = instantiate_candidate(item)
+    with torch.no_grad():
+        model.core.halting.weight.zero_()
+        model.core.halting.bias.fill_(10)
+    model(torch.randint(0, 256, (2, 8), dtype=torch.long))
+    assert model.core.last_executed_steps == 1
+    assert model.core.last_sample_steps == (1, 1)
