@@ -13,7 +13,7 @@ from torch import nn
 from agi_ai.benchmark import build_copy_suite
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
-from scripts.train_task_model import evaluate, example_loss
+from train_task_model import evaluate, example_loss
 
 
 def parse_args() -> argparse.Namespace:

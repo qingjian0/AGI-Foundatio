@@ -252,3 +252,12 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Added tests for exact count, unique IDs and factor configurations, family allocation, deterministic generation, and invalid retrieval configurations.
 - Screening prioritizes end-to-end copy/lookup overfit and trainer/decoder validation, then parameter-matched MLP/GRU controls and B-memory ablations, before broad architecture expansion.
 - No model capability result is claimed by this search-space change.
+
+
+## Copy/lookup micro-probe harness added (2026-12-10; execution pending)
+
+- Added `build_copy_suite()` with short payloads (1–3 bytes), deterministic seed control, and disjoint train/OOD alphabets. This makes OOD transfer explicitly test unseen byte symbols rather than reusing training payloads.
+- Added `scripts/run_copy_lookup_probe.py` for candidates A/B. It records initial/final train loss, train and OOD free-running exact match, teacher-forced diagnostics, parameter count, elapsed time, and checkpoints.
+- Added tests for deterministic generation, split separation, and invalid sample counts.
+- Added CI smoke execution for both candidates (one optimizer step, two examples). This checks the executable path only; it is not evidence of learned copying.
+- The substantive probe protocol is 200 steps and at least 3 seeds per candidate. Results remain pending until the reports are executed and inspected.
