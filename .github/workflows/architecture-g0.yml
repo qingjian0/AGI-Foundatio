@@ -24,6 +24,7 @@ jobs:
           python-version: "3.11"
       - name: Compile all 100 candidate graph specifications
         run: |
+          mkdir -p artifacts/architecture_search
           python scripts/compile_architecture_candidates.py \
             --output artifacts/architecture_search/compiled-candidates.g0.json \
             | tee artifacts/architecture_search/compiled-candidates.g0.summary.json

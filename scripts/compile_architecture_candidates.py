@@ -11,7 +11,10 @@ import json
 from pathlib import Path
 from typing import Any
 
-from scripts.generate_architecture_candidates import generate_candidates, validate_candidates
+try:
+    from scripts.generate_architecture_candidates import generate_candidates, validate_candidates
+except ModuleNotFoundError:  # Direct script execution places scripts/ on sys.path.
+    from generate_architecture_candidates import generate_candidates, validate_candidates
 
 SCHEMA_VERSION = "g0-graph-v1"
 VOCAB_SIZE = 256
