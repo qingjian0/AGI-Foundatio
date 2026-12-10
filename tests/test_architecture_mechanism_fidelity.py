@@ -405,3 +405,91 @@ def test_compiled_hybrid_candidate_passes_interface_factor() -> None:
     model = instantiate_candidate(compiled)
     assert isinstance(model.core[-1], HybridInterface)
     assert model.core[-1].kind == candidate["factors"]["interface"]
+
+
+def test_sparse_retrieval_uses_byte_token_bm25_scores() -> None:
+    torch.manual_seed(71)
+    fusion = RetrievalFusion(
+        width=8, retriever_kind="bm25", index_kind="sparse", fusion_kind="gated"
+    ).eval()
+    documents = (b"\\x01\\x02", b"\\x03\\x04", b"\\x05\\x06", b"\\x07\\x08")
+    term_frequency = torch.zeros(4, 256)
+    for row, document in enumerate(documents):
+        for token in document:
+            term_frequency[row, token] += 1
+    document_lengths = term_frequency.sum(dim=1)
+    document_frequency = (term_frequency > 0).sum(dim=0)
+    idf = torch.log(1.0 + (4 - document_frequency + 0.5) / (document_frequency + 0.5))
+    index = torch.randn(4, 8)
+    query_ids = torch.tensor([[1, 2, 2, 0], [3, 4, 0, 0]], dtype=torch.long)
+    with torch.no_grad():
+        output = fusion(
+            torch.randn(2, 4, 8),
+            index,
+            term_frequency,
+            document_lengths,
+            idf,
+            query_ids,
+        )
+    assert output.shape == (2, 4, 8)
+    assert fusion.last_retrieved_indices[0][0] == 0
+    assert fusion.last_retrieved_indices[1][0] == 1
+
+
+def test_retrieval_index_types_select_different_documents() -> None:
+    torch.manual_seed(73)
+    dense = RetrievalFusion(
+        8, retriever_kind="hybrid", index_kind="dense", fusion_kind="gated"
+    ).eval()
+    sparse = RetrievalFusion(
+        8, retriever_kind="hybrid", index_kind="sparse", fusion_kind="gated"
+    ).eval()
+    sparse.load_state_dict(copy.deepcopy(dense.state_dict()))
+    vectors = torch.eye(4, 8)
+    term_frequency = torch.zeros(4, 256)
+    term_frequency[0, 1] = 1
+    term_frequency[1, 2] = 1
+    term_frequency[2, 3] = 1
+    term_frequency[3, 4] = 1
+    lengths = term_frequency.sum(dim=1)
+    df = (term_frequency > 0).sum(dim=0)
+    idf = torch.log(1.0 + (4 - df + 0.5) / (df + 0.5))
+    query_ids = torch.tensor([[1, 0, 0]], dtype=torch.long)
+    query = torch.randn(1, 3, 8)
+    with torch.no_grad():
+        dense(query, vectors, term_frequency, lengths, idf, query_ids)
+        sparse(query, vectors, term_frequency, lengths, idf, query_ids)
+    assert dense.last_retrieved_indices != sparse.last_retrieved_indices
+
+
+def test_retrieval_fusion_variants_have_declared_parameter_shapes() -> None:
+    cross = RetrievalFusion(
+        8, retriever_kind="learned", index_kind="dense", fusion_kind="cross_attention"
+    )
+    gated = RetrievalFusion(
+        8, retriever_kind="bm25", index_kind="sparse", fusion_kind="gated"
+    )
+    assert cross.retriever is not None
+    assert len(cross.fusion) == 4
+    assert gated.retriever is None
+    assert len(gated.fusion) == 2
+
+
+def test_compiled_retrieval_candidate_passes_declared_factors() -> None:
+    from agi_ai.architecture_modules import instantiate_candidate
+    from scripts.compile_architecture_candidates import compile_portfolio
+    from scripts.generate_architecture_candidates import generate_candidates
+
+    candidates = generate_candidates()
+    candidate = next(
+        item for item in candidates
+        if item["family"] == "retrieval_augmented" and item["factors"]["retriever"] == "bm25"
+    )
+    compiled = next(
+        item for item in compile_portfolio(candidates)
+        if item["candidate_id"] == candidate["candidate_id"]
+    )
+    model = instantiate_candidate(compiled)
+    assert model.core.retriever_kind == candidate["factors"]["retriever"]
+    assert model.core.index_kind == candidate["factors"]["index"]
+    assert model.core.fusion_kind == candidate["factors"]["fusion"]
