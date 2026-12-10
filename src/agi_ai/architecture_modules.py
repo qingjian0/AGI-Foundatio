@@ -84,11 +84,26 @@ class TransformerBlock(nn.Module):
         positions = torch.arange(length, device=x.device)
         if self.attention == "linear":
             q_features, k_features = F.elu(q) + 1.0, F.elu(k) + 1.0
-            kv = torch.einsum("bhld,bhle->bhlde", k_features, v).cumsum(dim=2)
-            key_sum = k_features.cumsum(dim=2)
-            numerator = torch.einsum("bhld,bhlde->bhle", q_features, kv)
-            denominator = torch.einsum("bhld,bhld->bhl", q_features, key_sum).clamp_min(1e-6)
-            attn = numerator / denominator.unsqueeze(-1)
+            if self.relative_bias is None:
+                kv = torch.einsum("bhld,bhle->bhlde", k_features, v).cumsum(dim=2)
+                key_sum = k_features.cumsum(dim=2)
+                numerator = torch.einsum("bhld,bhlde->bhle", q_features, kv)
+                denominator = torch.einsum("bhld,bhld->bhl", q_features, key_sum).clamp_min(1e-6)
+                attn = numerator / denominator.unsqueeze(-1)
+            else:
+                # Learned per-head exponential distance decay preserves linear-time causal scan.
+                decay = torch.sigmoid(self.relative_bias.mean(dim=-1)).view(1, self.heads, 1)
+                kv_state = x.new_zeros((batch, self.heads, self.head_dim, self.head_dim))
+                key_state = x.new_zeros((batch, self.heads, self.head_dim))
+                outputs = []
+                for position in range(length):
+                    key_t, value_t = k_features[:, :, position], v[:, :, position]
+                    kv_state = decay.unsqueeze(-1) * kv_state + key_t.unsqueeze(-1) * value_t.unsqueeze(-2)
+                    key_state = decay * key_state + key_t
+                    numerator = torch.einsum("bhd,bhde->bhe", q_features[:, :, position], kv_state)
+                    denominator = torch.einsum("bhd,bhd->bh", q_features[:, :, position], key_state).clamp_min(1e-6)
+                    outputs.append(numerator / denominator.unsqueeze(-1))
+                attn = torch.stack(outputs, dim=2)
         else:
             scores = (q @ k.transpose(-2, -1)) * (self.head_dim ** -0.5)
             causal = positions[None, :] > positions[:, None]
