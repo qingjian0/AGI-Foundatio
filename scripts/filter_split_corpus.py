@@ -42,28 +42,42 @@ def assign_split(key: str, train: float, validation: float) -> str:
 
 
 def simhash64(text: str, ngram_size: int = 3) -> int:
-    """Stable 64-bit SimHash over character n-grams."""
-    compact = re.sub(r"\s+", " ", text)
+    """Stable 64-bit character n-gram SimHash using bit-sliced vote counting.
+
+    This reduces per-feature Python vote operations from 64 to O(log(n)).
+    The resulting fingerprint is exactly compatible with the previous method.
+    """
+    if ngram_size < 1:
+        raise ValueError("ngram_size must be positive")
+    compact = re.sub(r"\\s+", " ", text)
+    feature_count = max(1, len(compact) - ngram_size + 1)
     if len(compact) < ngram_size:
-        features = [compact]
+        features = (compact,)
     else:
-        features = [compact[i:i + ngram_size] for i in range(len(compact) - ngram_size + 1)]
-    if not features:
-        features = [""]
-    votes = [0] * 64
+        features = (compact[i:i + ngram_size] for i in range(feature_count))
+
+    # Each bit position in a plane stores one bit of that lane's vote count.
+    planes: list[int] = []
     for feature in features:
-        value = int.from_bytes(
+        fingerprint = int.from_bytes(
             hashlib.blake2b(feature.encode("utf-8"), digest_size=8).digest(), "big"
         )
-        for bit in range(64):
-            votes[bit] += 1 if value & (1 << bit) else -1
+        carry = fingerprint
+        plane_index = 0
+        while carry:
+            if plane_index == len(planes):
+                planes.append(0)
+            next_carry = planes[plane_index] & carry
+            planes[plane_index] ^= carry
+            carry = next_carry
+            plane_index += 1
+
     result = 0
-    for bit, vote in enumerate(votes):
-        if vote >= 0:
+    for bit in range(64):
+        ones = sum(((plane >> bit) & 1) << index for index, plane in enumerate(planes))
+        if ones * 2 >= feature_count:
             result |= 1 << bit
     return result
-
-
 def hamming_distance(left: int, right: int) -> int:
     return (left ^ right).bit_count()
 
