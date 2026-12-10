@@ -120,3 +120,42 @@ def test_moe_executes_only_selected_expert() -> None:
         handle.remove()
     assert output.shape == (2, 5, 8)
     assert calls == [1, 0, 0, 0]
+
+def test_dynamic_compute_skips_inactive_blocks() -> None:
+    from agi_ai.architecture_modules import instantiate_candidate
+    from scripts.compile_architecture_candidates import compile_portfolio
+    from scripts.generate_architecture_candidates import generate_candidates
+
+    candidate = next(
+        item
+        for item in generate_candidates()
+        if item["family"] == "dynamic_compute"
+        and item["factors"]["policy"] == "adaptive_depth"
+    )
+    compiled = next(
+        item
+        for item in compile_portfolio(generate_candidates())
+        if item["candidate_id"] == candidate["candidate_id"]
+    )
+    model = instantiate_candidate(compiled).eval()
+    with torch.no_grad():
+        model.core["gate"].weight.zero_()
+        model.core["gate"].bias.fill_(-10.0)
+
+    calls = [0 for _ in model.core["blocks"]]
+    handles = [
+        block.register_forward_hook(
+            lambda _module, _args, _output, i=i: calls.__setitem__(i, calls[i] + 1)
+        )
+        for i, block in enumerate(model.core["blocks"])
+    ]
+    with torch.no_grad():
+        logits = model(torch.randint(0, 256, (2, 7), dtype=torch.long))
+    for handle in handles:
+        handle.remove()
+
+    assert logits.shape == (2, 7, 256)
+    assert model.last_executed_depth == 1
+    assert calls[0] == 1
+    assert all(count == 0 for count in calls[1:])
+\n
