@@ -92,26 +92,35 @@ def build_copy_suite(
 def build_symbol_copy_suite(
     seed: int = 0, ood_examples: int = 24
 ) -> tuple[list[TaskExample], list[TaskExample]]:
-    """Train on every symbol independently; evaluate unseen multi-symbol sequences."""
+    """Train on variable-length copies; hold out disjoint sequences over seen symbols."""
     if ood_examples < 1 or ood_examples > 288:
         raise ValueError("ood_examples must be in [1, 288]")
     alphabet = "ABCDWXYZ"
+    # Single-symbol examples guarantee vocabulary coverage. Multi-symbol train
+    # examples teach the decoder that outputs can continue beyond one byte and
+    # expose EOS at multiple target lengths.
     train = [
         _example("symbol_copy", "train", f"<COPY> {symbol} <ANSWER>", symbol,
                  length="1", regime="single_symbol")
         for symbol in alphabet
     ]
-    candidates = [
+    sequences = [
         "".join(chars)
         for length in (2, 3, 4)
         for chars in product(alphabet, repeat=length)
     ]
-    random.Random(seed).shuffle(candidates)
-    selected = candidates[:ood_examples]
+    random.Random(seed).shuffle(sequences)
+    train_sequences = sequences[:64]
+    ood_sequences = sequences[64 : 64 + ood_examples]
+    train.extend(
+        _example("symbol_copy", "train", f"<COPY> {payload} <ANSWER>", payload,
+                 length=str(len(payload)), regime="multi_symbol")
+        for payload in train_sequences
+    )
     ood = [
         _example("symbol_copy", "ood", f"<COPY> {payload} <ANSWER>", payload,
                  length=str(len(payload)), regime="heldout_composition")
-        for payload in selected
+        for payload in ood_sequences
     ]
     return train, ood
 

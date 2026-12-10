@@ -400,3 +400,14 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Interpretation: the corrected split removes the missing-symbol confound for the multi-example comparison. GRU reliably memorizes the four training mappings, but none of the three models demonstrates held-out sequence-copy generalization. A/B do not reach stable train-set memorization under this budget; B is slowest in this implementation.
 - Decision: GRU is the current memorization control, not a promoted generalizing architecture. Do not rank the 100 blueprints from this one micro-task. Next isolate the algorithmic operation with a deterministic character-level identity/copy task whose training data exhaustively covers each input symbol, then test held-out combinations and length extrapolation separately. Keep the same seeds, step budget, optimizer, and exact-match decoder across candidates.
 - This is a synthetic microbenchmark only; it does not constitute real-corpus pretraining or evidence of a trained 97.6M base model.
+
+
+## Symbol-composition benchmark audit and variable-length correction (2026-12-10; Run 48490497095)
+
+- The 30-job workflow completed successfully; all nine symbol-copy reports and checkpoints were downloaded and inspected.
+- Initial protocol result: A and B each reached 3/24 single-symbol train exact matches across three seeds; GRU reached 24/24. All candidates scored 0/72 OOD exact matches.
+- Critical protocol flaw: every training target was one symbol, so EOS was always the correct next token after one output byte. OOD targets required 2–4 output bytes. The autoregressive decoder therefore learned a stop-after-one-symbol behavior; this is a train/eval target-length mismatch, not a clean test of compositional generalization.
+- The initial symbol-composition result is retained as a diagnostic of the flawed protocol and must not be used to claim architecture-level inability to compose.
+- Corrected builder: retain eight single-symbol examples for exhaustive alphabet coverage, add 64 disjoint multi-symbol training sequences spanning lengths 2, 3, and 4, and evaluate on separately held-out 2–4-symbol sequences. This exposes variable-length EOS behavior during training while preserving held-out sequence compositions.
+- Added tests for full symbol coverage, variable target lengths, deterministic generation, disjoint train/OOD payloads, and held-out length range.
+- Next rerun A/B/GRU × seeds 17/29/43 with the same 2000-step budget. Interpret exact-match and teacher-forced byte accuracy together; inspect output lengths and EOS decisions. No architecture ranking until the corrected protocol is evaluated.
