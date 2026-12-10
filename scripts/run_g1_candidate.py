@@ -17,6 +17,7 @@ from torch import Tensor, nn
 
 from agi_ai.architecture_modules import instantiate_candidate
 from agi_ai.benchmark import TaskExample, build_symbol_copy_suite
+
 try:
     from scripts.compile_architecture_candidates import compile_portfolio
     from scripts.generate_architecture_candidates import generate_candidates
@@ -165,7 +166,7 @@ def _profile_forward_flops(model: nn.Module, prompt: str, device: torch.device) 
         with torch.no_grad(), profile(activities=[ProfilerActivity.CPU], with_flops=True) as profiler:
             model(ids)
         return sum(int(event.flops or 0) for event in profiler.key_averages())
-    except Exception:
+    except (RuntimeError, NotImplementedError, ImportError, AttributeError):
         return None
 
 
