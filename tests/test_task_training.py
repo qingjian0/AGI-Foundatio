@@ -76,3 +76,11 @@ def test_teacher_forced_metrics_localize_byte_errors() -> None:
     assert teacher["byte_accuracy"] == 0.5
     assert teacher["per_position"]["0"]["accuracy"] == 1.0
     assert teacher["per_position"]["1"]["accuracy"] == 0.0
+
+
+def test_limit_examples_per_task_nested_prefix_contract() -> None:
+    from agi_ai.benchmark import build_suite
+    from scripts.train_task_model import limit_examples_per_task
+
+    train, _ = build_suite(seed=17, examples_per_task=8)
+    assert limit_examples_per_task(train, 2) == limit_examples_per_task(train, 4)[:10]

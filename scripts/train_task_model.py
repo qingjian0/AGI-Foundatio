@@ -138,6 +138,19 @@ def select_task_examples(
     return train, ood
 
 
+def limit_examples_per_task(examples: list[TaskExample], limit: int) -> list[TaskExample]:
+    """Keep a deterministic prefix of each task family for nested data-size curves."""
+    if limit < 1:
+        raise ValueError("per-task example limit must be positive")
+    counts: dict[str, int] = defaultdict(int)
+    selected = []
+    for item in examples:
+        if counts[item.task] < limit:
+            selected.append(item)
+            counts[item.task] += 1
+    return selected
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", choices=("a", "b"), required=True)
@@ -145,6 +158,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--examples-per-task", type=int, default=128)
+    parser.add_argument("--train-examples-per-task", type=int, default=None)
+    parser.add_argument("--ood-examples-per-task", type=int, default=None)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--device", default="cpu")
@@ -156,16 +171,22 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    if min(args.steps, args.batch_size, args.examples_per_task, args.max_new_bytes) < 1:
-        raise SystemExit("steps, batch-size, examples-per-task, and max-new-bytes must be positive")
+    requested_counts = [args.examples_per_task, args.max_new_bytes, args.steps, args.batch_size]
+    requested_counts.extend(value for value in (args.train_examples_per_task, args.ood_examples_per_task) if value is not None)
+    if min(requested_counts) < 1:
+        raise SystemExit("training, evaluation, batch, step, and generation counts must be positive")
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
-    train_examples, ood_examples = build_suite(args.seed, args.examples_per_task)
+    train_count = args.train_examples_per_task or args.examples_per_task
+    ood_count = args.ood_examples_per_task or args.examples_per_task
+    train_examples, ood_examples = build_suite(args.seed, max(train_count, ood_count))
     try:
         train_examples, ood_examples = select_task_examples(
             train_examples, ood_examples, args.task
         )
+        train_examples = limit_examples_per_task(train_examples, train_count)
+        ood_examples = limit_examples_per_task(ood_examples, ood_count)
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     model: nn.Module = FoundationModel() if args.candidate == "a" else FoundationMemoryModel()

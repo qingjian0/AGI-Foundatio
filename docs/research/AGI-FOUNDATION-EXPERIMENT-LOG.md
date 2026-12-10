@@ -95,3 +95,10 @@ The run used Candidate B's 128-state FIFO memory while delayed-retrieval prompts
 3. Add a controlled memorization curve at 1/2/4/8 examples with fixed examples, fixed prompt/value mapping, matched seeds, and enough optimization steps to distinguish failure to memorize from failure to generalize.
 4. Add parameter-matched GRU/MLP baselines and Candidate B memory ablations only after the oracle and memorization controls pass.
 5. Keep free-running exact match as the primary capability metric; report teacher-forced byte accuracy and per-position accuracy as diagnostics, never as substitutes for successful retrieval.
+
+
+## Nested memorization curve protocol (queued)
+
+- Added independent train/OOD per-task sample limits to the task trainer. The train set is a deterministic prefix of the same eight-example pool at sizes 1/2/4/8; the OOD set is held fixed at eight examples per task for every size.
+- Added a multi-seed curve runner for Candidates A/B, seeds 17/29/43, 100 optimizer steps, batch size 4, and an eight-byte generation cap. It records free-running exact match, teacher-forced diagnostics, per-seed reports, checkpoints, and aggregate seed intervals at each sample size.
+- The new GitHub Actions job is a controlled memorization diagnostic, not an architecture comparison against GRU/MLP and not an OOD-generalization claim. Results are pending until the artifact is downloaded and inspected.
