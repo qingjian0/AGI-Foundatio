@@ -109,3 +109,22 @@ python scripts/generate_architecture_candidates.py --seed 20261210 --output conf
 ```
 
 The checked-in JSON is a reproducible search manifest, not a set of instantiated networks or measured model results.
+
+
+## 8. G0 static audit — first execution
+
+The G0 audit is implemented in `scripts/audit_architecture_candidates.py`. It validates all 100 catalog entries and separately checks whether each has enough concrete implementation metadata to instantiate and count a network.
+
+- Catalog integrity: 100/100 pass (unique IDs/configurations and exact family allocation).
+- Family factor schema: 100/100 pass against the current family-level factor contract.
+- Concrete implementation specifications: 0/100 complete.
+- Exact trainable parameter counts verified: 0/100.
+- Disposition: `catalog_valid_but_implementation_specs_incomplete`.
+
+The catalog is structurally valid, but profile labels such as `width_profile`, `depth_profile`, and `context_profile` do not define exact tensor shapes or compute graphs. The 129,600 value is a screening target, not a verified parameter count. No candidate may enter parameter-matched G1 until concrete topology schemas and parameter formulas are added.
+
+Run the audit with:
+
+```bash
+python scripts/audit_architecture_candidates.py --output artifacts/architecture_search/g0-static-audit.v1.json
+```

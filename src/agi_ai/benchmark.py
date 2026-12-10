@@ -104,14 +104,29 @@ def build_symbol_copy_suite(
                  length="1", regime="single_symbol")
         for symbol in alphabet
     ]
-    sequences = [
-        "".join(chars)
+    sequences_by_length = {
+        length: [
+            "".join(chars)
+            for chars in product(alphabet, repeat=length)
+        ]
         for length in (2, 3, 4)
-        for chars in product(alphabet, repeat=length)
-    ]
-    random.Random(seed).shuffle(sequences)
-    train_sequences = sequences[:64]
-    ood_sequences = sequences[64 : 64 + ood_examples]
+    }
+    rng = random.Random(seed)
+    for values in sequences_by_length.values():
+        rng.shuffle(values)
+    train_sequences = (
+        sequences_by_length[2][:22]
+        + sequences_by_length[3][:21]
+        + sequences_by_length[4][:21]
+    )
+    remaining = (
+        sequences_by_length[2][22:]
+        + sequences_by_length[3][21:]
+        + sequences_by_length[4][21:]
+    )
+    rng.shuffle(train_sequences)
+    rng.shuffle(remaining)
+    ood_sequences = remaining[:ood_examples]
     train.extend(
         _example("symbol_copy", "train", f"<COPY> {payload} <ANSWER>", payload,
                  length=str(len(payload)), regime="multi_symbol")
