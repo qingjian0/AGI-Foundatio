@@ -345,3 +345,23 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Literal generations show output collapse: A seeds 17/29 repeatedly emitted a single memorized training string for all inputs; A seed 43 emitted repeated X; B seed 17 emitted a fixed string, B seed 29 emitted empty strings, and B seed 43 emitted repeated X bytes.
 - Interpretation: increasing the budget from 200 to 1000 steps does not produce multi-example copying. A can occasionally memorize one item from a four-example set; neither candidate generalizes to held-out combinations. B remains substantially slower.
 - Added a standard GRU control with 129,104 trainable parameters (0.38% below the 129,600 target), using byte embeddings, a one-layer GRU, and a byte output head. The next three-seed experiment uses the same four-example task, 1000 steps, AdamW 1e-3, deterministic single-thread CPU execution.
+
+
+## Standard GRU control completed (2026-12-10)
+
+- Workflow: [48479285653](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48479285653).
+- Evaluated revision: `9dd1220e22427f9ad672eea552a0fb13d6f5ec23`.
+- All three GRU training matrix jobs completed successfully and their JSON reports/checkpoints were inspected.
+- Control architecture: byte embedding (256×88), one-layer GRU (hidden=120), linear byte output head; 129,104 trainable parameters, 0.38% below A/B's 129,600.
+- Protocol: seeds 17/29/43; four train examples and four held-out OOD sequences; 1000 AdamW steps at 1e-3; one CPU thread; deterministic algorithms.
+- Results:
+
+| Seed | Initial loss | Final loss | Train EM | OOD EM | OOD teacher-forced byte accuracy | Seconds |
+|---:|---:|---:|---:|---:|---:|---:|
+| 17 | 5.5832 | 0.00168 | 4/4 | 0/4 | 18.18% | 14.05 |
+| 29 | 5.5252 | 0.00170 | 4/4 | 0/4 | 45.45% | 9.80 |
+| 43 | 5.5368 | 0.00200 | 4/4 | 0/4 | 27.27% | 6.61 |
+
+- Aggregate: 12/12 train exact matches, 0/12 OOD exact matches. Train teacher-forced byte accuracy was 100% in all three seeds.
+- Interpretation: the standard GRU control consistently memorizes the four training examples, while A/B do not reliably do so at 1000 steps. However, GRU does not generalize to unseen sequence combinations either. This points to a gap between prompt-conditioned memorization and algorithmic copying, rather than a simple optimizer or evaluator failure.
+- CI lint initially failed only because the new GRU import was out of Ruff's required order; all pytest/smoke checks and all three GRU experiment jobs passed. Import order was corrected in the follow-up commit.
