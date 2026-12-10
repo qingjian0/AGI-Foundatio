@@ -195,3 +195,27 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Foundation validation, including Ruff, passed: [48466297292](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48466297292).
 - The corrected Oracle matrix passed in run 48466395072. At the time of this log update, its duplicate staged-curriculum and earlier memorization-curve jobs were still running; their results remain pending and will be checked separately.
 - No real-corpus training, GPU throughput benchmark, or AGI capability result is claimed.
+
+## Verified duplicate-run curriculum results (2026-12-10; Run 82)
+
+- Workflow: [48466395072](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48466395072), evaluated revision `480c8496228065c947374c42a1e84475c5dce59e`.
+- All 12 jobs completed successfully. The staged curriculum artifact `staged-retrieval-curriculum` was downloaded and inspected: 24 per-seed JSON reports, 24 model checkpoints, and one aggregate summary.
+- Protocol consistency checked across all 24 reports: candidates A/B; 129,600 trainable parameters each; seeds 17/29/43; four stages; 8 train and 8 disjoint-key OOD examples; 250 optimizer steps; batch size 2; learning rate 1e-3; maximum generation 8 bytes.
+- Every report had 0/8 free-running exact matches on both train and OOD. Teacher-forced exact match was also 0 throughout. The symbolic oracle matrix passed separately on all three seeds and all five task families (100% train/OOD exact match, 128 examples/task/split).
+- Aggregate byte-accuracy diagnostics (not capability success):
+
+| Stage | Candidate | Train byte accuracy | OOD byte accuracy | Mean seconds/seed |
+|---|---|---:|---:|---:|
+| Single fact | A | 24.40% | 5.36% | 6.05 |
+| Single fact | B | 13.10% | 7.74% | 16.41 |
+| Two distractors | A | 23.81% | 16.07% | 8.38 |
+| Two distractors | B | 13.69% | 7.14% | 23.82 |
+| Eight distractors, randomized target | A | 14.29% | 6.55% | 15.67 |
+| Eight distractors, randomized target | B | 8.33% | 5.95% | 48.99 |
+| Eight shuffled facts | A | 15.48% | 7.74% | 15.93 |
+| Eight shuffled facts | B | 16.07% | 7.14% | 48.87 |
+
+- Interpretation: even the easiest eight-example training split was not exactly memorized. Loss reduction and partial-byte accuracy did not translate into complete retrieval. Candidate B was substantially slower and did not improve exact match.
+- Decision: neither A nor B is promoted. Stop repeating variants of the same byte-retrieval recipe. The next cognitive-architecture gate is a parameter-matched GRU/MLP control and explicit memory ablations, with identical samples, seeds, optimizer budget, and decode protocol. Add a tiny deterministic copy/lookup task as a trainer-interface sanity check before the larger comparison.
+- Foundation validation Run 608 passed: [48466399960](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48466399960).
+- This remains synthetic-task research. It does not count as real-corpus pretraining or as a trained 97.6M base model.
