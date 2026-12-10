@@ -443,6 +443,7 @@ class CompiledCandidateModel(nn.Module):
         self.formula_parameter_count = int(graph["parameter_count"])
         self.last_executed_depth = 0
         self.last_sample_depths: tuple[int, ...] = ()
+        self.last_token_depths: tuple[tuple[int, ...], ...] = ()
 
     def _build_core(self, graph: dict[str, Any]) -> nn.Module:
         family, w, depth = self.family, self.width, int(graph["depth"])
@@ -539,26 +540,59 @@ class CompiledCandidateModel(nn.Module):
         blocks = self.core["blocks"]
         gate = self.core["gate"]
         policy = self.factors["policy"]
-        active = torch.ones(x.shape[0], dtype=torch.bool, device=x.device)
-        sample_depths = torch.zeros(x.shape[0], dtype=torch.long, device=x.device)
+        gate_kind = self.factors["gate"]
+        batch, length, _ = x.shape
+        active_samples = torch.ones(batch, dtype=torch.bool, device=x.device)
+        active_tokens = torch.ones((batch, length), dtype=torch.bool, device=x.device)
+        sample_depths = torch.zeros(batch, dtype=torch.long, device=x.device)
+        token_depths = torch.zeros((batch, length), dtype=torch.long, device=x.device)
         self.last_executed_depth = 0
+
         for index, block in enumerate(blocks):
-            if policy == "fixed_depth" and index > 0:
-                pass
-            elif index > 0:
-                active = torch.sigmoid(gate(x).mean(dim=(1, 2))) >= 0.5
-                if not bool(active.any()):
+            if policy == "fixed_depth":
+                active_samples = torch.ones_like(active_samples)
+                active_tokens = torch.ones_like(active_tokens)
+            elif index > 0 and gate_kind == "token_router":
+                active_tokens = torch.sigmoid(gate(x).mean(dim=-1)) >= 0.5
+                if not bool(active_tokens.any()):
                     break
-            if index == 0:
-                active = torch.ones_like(active)
-            selected = x[active]
-            updated = block(selected)
-            x = x.clone()
-            x[active] = updated
-            sample_depths[active] += 1
+            elif index > 0 and gate_kind in {"early_exit", "update"}:
+                active_samples = torch.sigmoid(gate(x).mean(dim=(1, 2))) >= 0.5
+                if not bool(active_samples.any()):
+                    break
+
+            if gate_kind == "token_router" and policy == "adaptive_depth":
+                if index == 0:
+                    active_tokens = torch.ones_like(active_tokens)
+                selected = x[active_tokens]
+                if selected.numel() == 0:
+                    break
+                updated = block(selected.unsqueeze(1)).squeeze(1)
+                x = x.clone()
+                x[active_tokens] = updated
+                token_depths[active_tokens] += 1
+                sample_depths = token_depths.max(dim=1).values
+            else:
+                selected = x[active_samples]
+                updated = block(selected)
+                if gate_kind == "update":
+                    update_gate = torch.sigmoid(gate(selected).mean(dim=(1, 2))).view(-1, 1, 1)
+                    updated = update_gate * updated + (1.0 - update_gate) * selected
+                elif gate_kind == "retain_write":
+                    write_gate = torch.sigmoid(gate(selected))
+                    updated = write_gate * updated + (1.0 - write_gate) * selected
+                x = x.clone()
+                x[active_samples] = updated
+                sample_depths[active_samples] += 1
+                token_depths[active_samples] += 1
             self.last_executed_depth += 1
+
         self.last_sample_depths = tuple(
             int(value) for value in sample_depths.detach().cpu().tolist()
+        )
+        self.last_token_depths = tuple(
+            tuple(int(value) for value in row)
+            for row in token_depths.detach().cpu().tolist()
         )
         zero_anchor = sum(parameter.sum() * 0.0 for block in blocks for parameter in block.parameters())
         zero_anchor = zero_anchor + sum(parameter.sum() * 0.0 for parameter in gate.parameters())
