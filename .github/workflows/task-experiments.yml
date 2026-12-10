@@ -179,3 +179,66 @@ jobs:
           path: artifacts/long-context/
           if-no-files-found: error
           retention-days: 30
+
+
+  symbolic-oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [17, 29, 43]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Require 100% prompt-only oracle exact match
+        run: |
+          python scripts/evaluate_symbolic_oracle.py \
+            --seed ${{ matrix.seed }} \
+            --examples-per-task 128 \
+            --output artifacts/oracle/seed-${{ matrix.seed }}.json
+      - name: Upload oracle reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbolic-oracle-seed-${{ matrix.seed }}
+          path: artifacts/oracle/
+          if-no-files-found: error
+          retention-days: 30
+
+  staged-retrieval-curriculum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run four-stage retrieval curriculum
+        run: |
+          python scripts/run_retrieval_curriculum.py \
+            --candidates a b \
+            --seeds 17 29 43 \
+            --stages 0 1 2 3 \
+            --examples-per-split 8 \
+            --steps 250 \
+            --batch-size 2 \
+            --learning-rate 0.001 \
+            --max-new-bytes 8 \
+            --output-dir artifacts/retrieval-curriculum
+      - name: Upload staged reports and checkpoints
+        uses: actions/upload-artifact@v4
+        with:
+          name: staged-retrieval-curriculum
+          path: artifacts/retrieval-curriculum/
+          if-no-files-found: error
+          retention-days: 30
