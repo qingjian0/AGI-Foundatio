@@ -103,7 +103,7 @@ jobs:
           run_collector "$root/raw/other-languages.jsonl" \
             --dataset allenai/dolma3.5_pool --config hplt --split train \
             --revision d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279 \
-            --source-language und --category other_languages --declared-license ODC-BY \
+            --language-field language --source-language und --category other_languages --declared-license ODC-BY \
             --max-records 3000 --max-bytes 300000000 --seed 17
       - name: Audit category acquisition and write exact token-mix policy
         if: always()
