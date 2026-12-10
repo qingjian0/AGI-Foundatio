@@ -68,3 +68,8 @@ def test_memory_shape_is_validated() -> None:
     invalid = torch.zeros((1, 3, MEMORY_HIDDEN_SIZE))
     with pytest.raises(ValueError):
         model(ids, memory=invalid)
+
+
+def test_default_memory_capacity_covers_retrieval_prompt_window() -> None:
+    model = FoundationMemoryModel()
+    assert model.memory_capacity == 256

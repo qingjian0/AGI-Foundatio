@@ -1,0 +1,352 @@
+"""Deterministic text filtering, exact/near deduplication, quality scoring and splits.
+
+Near deduplication uses character n-gram SimHash with LSH band indexing. It is
+a surface-similarity heuristic, not semantic duplicate detection.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import unicodedata
+from collections import Counter, defaultdict
+from pathlib import Path
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def digest_file(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def normalize(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text)
+    return re.sub(r"\s+", " ", text).strip().casefold()
+
+
+def assign_split(key: str, train: float, validation: float) -> str:
+    value = int(hashlib.sha256(key.encode("utf-8")).hexdigest()[:16], 16) / 2**64
+    if value < train:
+        return "train"
+    if value < train + validation:
+        return "validation"
+    return "test"
+
+
+def simhash64(text: str, ngram_size: int = 3) -> int:
+    """Stable 64-bit SimHash over character n-grams."""
+    compact = re.sub(r"\s+", " ", text)
+    if len(compact) < ngram_size:
+        features = [compact]
+    else:
+        features = [compact[i:i + ngram_size] for i in range(len(compact) - ngram_size + 1)]
+    if not features:
+        features = [""]
+    votes = [0] * 64
+    for feature in features:
+        value = int.from_bytes(
+            hashlib.blake2b(feature.encode("utf-8"), digest_size=8).digest(), "big"
+        )
+        for bit in range(64):
+            votes[bit] += 1 if value & (1 << bit) else -1
+    result = 0
+    for bit, vote in enumerate(votes):
+        if vote >= 0:
+            result |= 1 << bit
+    return result
+
+
+def hamming_distance(left: int, right: int) -> int:
+    return (left ^ right).bit_count()
+
+
+class NearDuplicateIndex:
+    """LSH candidate index; 8 x 8-bit bands guarantee candidates up to 7 bit flips."""
+
+    def __init__(self, max_distance: int = 3) -> None:
+        if not 0 <= max_distance <= 7:
+            raise ValueError("near-duplicate Hamming distance must be between 0 and 7")
+        self.max_distance = max_distance
+        self.buckets: dict[tuple[int, int], set[int]] = defaultdict(set)
+        self.fingerprints: list[int] = []
+
+    @staticmethod
+    def _band_keys(fingerprint: int) -> list[tuple[int, int]]:
+        return [(band, (fingerprint >> (band * 8)) & 0xFF) for band in range(8)]
+
+    def find_match(self, fingerprint: int) -> int | None:
+        candidates: set[int] = set()
+        for key in self._band_keys(fingerprint):
+            candidates.update(self.buckets.get(key, ()))
+        for index in sorted(candidates):
+            if hamming_distance(fingerprint, self.fingerprints[index]) <= self.max_distance:
+                return index
+        return None
+
+    def add(self, fingerprint: int) -> None:
+        index = len(self.fingerprints)
+        self.fingerprints.append(fingerprint)
+        for key in self._band_keys(fingerprint):
+            self.buckets[key].add(index)
+
+
+def quality_score(text: str) -> dict[str, float | int]:
+    """Rule-based diagnostics; score is a triage signal, not a semantic quality label."""
+    length = len(text)
+    printable = sum(ch.isprintable() or ch in "\n\t" for ch in text) / max(length, 1)
+    alnum = sum(ch.isalnum() for ch in text) / max(length, 1)
+    unique = len(set(text)) / max(length, 1)
+    repeated = sum(1 for _ in re.finditer(r"(.)\1{7,}", text)) / max(length, 1)
+    length_signal = min(length / 500.0, 1.0)
+    score = 100.0 * (
+        0.25 * length_signal
+        + 0.30 * printable
+        + 0.25 * min(alnum / 0.55, 1.0)
+        + 0.20 * min(unique / 0.25, 1.0)
+        - min(repeated * 20.0, 0.25)
+    )
+    return {
+        "score": round(max(0.0, min(score, 100.0)), 2),
+        "length": length,
+        "printable_ratio": round(printable, 4),
+        "alnum_ratio": round(alnum, 4),
+        "unique_char_ratio": round(unique, 4),
+        "long_repeat_runs_per_char": round(repeated, 6),
+    }
+
+
+def classify_text(text: str) -> dict[str, str]:
+    """Weak script/keyword labels for triage, not validated language/domain inference."""
+    letters = [ch for ch in text if ch.isalpha()]
+    han = sum(1 for ch in letters if "\u4e00" <= ch <= "\u9fff")
+    latin = sum(1 for ch in letters if "a" <= ch.casefold() <= "z")
+    other = max(0, len(letters) - han - latin)
+    if not letters:
+        language = "und"
+    elif han and latin and han / len(letters) >= 0.15 and latin / len(letters) >= 0.15:
+        language = "mixed_zh_en"
+    elif han / len(letters) >= 0.5:
+        language = "zh"
+    elif latin / len(letters) >= 0.5:
+        language = "en"
+    elif other / len(letters) >= 0.5:
+        language = "other"
+    else:
+        language = "mixed"
+
+    lower = text.casefold()
+    code_markers = ("def ", "class ", "function ", "import ", "return ", "=>", "#include", "console.log")
+    math_markers = ("\\\\", "=", "∑", "∫", "√", " theorem", "proof", "equation", "方程", "定理", "证明")
+    science_markers = ("experiment", "hypothesis", "molecule", "physics", "biology", "astronomy",
+                       "实验", "假设", "分子", "物理", "生物", "天文学")
+    if sum(marker in lower for marker in code_markers) >= 2:
+        domain = "code"
+    elif sum(marker in lower for marker in math_markers) >= 2:
+        domain = "math"
+    elif sum(marker in lower for marker in science_markers) >= 2:
+        domain = "science"
+    else:
+        domain = "general"
+    return {"language": language, "domain": domain, "method": "unicode-script-and-keyword-heuristic"}
+
+
+def load_source_metadata(path: Path | None) -> dict:
+    if path is None:
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise TypeError("source metadata must be a JSON object keyed by input path or '*'")
+    return data
+
+
+def source_record(path: Path, metadata: dict) -> dict:
+    entry = metadata.get(str(path), metadata.get(path.name, metadata.get("*", {})))
+    if not isinstance(entry, dict):
+        raise TypeError(f"source metadata for {path} must be an object")
+    return {
+        "path": str(path),
+        "sha256": digest_file(path),
+        "source_id": entry.get("source_id", "unregistered"),
+        "source_url": entry.get("source_url"),
+        "license": entry.get("license", "unknown"),
+        "license_url": entry.get("license_url"),
+        "terms_url": entry.get("terms_url"),
+        "attribution": entry.get("attribution"),
+        "collected_at": entry.get("collected_at"),
+        "license_review_status": entry.get("license_review_status", "unverified"),
+        "reviewed_by": entry.get("reviewed_by"),
+        "notes": entry.get("notes"),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input", type=Path, nargs="+", required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--min-chars", type=int, default=80)
+    parser.add_argument("--max-chars", type=int, default=100_000)
+    parser.add_argument("--train-ratio", type=float, default=0.98)
+    parser.add_argument("--validation-ratio", type=float, default=0.01)
+    parser.add_argument("--dataset-id", default=None, help="Stable corpus release identifier")
+    parser.add_argument("--dataset-version", default=None, help="Immutable corpus release version")
+    parser.add_argument("--source-metadata", type=Path, default=None,
+                        help="JSON mapping input path, basename, or * to source/license metadata")
+    parser.add_argument("--near-duplicate-distance", type=int, default=3,
+                        help="SimHash Hamming threshold (0-7); use 0 to disable practical near matching.")
+    args = parser.parse_args()
+    if args.min_chars < 1 or args.max_chars < args.min_chars:
+        raise ValueError("invalid character length limits")
+    if not 0 < args.train_ratio < 1 or not 0 < args.validation_ratio < 1:
+        raise ValueError("split ratios must be between zero and one")
+    if args.train_ratio + args.validation_ratio >= 1:
+        raise ValueError("train + validation ratios must be below one")
+    if not 0 <= args.near_duplicate_distance <= 7:
+        raise ValueError("near-duplicate distance must be between 0 and 7")
+
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    seen_exact: set[str] = set()
+    near_index = NearDuplicateIndex(args.near_duplicate_distance)
+    outputs = {
+        name: (args.output_dir / f"{name}.jsonl").open("w", encoding="utf-8")
+        for name in ("train", "validation", "test")
+    }
+    counts: Counter[str] = Counter()
+    quality_totals: Counter[str] = Counter()
+    quality_score_sum = 0.0
+    language_counts: Counter[str] = Counter()
+    domain_counts: Counter[str] = Counter()
+    source_metadata = load_source_metadata(args.source_metadata)
+    source_records = []
+    source_manifest = []
+    try:
+        for path in args.input:
+            provenance = source_record(path, source_metadata)
+            source_records.append(provenance)
+            source_manifest.append(provenance)
+            with path.open("r", encoding="utf-8", errors="strict") as handle:
+                for line in handle:
+                    if not line.strip():
+                        continue
+                    counts["input"] += 1
+                    record = json.loads(line)
+                    text = record.get("text")
+                    if not isinstance(text, str):
+                        counts["missing_text"] += 1
+                        continue
+                    cleaned = unicodedata.normalize("NFC", text).strip()
+                    if len(cleaned) < args.min_chars or len(cleaned) > args.max_chars:
+                        counts["length_filtered"] += 1
+                        continue
+                    if "\ufffd" in cleaned or "\x00" in cleaned:
+                        counts["encoding_filtered"] += 1
+                        continue
+                    normalized = normalize(cleaned)
+                    key = digest(normalized)
+                    if key in seen_exact:
+                        counts["duplicates_exact"] += 1
+                        continue
+                    fingerprint = simhash64(normalized)
+                    match = near_index.find_match(fingerprint)
+                    if match is not None:
+                        counts["duplicates_near"] += 1
+                        continue
+                    seen_exact.add(key)
+                    near_index.add(fingerprint)
+                    quality = quality_score(cleaned)
+                    record["text"] = cleaned
+                    record["quality"] = quality
+                    record["classification"] = classify_text(cleaned)
+                    language_counts[record["classification"]["language"]] += 1
+                    domain_counts[record["classification"]["domain"]] += 1
+                    record["source"] = {key: value for key, value in provenance.items() if key not in ("path", "sha256")}
+                    split = assign_split(key, args.train_ratio, args.validation_ratio)
+                    record["split"] = split
+                    outputs[split].write(json.dumps(record, ensure_ascii=False) + "\n")
+                    counts[split] += 1
+                    quality_totals["scored"] += 1
+                    quality_score_sum += float(quality["score"])
+                    if float(quality["score"]) < 40:
+                        quality_totals["below_40"] += 1
+                    elif float(quality["score"]) < 70:
+                        quality_totals["40_to_69"] += 1
+                    else:
+                        quality_totals["70_plus"] += 1
+    finally:
+        for handle in outputs.values():
+            handle.close()
+
+    manifest = {
+        "format_version": 3,
+        "dataset": {
+            "id": args.dataset_id,
+            "version": args.dataset_version,
+        },
+        "outputs": {
+            f"{name}.jsonl": {
+                "sha256": digest_file(args.output_dir / f"{name}.jsonl"),
+                "records": counts[name],
+            }
+            for name in ("train", "validation", "test")
+        },
+        "inputs": source_records,
+        "provenance": {
+            "metadata_file": str(args.source_metadata) if args.source_metadata else None,
+            "registered_sources": sum(1 for item in source_manifest if item["source_id"] != "unregistered"),
+            "declared_verified_license_sources": sum(1 for item in source_manifest if item["license_review_status"] == "verified"),
+            "unverified_or_unknown_license_sources": sum(1 for item in source_manifest if item["license_review_status"] != "verified"),
+            "note": "Metadata is recorded as supplied; the pipeline does not independently verify license terms or collection rights.",
+        },
+        "classification": {
+            "method": "Unicode script ratios and domain keyword/code-marker heuristics",
+            "language_counts": dict(language_counts),
+            "domain_counts": dict(domain_counts),
+            "note": "Weak heuristic labels; audit samples and replace with validated classifiers before relying on domain proportions.",
+        },
+        "filters": {"min_chars": args.min_chars, "max_chars": args.max_chars,
+                    "replacement_char": "reject", "null_byte": "reject"},
+        "deduplication": {
+            "exact": "SHA-256 of NFKC + whitespace-collapsed + casefolded text",
+            "near": {
+                "algorithm": "64-bit character 3-gram SimHash + 8-band LSH",
+                "max_hamming_distance": args.near_duplicate_distance,
+                "candidate_index": "8 bands of 8 bits; compare candidate fingerprints exactly",
+                "note": "Surface-form similarity heuristic; not semantic deduplication.",
+            },
+        },
+        "quality_scoring": {
+            "method": "rule-based length, printable, alphanumeric, character-diversity and repeated-run signals",
+            "mean_score": round(quality_score_sum / max(quality_totals["scored"], 1), 2),
+            "score_buckets": {
+                "below_40": quality_totals["below_40"],
+                "40_to_69": quality_totals["40_to_69"],
+                "70_plus": quality_totals["70_plus"],
+            },
+            "note": "Triage score only; does not assess factuality, coherence, source rights or semantic quality.",
+        },
+        "split": {"method": "stable hash of normalized document", "train": args.train_ratio,
+                  "validation": args.validation_ratio,
+                  "test": 1 - args.train_ratio - args.validation_ratio},
+        "counts": dict(counts),
+        "limitations": [
+            "SimHash detects surface-form similarity, not semantic duplicates or paraphrases.",
+            "No language identification or domain-specific quality classifier.",
+            "Source license and collection provenance must be audited separately.",
+            "Benchmark contamination checks remain a separate required gate.",
+        ],
+    }
+    (args.output_dir / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(json.dumps(dict(counts), ensure_ascii=False, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

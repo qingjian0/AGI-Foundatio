@@ -62,3 +62,11 @@ def test_validation_rejects_malformed_answer_marker() -> None:
 
     with pytest.raises(ValueError):
         validate_suite([TaskExample("x", "train", "no marker", "yes", {})])
+
+
+def test_delayed_retrieval_prompt_fits_memory_candidate_capacity() -> None:
+    from agi_ai.foundation_memory import MEMORY_CAPACITY
+
+    train, ood = build_suite(seed=17, examples_per_task=16)
+    examples = [item for item in train + ood if item.task == "delayed_retrieval"]
+    assert max(len(item.prompt.encode("utf-8")) for item in examples) <= MEMORY_CAPACITY

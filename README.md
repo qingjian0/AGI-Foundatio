@@ -30,7 +30,7 @@ See [parameter accounting and promotion contract](docs/foundation-129600.md).
 
 ## Cognitive benchmark scaffold
 
-[Benchmark V0](docs/cognitive-benchmark-v0.md) adds deterministic prompt/completion generators for delayed retrieval, held-out Boolean composition, explicit causal interventions, grid path planning, and selective unknown answers. It is a synthetic task scaffold only; no model has yet been trained or scored on it. The current byte-LM trainer is not a task-conditioned supervised trainer.
+[Benchmark V0](docs/cognitive-benchmark-v0.md) provides deterministic generators for delayed retrieval, Boolean composition, causal interventions, grid planning, and selective unknown answers. A task-conditioned trainer and prompt-only symbolic oracle have now been executed. The oracle passes 3 seeds at 100% train/OOD exact match; Candidates A/B still score 0% free-running exact match on the tested retrieval protocols. See the [experiment log](docs/research/AGI-FOUNDATION-EXPERIMENT-LOG.md) for measured results.
 
 ## Research continuity
 
@@ -59,4 +59,4 @@ Install a PyTorch build appropriate for your OS and accelerator first. For CPU-o
 
 ## Current status
 
-Candidate A and B have runnable PyTorch forward paths, exact-budget assertions, and initial contract tests. The local byte-LM harness, first synthetic benchmark scaffold, and task-conditioned supervised training/evaluation harness are implemented. CI smoke tests exercise both task-training paths; these are pipeline checks, not trained capability results. No benchmark performance or AGI capability is claimed.
+Candidate A and B have runnable PyTorch forward paths and exactly 129,600 trainable parameters each. The task-conditioned training/evaluation harness has been exercised on synthetic retrieval tasks. The prompt-only symbolic oracle passes 3 seeds at 100% on train and OOD; both neural candidates remain at 0% free-running exact match in the five-seed retrieval pilot and four-stage retrieval curriculum. Neither candidate is selected. No real-corpus pretraining, GPU capability benchmark, or AGI capability is claimed.
