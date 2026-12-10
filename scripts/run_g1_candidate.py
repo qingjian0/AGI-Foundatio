@@ -223,6 +223,7 @@ def run_candidate(candidate_id: str, seed: int = 17, steps: int = 50, batch_size
         losses.append(float(loss.detach().cpu()))
         depth_observations.extend(_observed_depths(model))
     train_seconds = time.perf_counter() - started
+    _set_training_retrieval_index(model, item, train_examples, device)
     train_metrics, train_depths, train_eval_seconds = evaluate(model, train_examples, device, max_new_bytes)
     ood_metrics, ood_depths, ood_eval_seconds = evaluate(model, ood_examples, device, max_new_bytes)
     depth_observations.extend(train_depths)
