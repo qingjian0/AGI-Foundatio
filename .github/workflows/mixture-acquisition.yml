@@ -217,7 +217,7 @@ jobs:
           }
           totals = {category: {"tokens": 0, "documents": 0, "token_sum": 0,
                     "sources": set(), "licenses": set()} for category in targets}
-          seen = set()
+          seen = {}
           cross_category_duplicates = 0
           duplicate_documents = 0
           priority = {"zh-general": 0, "en-general": 1, "math-logic": 2, "code": 3,
@@ -257,8 +257,9 @@ jobs:
               digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
               if digest in seen:
                 duplicate_documents += 1
+                if seen[digest] != category: cross_category_duplicates += 1
                 continue
-              seen.add(digest)
+              seen[digest] = category
               source = row["source"]
               batch.append((category, text, source["source_id"], source.get("license_review_status", "missing")))
               if len(batch) >= 128: flush_batch()
