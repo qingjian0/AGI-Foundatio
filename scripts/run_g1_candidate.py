@@ -41,12 +41,16 @@ def batch_loss(model: nn.Module, examples: list[TaskExample], device: torch.devi
     sequences: list[Tensor] = []
     targets: list[Tensor] = []
     starts: list[int] = []
+    context_length = int(getattr(model, "context_length", 1_000_000))
     for example in examples:
         prompt = encode(example.prompt, device)
         target = encode(example.target + "\n", device)
-        sequences.append(torch.cat((prompt, target[:-1])))
-        targets.append(target)
-        starts.append(prompt.numel() - 1)
+        sequence = torch.cat((prompt, target[:-1]))
+        window_start = max(0, sequence.numel() - context_length)
+        target_drop = max(0, window_start - (prompt.numel() - 1))
+        sequences.append(sequence[window_start:])
+        targets.append(target[target_drop:])
+        starts.append(max(0, prompt.numel() - 1 - window_start))
     max_length = max(sequence.numel() for sequence in sequences)
     input_ids = torch.zeros((len(examples), max_length), dtype=torch.long, device=device)
     for index, sequence in enumerate(sequences):
@@ -110,10 +114,15 @@ def evaluate(model: nn.Module, examples: list[TaskExample], device: torch.device
         per_task[example.task][1] += 1
         prompt = encode(example.prompt, device)
         target = encode(example.target + "\n", device)
-        logits = model(torch.cat((prompt, target[:-1])).unsqueeze(0))[0]
-        selected = logits[prompt.numel() - 1 : prompt.numel() - 1 + target.numel()]
-        losses.append(float(F.cross_entropy(selected, target).cpu()))
-        text_target = target[:-1]
+        sequence = torch.cat((prompt, target[:-1]))
+        window_start = max(0, sequence.numel() - int(getattr(model, "context_length", 1_000_000)))
+        target_drop = max(0, window_start - (prompt.numel() - 1))
+        target_slice = target[target_drop:]
+        target_start = max(0, prompt.numel() - 1 - window_start)
+        logits = model(sequence[window_start:].unsqueeze(0))[0]
+        selected = logits[target_start : target_start + target_slice.numel()]
+        losses.append(float(F.cross_entropy(selected, target_slice).cpu()))
+        text_target = target_slice[:-1]
         text_predictions = selected[: text_target.numel()].argmax(dim=-1)
         matches = text_predictions.eq(text_target)
         teacher_correct += int(matches.sum().item())
@@ -153,12 +162,33 @@ def _set_training_retrieval_index(model: nn.Module, item: dict[str, object], exa
         model.set_retrieval_index(torch.stack(vectors), token_documents=token_documents)
 
 
-def _active_parameters_per_token(model: nn.Module, item: dict[str, object], depths: list[int]) -> tuple[float, str]:
+def _active_parameters_per_token(
+    model: nn.Module,
+    item: dict[str, object],
+    depths: list[int],
+    expert_counts: list[int],
+) -> tuple[float, str]:
     graph = item["compiled_graph"]
     family = item["family"]
     total = model.trainable_parameter_count()
     if family == "mixture_of_experts":
-        return float(graph["active_parameter_count_per_token"]), "compiler_top_k_dispatch_formula"
+        blocks = model.core.blocks
+        expert_parameters = sum(
+            parameter.numel() for parameter in blocks[0].experts[0].parameters()
+        )
+        all_expert_parameters = sum(
+            parameter.numel()
+            for block in blocks
+            for expert in block.experts
+            for parameter in expert.parameters()
+        )
+        mean_experts = fmean(expert_counts) if expert_counts else float(
+            len(blocks) * model.core.top_k
+        )
+        return (
+            float(total - all_expert_parameters + mean_experts * expert_parameters),
+            "measured_mean_expert_dispatch_per_token",
+        )
     if family == "dynamic_compute":
         blocks = model.core["blocks"]
         block_parameters = sum(parameter.numel() for parameter in blocks[0].parameters())
@@ -211,6 +241,7 @@ def run_candidate(candidate_id: str, seed: int = 17, steps: int = 50, batch_size
     processed_tokens = 0
     losses: list[float] = []
     depth_observations: list[int] = []
+    expert_observations: list[int] = []
     model.train()
     for _ in range(steps):
         batch = random.choices(train_examples, k=batch_size)
@@ -222,13 +253,17 @@ def run_candidate(candidate_id: str, seed: int = 17, steps: int = 50, batch_size
         processed_tokens += token_count
         losses.append(float(loss.detach().cpu()))
         depth_observations.extend(_observed_depths(model))
+        if item["family"] == "mixture_of_experts":
+            expert_observations.extend(model.core.last_token_expert_counts)
     train_seconds = time.perf_counter() - started
     _set_training_retrieval_index(model, item, train_examples, device)
     train_metrics, train_depths, train_eval_seconds = evaluate(model, train_examples, device, max_new_bytes)
     ood_metrics, ood_depths, ood_eval_seconds = evaluate(model, ood_examples, device, max_new_bytes)
     depth_observations.extend(train_depths)
     depth_observations.extend(ood_depths)
-    active_parameters, active_method = _active_parameters_per_token(model, item, depth_observations)
+    active_parameters, active_method = _active_parameters_per_token(
+        model, item, depth_observations, expert_observations
+    )
     profiled_flops = _profile_forward_flops(model, train_examples[0].prompt, device) if profile_flops else None
     probe_tokens = len(train_examples[0].prompt.encode("utf-8"))
     total_parameters = model.trainable_parameter_count()
@@ -249,6 +284,8 @@ def run_candidate(candidate_id: str, seed: int = 17, steps: int = 50, batch_size
             "dataset_sha256": dataset_sha256,
             "optimizer": "AdamW",
             "gradient_clip_norm": 1.0,
+            "context_length": int(model.context_length),
+            "moe_aux_loss_weight": 0.01,
         },
         "parameters": {
             "total_trainable": total_parameters,
@@ -276,6 +313,9 @@ def run_candidate(candidate_id: str, seed: int = 17, steps: int = 50, batch_size
         },
         "runtime": {
             "mean_observed_dynamic_depth": fmean(depth_observations) if depth_observations else None,
+            "mean_observed_active_experts_per_token": (
+                fmean(expert_observations) if expert_observations else None
+            ),
         },
         "warning": "Low-budget single-seed synthetic screen; use Pareto filtering and multi-seed confirmation before promotion.",
     }
