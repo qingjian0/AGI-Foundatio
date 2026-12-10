@@ -96,3 +96,8 @@ Candidate A is the first executable parameterization because its accounting is e
 Candidate A remains an executable hypothesis, not a selected architecture. In the five-seed delayed-retrieval pilot it scored 0/40 free-running exact match on train and 0/40 on OOD (100 steps, batch 4, eight examples per split). Teacher-forced byte accuracy was 14.64% train and 9.29% OOD; mean CPU elapsed time was 15.97 seconds per seed in corrected Run #82.
 
 In corrected Run #82, the four-stage curriculum had 0% train/OOD free-running and teacher-forced exact match at every stage. Train/OOD byte accuracy by stage was 24.40/5.36%, 23.81/16.07%, 14.29/6.55%, and 15.48/7.74%. The nested 1/2/4/8-example curve also had 0% exact match throughout; train/OOD byte accuracy was 28.57/4.17%, 30.95/8.33%, 11.90/7.14%, and 7.14/1.79%. These partial-byte scores do not establish retrieval. Candidate A must still be compared with a parameter-matched GRU/MLP and evaluated with more capable task interfaces before any architecture decision.
+
+
+### Vocabulary-matched copy/lookup V3
+
+Candidate A achieved 24/24 train exact match and 7/24 OOD exact match (29.17%) across seeds 17/29/43. Per-seed OOD was 3/8, 1/8, and 3/8. Mean CPU time was 2.18 seconds/seed. Candidate A learned the seen examples but generalized only partially to held-out prefix/symbol pairings; this is a narrow synthetic result, not a broad capability claim.

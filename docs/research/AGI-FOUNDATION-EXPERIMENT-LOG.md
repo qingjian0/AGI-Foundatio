@@ -282,3 +282,21 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - V2 OOD used byte symbols never present in training. Because the byte embedding/output rows for those symbols were untrained, OOD=0 is confounded by unseen token IDs; it is not a clean test of the copy operation.
 - V3 corrects the split: train and OOD share the same eight target symbols and both prefixes, but hold out prefix/symbol pairings. Training sees P+A..D and Q+E..H (with symbols deterministically shuffled by seed); OOD sees Q+A..D and P+E..H. Each prompt is three bytes (prefix, target symbol, separator), and the target is the middle symbol.
 - V3 keeps candidates A/B, seeds 17/29/43, eight train and eight OOD examples, 500 steps, batch 4, LR 1e-3, and two-byte generation cap. Reports include first/final loss and exact/teacher-forced metrics. Results are pending.
+
+
+## Copy/lookup V3 compositional generalization result (2026-12-10)
+
+- Workflow: [48473705600](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48473705600), copy/lookup job completed successfully.
+- Artifact: `copy-lookup-sanity-v3` (ID `16366603249`), six per-seed JSON reports, six checkpoints, one summary; all reports were downloaded and inspected.
+- Task: three-byte prompt (prefix, target symbol, separator); one-byte target. Train and OOD share all eight target symbols (A-H) and both prefixes (P/Q), but OOD uses the complementary prefix/symbol pairings not seen in train. Oracle exact match is 100% on all train/OOD examples.
+- Protocol: candidates A/B; seeds 17/29/43; 8 train + 8 OOD examples; 500 optimizer steps; batch 4; LR 1e-3; max-new-bytes 2; CPU; both candidates 129,600 trainable parameters.
+
+| Candidate | Seed 17 OOD | Seed 29 OOD | Seed 43 OOD | Aggregate train exact | Aggregate OOD exact | Mean seconds/seed |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 3/8 | 1/8 | 3/8 | 24/24 (100%) | 7/24 (29.17%) | 2.18 |
+| B | 6/8 | 8/8 | 6/8 | 24/24 (100%) | 20/24 (83.33%) | 4.10 |
+
+- Mean final loss: A 0.001267; B 0.002255. Train teacher-forced byte accuracy was 100% for both; OOD byte accuracy matched the exact-match results because each target is one byte.
+- Candidate B outperformed A by 54.16 percentage points on this OOD split, at approximately 1.88× CPU time. This is the first positive measured evidence for the external-memory candidate on a compositional generalization task.
+- Interpretation is deliberately narrow: three seeds, eight target symbols, one split design, synthetic prompts. Next test multiple pairings/permutations and more seeds, then compare with a parameter-matched GRU/MLP baseline and run memory ablations.
+- Foundation validation passed: [48473851831](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48473851831).

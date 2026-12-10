@@ -84,3 +84,8 @@ Candidate B remains an executable hypothesis, not a selected architecture. Its n
 In the five-seed delayed-retrieval pilot it scored 0/40 free-running exact match on train and 0/40 on OOD (100 steps, batch 4, eight examples per split). Teacher-forced byte accuracy was 13.57% train and 7.50% OOD; mean CPU elapsed time was 51.80 seconds per seed in corrected Run #82.
 
 In corrected Run #82, the four-stage curriculum had 0% train/OOD free-running and teacher-forced exact match at every stage. Train/OOD byte accuracy by stage was 13.10/7.74%, 13.69/7.14%, 8.33/5.95%, and 16.07/7.14%. The nested 1/2/4/8-example curve also had 0% exact match throughout; train/OOD byte accuracy was 38.10/8.33%, 30.95/8.33%, 16.67/10.12%, and 16.67/8.93%. Candidate B was about 3.6× slower than A on the corrected CPU curve and showed no exact-match advantage. The explicit memory mechanism has not yet demonstrated a measurable benefit; next run read ablation, shuffled-memory control, and capacity sweep before considering further scaling.
+
+
+### Vocabulary-matched copy/lookup V3
+
+Candidate B achieved 24/24 train exact match and 20/24 OOD exact match (83.33%) across seeds 17/29/43. Per-seed OOD was 6/8, 8/8, and 6/8. Mean CPU time was 4.10 seconds/seed (~1.88× Candidate A). Because train and OOD share the same target-byte vocabulary and prefix vocabulary, this measures generalization to held-out prefix/symbol combinations rather than unseen byte IDs. The result is promising evidence for the memory candidate on this specific task; replication with more seeds, permutations, and parameter-matched GRU/MLP controls is still required.

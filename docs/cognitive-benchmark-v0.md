@@ -100,3 +100,19 @@ Neither A nor B is selected. The tested training budgets do not fit even the eig
 | B | 8 | 16.67% | 8.93% | 42.24 |
 
 The corrected curve contained 24 reports and 24 checkpoints. Every candidate/size/seed combination had 0% train/OOD free-running exact match and 0% teacher-forced exact match. Candidate B averaged about 3.6× Candidate A's CPU time.
+
+
+### Vocabulary-matched compositional copy result (Run #89)
+
+The V3 copy/lookup task uses three-byte prompts (prefix, target symbol, separator). Train and OOD share all eight target symbols and both prefix bytes; OOD holds out only prefix/symbol pairings. The prompt-only Oracle solved all 48 examples.
+
+| Candidate | Seed 17 OOD | Seed 29 OOD | Seed 43 OOD | Aggregate OOD exact match | Train exact match |
+|---|---:|---:|---:|---:|---:|
+| A | 3/8 | 1/8 | 3/8 | 7/24 (29.17%) | 24/24 (100%) |
+| B | 6/8 | 8/8 | 6/8 | 20/24 (83.33%) | 24/24 (100%) |
+
+Both candidates have 129,600 parameters; protocol is 500 steps, batch 4, learning rate 1e-3, and three seeds. Mean CPU time was A 2.18 seconds/seed and B 4.10 seconds/seed (~1.88×). Candidate B's external-memory design shows a promising advantage on this specific compositional split, but the evidence is limited to eight symbols and three seeds. Next expand symbol permutations, add more seeds, and compare against a parameter-matched GRU/MLP before drawing an architectural conclusion.
+
+- Workflow: [48473705600](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48473705600)
+- Artifact: `copy-lookup-sanity-v3` (6 per-seed JSON reports, 6 checkpoints, 1 summary).
+- Foundation validation: [48473851831](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48473851831).
