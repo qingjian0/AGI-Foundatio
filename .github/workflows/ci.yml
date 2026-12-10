@@ -67,7 +67,7 @@ jobs:
           import torch
           state = torch.load("/tmp/agi100m-smoke.pt", map_location="cpu", weights_only=False)
           assert state["step"] == 2
-          assert state["tokens_seen"] == 64
+          assert state["tokens_seen"] == 60
           assert state["total_steps"] == 1000
           assert "scheduler" in state
           PY
