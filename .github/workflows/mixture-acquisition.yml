@@ -67,11 +67,11 @@ jobs:
             records: 3000
             extra: "--text-fields article abstract section_names"
           - category: books-encyclopedia
-            dataset: allenai/dolma3.5_pool
-            config: common_pile_wiki
-            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            dataset: wikimedia/wikipedia
+            config: 20231101.en
+            revision: b04c8d1ceb2f5cd4588862100d08de323dccfbaa
             lang: en
-            license: ODC-BY
+            license: "CC-BY-SA-3.0 AND GFDL"
             records: 3000
             extra: ""
           - category: education-tutorials
