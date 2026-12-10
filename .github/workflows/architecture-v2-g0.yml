@@ -8,6 +8,7 @@ on:
       - "scripts/compile_architecture_candidates.py"
       - "scripts/audit_architecture_instantiation.py"
       - "src/agi_ai/architecture_modules.py"
+      - "tests/test_architecture_v2_catalog.py"
       - "experiments/architecture-search/v2-candidates-100.json"
       - ".github/workflows/architecture-v2-g0.yml"
   workflow_dispatch:
