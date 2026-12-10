@@ -12,46 +12,44 @@ def _candidate(family: str):
     return next(row for row in rows if row["family"] == family)
 
 
-def test_external_memory_buffer_is_not_written_by_forward() -> None:
-    model = instantiate_candidate(_candidate("episodic_memory"))
-    before = model.external_memory.clone()
-    model(torch.randint(0, 256, (2, 8), dtype=torch.long))
-    assert torch.equal(model.external_memory, before)
+def test_all_100_candidates_match_formula_parameter_counts_and_forward() -> None:
+    rows = compile_portfolio(generate_candidates())
+    assert len(rows) == 100
+    for item in rows:
+        model = instantiate_candidate(item)
+        assert model.trainable_parameter_count() == item["compiled_graph"]["parameter_count"]
+        logits = model(torch.randint(0, 256, (2, 8), dtype=torch.long))
+        assert logits.shape == (2, 8, 256)
+        assert torch.isfinite(logits).all()
+        logits.float().square().mean().backward()
+        gradients = [p.grad for p in model.parameters() if p.requires_grad]
+        assert gradients and all(g is not None and torch.isfinite(g).all() for g in gradients)
 
 
-def test_retrieval_index_is_not_consumed_by_forward() -> None:
-    model = instantiate_candidate(_candidate("retrieval_augmented"))
-    tokens = torch.randint(0, 256, (2, 8), dtype=torch.long)
+def test_moe_executes_only_selected_experts() -> None:
+    model = instantiate_candidate(_candidate("mixture_of_experts"))
     with torch.no_grad():
-        baseline = model(tokens)
-        model.retrieval_index = torch.randn(5, model.width)
-        with_index = model(tokens)
-    assert model.retrieval_index.numel() > 0
-    assert torch.equal(baseline, with_index)
+        model.core.router.weight.zero_()
+        model.core.router.bias.fill_(-10)
+        model.core.router.bias[0] = 10
+    calls = []
+    handles = [expert.register_forward_hook(lambda *_args: calls.append(1)) for expert in model.core.experts]
+    model(torch.randint(0, 256, (2, 8), dtype=torch.long))
+    for handle in handles:
+        handle.remove()
+    assert len(calls) == 1
 
 
-def test_dynamic_compute_executes_every_declared_block() -> None:
+def test_dynamic_compute_can_exit_after_minimum_depth() -> None:
     item = _candidate("dynamic_compute")
     model = instantiate_candidate(item)
+    with torch.no_grad():
+        model.core["gate"].weight.zero_()
+        model.core["gate"].bias.fill_(-10)
     calls = []
-    handles = [
-        block.register_forward_hook(lambda *_args: calls.append(1))
-        for block in model.core["blocks"]
-    ]
+    handles = [block.register_forward_hook(lambda *_args: calls.append(1)) for block in model.core["blocks"]]
     model(torch.randint(0, 256, (2, 8), dtype=torch.long))
     for handle in handles:
         handle.remove()
-    assert len(calls) == len(model.core["blocks"]) == item["compiled_graph"]["depth"]
-
-
-def test_moe_executes_every_expert_before_topk_gather() -> None:
-    model = instantiate_candidate(_candidate("mixture_of_experts"))
-    calls = []
-    handles = [
-        expert.register_forward_hook(lambda *_args: calls.append(1))
-        for expert in model.core.experts
-    ]
-    model(torch.randint(0, 256, (2, 8), dtype=torch.long))
-    for handle in handles:
-        handle.remove()
-    assert len(calls) == len(model.core.experts)
+    assert model.last_executed_depth == 1
+    assert len(calls) == 1
