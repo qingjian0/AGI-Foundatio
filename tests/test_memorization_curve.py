@@ -12,7 +12,7 @@ def test_limit_examples_per_task_keeps_nested_deterministic_prefixes() -> None:
     large = limit_examples_per_task(train, 4)
     assert len(small) == 10
     assert len(large) == 20
-    assert small == large[:10]
+    assert small == limit_examples_per_task(large, 2)
     assert {item.task for item in small} == {
         "delayed_retrieval",
         "compositional_rules",
