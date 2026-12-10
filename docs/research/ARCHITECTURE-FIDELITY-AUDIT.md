@@ -59,3 +59,15 @@ Two high-impact mechanisms have now been upgraded from scaffold behavior:
 Regression tests now force deterministic routing and gate values to prove that top-1 MoE executes one selected expert and adaptive compute can exit after the minimum one block.
 
 These changes do not close the memory, retrieval, Transformer-variant, iterative-halting, or SSM fidelity gaps. The Foundation CI for the new commits is still the acceptance gate; G1 remains blocked until that run succeeds and the remaining mechanisms are addressed.
+
+
+## Runtime memory and retrieval implementation (2026-12-10)
+
+The next fidelity pass replaces two additional scaffold paths with observable runtime mechanisms:
+
+- **Episodic / hierarchical memory:** the controller now processes the sequence stepwise, reads prior per-example hidden-state slots using learned query/key projections, writes the current state through a learned write projection, and applies FIFO capacity. Hierarchical candidates additionally use a learned consolidation gate. Runtime memory is local to each forward call and each batch example; it is not a shared persistent buffer.
+- **Retrieval augmented:** the model exposes `set_retrieval_index([documents, width])` for a caller-supplied non-trainable vector index. Each token performs normalized similarity search, selects up to four entries, and fuses the weighted retrieval into the token representation. Hybrid SSM+retrieval and Transformer+memory candidates route through the corresponding runtime modules.
+- **Parameter accounting:** these mechanisms reuse the declared trainable projections; runtime slots and retrieval vectors remain non-trainable and do not change the compiler's trainable parameter formulas.
+- **Regression coverage:** tests check deterministic per-example memory behavior, retrieval-index consumption, and index-width validation. The complete 100-candidate gradient/parameter audit remains the CI acceptance gate.
+
+This closes the earlier "memory never addressed or written" and "retrieval index never queried" gaps at the mechanism level. It does not yet establish long-horizon memory quality, retrieval accuracy, hierarchical consolidation quality, or benchmark performance. Transformer variants, iterative early halting, and faithful selective SSM scan remain outstanding.
