@@ -143,7 +143,8 @@ def _set_training_retrieval_index(model: nn.Module, item: dict[str, object], exa
         return
     with torch.no_grad():
         vectors = [model.embedding(encode(example.prompt, device)).mean(dim=0) for example in examples]
-        model.set_retrieval_index(torch.stack(vectors))
+        token_documents = [example.prompt.encode("utf-8") for example in examples]
+        model.set_retrieval_index(torch.stack(vectors), token_documents=token_documents)
 
 
 def _active_parameters_per_token(model: nn.Module, item: dict[str, object], depths: list[int]) -> tuple[float, str]:
