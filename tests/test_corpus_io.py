@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from agi_ai.corpus_io import iter_text_documents
+from agi_ai.corpus_io import iter_text_documents, validate_tokenizer_training_splits
 
 
 def test_jsonl_reader_extracts_text_and_provenance_only(tmp_path: Path) -> None:
@@ -54,3 +54,21 @@ def test_jsonl_reader_rejects_invalid_json(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="invalid JSONL"):
         list(iter_text_documents([source], "jsonl"))
+
+
+def test_tokenizer_accepts_train_only() -> None:
+    validate_tokenizer_training_splits({"train"})
+
+
+def test_tokenizer_accepts_unlabeled_plain_text() -> None:
+    validate_tokenizer_training_splits({None})
+
+
+def test_tokenizer_rejects_validation_or_test_data() -> None:
+    with pytest.raises(ValueError, match="train split"):
+        validate_tokenizer_training_splits({"validation"})
+
+
+def test_tokenizer_rejects_mixed_splits() -> None:
+    with pytest.raises(ValueError, match="exactly one split"):
+        validate_tokenizer_training_splits({"train", "validation"})

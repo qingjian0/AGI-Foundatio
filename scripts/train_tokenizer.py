@@ -8,7 +8,7 @@ from pathlib import Path
 
 import sentencepiece as spm
 
-from agi_ai.corpus_io import iter_text_documents
+from agi_ai.corpus_io import iter_text_documents, validate_tokenizer_training_splits
 
 
 def main() -> None:
@@ -28,13 +28,16 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="agi100m-tokenizer-") as temp_dir:
         training_text = Path(temp_dir) / "documents.txt"
         documents = 0
+        split_values: set[str | None] = set()
         with training_text.open("w", encoding="utf-8") as handle:
-            for text, _metadata in iter_text_documents(args.input, args.input_format):
-                # SentencePiece consumes one sentence per line; keep each source document intact.
+            for text, metadata in iter_text_documents(args.input, args.input_format):
+                split_value = metadata.get("split")
+                split_values.add(str(split_value) if split_value is not None else None)
                 handle.write(" ".join(text.splitlines()) + "\n")
                 documents += 1
         if documents == 0:
             raise ValueError("no non-empty documents found in tokenizer input")
+        validate_tokenizer_training_splits(split_values)
         spm.SentencePieceTrainer.train(
             input=str(training_text),
             model_prefix=str(args.model_prefix),
