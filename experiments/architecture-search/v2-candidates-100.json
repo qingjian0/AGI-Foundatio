@@ -1,5 +1,5 @@
 {
-  "schema_version": "architecture-search-v2-manifest",
+  "schema_version": "architecture-search-v2-manifest-v2",
   "candidate_count": 100,
   "source_catalog": "arch-search-v1",
   "candidate_ids": [
@@ -125,6 +125,10 @@
   "parameter_target": 129600,
   "selection_policy": "multi_objective_pareto",
   "execution_status": "blueprints_only_not_compiled_or_trained",
+  "factor_uniqueness": {
+    "duplicate_factor_signatures": 0,
+    "unique_factor_signatures": 100
+  },
   "candidates": [
     {
       "candidate_id": "V2-001",
@@ -134,10 +138,9 @@
         "attention": "full",
         "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_length": 128,
-        "seed_offset": 0
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -147,11 +150,10 @@
       "factors": {
         "attention": "local",
         "width_profile": "medium",
-        "depth_profile": "medium",
-        "context_length": 256,
-        "seed_offset": 1
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -161,11 +163,10 @@
       "factors": {
         "attention": "linear",
         "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_length": 512,
-        "seed_offset": 2
+        "depth_profile": "shallow",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -175,11 +176,10 @@
       "factors": {
         "attention": "chunked",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_length": 128,
-        "seed_offset": 3
+        "depth_profile": "medium",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -190,10 +190,9 @@
         "attention": "sliding_window",
         "width_profile": "medium",
         "depth_profile": "medium",
-        "context_length": 256,
-        "seed_offset": 4
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -201,12 +200,12 @@
       "catalog_version": "arch-search-v2",
       "family": "transformer",
       "factors": {
+        "attention": "full",
         "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_length": 512,
-        "seed_offset": 5
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -214,13 +213,12 @@
       "catalog_version": "arch-search-v2",
       "family": "transformer",
       "factors": {
-        "attention": "full",
+        "attention": "local",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_length": 128,
-        "seed_offset": 6
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -228,13 +226,12 @@
       "catalog_version": "arch-search-v2",
       "family": "transformer",
       "factors": {
-        "attention": "local",
+        "attention": "linear",
         "width_profile": "medium",
-        "depth_profile": "medium",
-        "context_length": 256,
-        "seed_offset": 7
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -242,13 +239,12 @@
       "catalog_version": "arch-search-v2",
       "family": "transformer",
       "factors": {
-        "attention": "linear",
+        "attention": "chunked",
         "width_profile": "wide",
         "depth_profile": "deep",
-        "context_length": 512,
-        "seed_offset": 8
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -256,13 +252,12 @@
       "catalog_version": "arch-search-v2",
       "family": "transformer",
       "factors": {
-        "attention": "chunked",
+        "attention": "sliding_window",
         "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_length": 128,
-        "seed_offset": 9
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -271,12 +266,11 @@
       "family": "recurrent",
       "factors": {
         "state": "single",
-        "width_profile": "medium",
+        "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 0
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -285,12 +279,11 @@
       "family": "recurrent",
       "factors": {
         "state": "multi_scale",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 1
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -299,12 +292,11 @@
       "family": "recurrent",
       "factors": {
         "state": "gated",
-        "width_profile": "narrow",
-        "depth_profile": "deep",
-        "context_length": 128,
-        "seed_offset": 2
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -313,12 +305,11 @@
       "family": "recurrent",
       "factors": {
         "state": "parallel_scan",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 3
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -327,12 +318,11 @@
       "family": "recurrent",
       "factors": {
         "state": "segmented",
-        "width_profile": "wide",
+        "width_profile": "medium",
         "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 4
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -340,12 +330,12 @@
       "catalog_version": "arch-search-v2",
       "family": "recurrent",
       "factors": {
-        "width_profile": "narrow",
-        "depth_profile": "deep",
-        "context_length": 128,
-        "seed_offset": 5
+        "state": "single",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -353,13 +343,12 @@
       "catalog_version": "arch-search-v2",
       "family": "recurrent",
       "factors": {
-        "state": "single",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 6
+        "state": "multi_scale",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -367,13 +356,12 @@
       "catalog_version": "arch-search-v2",
       "family": "recurrent",
       "factors": {
-        "state": "multi_scale",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 7
+        "state": "gated",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -381,13 +369,12 @@
       "catalog_version": "arch-search-v2",
       "family": "recurrent",
       "factors": {
-        "state": "gated",
-        "width_profile": "narrow",
+        "state": "parallel_scan",
+        "width_profile": "wide",
         "depth_profile": "deep",
-        "context_length": 128,
-        "seed_offset": 8
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -395,13 +382,12 @@
       "catalog_version": "arch-search-v2",
       "family": "recurrent",
       "factors": {
-        "state": "parallel_scan",
-        "width_profile": "medium",
+        "state": "segmented",
+        "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 9
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -410,12 +396,11 @@
       "family": "episodic_memory",
       "factors": {
         "memory_read": "content",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 0
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -424,12 +409,11 @@
       "family": "episodic_memory",
       "factors": {
         "memory_read": "cosine",
-        "width_profile": "narrow",
-        "depth_profile": "deep",
-        "context_length": 128,
-        "seed_offset": 1
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -438,12 +422,11 @@
       "family": "episodic_memory",
       "factors": {
         "memory_read": "top_k",
-        "width_profile": "medium",
+        "width_profile": "wide",
         "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 2
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -452,12 +435,11 @@
       "family": "episodic_memory",
       "factors": {
         "memory_read": "learned_query",
-        "width_profile": "wide",
+        "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 3
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -466,12 +448,11 @@
       "family": "episodic_memory",
       "factors": {
         "memory_read": "hybrid",
-        "width_profile": "narrow",
-        "depth_profile": "deep",
-        "context_length": 128,
-        "seed_offset": 4
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -479,12 +460,12 @@
       "catalog_version": "arch-search-v2",
       "family": "episodic_memory",
       "factors": {
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 5
+        "memory_read": "content",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -492,13 +473,12 @@
       "catalog_version": "arch-search-v2",
       "family": "episodic_memory",
       "factors": {
-        "memory_read": "content",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 6
+        "memory_read": "cosine",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -506,13 +486,12 @@
       "catalog_version": "arch-search-v2",
       "family": "episodic_memory",
       "factors": {
-        "memory_read": "cosine",
-        "width_profile": "narrow",
+        "memory_read": "top_k",
+        "width_profile": "medium",
         "depth_profile": "deep",
-        "context_length": 128,
-        "seed_offset": 7
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -520,13 +499,12 @@
       "catalog_version": "arch-search-v2",
       "family": "episodic_memory",
       "factors": {
-        "memory_read": "top_k",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 8
+        "memory_read": "learned_query",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -534,13 +512,12 @@
       "catalog_version": "arch-search-v2",
       "family": "episodic_memory",
       "factors": {
-        "memory_read": "learned_query",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 9
+        "memory_read": "hybrid",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -550,11 +527,10 @@
       "factors": {
         "memory_tier": "working_episodic",
         "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_length": 128,
-        "seed_offset": 0
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -564,11 +540,10 @@
       "factors": {
         "memory_tier": "working_episodic_long",
         "width_profile": "medium",
-        "depth_profile": "deep",
-        "context_length": 256,
-        "seed_offset": 1
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -579,10 +554,9 @@
         "memory_tier": "compressed_long",
         "width_profile": "wide",
         "depth_profile": "shallow",
-        "context_length": 512,
-        "seed_offset": 2
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -593,10 +567,9 @@
         "memory_tier": "multi_resolution",
         "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_length": 128,
-        "seed_offset": 3
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -606,11 +579,10 @@
       "factors": {
         "memory_tier": "hierarchical_ring",
         "width_profile": "medium",
-        "depth_profile": "deep",
-        "context_length": 256,
-        "seed_offset": 4
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -618,12 +590,12 @@
       "catalog_version": "arch-search-v2",
       "family": "hierarchical_memory",
       "factors": {
+        "memory_tier": "working_episodic",
         "width_profile": "wide",
-        "depth_profile": "shallow",
-        "context_length": 512,
-        "seed_offset": 5
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -631,13 +603,12 @@
       "catalog_version": "arch-search-v2",
       "family": "hierarchical_memory",
       "factors": {
-        "memory_tier": "working_episodic",
+        "memory_tier": "working_episodic_long",
         "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_length": 128,
-        "seed_offset": 6
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -645,13 +616,12 @@
       "catalog_version": "arch-search-v2",
       "family": "hierarchical_memory",
       "factors": {
-        "memory_tier": "working_episodic_long",
+        "memory_tier": "compressed_long",
         "width_profile": "medium",
         "depth_profile": "deep",
-        "context_length": 256,
-        "seed_offset": 7
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -659,13 +629,12 @@
       "catalog_version": "arch-search-v2",
       "family": "hierarchical_memory",
       "factors": {
-        "memory_tier": "compressed_long",
+        "memory_tier": "multi_resolution",
         "width_profile": "wide",
-        "depth_profile": "shallow",
-        "context_length": 512,
-        "seed_offset": 8
+        "depth_profile": "deep",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -673,13 +642,12 @@
       "catalog_version": "arch-search-v2",
       "family": "hierarchical_memory",
       "factors": {
-        "memory_tier": "multi_resolution",
+        "memory_tier": "hierarchical_ring",
         "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_length": 128,
-        "seed_offset": 9
+        "depth_profile": "shallow",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -688,12 +656,11 @@
       "family": "retrieval_augmented",
       "factors": {
         "retriever": "dense",
-        "width_profile": "medium",
-        "depth_profile": "deep",
-        "context_length": 256,
-        "seed_offset": 0
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -702,12 +669,11 @@
       "family": "retrieval_augmented",
       "factors": {
         "retriever": "sparse",
-        "width_profile": "wide",
+        "width_profile": "medium",
         "depth_profile": "shallow",
-        "context_length": 512,
-        "seed_offset": 1
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -716,12 +682,11 @@
       "family": "retrieval_augmented",
       "factors": {
         "retriever": "hybrid",
-        "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_length": 128,
-        "seed_offset": 2
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -730,12 +695,11 @@
       "family": "retrieval_augmented",
       "factors": {
         "retriever": "late_interaction",
-        "width_profile": "medium",
-        "depth_profile": "deep",
-        "context_length": 256,
-        "seed_offset": 3
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -744,12 +708,11 @@
       "family": "retrieval_augmented",
       "factors": {
         "retriever": "learned_rerank",
-        "width_profile": "wide",
-        "depth_profile": "shallow",
-        "context_length": 512,
-        "seed_offset": 4
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -757,12 +720,12 @@
       "catalog_version": "arch-search-v2",
       "family": "retrieval_augmented",
       "factors": {
-        "width_profile": "narrow",
+        "retriever": "dense",
+        "width_profile": "wide",
         "depth_profile": "medium",
-        "context_length": 128,
-        "seed_offset": 5
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -770,13 +733,12 @@
       "catalog_version": "arch-search-v2",
       "family": "retrieval_augmented",
       "factors": {
-        "retriever": "dense",
-        "width_profile": "medium",
+        "retriever": "sparse",
+        "width_profile": "narrow",
         "depth_profile": "deep",
-        "context_length": 256,
-        "seed_offset": 6
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -784,13 +746,12 @@
       "catalog_version": "arch-search-v2",
       "family": "retrieval_augmented",
       "factors": {
-        "retriever": "sparse",
-        "width_profile": "wide",
-        "depth_profile": "shallow",
-        "context_length": 512,
-        "seed_offset": 7
+        "retriever": "hybrid",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -798,13 +759,12 @@
       "catalog_version": "arch-search-v2",
       "family": "retrieval_augmented",
       "factors": {
-        "retriever": "hybrid",
-        "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_length": 128,
-        "seed_offset": 8
+        "retriever": "late_interaction",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -812,13 +772,12 @@
       "catalog_version": "arch-search-v2",
       "family": "retrieval_augmented",
       "factors": {
-        "retriever": "late_interaction",
-        "width_profile": "medium",
-        "depth_profile": "deep",
-        "context_length": 256,
-        "seed_offset": 9
+        "retriever": "learned_rerank",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -827,12 +786,11 @@
       "family": "state_space",
       "factors": {
         "ssm_scan": "sequential",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_length": 512,
-        "seed_offset": 0
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -841,12 +799,11 @@
       "family": "state_space",
       "factors": {
         "ssm_scan": "chunked",
-        "width_profile": "narrow",
+        "width_profile": "medium",
         "depth_profile": "shallow",
-        "context_length": 128,
-        "seed_offset": 1
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -855,12 +812,11 @@
       "family": "state_space",
       "factors": {
         "ssm_scan": "parallel_reference",
-        "width_profile": "medium",
-        "depth_profile": "medium",
-        "context_length": 256,
-        "seed_offset": 2
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -869,12 +825,11 @@
       "family": "state_space",
       "factors": {
         "ssm_scan": "selective",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_length": 512,
-        "seed_offset": 3
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -883,12 +838,11 @@
       "family": "state_space",
       "factors": {
         "ssm_scan": "gated_diagonal",
-        "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_length": 128,
-        "seed_offset": 4
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -896,12 +850,12 @@
       "catalog_version": "arch-search-v2",
       "family": "state_space",
       "factors": {
-        "width_profile": "medium",
+        "ssm_scan": "sequential",
+        "width_profile": "wide",
         "depth_profile": "medium",
-        "context_length": 256,
-        "seed_offset": 5
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -909,13 +863,12 @@
       "catalog_version": "arch-search-v2",
       "family": "state_space",
       "factors": {
-        "ssm_scan": "sequential",
-        "width_profile": "wide",
+        "ssm_scan": "chunked",
+        "width_profile": "narrow",
         "depth_profile": "deep",
-        "context_length": 512,
-        "seed_offset": 6
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -923,13 +876,12 @@
       "catalog_version": "arch-search-v2",
       "family": "state_space",
       "factors": {
-        "ssm_scan": "chunked",
-        "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_length": 128,
-        "seed_offset": 7
+        "ssm_scan": "parallel_reference",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -937,13 +889,12 @@
       "catalog_version": "arch-search-v2",
       "family": "state_space",
       "factors": {
-        "ssm_scan": "parallel_reference",
-        "width_profile": "medium",
-        "depth_profile": "medium",
-        "context_length": 256,
-        "seed_offset": 8
+        "ssm_scan": "selective",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -951,13 +902,12 @@
       "catalog_version": "arch-search-v2",
       "family": "state_space",
       "factors": {
-        "ssm_scan": "selective",
-        "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_length": 512,
-        "seed_offset": 9
+        "ssm_scan": "gated_diagonal",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -968,10 +918,9 @@
         "reasoning": "latent_recurrent",
         "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_length": 128,
-        "seed_offset": 0
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -981,11 +930,10 @@
       "factors": {
         "reasoning": "scratchpad",
         "width_profile": "medium",
-        "depth_profile": "medium",
-        "context_length": 256,
-        "seed_offset": 1
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -995,11 +943,10 @@
       "factors": {
         "reasoning": "tree_refine",
         "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_length": 512,
-        "seed_offset": 2
+        "depth_profile": "shallow",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1009,11 +956,10 @@
       "factors": {
         "reasoning": "adaptive_halting",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_length": 128,
-        "seed_offset": 3
+        "depth_profile": "medium",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1024,10 +970,9 @@
         "reasoning": "recurrent_verify",
         "width_profile": "medium",
         "depth_profile": "medium",
-        "context_length": 256,
-        "seed_offset": 4
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1035,12 +980,12 @@
       "catalog_version": "arch-search-v2",
       "family": "iterative_reasoning",
       "factors": {
+        "reasoning": "latent_recurrent",
         "width_profile": "wide",
-        "depth_profile": "deep",
-        "context_length": 512,
-        "seed_offset": 5
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1048,13 +993,12 @@
       "catalog_version": "arch-search-v2",
       "family": "iterative_reasoning",
       "factors": {
-        "reasoning": "latent_recurrent",
+        "reasoning": "scratchpad",
         "width_profile": "narrow",
-        "depth_profile": "shallow",
-        "context_length": 128,
-        "seed_offset": 6
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1062,13 +1006,12 @@
       "catalog_version": "arch-search-v2",
       "family": "iterative_reasoning",
       "factors": {
-        "reasoning": "scratchpad",
+        "reasoning": "tree_refine",
         "width_profile": "medium",
-        "depth_profile": "medium",
-        "context_length": 256,
-        "seed_offset": 7
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1076,13 +1019,12 @@
       "catalog_version": "arch-search-v2",
       "family": "iterative_reasoning",
       "factors": {
-        "reasoning": "tree_refine",
+        "reasoning": "adaptive_halting",
         "width_profile": "wide",
         "depth_profile": "deep",
-        "context_length": 512,
-        "seed_offset": 8
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1090,13 +1032,12 @@
       "catalog_version": "arch-search-v2",
       "family": "iterative_reasoning",
       "factors": {
-        "reasoning": "adaptive_halting",
+        "reasoning": "recurrent_verify",
         "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_length": 128,
-        "seed_offset": 9
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1105,12 +1046,11 @@
       "family": "dynamic_compute",
       "factors": {
         "compute_policy": "adaptive_depth",
-        "width_profile": "medium",
+        "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 0
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1119,12 +1059,11 @@
       "family": "dynamic_compute",
       "factors": {
         "compute_policy": "early_exit",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 1
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1133,12 +1072,11 @@
       "family": "dynamic_compute",
       "factors": {
         "compute_policy": "token_router",
-        "width_profile": "narrow",
-        "depth_profile": "deep",
-        "context_length": 128,
-        "seed_offset": 2
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1147,12 +1085,11 @@
       "family": "dynamic_compute",
       "factors": {
         "compute_policy": "conditional_block",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 3
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1161,12 +1098,11 @@
       "family": "dynamic_compute",
       "factors": {
         "compute_policy": "budget_controller",
-        "width_profile": "wide",
+        "width_profile": "medium",
         "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 4
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1174,12 +1110,12 @@
       "catalog_version": "arch-search-v2",
       "family": "dynamic_compute",
       "factors": {
-        "width_profile": "narrow",
-        "depth_profile": "deep",
-        "context_length": 128,
-        "seed_offset": 5
+        "compute_policy": "adaptive_depth",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1187,13 +1123,12 @@
       "catalog_version": "arch-search-v2",
       "family": "dynamic_compute",
       "factors": {
-        "compute_policy": "adaptive_depth",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 6
+        "compute_policy": "early_exit",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1201,13 +1136,12 @@
       "catalog_version": "arch-search-v2",
       "family": "dynamic_compute",
       "factors": {
-        "compute_policy": "early_exit",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 7
+        "compute_policy": "token_router",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1215,13 +1149,12 @@
       "catalog_version": "arch-search-v2",
       "family": "dynamic_compute",
       "factors": {
-        "compute_policy": "token_router",
-        "width_profile": "narrow",
+        "compute_policy": "conditional_block",
+        "width_profile": "wide",
         "depth_profile": "deep",
-        "context_length": 128,
-        "seed_offset": 8
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1229,13 +1162,12 @@
       "catalog_version": "arch-search-v2",
       "family": "dynamic_compute",
       "factors": {
-        "compute_policy": "conditional_block",
-        "width_profile": "medium",
+        "compute_policy": "budget_controller",
+        "width_profile": "narrow",
         "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 9
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1244,12 +1176,11 @@
       "family": "mixture_of_experts",
       "factors": {
         "expert_routing": "top_1",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 0
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1258,12 +1189,11 @@
       "family": "mixture_of_experts",
       "factors": {
         "expert_routing": "top_2",
-        "width_profile": "narrow",
-        "depth_profile": "deep",
-        "context_length": 128,
-        "seed_offset": 1
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1272,12 +1202,11 @@
       "family": "mixture_of_experts",
       "factors": {
         "expert_routing": "expert_choice",
-        "width_profile": "medium",
+        "width_profile": "wide",
         "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 2
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1286,12 +1215,11 @@
       "family": "mixture_of_experts",
       "factors": {
         "expert_routing": "capacity_limited",
-        "width_profile": "wide",
+        "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 3
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1300,12 +1228,11 @@
       "family": "mixture_of_experts",
       "factors": {
         "expert_routing": "shared_expert",
-        "width_profile": "narrow",
-        "depth_profile": "deep",
-        "context_length": 128,
-        "seed_offset": 4
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1313,12 +1240,12 @@
       "catalog_version": "arch-search-v2",
       "family": "mixture_of_experts",
       "factors": {
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 5
+        "expert_routing": "top_1",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1326,13 +1253,12 @@
       "catalog_version": "arch-search-v2",
       "family": "mixture_of_experts",
       "factors": {
-        "expert_routing": "top_1",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 6
+        "expert_routing": "top_2",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1340,13 +1266,12 @@
       "catalog_version": "arch-search-v2",
       "family": "mixture_of_experts",
       "factors": {
-        "expert_routing": "top_2",
-        "width_profile": "narrow",
+        "expert_routing": "expert_choice",
+        "width_profile": "medium",
         "depth_profile": "deep",
-        "context_length": 128,
-        "seed_offset": 7
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1354,13 +1279,12 @@
       "catalog_version": "arch-search-v2",
       "family": "mixture_of_experts",
       "factors": {
-        "expert_routing": "expert_choice",
-        "width_profile": "medium",
-        "depth_profile": "shallow",
-        "context_length": 256,
-        "seed_offset": 8
+        "expert_routing": "capacity_limited",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1368,13 +1292,12 @@
       "catalog_version": "arch-search-v2",
       "family": "mixture_of_experts",
       "factors": {
-        "expert_routing": "capacity_limited",
-        "width_profile": "wide",
-        "depth_profile": "medium",
-        "context_length": 512,
-        "seed_offset": 9
+        "expert_routing": "shared_expert",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1384,11 +1307,10 @@
       "factors": {
         "hybrid_interface": "cross_attention",
         "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_length": 128,
-        "seed_offset": 0
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1398,11 +1320,10 @@
       "factors": {
         "hybrid_interface": "gated_read_write",
         "width_profile": "medium",
-        "depth_profile": "deep",
-        "context_length": 256,
-        "seed_offset": 1
+        "depth_profile": "shallow",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1413,10 +1334,9 @@
         "hybrid_interface": "segment_state",
         "width_profile": "wide",
         "depth_profile": "shallow",
-        "context_length": 512,
-        "seed_offset": 2
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1427,10 +1347,9 @@
         "hybrid_interface": "retrieval_fusion",
         "width_profile": "narrow",
         "depth_profile": "medium",
-        "context_length": 128,
-        "seed_offset": 3
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1440,11 +1359,10 @@
       "factors": {
         "hybrid_interface": "latent_loop",
         "width_profile": "medium",
-        "depth_profile": "deep",
-        "context_length": 256,
-        "seed_offset": 4
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1452,12 +1370,12 @@
       "catalog_version": "arch-search-v2",
       "family": "hybrid",
       "factors": {
+        "hybrid_interface": "cross_attention",
         "width_profile": "wide",
-        "depth_profile": "shallow",
-        "context_length": 512,
-        "seed_offset": 5
+        "depth_profile": "medium",
+        "context_length": 512
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1465,13 +1383,12 @@
       "catalog_version": "arch-search-v2",
       "family": "hybrid",
       "factors": {
-        "hybrid_interface": "cross_attention",
+        "hybrid_interface": "gated_read_write",
         "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_length": 128,
-        "seed_offset": 6
+        "depth_profile": "deep",
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1479,13 +1396,12 @@
       "catalog_version": "arch-search-v2",
       "family": "hybrid",
       "factors": {
-        "hybrid_interface": "gated_read_write",
+        "hybrid_interface": "segment_state",
         "width_profile": "medium",
         "depth_profile": "deep",
-        "context_length": 256,
-        "seed_offset": 7
+        "context_length": 128
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1493,13 +1409,12 @@
       "catalog_version": "arch-search-v2",
       "family": "hybrid",
       "factors": {
-        "hybrid_interface": "segment_state",
+        "hybrid_interface": "retrieval_fusion",
         "width_profile": "wide",
-        "depth_profile": "shallow",
-        "context_length": 512,
-        "seed_offset": 8
+        "depth_profile": "deep",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     },
     {
@@ -1507,13 +1422,12 @@
       "catalog_version": "arch-search-v2",
       "family": "hybrid",
       "factors": {
-        "hybrid_interface": "retrieval_fusion",
+        "hybrid_interface": "latent_loop",
         "width_profile": "narrow",
-        "depth_profile": "medium",
-        "context_length": 128,
-        "seed_offset": 9
+        "depth_profile": "shallow",
+        "context_length": 256
       },
-      "status": "blueprint_pending_runtime_support",
+      "status": "blueprint_only_runtime_support_pending",
       "parameter_target": 129600
     }
   ]

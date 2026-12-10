@@ -1,18 +1,12 @@
 # Architecture Search V2 — 100 additional candidates
 
 ## Scope
-This is a second, additive portfolio. V1 remains unchanged. IDs are V2-001..V2-100. The 100 entries are blueprints, not yet executable models.
+V2 is an additive portfolio; V1 is unchanged. Candidate IDs are V2-001..V2-100. Ten families receive ten candidates each. Every candidate has an explicit primary mechanism, width profile, depth profile, and context length.
 
-## Portfolio
-Ten families receive ten candidates each: Transformer, recurrent, episodic memory, hierarchical memory, retrieval augmented, state-space, iterative reasoning, dynamic compute, mixture of experts, and hybrid. Each family varies its primary mechanism plus width, depth, and context profiles.
+## Validation
+- Candidate IDs: 100, unique: 100.
+- Full family-plus-factor signatures: 100 unique; duplicates: 0.
+- Missing primary factor values: 0.
 
-## Required engineering gates
-1. Extend the candidate schema and compiler to accept V2 IDs and factor axes.
-2. Implement every factor as a distinct runtime path; reject unsupported factors rather than silently mapping them to defaults.
-3. Compile all 100 and audit exact formula-to-instantiated parameter counts.
-4. Run forward/gradient/finiteness tests and factor-effect tests.
-5. Only after G0 passes, run 100 × 3 seeds × 1,000 steps (300 jobs), matched data/protocol with V1.
-6. Aggregate V1+V2 into a 200-candidate Pareto ranking. Do not compare raw scores across changed datasets or protocols.
-
-## Evidence boundary
-Manifest generation and identity uniqueness are the only claims established by this commit. No V2 candidate is represented as compiled, instantiated, trained, or ranked.
+## Execution boundary
+All entries remain blueprints. This manifest does not claim that V2 factors are wired to executable runtime modules. Before training, compiler and model factory must explicitly implement each factor or reject it; then all 100 must pass graph compilation, exact parameter-count, forward, finite-gradient, and factor-effect audits. After G0 passes, run 100 candidates × seeds 17/29/43 = 300 training reports using the matched 1,000-step protocol, then combine V1 and V2 in a 200-candidate Pareto analysis.

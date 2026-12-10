@@ -1,0 +1,29 @@
+name: Architecture G0 instantiation audit
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/agi_ai/architecture_modules.py"
+      - "scripts/compile_architecture_candidates.py"
+      - "scripts/generate_architecture_candidates.py"
+      - "tests/test_architecture_instantiation.py"
+      - ".github/workflows/architecture-instantiate.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  instantiate-100-candidates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU PyTorch and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch pytest
+          python -m pip install -e .
+      - name: Instantiate and audit all 100 candidates
+        run: python -m pytest tests/test_architecture_instantiation.py -q

@@ -1,0 +1,131 @@
+{
+  "schema_version": "1.0.0",
+  "project": "AGI-Foundation",
+  "release": "V1.0-Basic",
+  "status": "candidate_specification",
+  "budget": {
+    "unit": "trainable_scalar_parameters",
+    "exact_total": 129600,
+    "rule": "Count unique trainable scalar storage once; tied consumers do not duplicate the count. Optimizer state, activations, runtime memory, frozen constants, and corpus items are excluded."
+  },
+  "candidates": [
+    {
+      "id": "foundation-a",
+      "status": "unselected_candidate",
+      "implementation": "src/agi_ai/foundation.py",
+      "tensors": [
+        {
+          "id": "V1A-EMB-001",
+          "name": "embedding.weight",
+          "shape": [
+            256,
+            360
+          ],
+          "scalar_count": 92160,
+          "role": "UTF-8 byte input embedding and tied output projection",
+          "sharing": [
+            "input_embedding",
+            "output_projection"
+          ],
+          "trainable": true
+        },
+        {
+          "id": "V1A-RNN-DOWN-001",
+          "name": "recurrent_down",
+          "shape": [
+            52,
+            360
+          ],
+          "scalar_count": 18720,
+          "role": "Project recurrent state into low-rank workspace",
+          "sharing": [],
+          "trainable": true
+        },
+        {
+          "id": "V1A-RNN-UP-001",
+          "name": "recurrent_up",
+          "shape": [
+            360,
+            52
+          ],
+          "scalar_count": 18720,
+          "role": "Project low-rank workspace back into recurrent state",
+          "sharing": [],
+          "trainable": true
+        }
+      ],
+      "total": 129600
+    },
+    {
+      "id": "foundation-b",
+      "status": "unselected_candidate",
+      "implementation": "src/agi_ai/foundation_memory.py",
+      "tensors": [
+        {
+          "id": "V1B-EMB-001",
+          "name": "embedding.weight",
+          "shape": [
+            256,
+            240
+          ],
+          "scalar_count": 61440,
+          "role": "UTF-8 byte input embedding and tied output projection",
+          "sharing": [
+            "input_embedding",
+            "output_projection"
+          ],
+          "trainable": true
+        },
+        {
+          "id": "V1B-RNN-001",
+          "name": "recurrent",
+          "shape": [
+            240,
+            240
+          ],
+          "scalar_count": 57600,
+          "role": "Full-rank recurrent transition",
+          "sharing": [],
+          "trainable": true
+        },
+        {
+          "id": "V1B-QUERY-001",
+          "name": "query",
+          "shape": [
+            22,
+            240
+          ],
+          "scalar_count": 5280,
+          "role": "Project state into episodic-memory query space",
+          "sharing": [],
+          "trainable": true
+        },
+        {
+          "id": "V1B-KEY-001",
+          "name": "key",
+          "shape": [
+            22,
+            240
+          ],
+          "scalar_count": 5280,
+          "role": "Project memory states into key space",
+          "sharing": [],
+          "trainable": true
+        }
+      ],
+      "total": 129600
+    }
+  ],
+  "audit": {
+    "required": true,
+    "checks": [
+      "sum_unique_trainable_scalars_equals_129600",
+      "all_registered_tensors_exist_in_model",
+      "all_trainable_model_tensors_are_registered",
+      "all_registered_tensors_receive_gradients_on_declared_training_path",
+      "shared_storage_aliases_are_actual_shared_storage",
+      "no_unregistered_trainable_components_or_pretrained_dependencies"
+    ],
+    "note": "A and B are alternative parameterizations. Never sum their counts together. Select a candidate only after matched-budget experiments."
+  }
+}
