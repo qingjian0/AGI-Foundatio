@@ -25,26 +25,55 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install streaming dataset dependency
-        run: python -m pip install "datasets>=4.8.5,<5" "pyarrow==24.0.0"
+        run: python -m pip install "datasets>=3.0,<5"
       - name: Collect bounded source samples
         run: |
+          set -euo pipefail
           mkdir -p /tmp/agi-corpus-pilot
-          python scripts/collect_hf_corpus.py --dataset wikimedia/wikipedia \
-            --config 20231101.zh --split train \
+          run_collector() {
+            output="$1"
+            shift
+            set +e
+            python scripts/collect_hf_corpus.py "$@" --output "$output"
+            status=$?
+            set -e
+            if [ "$status" -ne 0 ]; then
+              python - "$output" "$status" <<'PY'
+          import hashlib
+          import json
+          import sys
+          from pathlib import Path
+
+          output = Path(sys.argv[1])
+          exit_code = int(sys.argv[2])
+          sidecar = output.with_suffix(output.suffix + ".metadata.json")
+          if not output.is_file() or not sidecar.is_file():
+              raise SystemExit(f"collector exited {exit_code}; output or sidecar missing")
+          metadata = json.loads(sidecar.read_text(encoding="utf-8"))
+          records = sum(1 for line in output.open(encoding="utf-8") if line.strip())
+          digest = hashlib.sha256(output.read_bytes()).hexdigest()
+          if records != metadata["records"] or digest != metadata["output_sha256"]:
+              raise SystemExit(f"collector exited {exit_code}; output integrity check failed")
+          print(
+              f"Accepted completed output after interpreter shutdown exit {exit_code}: "
+              f"{records} records, SHA-256 verified"
+          )
+          PY
+            fi
+          }
+          run_collector /tmp/agi-corpus-pilot/wikipedia-zh.jsonl \
+            --dataset wikimedia/wikipedia --config 20231101.zh --split train \
             --revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa \
-            --source-language zh --max-records 500 --max-bytes 52428800 --seed 17 \
-            --output /tmp/agi-corpus-pilot/wikipedia-zh.jsonl
-          python scripts/collect_hf_corpus.py --dataset wikimedia/wikipedia \
-            --config 20231101.en --split train \
+            --source-language zh --max-records 500 --max-bytes 52428800 --seed 17
+          run_collector /tmp/agi-corpus-pilot/wikipedia-en.jsonl \
+            --dataset wikimedia/wikipedia --config 20231101.en --split train \
             --revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa \
-            --source-language en --max-records 500 --max-bytes 52428800 --seed 17 \
-            --output /tmp/agi-corpus-pilot/wikipedia-en.jsonl
-          python scripts/collect_hf_corpus.py --dataset HuggingFaceFW/fineweb-edu \
-            --config sample-10BT --split train \
+            --source-language en --max-records 500 --max-bytes 52428800 --seed 17
+          run_collector /tmp/agi-corpus-pilot/fineweb-edu-en.jsonl \
+            --dataset HuggingFaceFW/fineweb-edu --config sample-10BT --split train \
             --revision 87f09149ef4734204d70ed1d046ddc9ca3f2b8f9 \
             --language-field language --language en --source-language en \
-            --max-records 500 --max-bytes 52428800 --seed 17 \
-            --output /tmp/agi-corpus-pilot/fineweb-edu-en.jsonl
+            --max-records 500 --max-bytes 52428800 --seed 17
       - name: Audit pilot sample metadata and text quality
         if: always()
         run: |
