@@ -1,0 +1,63 @@
+name: Associative retrieval shared-map v4
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/associative-retrieval-v4.yml"
+      - "scripts/run_associative_retrieval_v4.py"
+      - "src/agi_ai/associative_retrieval_v4.py"
+      - "src/agi_ai/associative_retrieval_stats.py"
+      - "tests/test_associative_retrieval_v4.py"
+  pull_request:
+    paths:
+      - ".github/workflows/associative-retrieval-v4.yml"
+      - "scripts/run_associative_retrieval_v4.py"
+      - "src/agi_ai/associative_retrieval_v4.py"
+      - "src/agi_ai/associative_retrieval_stats.py"
+      - "tests/test_associative_retrieval_v4.py"
+concurrency:
+  group: associative-retrieval-v4-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  retrieval-v4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Validate v4 benchmark and lint
+        run: |
+          python -m pytest tests/test_associative_retrieval_v4.py
+          ruff check scripts/run_associative_retrieval_v4.py src/agi_ai/associative_retrieval_v4.py src/agi_ai/associative_retrieval_stats.py tests/test_associative_retrieval_v4.py
+      - name: Run map-clustered context extrapolation
+        run: |
+          python scripts/run_associative_retrieval_v4.py \
+            --variants recurrent-a memory-b-cap64 memory-b-cap256 memory-b-no-read memory-b-shuffled \
+            --seeds 17 29 43 \
+            --permutations 101 202 \
+            --steps 1200 \
+            --batch-size 4 \
+            --learning-rate 0.001 \
+            --train-count 8 \
+            --ood-maps-per-length 64 \
+            --ood-queries-per-map 8 \
+            --bootstrap-replicates 2000 \
+            --output-dir artifacts/associative-retrieval-v4
+      - name: Upload v4 reports and checkpoints
+        uses: actions/upload-artifact@v4
+        with:
+          name: associative-retrieval-shared-map-v4
+          path: artifacts/associative-retrieval-v4/
+          if-no-files-found: error
+          retention-days: 30

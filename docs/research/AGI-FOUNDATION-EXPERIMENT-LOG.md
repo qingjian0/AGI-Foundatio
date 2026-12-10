@@ -448,3 +448,14 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - `train_count` and `eval_count` now mean minimum query examples **per fact-count length**, not total examples. The generator rounds each length up to complete maps, with one query per key.
 - The v3 context-extrapolation workflow uses `--train-count 8`, yielding 24 training queries: 4 maps × 2 facts, 2 maps × 4 facts, and 1 map × 8 facts.
 - Scaling workflow levels 2/4/8/16 therefore yield 14/28/56/112 training queries respectively, rather than silently collapsing the lower levels to the same dataset size.
+
+
+## Shared-map associative retrieval v4 (2026-12-11)
+
+- v4 keeps the v3 training distribution and parameter-matched candidate set, but increases OOD replication to 64 independently generated maps per fact length (16 and 24 facts).
+- Each OOD map contributes eight distinct sampled key queries. Queries within a map remain a statistical cluster; the map, not the query, is the bootstrap sampling unit.
+- Each map receives a SHA-256 digest over its canonical sorted key/value bindings. The generator rejects any train/OOD digest overlap and reports the number of unique map hashes.
+- Per-map exact-match and byte-accuracy metrics are stored in each cell report. The 95% percentile interval is calculated from 2,000 map-level bootstrap replicates. Query-weighted accuracy and early/middle/late query-position metrics are also retained as descriptive diagnostics.
+- Five variants, three initialization seeds, two permutation seeds, 1,200 optimizer steps, batch size four, and learning rate 1e-3 remain the default comparison budget (30 cells).
+- The v4 workflow is separate from the in-flight v3 run. No model is ranked unless its training exact match is 100%; map-level uncertainty and independent-map coverage must accompany any OOD claim.
+- The 64-map design improves on v3's two OOD maps per length and permutation, but intervals remain conditional on the deterministic seed family and should be complemented by additional independent permutation seeds before a final architecture decision.
