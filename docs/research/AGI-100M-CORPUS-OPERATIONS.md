@@ -102,6 +102,15 @@ long documents; it does not imply every chunk contributes equally to BPE
 merges. The first tokenizer pilot previously skipped 118 of 960 training
 documents under the old default and must be regenerated with the chunked path.
 
+The regenerated bounded pilot tokenizer (SentencePiece 0.2.1, BPE 16,384,
+byte fallback) consumed all 960 train documents as 966 chunks; maximum chunk
+length was 32,767 characters, with no empty documents skipped. Actual counts
+including one EOS per document were: train 481,845; validation 8,672; test
+23,995 (514,512 total). The earlier tokenizer produced 530,927 / 9,100 /
+24,884 respectively. These differences reflect a changed tokenizer fit and
+must not be interpreted as changes in corpus size or model quality. This is
+still a 1,000-document bounded pilot, not the 10M-token training corpus.
+
 ## 5. 10M-token pilot gate
 
 Start the pilot only after source review, human language/quality audit, frozen
