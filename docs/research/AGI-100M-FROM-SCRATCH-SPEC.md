@@ -232,3 +232,32 @@ B/C 的最终 FFN 宽度不能凭估算写死；先由脚本枚举可整除的�
 8. 通过上述门槛后执行 10M Token pilot，再依据验证指标决定 100M/300M/1B/2B 预算晋级。
 
 任何阶段未通过验收，先修复再晋级；不把设计文档、CI、CPU smoke 或合成样例写成真实语料效果或模型能力证据。
+
+## 13. Progress snapshot (2026-12-10)
+
+The percentages below are project-management estimates against the deliverables in this specification, not model-quality scores.
+
+| Workstream | Progress | Evidence / remaining gate |
+|---|---:|---|
+| Specification and reference architecture | 100% | E1 design, parameter formula, token-budget gates and evaluation protocol documented |
+| Core model engineering | 85% | Model/config/tests and CPU train-resume smoke exist; runtime parameter/storage audit and production training hardening remain |
+| Corpus pipeline tooling | 75% | Filtering, deterministic splits, provenance fields, deduplication, contamination flags and manifests exist; no approved production corpus |
+| Data governance and human audit | 25% | Source shortlist, registry/release validators and audit/scoring tools exist; no completed human-reviewed production sample or verified source registry |
+| Tokenizer engineering | 55% | 16K/24K/32K training and comparison tools exist; no project-corpus tokenizer models or comparative measurements |
+| Training-system readiness | 45% | Pretraining entry, scheduler/checkpoint/resume and CPU smoke exist; no target-GPU throughput/memory test or 10M-token GPU pilot |
+| Learned-model capability evaluation | 20% | Synthetic oracle and A/B diagnostics exist; current A/B exact retrieval remains 0%, and real language/downstream evaluation is absent |
+| Completed 97.6M base-model training | 0% | No production corpus run, trained base checkpoint, or benchmark report |
+
+Overall completion toward the stated outcome — a genuinely pretrained and evaluated 0.1B base model — is estimated at **about 30%**. The E1 engineering prototype is substantially further along (about **70–75%**), but engineering infrastructure is not a trained model.
+
+### Immediate ordered work
+
+1. Close the current Foundation validation run on the latest documentation commit.
+2. Add a deterministic copy/lookup trainer sanity test and parameter-matched GRU/MLP baselines; add explicit external-memory ablations.
+3. Select and register one real dataset only after source/license review; generate immutable train/validation/test manifests and hashes.
+4. Complete a human audit sample and report classifier precision/recall/F1; train and compare 16K/24K/32K tokenizers on that fixed corpus.
+5. Run the architecture comparison on identical data/tokenizer/token budget.
+6. Measure the target GPU, then execute the 10M-token pilot and evaluate validation loss, bits-per-byte and downstream baselines.
+7. Only after the pilot gates pass, progress through 100M/300M/1B/2B tokens and publish the trained checkpoint with full provenance.
+
+The synthetic retrieval experiments do not block the separate base-language-model track; they remain a cognitive-architecture research lane. Do not substitute more synthetic retrieval runs for corpus preparation and the GPU pretraining pilot.
