@@ -158,4 +158,4 @@ def test_dynamic_compute_skips_inactive_blocks() -> None:
     assert model.last_executed_depth == 1
     assert calls[0] == 1
     assert all(count == 0 for count in calls[1:])
-\n
+
