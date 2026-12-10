@@ -258,6 +258,7 @@ class MemoryController(nn.Module):
         long_term = x.new_zeros((batch, 0, width))
         hidden = None
         ring_cursor = 0
+        previous_working = working
         outputs = []
         self.last_consolidation_events = 0
         for position in range(length):
