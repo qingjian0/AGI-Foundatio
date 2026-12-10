@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scripts import filter_split_corpus
+
 
 def test_corpus_filter_near_dedup_quality_and_stable_splits(tmp_path: Path) -> None:
     source = tmp_path / "input.jsonl"
@@ -87,3 +89,36 @@ def test_corpus_filter_records_provenance_and_heuristic_labels(tmp_path: Path) -
     assert len(emitted) == 3
     assert all(row["source"]["source_id"] == "fixture-source-01" for row in emitted)
     assert all(row["classification"]["method"] == "unicode-script-and-keyword-heuristic" for row in emitted)
+
+
+def _legacy_simhash64(text: str, ngram_size: int = 3) -> int:
+    import re
+
+    compact = re.sub(r"\\s+", " ", text)
+    features = [compact] if len(compact) < ngram_size else [
+        compact[index:index + ngram_size]
+        for index in range(len(compact) - ngram_size + 1)
+    ]
+    votes = [0] * 64
+    for feature in features:
+        value = int.from_bytes(
+            hashlib.blake2b(feature.encode("utf-8"), digest_size=8).digest(), "big"
+        )
+        for bit in range(64):
+            votes[bit] += 1 if value & (1 << bit) else -1
+    return sum(1 << bit for bit, vote in enumerate(votes) if vote >= 0)
+
+
+def test_bit_sliced_simhash_matches_legacy_fingerprint() -> None:
+    samples = [
+        "",
+        "a",
+        "ab",
+        "abc",
+        "abc" * 200,
+        "中文字符与English混合文本。" * 40,
+        "repeated words repeated words repeated words " * 80,
+        "line one\\nline two\\tline three",
+    ]
+    for sample in samples:
+        assert filter_split_corpus.simhash64(sample) == _legacy_simhash64(sample)
