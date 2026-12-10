@@ -29,6 +29,28 @@ def _example(task: str, split: str, prompt: str, target: str, **metadata: str) -
     return TaskExample(task, split, prompt, target, metadata)
 
 
+def build_copy_suite(
+    seed: int = 0, examples_per_split: int = 16
+) -> tuple[list[TaskExample], list[TaskExample]]:
+    """Build short-string copy examples with disjoint train/OOD alphabets."""
+    if examples_per_split < 1:
+        raise ValueError("examples_per_split must be positive")
+
+    def make_split(split_seed: int, split: str, alphabet: str) -> list[TaskExample]:
+        rng = random.Random(split_seed)
+        examples = []
+        for _ in range(examples_per_split):
+            length = rng.randint(1, 3)
+            payload = "".join(rng.choice(alphabet) for _ in range(length))
+            prompt = f"<COPY> {payload} <ANSWER>"
+            examples.append(_example("copy", split, prompt, payload, length=str(length)))
+        return examples
+
+    train = make_split(seed, "train", "ABCD")
+    ood = make_split(seed + 1000, "ood", "WXYZ")
+    return train, ood
+
+
 def delayed_retrieval(seed: int, count: int, split: str) -> list[TaskExample]:
     """Remember a key/value across distractors; eval uses unseen key/value pairs."""
     rng = random.Random(seed)
