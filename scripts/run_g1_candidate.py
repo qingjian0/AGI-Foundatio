@@ -59,7 +59,11 @@ def batch_loss(model: nn.Module, examples: list[TaskExample], device: torch.devi
         selected = logits[index, start : start + target.numel()]
         total_loss = total_loss + F.cross_entropy(selected, target, reduction="sum")
         total_target_tokens += target.numel()
-    return total_loss / total_target_tokens, int(input_ids.numel())
+    total_loss = total_loss / total_target_tokens
+    auxiliary_loss = getattr(model, "auxiliary_loss", None)
+    if callable(auxiliary_loss):
+        total_loss = total_loss + 0.01 * auxiliary_loss()
+    return total_loss, int(input_ids.numel())
 
 
 @torch.no_grad()
