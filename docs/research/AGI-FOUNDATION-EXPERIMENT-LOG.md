@@ -417,3 +417,19 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Because targets are one byte, teacher-forced byte accuracy equals exact-match in this protocol; it provides no separate multi-token generation signal.
 - Mean loss decreased in every variant, but this did not produce reliable exact retrieval. Candidate B capacity 256 has the highest OOD point estimates, but its training fit gate also failed; no architecture is selected.
 - Next diagnostic: isolate single-example memorization on the simplest two-fact prompt before changing architecture size or starting larger pretraining. Workflow [48551252723](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48551252723) runs recurrent A and memory B cap256 across 3 seeds × 2 permutations, 1 training example, and 1,200 steps. Its artifact and scores are pending.
+
+## Single-example associative retrieval overfit diagnostic (Run 48551252723)
+
+- Workflow: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48551252723
+- Artifact: `associative-retrieval-single-example-overfit`, ID `16410046275`; 12 JSON reports and 12 checkpoints. Artifact SHA-256: `2f6af6cb8846e02cf10eac81473f5507e654a59d74067f7afd7497daa252d57f`.
+- Protocol: recurrent A and memory B capacity 256; seeds 17/29/43 × permutations 101/202; exactly one two-fact training example per cell; 1,200 optimizer steps; batch 4; LR 1e-3; 129,600 trainable parameters; OOD evaluation on 32 examples each at 16 and 24 facts. All 12 reports were downloaded and inspected.
+
+| Candidate | Train fit | OOD 16 facts | OOD 24 facts | Mean CPU seconds/cell |
+|---|---:|---:|---:|---:|
+| Recurrent A | 6/6 (100%) | 0/192 (0%) | 1/192 (0.52%) | 39.70 |
+| Memory B cap256 | 6/6 (100%) | 3/192 (1.56%) | 0/192 (0%) | 108.71 |
+
+- Both candidates can memorize the single fixed two-fact example, with final training loss near zero. Neither transfers that mapping rule to newly generated long-context maps; combined OOD exact match is 4/384 (1.04%).
+- Candidate B's small OOD point estimate is not a meaningful advantage at this sample size and collapses to zero at 24 facts. B is about 2.74× slower than A in this CPU run.
+- Interpretation: the basic optimization path can fit one example; the unresolved problem is learning a reusable key/value retrieval operation across independently generated maps and extrapolating to longer contexts. This does not establish that the architecture is incapable.
+- Next protocol correction: generate multiple queries from each shared training map so the same key/value associations are observed under different query positions; balance key/value symbol coverage; first require 100% train exact match, then evaluate unseen maps and longer contexts. Retain prompt-only Oracle, no-read, shuffled-value, and capacity controls. Do not rank models when the train-fit gate fails.
