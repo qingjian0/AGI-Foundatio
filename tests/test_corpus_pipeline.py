@@ -122,3 +122,21 @@ def test_bit_sliced_simhash_matches_legacy_fingerprint() -> None:
     ]
     for sample in samples:
         assert filter_split_corpus.simhash64(sample) == _legacy_simhash64(sample)
+
+
+def test_adaptive_lsh_shares_a_band_for_all_pairs_within_threshold() -> None:
+    import random
+
+    rng = random.Random(1729)
+    for threshold in range(8):
+        index = filter_split_corpus.NearDuplicateIndex(max_distance=threshold)
+        for _ in range(128):
+            original = rng.getrandbits(64)
+            distance = rng.randrange(threshold + 1)
+            mutated = original
+            for bit in rng.sample(range(64), distance):
+                mutated ^= 1 << bit
+            original_keys = set(index._band_keys(original))
+            mutated_keys = set(index._band_keys(mutated))
+            assert original_keys & mutated_keys
+            assert filter_split_corpus.hamming_distance(original, mutated) <= threshold
