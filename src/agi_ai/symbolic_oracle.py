@@ -11,7 +11,7 @@ def solve_example(example: TaskExample) -> str:
     prompt = example.prompt
 
     if example.task == "copy_lookup":
-        match = re.fullmatch(r"([A-Z])\|", prompt)
+        match = re.fullmatch(r"[PQ]([A-H])\|", prompt)
         if match is None:
             raise ValueError("malformed copy-lookup prompt")
         return match.group(1)

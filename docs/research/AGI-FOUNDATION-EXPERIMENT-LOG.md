@@ -273,3 +273,12 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Same controlled protocol: candidates A/B, seeds 17/29/43, eight examples per split, 500 steps, batch 4, LR 1e-3, two-byte generation cap, CPU.
 - Reports include first and final loss, prompt byte count, exact-match metrics, teacher-forced byte accuracy, elapsed time, and checkpoints.
 - Artifact name: `copy-lookup-sanity-v2`. Results are pending; V2 is intended to isolate one-step state retention from long fixed prompt processing.
+
+
+## Copy/lookup V2 result and V3 protocol correction (2026-12-10)
+
+- V2 workflow: [48473130197](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48473130197); artifact `copy-lookup-sanity-v2` (ID `16365414646`) contains six reports, six checkpoints, and a summary.
+- Both candidates reached 24/24 train exact match across three seeds (100%); both scored 0/24 OOD. Teacher-forced byte accuracy was 100% train / 0% OOD. Mean final loss was 0.00083 for A and 0.00187 for B. Mean CPU time was 0.93s/seed for A and 1.56s/seed for B.
+- V2 OOD used byte symbols never present in training. Because the byte embedding/output rows for those symbols were untrained, OOD=0 is confounded by unseen token IDs; it is not a clean test of the copy operation.
+- V3 corrects the split: train and OOD share the same eight target symbols and both prefixes, but hold out prefix/symbol pairings. Training sees P+A..D and Q+E..H (with symbols deterministically shuffled by seed); OOD sees Q+A..D and P+E..H. Each prompt is three bytes (prefix, target symbol, separator), and the target is the middle symbol.
+- V3 keeps candidates A/B, seeds 17/29/43, eight train and eight OOD examples, 500 steps, batch 4, LR 1e-3, and two-byte generation cap. Reports include first/final loss and exact/teacher-forced metrics. Results are pending.

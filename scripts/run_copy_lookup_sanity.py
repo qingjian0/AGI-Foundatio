@@ -77,13 +77,13 @@ def main() -> None:
             elapsed = time.perf_counter() - started
             stem = f"candidate-{candidate}-seed-{seed}"
             report = {
-                "protocol": "single-symbol-copy-lookup-sanity-v2",
+                "protocol": "compositional-copy-lookup-sanity-v3",
                 "candidate": candidate,
                 "seed": seed,
                 "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
                 "train_symbols": [item.target for item in train],
                 "ood_symbols": [item.target for item in ood],
-                "prompt_bytes": 2,
+                "prompt_bytes": 3,
                 "oracle_train_exact_match": 1.0,
                 "oracle_ood_exact_match": 1.0,
                 "optimizer_steps": args.steps,
@@ -104,14 +104,14 @@ def main() -> None:
             reports.append(report)
 
     summary = {
-        "protocol": "single-symbol-copy-lookup-sanity-v2",
+        "protocol": "compositional-copy-lookup-sanity-v3",
         "seeds": args.seeds,
         "examples_per_split": args.examples_per_split,
         "steps": args.steps,
         "batch_size": args.batch_size,
         "learning_rate": args.learning_rate,
         "max_new_bytes": args.max_new_bytes,
-        "prompt_bytes": 2,
+        "prompt_bytes": 3,
         "report_count": len(reports),
         "candidates": {},
         "warning": "Workflow success means execution completed; model pass/fail is determined by exact-match metrics.",

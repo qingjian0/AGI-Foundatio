@@ -292,7 +292,7 @@ jobs:
       - name: Upload copy/lookup reports and checkpoints
         uses: actions/upload-artifact@v4
         with:
-          name: copy-lookup-sanity-v2
+          name: copy-lookup-sanity-v3
           path: artifacts/copy-lookup/
           if-no-files-found: error
           retention-days: 30

@@ -1,31 +1,38 @@
-"""Minimal two-byte copy task for trainer-path sanity checks."""
+"""Minimal compositional copy task with shared train/OOD byte vocabulary."""
 from __future__ import annotations
 
 import random
 
 from agi_ai.benchmark import TaskExample
 
-_TRAIN_SYMBOLS = "ABCDEFGHIJKLM"
-_OOD_SYMBOLS = "NOPQRSTUVWXYZ"
+_SYMBOLS = "ABCDEFGH"
+_PREFIXES = ("P", "Q")
 
 
 def build_copy_lookup_splits(seed: int, examples_per_split: int = 8):
-    """Build disjoint-symbol train/OOD examples with a two-byte input prompt."""
-    if not 1 <= examples_per_split <= 13:
-        raise ValueError("examples_per_split must be in [1, 13]")
-    train_values = random.Random(seed).sample(_TRAIN_SYMBOLS, examples_per_split)
-    ood_values = random.Random(seed + 1_000_003).sample(_OOD_SYMBOLS, examples_per_split)
-
-    def make(values: list[str], split: str) -> list[TaskExample]:
-        return [
-            TaskExample(
-                task="copy_lookup",
-                split=split,
-                prompt=f"{value}|",
-                target=value,
-                metadata={"symbol": value},
-            )
-            for value in values
-        ]
-
-    return make(train_values, "train"), make(ood_values, "ood")
+    """Hold out prefix/symbol pairs while keeping every byte seen in training."""
+    if not 2 <= examples_per_split <= len(_SYMBOLS) or examples_per_split % 2:
+        raise ValueError("examples_per_split must be an even number in [2, 8]")
+    values = list(_SYMBOLS[:examples_per_split])
+    random.Random(seed).shuffle(values)
+    boundary = examples_per_split // 2
+    train = []
+    ood = []
+    for index, value in enumerate(values):
+        train_prefix = _PREFIXES[0] if index < boundary else _PREFIXES[1]
+        ood_prefix = _PREFIXES[1] if index < boundary else _PREFIXES[0]
+        train.append(TaskExample(
+            task="copy_lookup",
+            split="train",
+            prompt=f"{train_prefix}{value}|",
+            target=value,
+            metadata={"symbol": value, "prefix": train_prefix},
+        ))
+        ood.append(TaskExample(
+            task="copy_lookup",
+            split="ood",
+            prompt=f"{ood_prefix}{value}|",
+            target=value,
+            metadata={"symbol": value, "prefix": ood_prefix},
+        ))
+    return train, ood
