@@ -11,7 +11,7 @@ import torch
 from torch import nn
 from train_task_model import evaluate, example_loss, generate
 
-from agi_ai.benchmark import build_copy_suite
+from agi_ai.benchmark import build_copy_suite, build_symbol_copy_suite
 from agi_ai.control_models import ByteGRUControl
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
@@ -20,6 +20,7 @@ from agi_ai.foundation_memory import FoundationMemoryModel
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", choices=("a", "b", "gru"), required=True)
+    parser.add_argument("--suite", choices=("sequence", "symbol-composition"), default="sequence")
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--steps", type=int, default=200)
     parser.add_argument("--examples", type=int, default=4)
@@ -51,7 +52,7 @@ def main() -> None:
     if device.type == "cpu":
         torch.set_num_threads(1)
         torch.use_deterministic_algorithms(True)
-    train, ood = build_copy_suite(args.seed, args.examples)
+    train, ood = (build_copy_suite(args.seed, args.examples) if args.suite == "sequence" else build_symbol_copy_suite(args.seed, args.examples))
     model: nn.Module = (FoundationModel() if args.candidate == "a" else FoundationMemoryModel() if args.candidate == "b" else ByteGRUControl())
     model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
@@ -77,7 +78,8 @@ def main() -> None:
         example_loss(model, item, device) for item in train
     ]).mean().detach().cpu())
     report = {
-        "protocol": "copy-lookup-micro-v1",
+        "protocol": "copy-lookup-micro-v1" if args.suite == "sequence" else "symbol-copy-composition-v1",
+        "suite": args.suite,
         "candidate": args.candidate,
         "seed": args.seed,
         "steps": args.steps,

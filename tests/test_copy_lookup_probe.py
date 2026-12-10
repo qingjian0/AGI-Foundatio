@@ -31,3 +31,26 @@ def test_multi_example_copy_splits_cover_shared_alphabet() -> None:
     assert set("".join(item.target for item in ood)) == alphabet
     assert {item.target for item in train}.isdisjoint({item.target for item in ood})
     assert all(2 <= len(item.target) <= 3 for item in train + ood)
+
+
+def test_symbol_copy_suite_exhaustively_trains_symbols_and_holds_out_combinations() -> None:
+    from agi_ai.benchmark import build_symbol_copy_suite
+
+    train, ood = build_symbol_copy_suite(seed=29, ood_examples=24)
+    alphabet = set("ABCDWXYZ")
+    assert len(train) == 8
+    assert {item.target for item in train} == alphabet
+    assert all(len(item.target) == 1 for item in train)
+    assert len(ood) == 24
+    assert all(2 <= len(item.target) <= 4 for item in ood)
+    assert set("".join(item.target for item in ood)) <= alphabet
+    assert {item.target for item in train}.isdisjoint({item.target for item in ood})
+    assert all(item.metadata["regime"] == "heldout_composition" for item in ood)
+
+
+def test_symbol_copy_suite_is_deterministic_and_validates_count() -> None:
+    from agi_ai.benchmark import build_symbol_copy_suite
+
+    assert build_symbol_copy_suite(17, 12) == build_symbol_copy_suite(17, 12)
+    with pytest.raises(ValueError, match=r"\[1, 288\]"):
+        build_symbol_copy_suite(17, 0)

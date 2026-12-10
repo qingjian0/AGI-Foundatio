@@ -88,6 +88,33 @@ def build_copy_suite(
     return make_split("train", train_payloads), make_split("ood", ood_payloads)
 
 
+
+def build_symbol_copy_suite(
+    seed: int = 0, ood_examples: int = 24
+) -> tuple[list[TaskExample], list[TaskExample]]:
+    """Train on every symbol independently; evaluate unseen multi-symbol sequences."""
+    if ood_examples < 1 or ood_examples > 288:
+        raise ValueError("ood_examples must be in [1, 288]")
+    alphabet = "ABCDWXYZ"
+    train = [
+        _example("symbol_copy", "train", f"<COPY> {symbol} <ANSWER>", symbol,
+                 length="1", regime="single_symbol")
+        for symbol in alphabet
+    ]
+    candidates = [
+        "".join(chars)
+        for length in (2, 3, 4)
+        for chars in product(alphabet, repeat=length)
+    ]
+    random.Random(seed).shuffle(candidates)
+    selected = candidates[:ood_examples]
+    ood = [
+        _example("symbol_copy", "ood", f"<COPY> {payload} <ANSWER>", payload,
+                 length=str(len(payload)), regime="heldout_composition")
+        for payload in selected
+    ]
+    return train, ood
+
 def delayed_retrieval(seed: int, count: int, split: str) -> list[TaskExample]:
     """Remember a key/value across distractors; eval uses unseen key/value pairs."""
     rng = random.Random(seed)
