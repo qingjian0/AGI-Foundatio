@@ -1,5 +1,6 @@
 """Deterministic zh/en quota selection and per-language train/validation/test splits."""
 from __future__ import annotations
+
 import argparse
 import hashlib
 import json
@@ -47,7 +48,7 @@ def main() -> None:
                     continue
                 record = json.loads(line)
                 if not isinstance(record, dict) or not isinstance(record.get("text"), str):
-                    raise ValueError(f"invalid text record at {path}:{number}")
+                    raise TypeError(f"invalid text record at {path}:{number}")
                 language = classify_language(record["text"])
                 input_counts[language] += 1
                 if language in {"zh", "en"}:

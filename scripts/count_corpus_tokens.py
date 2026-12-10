@@ -1,5 +1,6 @@
 """Count SentencePiece tokens by split, language and source."""
 from __future__ import annotations
+
 import argparse
 import hashlib
 import json

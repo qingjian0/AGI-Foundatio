@@ -1,9 +1,10 @@
 """Bounded Hugging Face streaming collector; acquired sources remain pending review."""
 from __future__ import annotations
+
 import argparse
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 
@@ -55,8 +56,11 @@ def main() -> None:
             if not isinstance(value, str) or not value.strip():
                 skipped_empty += 1
                 continue
-            if args.language != "all" and args.language_field:
-                if str(row.get(args.language_field, "")).casefold() not in accepted[args.language]:
+            if (
+                args.language != "all"
+                and args.language_field
+                and str(row.get(args.language_field, "")).casefold() not in accepted[args.language]
+            ):
                     skipped_language += 1
                     continue
             record = {"text": value.strip(), "source": {
@@ -64,7 +68,7 @@ def main() -> None:
                 "source_url": f"https://huggingface.co/datasets/{args.dataset}",
                 "dataset_revision": args.revision, "config": args.config, "split": args.split,
                 "language_filter": args.language,
-                "collected_at": datetime.now(timezone.utc).isoformat(),
+                "collected_at": datetime.now(UTC).isoformat(),
                 "license_review_status": "pending",
             }}
             line = json.dumps(record, ensure_ascii=False) + "\n"

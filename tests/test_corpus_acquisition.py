@@ -41,7 +41,7 @@ def test_bilingual_split_requires_both_languages(tmp_path) -> None:
                       encoding="utf-8")
     script = Path(__file__).resolve().parents[1] / "scripts" / "stratify_bilingual_corpus.py"
     result = subprocess.run([sys.executable, str(script), "--input", str(source),
-                             "--output-dir", str(tmp_path / "out")], capture_output=True, text=True)
+                             "--output-dir", str(tmp_path / "out")], check=False, capture_output=True, text=True)
     assert result.returncode != 0
     assert "both zh and en" in result.stderr
 
