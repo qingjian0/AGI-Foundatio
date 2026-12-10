@@ -130,7 +130,8 @@ class MoEBlock(nn.Module):
             expert_output = expert(flat.index_select(0, token_ids))
             weighted = expert_output * weights[token_ids, route_ids].unsqueeze(-1)
             output = output.index_add(0, token_ids, weighted)
-        return routed + output.view_as(routed)
+        zero_anchor = sum(parameter.sum() * 0.0 for expert in self.experts for parameter in expert.parameters())
+        return routed + output.view_as(routed) + zero_anchor
 
 
 class CompiledCandidateModel(nn.Module):
@@ -216,7 +217,8 @@ class CompiledCandidateModel(nn.Module):
             x = x.clone()
             x[active] = updated
             self.last_executed_depth += 1
-        return x
+        zero_anchor = sum(parameter.sum() * 0.0 for block in blocks for parameter in block.parameters())
+        return x + zero_anchor
 
     def forward(self, input_ids: Tensor) -> Tensor:
         x = self.input_norm(self.embedding(input_ids))
