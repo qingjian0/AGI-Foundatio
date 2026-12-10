@@ -683,6 +683,7 @@ class CompiledCandidateModel(nn.Module):
         graph = item["compiled_graph"]
         self.candidate_id, self.family, self.factors = item["candidate_id"], item["family"], item["factors"]
         self.width = int(graph["width"])
+        self.context_length = int(graph["context_length"])
         w = self.width
         self.embedding = nn.Embedding(graph["input"]["vocab_size"], w)
         self.input_norm, self.output_norm = RMSNorm(w), RMSNorm(w)
@@ -902,6 +903,8 @@ class CompiledCandidateModel(nn.Module):
         return x + zero_anchor
 
     def forward(self, input_ids: Tensor) -> Tensor:
+        if input_ids.shape[1] > self.context_length:
+            input_ids = input_ids[:, -self.context_length :]
         x = self.input_norm(self.embedding(input_ids))
         if self.family == "recurrent":
             result = self.core(x)
