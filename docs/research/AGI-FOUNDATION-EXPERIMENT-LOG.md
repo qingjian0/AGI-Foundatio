@@ -433,3 +433,12 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Candidate B's small OOD point estimate is not a meaningful advantage at this sample size and collapses to zero at 24 facts. B is about 2.74× slower than A in this CPU run.
 - Interpretation: the basic optimization path can fit one example; the unresolved problem is learning a reusable key/value retrieval operation across independently generated maps and extrapolating to longer contexts. This does not establish that the architecture is incapable.
 - Next protocol correction: generate multiple queries from each shared training map so the same key/value associations are observed under different query positions; balance key/value symbol coverage; first require 100% train exact match, then evaluate unseen maps and longer contexts. Retain prompt-only Oracle, no-read, shuffled-value, and capacity controls. Do not rank models when the train-fit gate fails.
+
+## Shared-map multi-query associative retrieval v3 protocol (2026-12-10)
+
+- Motivation: v2 generated one independently randomized map per query. That makes each query a new mapping and does not give the learner repeated queries over the same underlying associations.
+- v3 changes the sampling unit to a map. Every training map produces one query for every key, with fact order shuffled independently for each query. Default training set: four 2-fact maps, two 4-fact maps, and one 8-fact map (24 query examples).
+- OOD evaluation uses entirely separate map IDs and queries every key in each map at 16 and 24 facts. Evaluation counts are rounded up to complete maps, so actual sample counts can exceed the requested minimum of 32.
+- The symbolic Oracle continues to parse prompt text only. Tests verify complete per-map key coverage, identical underlying facts across queries, disjoint train/OOD map IDs, full OOD map query coverage, one-byte targets, and exact 129,600-parameter matching.
+- Existing five model variants, three seeds, two permutation seeds, 1,200 steps, batch size 4, and learning rate 1e-3 are retained for comparability. All architecture rankings remain gated on 100% training exact match.
+- This is a protocol correction, not a measured result. No model outcome is claimed until the v3 workflow completes and its reports/checkpoints are inspected.

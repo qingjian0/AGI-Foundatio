@@ -93,12 +93,15 @@ def main() -> None:
                         "by_query_position": evaluate_position_buckets(model, examples, torch.device("cpu")),
                     }
                 report = {
-                    "protocol": "associative-retrieval-context-extrapolation-v2",
+                    "protocol": "associative-retrieval-shared-map-v3",
                     "variant": variant, "seed": seed, "permutation_seed": permutation,
                     "trainable_parameters": params, "optimizer_steps": args.steps,
                     "batch_size": args.batch_size, "learning_rate": args.learning_rate,
-                    "train_count": args.train_count, "target_utf8_bytes": 1,
+                    "train_count_requested": args.train_count, "train_count_actual": len(train), "eval_count_requested_per_length": args.eval_count, "eval_count_actual": {length: len(group) for length, group in evaluations.items()}, "target_utf8_bytes": 1,
                     "train_fact_counts": [2, 4, 8], "ood_fact_counts": [16, 24],
+                    "train_unique_maps": len({item.metadata["map_id"] for item in train}),
+                    "ood_unique_maps": {length: len({item.metadata["map_id"] for item in group}) for length, group in evaluations.items()},
+                    "queries_per_training_map": "every key exactly once",
                     "query_position_buckets": list(POSITION_BUCKETS),
                     "train": train_metrics, "train_by_query_position": train_positions,
                     "ood_by_fact_count": eval_metrics,
@@ -113,7 +116,7 @@ def main() -> None:
                 print(json.dumps({"variant": variant, "seed": seed, "permutation": permutation,
                     "train_exact": train_metrics["exact_match"], "ood16": eval_metrics["16"]["overall"]["exact_match"],
                     "ood24": eval_metrics["24"]["overall"]["exact_match"], "train_fit_gate_passed": report["train_fit_gate_passed"]}), flush=True)
-    summary = {"protocol": "associative-retrieval-context-extrapolation-v2",
+    summary = {"protocol": "associative-retrieval-shared-map-v3",
         "variant_count": len(args.variants), "cell_count": len(reports),
         "train_fit_gate_passed_cells": sum(r["train_fit_gate_passed"] for r in reports), "variants": {}}
     for variant in args.variants:

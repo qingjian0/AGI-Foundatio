@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import replace
 
 import pytest
@@ -16,31 +17,67 @@ from agi_ai.symbolic_oracle import solve_example
 def test_associative_retrieval_oracle_solves_prompt_only() -> None:
     train, evaluations = build_associative_retrieval_splits(17, 24, 8)
     assert len(train) == 24
-    assert {len(items) for items in evaluations.values()} == {8}
+    assert {len(items) for items in evaluations.values()} == {16, 24}
     for example in train + [item for items in evaluations.values() for item in items]:
         assert solve_example(example) == example.target
 
 
-def test_associative_retrieval_holds_out_context_lengths() -> None:
+def test_training_maps_are_shared_across_all_key_queries() -> None:
+    train, _ = build_associative_retrieval_splits(23, 24, 8)
+    grouped = defaultdict(list)
+    for item in train:
+        grouped[item.metadata["map_id"]].append(item)
+    assert sorted(len(group) for group in grouped.values()) == [2, 2, 2, 2, 4, 4, 8]
+    for group in grouped.values():
+        fact_count = int(group[0].metadata["fact_count"])
+        query_keys = {item.metadata["query_key"] for item in group}
+        assert len(group) == fact_count
+        assert query_keys == {
+            f"K{index:02d}"
+            for index in range(32)
+            if any(f"K{index:02d}=" in item.prompt for item in group)
+        }
+        fact_sets = {
+            item.prompt.split("<FACTS> ", 1)[1].split(" <QUERY>", 1)[0].split(";")
+            for item in group
+        }
+        normalized = {frozenset(facts) for facts in fact_sets}
+        assert len(normalized) == 1
+
+
+def test_train_and_ood_maps_are_disjoint() -> None:
     train, evaluations = build_associative_retrieval_splits(29, 24, 8)
-    assert {int(item.metadata["fact_count"]) for item in train} == {2, 4, 8}
-    assert set(evaluations) == {16, 24}
-    assert all(
-        int(item.metadata["fact_count"]) == length
-        for length, items in evaluations.items()
+    train_ids = {item.metadata["map_id"] for item in train}
+    eval_ids = {
+        item.metadata["map_id"]
+        for items in evaluations.values()
         for item in items
-    )
+    }
+    assert train_ids.isdisjoint(eval_ids)
+
+
+def test_ood_maps_query_every_key_and_cover_full_lengths() -> None:
+    _, evaluations = build_associative_retrieval_splits(31, 24, 8)
+    for length, items in evaluations.items():
+        grouped = defaultdict(list)
+        for item in items:
+            grouped[item.metadata["map_id"]].append(item)
+        assert all(len(group) == length for group in grouped.values())
+        assert all(
+            len({item.metadata["query_key"] for item in group}) == length
+            for group in grouped.values()
+        )
 
 
 def test_associative_retrieval_targets_are_single_byte_symbols() -> None:
-    train, evaluations = build_associative_retrieval_splits(31, 24, 8)
+    train, evaluations = build_associative_retrieval_splits(37, 24, 8)
     examples = train + [item for items in evaluations.values() for item in items]
     assert {item.target for item in examples} <= set("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
     assert all(len(item.target.encode("utf-8")) == 1 for item in examples)
 
 
 def test_query_position_is_recorded_and_covers_three_buckets() -> None:
-    examples = build_associative_retrieval_examples(37, 96, (2, 4, 8), "train")
+    examples = build_associative_retrieval_examples(41, 8, (8,), "train")
     assert {item.metadata["query_position_bucket"] for item in examples} == {
         "early", "middle", "late"
     }
@@ -66,13 +103,13 @@ def test_associative_retrieval_models_have_matched_parameter_budgets() -> None:
 
 
 def test_associative_oracle_ignores_target_and_metadata() -> None:
-    examples = build_associative_retrieval_examples(41, 4, (4,), "train")
+    examples = build_associative_retrieval_examples(43, 2, (2,), "train")
     poisoned = replace(examples[0], target="!", metadata={"query_key": "K31"})
     assert solve_example(poisoned) != poisoned.target
 
 
 def test_associative_oracle_rejects_missing_query_key() -> None:
-    examples = build_associative_retrieval_examples(43, 2, (2,), "train")
+    examples = build_associative_retrieval_examples(47, 2, (2,), "train")
     query_key = examples[0].metadata["query_key"]
     prompt = examples[0].prompt.replace(
         f"<QUERY> {query_key} <ANSWER>", "<QUERY> K99 <ANSWER>"
