@@ -1,5 +1,4 @@
 name: Associative retrieval context extrapolation
-
 on:
   workflow_dispatch:
   push:
@@ -24,14 +23,11 @@ on:
       - "src/agi_ai/symbolic_oracle.py"
       - "scripts/train_task_model.py"
       - "tests/test_associative_retrieval.py"
-
 concurrency:
   group: associative-retrieval-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
-
 permissions:
   contents: read
-
 jobs:
   retrieval:
     runs-on: ubuntu-latest
@@ -52,16 +48,16 @@ jobs:
             --variants recurrent-a memory-b-cap64 memory-b-cap256 memory-b-no-read memory-b-shuffled \
             --seeds 17 29 43 \
             --permutations 101 202 \
-            --steps 400 \
+            --steps 1200 \
             --batch-size 4 \
             --learning-rate 0.001 \
-            --train-count 96 \
+            --train-count 24 \
             --eval-count 32 \
             --output-dir artifacts/associative-retrieval
       - name: Upload reports and checkpoints
         uses: actions/upload-artifact@v4
         with:
-          name: associative-retrieval-context-extrapolation-v1
+          name: associative-retrieval-context-extrapolation-v2
           path: artifacts/associative-retrieval/
           if-no-files-found: error
           retention-days: 30

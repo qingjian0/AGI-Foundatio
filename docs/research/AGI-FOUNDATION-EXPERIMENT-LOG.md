@@ -388,3 +388,13 @@ Foundation validation passed on the same workflow cycle: [48463048252](https://g
 - Interpretation: reading prior hidden states materially helps this particular tiny copy/lookup task relative to no-read, but the shuffled-value intervention does not reduce performance. Thus the current experiment does **not** establish precise key/value content addressing. Capacity 1 is sufficient for this 3-byte prompt and does not test long-context memory scaling. The current benchmark is too short and structurally simple to validate an associative memory mechanism.
 - Next benchmark must use multiple key/value facts, a query whose answer is not itself present as the last symbol, and controlled context-length extrapolation (train short contexts, evaluate longer contexts); include no-read, shuffled-slot, zero-memory, and capacity variants with train-fit gates.
 - Foundation CI on this commit failed only at Ruff import sorting in `scripts/run_memory_ablations.py`; import order was fixed in commit `93ec6ca55fa526e69ae28eda2a5c334c55442bcd`. A new CI run is triggered by that fix.
+
+
+## Associative retrieval v2 protocol correction (2026-12-10)
+
+- V1 used three-byte values (`V00`–`V31`), 96 training examples, and 400 optimizer steps. All 30 cells failed the strict 100% train exact-match gate; v1 OOD scores are not architecture comparisons.
+- V2 uses 32 distinct printable ASCII answer symbols, making every target exactly one UTF-8 byte. Training is reduced to 24 examples (8 each at 2/4/8 facts), and the optimizer budget increases to 1,200 steps.
+- The 16/24-fact evaluation sets remain held out; five variants, three initialization seeds, two data permutations, batch size 4, learning rate 1e-3, and exact 129,600-parameter budgets remain unchanged.
+- Reports include exact-match and teacher-forced metrics grouped by queried fact position (early/middle/late) for training and each OOD context length. The 100% train exact-match gate remains unchanged.
+- Oracle/tests enforce one-byte targets, query-position metadata, all three position buckets, and exact parameter matching.
+- Protocol implementation is committed separately from results. No V2 model outcome is claimed until all workflow artifacts are inspected.

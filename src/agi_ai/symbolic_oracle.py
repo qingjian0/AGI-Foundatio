@@ -23,7 +23,7 @@ def solve_example(example: TaskExample) -> str:
             raise ValueError("malformed associative-retrieval prompt")
         mapping = {}
         for fact in facts.group(1).split(";"):
-            match = re.fullmatch(r"(K\d{2})=(V\d{2})", fact)
+            match = re.fullmatch(r"(K\d{2})=([A-HJ-NP-Z2-9])", fact)
             if match is None or match.group(1) in mapping:
                 raise ValueError("malformed or duplicate associative fact")
             mapping[match.group(1)] = match.group(2)
