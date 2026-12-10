@@ -35,7 +35,7 @@ def build_record(
     )
     return {
         "text": text.strip(),
-        "document_id": _first_value(row, "id", "document_id", "doc_id"),
+        "document_id": _first_value(row, "id", "document_id", "doc_id") or hashlib.sha256(text.strip().encode("utf-8")).hexdigest(),
         "document_url": _first_value(row, "url", "document_url", "source_url"),
         "title": _first_value(row, "title", "document_title"),
         "source_language": row_language or source_language,
