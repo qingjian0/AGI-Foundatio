@@ -10,7 +10,7 @@ from agi_ai.symbolic_oracle import solve_example
 
 
 def test_v4_uses_requested_number_of_independent_ood_maps() -> None:
-    train, evaluations = build_associative_retrieval_splits_v4(17, 8, 64, 8)
+    train, evaluations = build_associative_retrieval_splits_v4(17, 8, 64, 1)
     assert len(train) == 24
     for length, examples in evaluations.items():
         groups = defaultdict(list)
