@@ -1,4 +1,7 @@
 name: AGI-100M curate acquired corpus
+concurrency:
+  group: curate-acquired-corpus-${{ github.ref }}
+  cancel-in-progress: true
 
 on:
   push:

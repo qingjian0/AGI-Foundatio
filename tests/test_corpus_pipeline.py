@@ -82,13 +82,14 @@ def test_corpus_filter_records_provenance_and_heuristic_labels(tmp_path: Path) -
     assert manifest["classification"]["language_counts"]["zh"] >= 1
     assert manifest["classification"]["language_counts"]["en"] >= 1
     assert manifest["classification"]["domain_counts"]["code"] >= 1
+    assert "content_flag_counts" in manifest["classification"]
 
     emitted = []
     for split in ("train", "validation", "test"):
         emitted.extend(json.loads(line) for line in (output / f"{split}.jsonl").read_text(encoding="utf-8").splitlines())
     assert len(emitted) == 3
     assert all(row["source"]["source_id"] == "fixture-source-01" for row in emitted)
-    assert all(row["classification"]["method"] == "unicode-script-and-keyword-heuristic" for row in emitted)
+    assert all(row["classification"]["method"] == "unicode-script-and-high-precision-keyword-heuristic" for row in emitted)
 
 
 def test_domain_classifier_does_not_treat_generic_equals_as_math() -> None:
@@ -241,6 +242,7 @@ def test_audit_sampler_is_streaming_deterministic_and_stratified(tmp_path: Path)
     assert first == second
     assert len(first) == 12
     assert all(item["audited_language"] is None for item in first)
+    assert all(item["predicted_content_flags"] == [] for item in first)
     assert all(item["input_file"] == str(source) for item in first)
     assert sum(item["population"] for item in first_report.values()) == 40
     assert all(item["sampled"] == 3 for item in first_report.values())
