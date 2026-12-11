@@ -48,7 +48,8 @@ class ExplicitKVMemorySequenceModel(ExplicitKVOverwriteMemoryModel):
                 )
                 weights = F.one_hot(indices, slots).to(memory.dtype)
             elif read_mode in {"query_modulo_slot", "query_code_mod_slot", "random_read"}:
-                indices = torch.remainder(query_ids[:, 0], slots)
+                # Hash the complete key; all generated keys share the K prefix.
+                indices = torch.remainder(query_ids.sum(dim=1), slots)
                 weights = F.one_hot(indices, slots).to(memory.dtype)
             else:
                 raise ValueError(f"unsupported read mode: {read_mode}")
