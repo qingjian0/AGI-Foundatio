@@ -7,15 +7,12 @@ import torch
 from torch import Tensor
 from torch.nn import functional as F
 
-from agi_ai.explicit_kv_memory import MEMORY_WIDTH\nfrom agi_ai.explicit_kv_memory_overwrite import ExplicitKVOverwriteMemoryModel
+from agi_ai.explicit_kv_memory import MEMORY_WIDTH
+from agi_ai.explicit_kv_memory_overwrite import ExplicitKVOverwriteMemoryModel
 
 
 class ExplicitKVMemorySequenceModel(ExplicitKVOverwriteMemoryModel):
-    """v5.1 content-addressed memory with EOS-trained byte sequence decoding.
-
-    The decoder adds no parameters: it reuses the value projection, shared
-    recurrent matrix, and tied 256-byte embedding/output matrix.
-    """
+    """v5.1 latest-write-wins memory with an EOS-trained byte decoder."""
 
     EOS_ID = 0
     MAX_DECODE_BYTES = 16
@@ -38,12 +35,18 @@ class ExplicitKVMemorySequenceModel(ExplicitKVOverwriteMemoryModel):
             query = F.normalize(self.query_encoder(query_state), dim=-1)
             keys, values = memory[:, :, 0, :], memory[:, :, 1, :]
             scores = torch.einsum("bd,bmd->bm", query, keys) * math.sqrt(MEMORY_WIDTH)
-            if read_mode == "learned":
+            if read_mode in {"learned", "shuffled_values"}:
                 weights = torch.softmax(scores, dim=-1)
+                if read_mode == "shuffled_values" and slots > 1:
+                    values = values.roll(shifts=1, dims=1)
             elif read_mode in {"first_slot", "position_only"}:
-                weights = F.one_hot(torch.zeros(batch, dtype=torch.long, device=query_ids.device), slots).to(memory.dtype)
+                indices = torch.zeros(batch, dtype=torch.long, device=query_ids.device)
+                weights = F.one_hot(indices, slots).to(memory.dtype)
             elif read_mode == "latest_slot":
-                weights = F.one_hot(torch.full((batch,), slots - 1, dtype=torch.long, device=query_ids.device), slots).to(memory.dtype)
+                indices = torch.full(
+                    (batch,), slots - 1, dtype=torch.long, device=query_ids.device
+                )
+                weights = F.one_hot(indices, slots).to(memory.dtype)
             elif read_mode in {"query_modulo_slot", "query_code_mod_slot", "random_read"}:
                 indices = torch.remainder(query_ids[:, 0], slots)
                 weights = F.one_hot(indices, slots).to(memory.dtype)
@@ -56,10 +59,10 @@ class ExplicitKVMemorySequenceModel(ExplicitKVOverwriteMemoryModel):
     def decode_teacher_forced(
         self, initial_state: Tensor, decoder_inputs: Tensor
     ) -> Tensor:
-        """Return [batch,time,256] logits; decoder_inputs contains prior bytes.
+        """Produce [batch,time,256] logits from shifted right teacher inputs.
 
-        At t=0 the model predicts from retrieved state. At later steps it
-        consumes the preceding gold byte. Padding is masked by the caller.
+        Column zero is a start/pad sentinel. Column t>0 contains target byte
+        t-1. The first output is predicted directly from retrieved memory.
         """
         if decoder_inputs.ndim != 2 or decoder_inputs.dtype != torch.long:
             raise ValueError("decoder_inputs must be rank-2 torch.long")
@@ -101,7 +104,10 @@ class ExplicitKVMemorySequenceModel(ExplicitKVOverwriteMemoryModel):
         return torch.stack(generated, dim=1)
 
     def read_sequence(
-        self, memory: Tensor, query_ids: Tensor, max_bytes: int = MAX_DECODE_BYTES,
+        self,
+        memory: Tensor,
+        query_ids: Tensor,
+        max_bytes: int = MAX_DECODE_BYTES,
         read_mode: str = "learned",
     ) -> tuple[Tensor, Tensor]:
         initial, weights = self.retrieve(memory, query_ids, read_mode=read_mode)
