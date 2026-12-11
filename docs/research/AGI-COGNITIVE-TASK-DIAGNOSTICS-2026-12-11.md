@@ -2,7 +2,7 @@
 
 ## Status
 
-Workflow [Run 48749640364](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48749640364) completed all listed jobs except the nested memorization-curve job at the time this report was prepared. The run remains in progress; this report records only artifacts already uploaded and inspected.
+Latest workflow [Run 48749640364](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48749640364) has completed all jobs except its nested memorization-curve job. The earlier [Run 48747494048](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48747494048) completed that curve and its artifact is included below. The latest rerun remains pending.
 
 ## 1. Five-seed delayed-retrieval pilot
 
@@ -47,14 +47,29 @@ The stages show no exact retrieval. Byte accuracy alone is not a pass criterion.
 
 Candidate B predicted six of seven training target bytes correctly under teacher forcing but still failed full autoregressive Exact Match. This points to a remaining byte-level completion error; it does not count as a successful one-example overfit.
 
-## 4. Interpretation
+## 4. Nested memorization curve
 
-- The five-seed delayed-retrieval pilot and 24-cell staged curriculum both fail the exact-match gate.
-- The single-example B probe approaches teacher-forced fitting but does not produce the exact completion.
+- Workflow: [Run 48747494048](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48747494048)
+- Artifact: `16502123302` (`delayed-retrieval-memorization-curve`)
+- SHA-256: `3c7bd4657b2af3a8cb0fa34138d18b5846f3b3c4ea330a4c0cbaedaf9ba43b96`
+- Candidates A/B; sample sizes 1, 2, 4, and 8; three seeds (17, 29, 43) per size; 100 steps; batch size 4; learning rate 0.0003.
+- All 24 candidate/size/seed cells had 0% train and 0% OOD Exact Match, including the one-example condition.
+
+| Candidate | Train byte accuracy at 1 / 2 / 4 / 8 examples | OOD byte accuracy at 1 / 2 / 4 / 8 examples |
+|---|---|---|
+| A | 28.57% / 30.95% / 11.90% / 7.14% | 4.17% / 8.33% / 7.14% / 1.79% |
+| B | 38.10% / 30.95% / 16.67% / 16.67% | 8.33% / 8.33% / 10.12% / 8.93% |
+
+The 100-step curve shows that neither candidate reaches exact autoregressive fit at any tested data size. Byte-level partial progress does not pass the fit gate.
+
+## 5. Interpretation
+
+- The five-seed delayed-retrieval pilot, 24-cell staged curriculum, and nested memorization curve all fail the exact-match gate.
+- The single-example B long-context probe reaches 85.71% teacher-forced byte accuracy on its one training example but still fails autoregressive Exact Match.
 - Separate optimization-sanity jobs passed, but decreasing a scalar loss on a tiny fixed example is not equivalent to exact autoregressive retrieval.
 - The symbolic oracle is a benchmark correctness control, not a learned-model result.
-- The nested memorization curve is still running and is intentionally not reported here.
+- The latest nested memorization-curve rerun in Run 48749640364 is still pending; the reported curve above belongs to the completed Run 48747494048.
 
-## 5. Next decision gate
+## 6. Next decision gate
 
-Use the memorization-curve artifact to identify the largest example count that the current training path can exactly overfit. If one example cannot reach autoregressive Exact Match, debug target alignment, stop-token behavior, and generation before increasing retrieval-task complexity or training steps. Only after a reliable exact-fit control should OOD retrieval results be used to compare architectures.
+Before increasing retrieval-task complexity or training steps, make the one-example delayed-retrieval task reach exact autoregressive completion. Instrument target-byte and stop-byte losses separately, compare teacher-forced versus greedy next-byte predictions at every target position, and verify generation-state continuity. Only after a reliable exact-fit control should OOD retrieval results be used to compare architectures.
