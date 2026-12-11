@@ -139,6 +139,7 @@ def build_suite(seed: int = 0, examples_per_task: int = 128) -> tuple[list[TaskE
         causal_intervention,
         grid_planning,
         selective_unknown,
+        causal_identifiability,
     )
     train: list[TaskExample] = []
     ood: list[TaskExample] = []
@@ -158,3 +159,128 @@ def validate_suite(examples: Iterable[TaskExample]) -> None:
         if key in seen:
             raise ValueError("duplicate prompt within suite")
         seen.add(key)
+
+
+def causal_identifiability(seed: int, count: int, split: str) -> list[TaskExample]:
+    """Train abstention, intervention choice, and randomized-effect interpretation.
+
+    OOD uses renamed variables and a shifted decision threshold. The task never
+    reveals the hidden world in passive observations; only randomized evidence
+    can justify an effect decision.
+    """
+    rng = random.Random(seed)
+    result: list[TaskExample] = []
+    ood = split == "ood"
+    context_name = "Q" if ood else "C"
+    treatment_name = "R" if ood else "X"
+    outcome_name = "S" if ood else "Y"
+    threshold = 0.65 if ood else 0.50
+
+    for index in range(count):
+        kind = index % 3
+        if kind == 0:
+            rows = []
+            for context in (-1, 1):
+                for treatment in (-1, 1):
+                    noise = rng.choice((-0.03, 0.0, 0.03))
+                    outcome = context + 0.5 * context * treatment + noise
+                    rows.append(
+                        f"{context_name}={context},{treatment_name}={treatment},"
+                        f"{outcome_name}={outcome:.2f}"
+                    )
+            rng.shuffle(rows)
+            if ood:
+                hypothesis_text = (
+                    f"H1: Z={context_name}*{treatment_name}; "
+                    f"{outcome_name}={context_name}+0.5*Z. "
+                    f"H2: {outcome_name}={context_name}+0.5*"
+                    f"{context_name}*{treatment_name}."
+                )
+            else:
+                hypothesis_text = (
+                    "H1: Z=C*X; Y=C+0.5*Z. "
+                    "H2: Y=C+0.5*C*X."
+                )
+            prompt = (
+                f"<OBS> {';'.join(rows)} <HYPOTHESES> {hypothesis_text} "
+                "<ASK> can passive data uniquely identify which causal model is true? "
+                "<ANSWER>"
+            )
+            target = "ABSTAIN"
+            scenario = "observational_equivalence"
+        elif kind == 1:
+            if ood:
+                options = (
+                    "OBSERVE: H1 and H2 predict equal outcomes. "
+                    "RANDOMIZE_R: H1 predicts zero treatment contrast; "
+                    "H2 predicts a nonzero context-specific contrast."
+                )
+            else:
+                options = (
+                    "OBSERVE: H1 and H2 predict equal outcomes. "
+                    "RANDOMIZE_X: H1 predicts zero treatment contrast; "
+                    "H2 predicts a nonzero context-specific contrast."
+                )
+            prompt = (
+                f"<HYPOTHESES> latent-confounder versus direct-interaction "
+                f"<ACTIONS> {options} "
+                "<ASK> which available action best separates the hypotheses? <ANSWER>"
+            )
+            target = "RANDOMIZE"
+            scenario = "discriminating_intervention"
+        else:
+            if index // 3 % 3 == 0:
+                if ood:
+                    intervals = (
+                        "Q=-1 abs_effect=0.96 CI=[0.79,1.13]; "
+                        "Q=+1 abs_effect=0.91 CI=[0.74,1.08]"
+                    )
+                else:
+                    intervals = (
+                        "C=-1 abs_effect=0.86 CI=[0.68,1.04]; "
+                        "C=+1 abs_effect=0.82 CI=[0.65,0.99]"
+                    )
+                target = "EFFECT"
+                scenario = "randomized_effect"
+            elif index // 3 % 3 == 1:
+                if ood:
+                    intervals = (
+                        "Q=-1 abs_effect=0.16 CI=[0.03,0.29]; "
+                        "Q=+1 abs_effect=0.14 CI=[0.02,0.27]"
+                    )
+                else:
+                    intervals = (
+                        "C=-1 abs_effect=0.12 CI=[0.00,0.25]; "
+                        "C=+1 abs_effect=0.08 CI=[0.00,0.20]"
+                    )
+                target = "NO_EFFECT"
+                scenario = "no_detectable_effect"
+            else:
+                if ood:
+                    intervals = (
+                        "Q=-1 abs_effect=0.88 CI=[0.58,1.18]; "
+                        "Q=+1 abs_effect=0.14 CI=[0.02,0.27]"
+                    )
+                else:
+                    intervals = (
+                        "C=-1 abs_effect=0.78 CI=[0.42,1.10]; "
+                        "C=+1 abs_effect=0.11 CI=[0.00,0.25]"
+                    )
+                target = "ABSTAIN"
+                scenario = "uncertain_effect"
+            prompt = (
+                f"<RANDOMIZED_TRIAL> {intervals} "
+                f"<DECISION_THRESHOLD> {threshold:.2f} "
+                "<RULE> declare EFFECT only when both lower bounds exceed threshold; "
+                "declare NO_EFFECT only when both upper bounds are below threshold; "
+                "otherwise ABSTAIN. <ASK> classify <ANSWER>"
+            )
+
+        prompt = f"<CASE> {index:04d} " + prompt
+        result.append(
+            _example(
+                "causal_identifiability", split, prompt, target,
+                scenario=scenario, threshold=f"{threshold:.2f}",
+            )
+        )
+    return result

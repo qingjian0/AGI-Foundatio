@@ -11,11 +11,11 @@ Build toward a system that can learn from experience, form and revise internal r
 | Version | Role | Release rule |
 |---|---|---|
 | **Foundation** | Exactly 129,600 trainable scalar parameters; complete-core research baseline | Exact parameter audit, executable training path, and capability tests pass |
-| **Extended** | Expand capacity or computational operators where Foundation demonstrates bottlenecks | Improvements survive matched-budget and ablation tests |
+| **Extended** | Exactly 129,600,000 trainable scalar parameters (1,000× Foundation); architecture not yet selected | Exact parameter audit, matched-budget baselines, scaling and ablation tests pass |
 | **General** | Cross-domain learning, transfer, continual adaptation, and autonomous task acquisition | Held-out domains and task families pass preregistered thresholds |
 | **Complete** | Integrated learning, reasoning, planning, language, memory, and self-improvement | Independent, reproducible evaluation; no single benchmark substitutes for generality |
 
-The 129,600 figure is the exact trainable-parameter budget of Foundation, not a claim that a trained model already exists.
+The two project parameter targets are **129,600** trainable scalars for Foundation and **129,600,000** for Extended (exactly 1,000× Foundation). The numeric choice is inspired by the project's stated reference to *皇极经世书* (Huangji Jingshi Shu). This is a design inspiration, not evidence that a particular architecture or capability follows from the numbers. The Foundation budget has two unselected candidate parameterizations; the Extended budget is currently a target-only contract with no selected architecture or trained checkpoint. Neither number is a claim that a capable model already exists. See the [Extended budget contract](docs/extended-129600000.md) and its [machine-readable registry](parameters/v2.0-extended-129600000/registry.json).
 
 ## Foundation research candidates
 
@@ -30,7 +30,7 @@ See [parameter accounting and promotion contract](docs/foundation-129600.md).
 
 ## Cognitive benchmark scaffold
 
-[Benchmark V0](docs/cognitive-benchmark-v0.md) adds deterministic prompt/completion generators for delayed retrieval, held-out Boolean composition, explicit causal interventions, grid path planning, and selective unknown answers. It is a synthetic task scaffold only; no model has yet been trained or scored on it. The current byte-LM trainer is not a task-conditioned supervised trainer.
+[Benchmark V0](docs/cognitive-benchmark-v0.md) includes deterministic prompt/completion generators for delayed retrieval, held-out Boolean composition, explicit causal interventions, causal identifiability, grid path planning, and selective unknown answers. A task-conditioned supervised trainer and multi-seed runner are implemented. Current one-step CI smoke runs verify pipeline execution only; they do not constitute a controlled capability evaluation or establish AGI.
 
 ## Research continuity
 
@@ -40,7 +40,10 @@ See [parameter accounting and promotion contract](docs/foundation-129600.md).
 
 - `src/agi_ai/foundation.py`: Candidate A.
 - `src/agi_ai/foundation_memory.py`: Candidate B.
-- `src/agi_ai/benchmark.py`: deterministic cognitive task generators.
+- `src/agi_ai/benchmark.py`: deterministic cognitive task generators, including causal-identifiability tasks.
+- `src/agi_ai/training.py`: shared byte-level teacher-forcing loss and autoregressive decoding.
+- `src/agi_ai/uagi_018_capability_pilot.py`: matched-budget causal-identifiability training and evaluation pilot.
+- `scripts/run_uagi_018_capability_pilot.py`: UAGI-018 CLI entrypoint.
 - `scripts/train_task_model.py`: task-conditioned supervised trainer and greedy exact-match evaluator.
 - `scripts/train_byte_lm.py`: local byte-level language-model training harness for either candidate.
 - `tests/`: parameter, forward-path, gradient, streaming, memory, and benchmark protocol tests.

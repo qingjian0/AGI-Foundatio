@@ -2,7 +2,7 @@ name: Foundation validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, research/uagi-006-mainline]
   pull_request:
     branches: [main]
 
@@ -21,6 +21,58 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Run tests
         run: python -m pytest
+      - name: Run candidate-search comparison benchmark
+        run: python scripts/run_candidate_search_benchmark.py --seed-count 20 --candidate-budget 2
+      - name: Run UAGI-013 stress benchmark
+        run: python scripts/run_uagi_013_stress.py --seed-count 20 --candidate-budget 2
+      - name: Run UAGI-014 mechanism-shift benchmark
+        run: python scripts/run_uagi_014_mechanism_shift.py --seed-count 20 --calibration-trials 200 --validation-trials 200
+      - name: Run UAGI-015 conditional-shift benchmark
+        run: python scripts/run_uagi_015_conditional_shift.py --seed-count 60 --calibration-trials 200 --validation-trials 200
+      - name: Run UAGI-016 nuisance and family-wise benchmark
+        run: python scripts/run_uagi_016_robustness.py --seed-count 20 --calibration-trials 200 --validation-trials 200
+      - name: Run UAGI-017 identifiability and intervention benchmark
+        run: python scripts/run_uagi_017_identifiability.py --seed-count 20 --sample-count 128
+      - name: Run UAGI-018 matched-budget causal capability pilot
+        run: |
+          python scripts/run_uagi_018_capability_pilot.py --candidates a b --seeds 17 29 --steps 80 --batch-size 4 --examples-per-split 27 --max-new-bytes 16 --cpu-threads 1 --report /tmp/uagi-018/report.json
+      - name: Upload UAGI-018 detailed report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi-018-capability-report
+          path: /tmp/uagi-018/report.json
+          if-no-files-found: ignore
+      - name: Run UAGI-019 recurrent-gain ablation
+        run: |
+          python scripts/run_uagi_019_recurrent_gain_ablation.py --seeds 17 29 --steps 40 --batch-size 4 --examples-per-split 27 --max-new-bytes 16 --cpu-threads 1 --report /tmp/uagi-019/report.json
+      - name: Upload UAGI-019 ablation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi-019-recurrent-gain-report
+          path: /tmp/uagi-019/report.json
+          if-no-files-found: ignore
+      - name: Run UAGI-020 small-sample fit-transfer gate
+        run: |
+          python scripts/run_uagi_020_overfit_generalization_gate.py --seeds 17 29 --steps 120 --batch-size 4 --max-new-bytes 16 --cpu-threads 1 --report /tmp/uagi-020/report.json
+      - name: Upload UAGI-020 fit-transfer report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi-020-fit-transfer-report
+          path: /tmp/uagi-020/report.json
+          if-no-files-found: ignore
+      - name: Run UAGI-021 prompt-conditioning diagnostic
+        run: |
+          python scripts/run_uagi_021_prompt_conditioning.py --input /tmp/uagi-020/report.json --report /tmp/uagi-021/report.json
+      - name: Upload UAGI-021 prompt-conditioning report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi-021-prompt-conditioning-report
+          path: /tmp/uagi-021/report.json
+          if-no-files-found: ignore
       - name: Smoke-train both candidates
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"

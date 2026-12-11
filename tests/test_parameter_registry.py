@@ -65,3 +65,29 @@ def test_every_registered_tensor_receives_finite_gradients(candidate_id, model_t
     for name, parameter in model.named_parameters():
         assert parameter.grad is not None, f"{name} did not receive a gradient"
         assert torch.isfinite(parameter.grad).all(), f"{name} has non-finite gradients"
+
+
+def test_extended_registry_preserves_exact_target_without_claiming_implementation():
+    extended_path = (
+        Path(__file__).parents[1]
+        / "parameters"
+        / "v2.0-extended-129600000"
+        / "registry.json"
+    )
+    registry = json.loads(extended_path.read_text(encoding="utf-8"))
+    budget = registry["budget"]
+
+    assert budget["exact_total"] == 129_600_000
+    assert budget["foundation_exact_total"] == BUDGET
+    assert budget["exact_multiplier_over_foundation"] == 1000
+    assert budget["exact_total"] == budget["foundation_exact_total"] * 1000
+    assert budget["allocated_trainable_scalars"] == 0
+    assert budget["unallocated_trainable_scalars"] == 129_600_000
+    assert registry["architecture"]["status"] == "not_selected"
+    assert registry["architecture"]["candidates"] == []
+    assert registry["implementation_boundary"] == {
+        "model_implemented": False,
+        "checkpoint_exists": False,
+        "capability_validated": False,
+        "note": "This registry reserves the exact Extended parameter budget. It is not an architecture or trained model.",
+    }

@@ -10,7 +10,7 @@ def test_suite_is_deterministic_and_balanced() -> None:
     train_b, ood_b = build_suite(seed=17, examples_per_task=12)
     assert train_a == train_b
     assert ood_a == ood_b
-    assert len(train_a) == len(ood_a) == 60
+    assert len(train_a) == len(ood_a) == 72
     assert {item.split for item in train_a} == {"train"}
     assert {item.split for item in ood_a} == {"ood"}
 
@@ -23,6 +23,7 @@ def test_all_task_families_are_present() -> None:
         "causal_intervention",
         "grid_planning",
         "selective_unknown",
+        "causal_identifiability",
     }
     assert {item.task for item in train} == expected
     assert {item.task for item in ood} == expected
@@ -62,3 +63,36 @@ def test_validation_rejects_malformed_answer_marker() -> None:
 
     with pytest.raises(ValueError):
         validate_suite([TaskExample("x", "train", "no marker", "yes", {})])
+
+
+
+def test_causal_identifiability_covers_abstention_intervention_and_evidence() -> None:
+    from agi_ai.benchmark import causal_identifiability
+
+    examples = causal_identifiability(seed=17, count=9, split="train")
+    assert len(examples) == 9
+    by_scenario = {item.metadata["scenario"]: item for item in examples}
+    assert by_scenario["observational_equivalence"].target == "ABSTAIN"
+    assert by_scenario["discriminating_intervention"].target == "RANDOMIZE"
+    assert by_scenario["randomized_effect"].target == "EFFECT"
+    assert by_scenario["no_detectable_effect"].target == "NO_EFFECT"
+    assert by_scenario["uncertain_effect"].target == "ABSTAIN"
+
+
+def test_causal_identifiability_ood_changes_variable_names_and_threshold() -> None:
+    from agi_ai.benchmark import causal_identifiability
+
+    examples = causal_identifiability(seed=29, count=9, split="ood")
+    observational = next(
+        item for item in examples
+        if item.metadata["scenario"] == "observational_equivalence"
+    )
+    effect = next(
+        item for item in examples
+        if item.metadata["scenario"] == "randomized_effect"
+    )
+    assert "Q=" in observational.prompt
+    assert "R=" in observational.prompt
+    assert observational.target == "ABSTAIN"
+    assert effect.metadata["threshold"] == "0.65"
+    assert effect.target == "EFFECT"
