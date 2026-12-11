@@ -1,0 +1,130 @@
+name: UAGI-025 frozen HF baselines
+
+on:
+  push:
+    branches: [research/hf-backbone-benchmark-v1]
+    paths:
+      - "scripts/evaluate_hf_uagi025.py"
+      - "scripts/materialize_cognitive_dataset.py"
+      - "src/agi_ai/benchmark.py"
+      - ".github/workflows/uagi025-hf-baseline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uagi025-hf-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frozen-zero-shot:
+    name: ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: SmolLM2-135M
+            model: HuggingFaceTB/SmolLM2-135M
+            revision: 93efa2f097d58c2a74874c7e644dbc9b0cee75a2
+            tokenizer: HuggingFaceTB/SmolLM2-135M
+            tokenizer_revision: 93efa2f097d58c2a74874c7e644dbc9b0cee75a2
+          - label: AMD-Llama-135M
+            model: amd/AMD-Llama-135m
+            revision: 9a224a07b9b0210299d8c19b9e694ac56ed3ba1d
+            tokenizer: amd/AMD-Llama-135m
+            tokenizer_revision: 9a224a07b9b0210299d8c19b9e694ac56ed3ba1d
+          - label: GPT2-124M
+            model: openai-community/gpt2
+            revision: 607a30d783dfa663caf39e06633721c8d4cfcd7e
+            tokenizer: openai-community/gpt2
+            tokenizer_revision: 607a30d783dfa663caf39e06633721c8d4cfcd7e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU runtime and Transformers
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e . "transformers>=4.45,<5" safetensors
+      - name: Materialize immutable UAGI-025 v2 dataset
+        run: python scripts/materialize_cognitive_dataset.py --output-dir artifacts/uagi025/seed-17 --seed 17 --examples-per-task 8
+      - name: Evaluate frozen zero-shot dev, test and OOD
+        env:
+          MODEL_ID: ${{ matrix.model }}
+          MODEL_REVISION: ${{ matrix.revision }}
+          TOKENIZER_ID: ${{ matrix.tokenizer }}
+          TOKENIZER_REVISION: ${{ matrix.tokenizer_revision }}
+        run: |
+          for split in dev test ood; do
+            python scripts/evaluate_hf_uagi025.py \
+              --model "$MODEL_ID" \
+              --revision "$MODEL_REVISION" \
+              --tokenizer "$TOKENIZER_ID" \
+              --tokenizer-revision "$TOKENIZER_REVISION" \
+              --data-dir artifacts/uagi025/seed-17 \
+              --split "$split" \
+              --device cpu \
+              --dtype float32 \
+              --max-new-tokens 32 \
+              --output-dir "results/uagi025-hf-zero-shot/${{ matrix.label }}"
+          done
+      - name: Upload raw generations, summaries and dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi025-${{ matrix.label }}-seed-17
+          path: |
+            artifacts/uagi025/seed-17/
+            results/uagi025-hf-zero-shot/${{ matrix.label }}/
+          if-no-files-found: error
+          retention-days: 30
+
+  gptx3-custom-architecture:
+    name: GPT-X3-150M-custom-CPU
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install GPT-X3 compatible CPU runtime
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e . "transformers>=5.5.3,<6" safetensors tokenizers
+      - name: Materialize immutable UAGI-025 v2 dataset
+        run: python scripts/materialize_cognitive_dataset.py --output-dir artifacts/uagi025/seed-17 --seed 17 --examples-per-task 8
+      - name: Evaluate GPT-X3 frozen zero-shot dev, test and OOD
+        run: |
+          for split in dev test ood; do
+            python scripts/evaluate_hf_uagi025.py \
+              --model AxiomicLabs/GPT-X3-150M \
+              --revision 13307c688426ad6ab297cd3f616715d6363f003d \
+              --tokenizer AxiomicLabs/GPT-X3-150M \
+              --tokenizer-revision 13307c688426ad6ab297cd3f616715d6363f003d \
+              --data-dir artifacts/uagi025/seed-17 \
+              --split "$split" \
+              --device cpu \
+              --dtype float32 \
+              --max-new-tokens 32 \
+              --trust-remote-code \
+              --output-dir results/uagi025-hf-zero-shot/GPT-X3-150M
+          done
+      - name: Upload GPT-X3 raw generations, summaries and dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi025-GPT-X3-150M-seed-17
+          path: |
+            artifacts/uagi025/seed-17/
+            results/uagi025-hf-zero-shot/GPT-X3-150M/
+          if-no-files-found: error
+          retention-days: 30
