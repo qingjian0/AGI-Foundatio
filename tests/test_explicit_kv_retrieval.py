@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import replace
+import re
+
+import pytest
+
+from agi_ai.explicit_kv_retrieval import build_explicit_kv_splits, shuffle_bindings
+from agi_ai.symbolic_oracle import solve_example
+
+
+def test_explicit_kv_oracle_solves_all_train_and_ood_queries() -> None:
+    train, ood = build_explicit_kv_splits(17)
+    assert train and ood
+    assert all(solve_example(item) == item.target for item in train + ood)
+
+
+def test_explicit_kv_maps_have_complete_query_coverage() -> None:
+    train, ood = build_explicit_kv_splits(23, (2, 4), 3, 2)
+    for split in (train, ood):
+        grouped = defaultdict(list)
+        for item in split:
+            grouped[item.metadata["map_id"]].append(item)
+        for examples in grouped.values():
+            count = int(examples[0].metadata["fact_count"])
+            assert len(examples) == count
+            assert len({item.metadata["query_key"] for item in examples}) == count
+            assert len({item.target for item in examples}) == count
+
+
+def test_explicit_kv_train_and_ood_map_hashes_are_disjoint() -> None:
+    train, ood = build_explicit_kv_splits(29)
+    assert {x.metadata["map_hash"] for x in train}.isdisjoint(
+        {x.metadata["map_hash"] for x in ood}
+    )
+
+
+def test_explicit_kv_oracle_uses_prompt_not_target_or_metadata() -> None:
+    train, _ = build_explicit_kv_splits(31, (2,), 1, 1)
+    poisoned = replace(train[0], target="!", metadata={"query_key": "?"})
+    assert solve_example(poisoned) != poisoned.target
+
+
+def test_explicit_kv_shuffled_binding_changes_oracle_target() -> None:
+    train, _ = build_explicit_kv_splits(37, (4,), 1, 1)
+    original = train[0]
+    shuffled = shuffle_bindings(original, 41)
+    assert shuffled.prompt != original.prompt
+    assert shuffled.target == solve_example(shuffled)
+    assert shuffled.target != original.target
+
+
+def test_explicit_kv_rejects_missing_query_key() -> None:
+    train, _ = build_explicit_kv_splits(43, (2,), 1, 1)
+    item = train[0]
+    malformed = replace(
+        item,
+        prompt=item.prompt.rsplit("<QUERY>", 1)[0] + "<QUERY>?<ANSWER>",
+    )
+    with pytest.raises(ValueError, match="absent"):
+        solve_example(malformed)
+
+
+def test_explicit_kv_rejects_duplicate_keys() -> None:
+    train, _ = build_explicit_kv_splits(47, (2,), 1, 1)
+    item = train[0]
+    keys = re.findall(r"<KEY>(.)<VALUE>", item.prompt)
+    malformed_prompt = item.prompt.replace(
+        f"<KEY>{keys[1]}<VALUE>", f"<KEY>{keys[0]}<VALUE>", 1
+    )
+    with pytest.raises(ValueError, match="duplicate"):
+        solve_example(replace(item, prompt=malformed_prompt))
