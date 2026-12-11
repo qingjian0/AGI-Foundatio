@@ -29,10 +29,21 @@ def build_record(
     declared_license: str | None = None, primary_category: str = "unspecified",
 ) -> dict:
     """Keep document-level provenance without copying the full source row."""
-    row_language = (
+    raw_language = (
         row.get(language_field) if language_field else
-        (source_language or _first_value(row, "language", "lang", "source_language"))
+        _first_value(row, "language", "lang", "source_language")
     )
+    if raw_language is None or raw_language == "":
+        raw_language = source_language
+    if isinstance(raw_language, (list, tuple, set)):
+        source_languages = sorted({str(value).strip() for value in raw_language if value})
+        normalized_language = (
+            source_languages[0] if len(source_languages) == 1
+            else ("mul" if source_languages else source_language)
+        )
+    else:
+        normalized_language = str(raw_language) if raw_language else source_language
+        source_languages = [normalized_language] if normalized_language else []
     normalized_text = text.strip()
     source_record_id = _first_value(row, "id", "document_id", "doc_id")
     content_sha256 = hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
@@ -41,9 +52,12 @@ def build_record(
         "document_id": source_record_id or content_sha256,
         "source_record_id": source_record_id,
         "content_sha256": content_sha256,
+        "text_characters": len(normalized_text),
+        "text_bytes": len(normalized_text.encode("utf-8")),
         "document_url": _first_value(row, "url", "document_url", "source_url"),
         "title": _first_value(row, "title", "document_title"),
-        "source_language": row_language or source_language,
+        "source_language": normalized_language,
+        "source_languages": source_languages,
         "primary_category": primary_category,
         "source": {
             "source_id": dataset,
