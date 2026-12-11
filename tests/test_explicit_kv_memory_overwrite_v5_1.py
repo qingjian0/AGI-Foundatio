@@ -57,3 +57,15 @@ def test_append_increases_occupancy_once_and_preserves_old_slots_bitwise():
 def test_latest_slot_control_does_not_change_parameter_budget():
     model = ExplicitKVOverwriteMemoryModel(read_mode="latest_slot")
     assert model.count_parameters() == 129_600
+
+def test_random_value_permutation_control_preserves_normalized_read_weights():
+    torch.manual_seed(41)
+    model = ExplicitKVOverwriteMemoryModel().eval()
+    memory = model.empty_memory(1, torch.device("cpu"))
+    for key, value in (("a", "A"), ("b", "B"), ("c", "C"), ("d", "D")):
+        memory = model.write(memory, _ids(key), _ids(value))
+    logits, weights = model.read(
+        memory, _ids("a"), read_mode="permuted_values"
+    )
+    assert logits.shape == (1, 256)
+    torch.testing.assert_close(weights.sum(dim=-1), torch.ones(1))

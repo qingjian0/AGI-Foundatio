@@ -26,7 +26,7 @@ class ExplicitKVMemoryModel(nn.Module):
         super().__init__()
         if read_mode not in {
             "learned", "disabled", "shuffled_values", "random_read",
-            "position_only", "latest_slot", "no_write",
+            "position_only", "latest_slot", "permuted_values", "no_write",
         }:
             raise ValueError(f"unsupported read mode: {read_mode}")
         self.read_mode = read_mode
@@ -135,6 +135,10 @@ class ExplicitKVMemoryModel(nn.Module):
                     ),
                     num_classes=slots,
                 ).to(memory.dtype)
+            elif mode == "permuted_values":
+                weights = torch.softmax(scores, dim=-1)
+                permutation = torch.randperm(slots, device=values.device)
+                values = values[:, permutation, :]
             elif mode == "shuffled_values":
                 weights = torch.softmax(scores, dim=-1)
                 values = values.roll(shifts=1, dims=1) if slots > 1 else values
