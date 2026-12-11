@@ -207,3 +207,18 @@ The near scan uses 8-token/character shingles and one-document containment. It i
 4. Add a numerical teacher-forced versus incremental-decoding parity test for the autoregressive A/B task trainer. Candidate C is currently a one-query explicit-slot classifier-style retrieval pilot, so its result does not substitute for that separate decoder correctness test.
 5. The new corpus remains provisional: 1,538,260 documents and 1,561,960,999 total SentencePiece tokens; five registered sources, zero declared verified license reviews; the 707-row human audit worksheet has no completed human labels; privacy screening is regex-limited. The project-benchmark contamination screen found zero exact/near flags but does not clear these other release gates.
 6. PR #30 remains open and draft. No formal 97.6M language-model checkpoint or full pretraining run is established by these experiments.
+
+
+## 12. Candidate C v3 expanded-alphabet validation
+
+Workflow [48776847359](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48776847359) succeeded on commit `b86771fd114a28955f3b010a2b2d3a6eed6c9451`, with artifact `16519167791`. The archive SHA-256 was independently verified as `5c1bb50c444fe521e7b91a92656f9edd9a51adc5d084966d653065cd89a107ed`. Ten seeds all reached 100% training exact match, and all ten 129,600-parameter checkpoints loaded with weights-only loading.
+
+Using 65 printable ASCII key symbols and 65 value symbols, the learned reader scored 57.30% pooled OOD exact and 65.75% map-macro exact. Per fact count: 2=65.00%, 4=88.75%, 8=62.50%, 16=64.53%, 32=47.97%. Same-checkpoint controls: shuffled values 0.40%, random slot 7.66%, position-only 6.41%, disabled/no-write 1.69%. The 32-fact score is above the 3.125% within-map chance baseline but below the v3 32-symbol-alphabet pilot's 80.23%. This reveals a substantial symbol-space generalization gap; Candidate C does not meet the original 90% expanded-alphabet OOD gate.
+
+Full analysis: [AGI-EXPLICIT-KV-CANDIDATE-C-V3-VALIDATION-PLAN-2026-12-11.md](AGI-EXPLICIT-KV-CANDIDATE-C-V3-VALIDATION-PLAN-2026-12-11.md).
+
+## 13. Teacher-forced / incremental decoder parity
+
+Workflow [48777644287](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48777644287) completed successfully. Its two tests and Ruff checks passed for both Candidate A and Candidate B. The test compares every next-byte logit across full teacher-forced execution and incremental execution, then compares final hidden state and (for B) the full memory tensor. The target includes a UTF-8 multi-byte character and the newline stop byte. The test also confirms `example_loss` equals cross-entropy over the aligned teacher-forced target logits.
+
+This closes the previously identified decoder indexing/parity verification gap at unit-test level; it does not imply the models have learned the retrieval task.

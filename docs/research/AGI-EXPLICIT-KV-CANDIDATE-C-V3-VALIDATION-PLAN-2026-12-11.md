@@ -90,3 +90,48 @@ Candidate C remains the leading associative-memory candidate based on v2. It is 
 The original v3 plan's 32-fact requirement conflicted with the v2 key/value alphabets, which each contained fewer than 32 symbols. The v3 implementation expands both roles to at least 64 distinct printable ASCII bytes, excludes the prompt delimiters `<` and `>`, and records the alphabets and dataset seed in each run report. This keeps the existing byte-level model interface intact while enabling 32/64-fact protocol validation. It does not claim support for arbitrary multi-byte values.
 
 The v3 workflow is separate from the v2 workflow and runs ten seeds on the 2/4/8 train maps with OOD fact counts 2/4/8/16/32. A separate contract test validates 64-fact map generation and oracle coverage; 64-fact model training is not part of this v3 run.
+
+
+## Candidate C v3 expanded-alphabet results — 2026-12-11
+
+Workflow [48776847359](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48776847359) completed successfully and uploaded artifact [16519167791](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48776847359/artifacts/16519167791). The archive was downloaded and independently inspected.
+
+- ZIP SHA-256: `5c1bb50c444fe521e7b91a92656f9edd9a51adc5d084966d653065cd89a107ed`.
+- Protocol: `explicit-kv-candidate-c-v3`; dataset seed 20261212.
+- Ten initialization seeds: 17, 29, 43, 71, 101, 113, 127, 149, 173, 197.
+- 1,200 steps per seed; learning rate 0.001; 129,600 trainable parameters.
+- Key and value alphabets: 65 printable ASCII symbols each; `<` and `>` excluded.
+- Train: 2/4/8 facts, 8 maps per count, 24 maps and 112 queries per seed.
+- OOD: 2/4/8/16/32 facts, 4 maps per count, 20 maps and 248 queries per seed.
+- Train-fit gate: 10/10 seeds at 100% exact match.
+- All ten checkpoints loaded with `torch.load(weights_only=True)`; every checkpoint had exactly 129,600 trainable scalars.
+
+### Same-checkpoint OOD controls
+
+| Read mode | OOD exact | Map-macro exact |
+|---|---:|---:|
+| Learned content-addressed read | 57.30% | 65.75% |
+| Shuffled values | 0.40% | 0.67% |
+| Random slot | 7.66% | 17.81% |
+| Position-only | 6.41% | 13.97% |
+| Disabled | 1.69% | 1.59% |
+| No-write | 1.69% | 1.59% |
+
+Learned-read exact by OOD fact count:
+- 2 facts: 65.00%
+- 4 facts: 88.75%
+- 8 facts: 62.50%
+- 16 facts: 64.53%
+- 32 facts: 47.97%
+
+Across seeds, learned OOD exact mean was 57.30%, standard deviation 6.62 percentage points, and range 48.79–66.53%. At 32 facts, per-seed learned exact ranged 35.16–59.38%.
+
+### Comparison with the 32-symbol v3 pilot
+
+Earlier v3 artifact [16519042450](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48776258385/artifacts/16519042450), ZIP SHA-256 `49a21822e08c47dad5171e45d205a8e15897b1aec4f496e07f1a347b104054a4`, used a 32-symbol alphabet with the same ten initialization seeds, dataset seed, optimizer schedule, and fact-count split. It scored 85.65% pooled OOD exact, 90.27% map-macro, and 80.23% at 32 facts.
+
+Expanding the alphabet from 32 to 65 symbols reduced pooled OOD exact by 28.35 points and 32-fact exact by 32.26 points. This is a clear symbol-space generalization gap. The expanded run still shows binding sensitivity: shuffled-value accuracy is 0.40%, while learned read is 57.30%. Do not report the earlier 32-symbol score as representative of the expanded symbol space.
+
+### Interpretation and next gates
+
+Candidate C retains a strong binding-sensitive retrieval signal at 65 symbols, but it does not meet the original 90% OOD gate under the expanded alphabet. The 32-fact result is well above its 3.125% within-map chance baseline, yet it shows substantial capacity/generalization degradation. Next tests: paired symbol-frequency controls, alphabet rotation with held-out symbol subsets, distractors, repeated-key overwrite, and multiple alternating queries. A/B matched baselines remain outstanding. 64-fact map generation/oracle coverage is unit-tested; 64-fact model training has not been run.
