@@ -9,7 +9,7 @@ from scripts.run_retrieval_meta_generalization import (
 def _map_signatures(examples):
     return {
         tuple(sorted(
-            part.split("=")
+            tuple(part.split("="))
             for part in examples[index].prompt.split("<FACTS> ", 1)[1]
             .split(" <QUERY>", 1)[0].split(";")
         ))
