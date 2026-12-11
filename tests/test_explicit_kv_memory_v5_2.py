@@ -1,48 +1,42 @@
 from __future__ import annotations
-
 import torch
-
 from agi_ai.explicit_kv_memory_v5_2 import ExplicitKVMemorySequenceModel
+from scripts.run_explicit_kv_memory_v5_2 import build_maps
 
+def test_exact_parameter_budget():
+    assert ExplicitKVMemorySequenceModel().count_parameters() == 129600
 
-def test_v5_2_keeps_exact_parameter_budget():
-    model = ExplicitKVMemorySequenceModel()
-    assert model.count_parameters() == 129600
-
-
-def test_teacher_forced_decoder_shapes_and_backpropagates():
+def test_teacher_forcing_shapes_and_gradients():
     model = ExplicitKVMemorySequenceModel()
     initial = torch.randn(3, 216, requires_grad=True)
-    # Shifted teacher-forcing inputs: start token, then preceding gold bytes.
-    inputs = torch.tensor([[0, 65, 66], [0, 67, 68], [0, 69, 70]], dtype=torch.long)
+    inputs = torch.tensor([[0,65,66],[0,67,68],[0,69,70]])
     logits = model.decode_teacher_forced(initial, inputs)
-    assert logits.shape == (3, 3, 256)
-    loss = torch.nn.functional.cross_entropy(
-        logits.reshape(-1, 256), torch.tensor([65, 66, 0, 67, 68, 0, 69, 70, 0])
-    )
-    loss.backward()
-    assert initial.grad is not None
-    assert model.embedding.weight.grad is not None
-    assert model.recurrent.grad is not None
+    assert logits.shape == (3,3,256)
+    targets = torch.tensor([65,66,0,67,68,0,69,70,0])
+    torch.nn.functional.cross_entropy(logits.reshape(-1,256), targets).backward()
+    assert initial.grad is not None and model.embedding.weight.grad is not None
 
+def test_greedy_eos_ceiling():
+    output = ExplicitKVMemorySequenceModel().decode_greedy(torch.randn(2,216), max_bytes=5)
+    assert output.shape[0] == 2 and output.shape[1] <= 6
+    assert torch.all((output == 0).any(dim=1))
 
-def test_greedy_decoder_respects_decode_ceiling():
-    model = ExplicitKVMemorySequenceModel()
-    initial = torch.randn(2, 216)
-    output = model.decode_greedy(initial, max_bytes=5)
-    assert output.ndim == 2
-    assert output.shape[0] == 2
-    assert output.shape[1] <= 6
-
-
-def test_sequence_read_returns_slot_weights_and_sequences():
+def test_overwrite_preserves_slot_and_updates_value():
     model = ExplicitKVMemorySequenceModel()
     memory = model.empty_memory(2, torch.device("cpu"))
-    keys = torch.tensor([[65], [66]], dtype=torch.long)
-    values = torch.tensor([[97], [98]], dtype=torch.long)
+    keys = torch.tensor([[75,48,48,49],[75,48,48,50]])
+    values = torch.tensor([[97,98],[99,100]])
     memory = model.write(memory, keys, values)
-    generated, weights = model.read_sequence(
-        memory, torch.tensor([[65], [66]], dtype=torch.long), max_bytes=4
-    )
-    assert generated.shape[0] == 2
-    assert weights.shape == (2, 1)
+    updated = torch.tensor([[101,102],[103,104]])
+    memory2 = model.write(memory, keys, updated)
+    assert memory2.shape[1] == 1
+    assert torch.equal(memory2[:,:,0,:], memory[:,:,0,:])
+    assert not torch.equal(memory2[:,:,1,:], memory[:,:,1,:])
+
+def test_variable_utf8_dataset_and_disjoint_hashes():
+    train = build_maps(17, "train", (4,), 12)
+    ood = build_maps(900018, "ood", (2,4,8), 4)
+    assert {x["hash"] for x in train}.isdisjoint({x["hash"] for x in ood})
+    assert all(len(x["pairs"]) == 5 for x in train)
+    assert any(not x["target"].isascii() for x in train + ood)
+    assert all(2 <= len(x["target"].encode("utf-8")) <= 16 for x in train + ood)
