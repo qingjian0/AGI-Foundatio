@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import platform
 import statistics
 import time
 from pathlib import Path
@@ -19,6 +21,28 @@ VARIANTS = ("recurrent-a", "memory-b", "memory-no-read")
 FACTS = (("K00", "A"), ("K01", "Z"), ("K02", "M"), ("K03", "Q"))
 TRAIN_ORDERS = ((0, 1, 2, 3), (3, 2, 1, 0))
 TEST_ORDERS = ((1, 0, 3, 2), (2, 0, 3, 1), (3, 1, 0, 2), (1, 3, 2, 0))
+
+
+def configure_reproducible_cpu() -> None:
+    """Pin CPU execution settings before creating tensors or starting training."""
+    torch.set_num_threads(1)
+    torch.set_num_interop_threads(1)
+    torch.use_deterministic_algorithms(True)
+
+
+def runtime_fingerprint() -> dict[str, object]:
+    """Capture runtime details needed to interpret cross-run reproducibility."""
+    return {
+        "python_version": platform.python_version(),
+        "torch_version": str(torch.__version__),
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "processor": platform.processor(),
+        "cpu_count": os.cpu_count(),
+        "torch_num_threads": torch.get_num_threads(),
+        "torch_num_interop_threads": torch.get_num_interop_threads(),
+        "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+    }
 
 
 def _make_examples(orders: tuple[tuple[int, ...], ...], split: str) -> list[TaskExample]:
@@ -114,6 +138,7 @@ def run_cell(variant: str, seed: int, steps: int, learning_rate: float, output_d
         "unique_maps": 1,
         "facts_per_map": len(FACTS),
         "parameter_count": parameters,
+        "runtime": runtime_fingerprint(),
         "first_answer_loss": first_answer_loss,
         "final_answer_loss": final_answer_loss,
         "first_stop_loss": first_stop_loss,
@@ -145,6 +170,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.steps < 1 or args.learning_rate <= 0 or not args.seeds or not args.variants:
         raise SystemExit("steps, learning rate, seeds, and variants must be positive and non-empty")
+    configure_reproducible_cpu()
     reports = [
         run_cell(variant, seed, args.steps, args.learning_rate, args.output_dir)
         for variant in args.variants for seed in args.seeds
@@ -153,6 +179,7 @@ def main() -> None:
         "protocol": "four-fact-heldout-permutation-v1",
         "steps": args.steps,
         "learning_rate": args.learning_rate,
+        "runtime": runtime_fingerprint(),
         "cell_count": len(reports),
         "fit_gate_passed_cells": sum(item["fit_gate_passed"] for item in reports),
         "order_generalization_gate_passed_cells": sum(
