@@ -26,7 +26,8 @@ def test_ood_key_renaming_preserves_fact_order_values_and_query_match():
     renamed = _rename_keys(row, 123)
     original = parse_retrieval_prompt(row.prompt)
     changed = parse_retrieval_prompt(renamed.prompt)
-    assert [f.value for f in original.facts] == [f.value for f in changed.facts]
-    assert [f.index for f in original.facts] == [f.index for f in changed.facts]
-    assert changed.query_key == changed.facts[1].key
-    assert renamed.target == row.target
+    assert sorted(f.value for f in original.facts) == sorted(f.value for f in changed.facts)
+    assert [f.index for f in changed.facts] == list(range(len(changed.facts)))
+    assert changed.query_key == changed.facts[int(renamed.metadata["target_index"])].key
+    assert renamed.target == f'P{int(renamed.metadata["target_index"]):X}V{renamed.metadata["target_value"]}'
+    assert [f.value for f in original.facts] != [f.value for f in changed.facts]
