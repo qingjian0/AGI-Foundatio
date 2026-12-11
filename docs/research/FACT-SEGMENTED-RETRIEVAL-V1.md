@@ -17,7 +17,7 @@ The parser supplies structural boundaries only. The neural model selects the mat
 
 ## Controls, split, and promotion gate
 
-Compare B0 autoregressive, B3 global byte-pointer + route, B4 segmented matcher, symbolic exact lookup, and oracle fact-selection upper bound. Retain 27 conditions (4/8/12 facts × front/middle/end × 2/4/6 digit values), 1:1 absent-key negatives, disjoint train/OOD value namespaces, randomized fact order, and per-example OOD key renaming.
+Compare B0 autoregressive, B3 global byte-pointer + route, B4 segmented matcher, symbolic exact lookup, and oracle fact-selection upper bound. Retain 27 conditions (4/8/12 facts × front/middle/end × 2/4/6 digit values), 1:1 absent-key negatives, disjoint train/OOD value namespaces, randomized fact order, and per-example OOD key renaming and deterministic fact-order shuffling.
 
 Report answerable-only fact selection, answerable-only exact value copy, unknown accuracy, joint exact match, route counts, per-condition metrics, parameter counts, and latency. Require all four OOD metrics to reach 90% on seeds 17, 29, and 43 before promotion. This is a structured synthetic retrieval benchmark, not a general language capability score.
 
