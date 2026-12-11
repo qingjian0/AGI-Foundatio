@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import random
 import sys
 import time
@@ -61,7 +62,7 @@ class FactSegmentedHeads(nn.Module):
         best = top[:, 0:1]
         second = top[:, 1:2] if top.shape[-1] > 1 else torch.zeros_like(best)
         margin = best - second
-        log_partition = torch.logsumexp(scores, dim=-1, keepdim=True)
+        log_partition = torch.logsumexp(scores, dim=-1, keepdim=True) - math.log(len(parsed.facts))
         route_features = torch.cat((query, best, second, margin, log_partition), dim=-1)
         route_logits = self.route(route_features)
         return scores, route_logits
