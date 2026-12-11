@@ -2,7 +2,7 @@
 
 ## Status
 
-Latest workflow [Run 48749640364](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48749640364) has completed all jobs except its nested memorization-curve job. The earlier [Run 48747494048](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48747494048) completed that curve and its artifact is included below. The latest rerun remains pending.
+Both [Run 48747494048](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48747494048) and the later [Run 48749640364](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48749640364) completed successfully, including their nested memorization-curve jobs. The second run independently reproduces the zero-Exact-Match result.
 
 ## 1. Five-seed delayed-retrieval pilot
 
@@ -49,18 +49,17 @@ Candidate B predicted six of seven training target bytes correctly under teacher
 
 ## 4. Nested memorization curve
 
-- Workflow: [Run 48747494048](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48747494048)
-- Artifact: `16502123302` (`delayed-retrieval-memorization-curve`)
-- SHA-256: `3c7bd4657b2af3a8cb0fa34138d18b5846f3b3c4ea330a4c0cbaedaf9ba43b96`
+- First workflow: [Run 48747494048](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48747494048), Artifact `16502123302`, SHA-256 `3c7bd4657b2af3a8cb0fa34138d18b5846f3b3c4ea330a4c0cbaedaf9ba43b96`.
+- Independent rerun: [Run 48749640364](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48749640364), Artifact `16504540404`, SHA-256 `458a273c922431591ef98514985ef0774529d935c659fdb35a99eb7d5d0ce9e5`.
 - Candidates A/B; sample sizes 1, 2, 4, and 8; three seeds (17, 29, 43) per size; 100 steps; batch size 4; learning rate 0.0003.
-- All 24 candidate/size/seed cells had 0% train and 0% OOD Exact Match, including the one-example condition.
+- Both runs produced 0% train and 0% OOD Exact Match in all 48 combined candidate/size/seed cells, including the one-example condition.
 
-| Candidate | Train byte accuracy at 1 / 2 / 4 / 8 examples | OOD byte accuracy at 1 / 2 / 4 / 8 examples |
+| Candidate | Latest run train byte accuracy at 1 / 2 / 4 / 8 examples | Latest run OOD byte accuracy at 1 / 2 / 4 / 8 examples |
 |---|---|---|
-| A | 28.57% / 30.95% / 11.90% / 7.14% | 4.17% / 8.33% / 7.14% / 1.79% |
+| A | 0.00% / 26.19% / 15.48% / 16.67% | 4.17% / 5.36% / 13.69% / 8.93% |
 | B | 38.10% / 30.95% / 16.67% / 16.67% | 8.33% / 8.33% / 10.12% / 8.93% |
 
-The 100-step curve shows that neither candidate reaches exact autoregressive fit at any tested data size. Byte-level partial progress does not pass the fit gate.
+The two independent 100-step curves show that neither candidate reaches exact autoregressive fit at any tested data size. Byte-level partial progress does not pass the fit gate.
 
 ## 5. Interpretation
 
