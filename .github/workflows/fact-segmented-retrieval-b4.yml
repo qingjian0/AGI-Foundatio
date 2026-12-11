@@ -1,7 +1,9 @@
 name: Fact-segmented retrieval B4
 on:
+  pull_request:
+    branches: [research/fact-segmented-retrieval-v1, research/fact-segmented-retrieval-b4]
   push:
-    branches: [research/fact-segmented-retrieval-v1]
+    branches: [research/fact-segmented-retrieval-v1, research/fact-segmented-retrieval-b4]
     paths:
       - "scripts/run_retrieval_b4.py"
       - "tests/test_retrieval_b4.py"
