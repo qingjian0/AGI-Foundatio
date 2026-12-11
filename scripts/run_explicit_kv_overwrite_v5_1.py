@@ -359,6 +359,7 @@ def main():
     )
     parser.add_argument("--train-maps-per-cell", type=int, default=16)
     parser.add_argument("--ood-maps-per-cell", type=int, default=8)
+    parser.add_argument("--schedule-pool-size", type=int, default=4)
     parser.add_argument(
         "--output-dir",
         type=Path,
@@ -371,6 +372,7 @@ def main():
         or args.learning_rate <= 0
         or args.train_maps_per_cell < 1
         or args.ood_maps_per_cell < 1
+        or args.schedule_pool_size < 1
     ):
         raise SystemExit(
             "seeds, steps, learning rate, and map counts must be positive"
@@ -378,7 +380,6 @@ def main():
 
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
-    parser.add_argument("--schedule-pool-size", type=int, default=4)
     train, ood = build_explicit_kv_overwrite_v5_1_splits(
         args.dataset_seed,
         train_fact_counts=(2, 4, 8),
