@@ -1,0 +1,58 @@
+name: Candidate C v5.3 oracle decomposition
+
+on:
+  pull_request:
+    branches: [research/candidate-c-v5-3-generalization-diagnostics]
+  push:
+    branches: [research/candidate-c-v5-3-oracle-decomposition]
+    paths:
+      - "src/agi_ai/explicit_kv_memory_v5_2.py"
+      - "src/agi_ai/explicit_kv_memory_overwrite.py"
+      - "src/agi_ai/explicit_kv_memory.py"
+      - "scripts/run_explicit_kv_memory_v5_2.py"
+      - "scripts/run_explicit_kv_memory_v5_3_diagnostics.py"
+      - "scripts/run_explicit_kv_memory_v5_3_oracle.py"
+      - "tests/test_explicit_kv_memory_v5_3_oracle.py"
+      - ".github/workflows/candidate-c-v5-3-oracle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  oracle-decomposition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install test and lint dependencies
+        run: python -m pip install pytest ruff pyyaml numpy
+      - name: Run memory contracts and oracle tests
+        run: |
+          PYTHONPATH=src:. python -m pytest -q \
+            tests/test_explicit_kv_memory.py \
+            tests/test_explicit_kv_memory_overwrite.py \
+            tests/test_explicit_kv_overwrite_v5_retrieval.py \
+            tests/test_explicit_kv_overwrite_v5_1.py \
+            tests/test_explicit_kv_memory_v5_2.py \
+            tests/test_explicit_kv_memory_v5_3_diagnostics.py \
+            tests/test_explicit_kv_memory_v5_3_oracle.py
+      - name: Run Ruff
+        run: ruff check src/agi_ai/explicit_kv_memory_v5_2.py scripts/run_explicit_kv_memory_v5_2.py scripts/run_explicit_kv_memory_v5_3_diagnostics.py scripts/run_explicit_kv_memory_v5_3_oracle.py tests/test_explicit_kv_memory_v5_2.py tests/test_explicit_kv_memory_v5_3_diagnostics.py tests/test_explicit_kv_memory_v5_3_oracle.py
+      - name: Run oracle decomposition
+        run: |
+          PYTHONPATH=src:. python scripts/run_explicit_kv_memory_v5_3_oracle.py \
+            --steps 9600 --train-maps 128 --eval-maps 96 \
+            --output-dir artifacts/v5-3-oracle
+      - name: Upload oracle report and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-c-v5-3-oracle-decomposition
+          path: artifacts/v5-3-oracle
+          if-no-files-found: error
+          retention-days: 30
