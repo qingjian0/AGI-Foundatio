@@ -1,17 +1,6 @@
 name: Architecture G3 full 200-candidate five-task validation
 
 on:
-  push:
-    branches: [research/architecture-search-v2-100]
-    paths:
-      - "scripts/run_g3_candidate.py"
-      - "scripts/aggregate_g3_200.py"
-      - "tests/test_g3_200.py"
-      - "tests/test_benchmark.py"
-      - ".github/workflows/architecture-g3-200.yml"
-      - "src/agi_ai/benchmark.py"
-      - "experiments/architecture-search/g1-candidates-100.json"
-      - "experiments/architecture-search/v2-candidates-100.json"
   workflow_dispatch:
 
 concurrency:

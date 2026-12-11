@@ -164,6 +164,7 @@ def run_candidate(
             "max_new_bytes": max_new_bytes,
             "dataset_sha256": dataset_sha256,
             "context_length": int(model.context_length),
+            "max_prompt_bytes": max(len(row.prompt.encode("utf-8")) for row in (*train_examples, *ood_examples)),
             "moe_aux_loss_weight": 0.01,
         },
         "parameters": {
