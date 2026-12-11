@@ -11,14 +11,14 @@ This diagnostic trains and evaluates only retrieval. It explicitly separates two
 - Key localization: predict the target fact's position in the fact list.
 - Value copying: reproduce the value attached to the queried key.
 
-The target format is P-position-V-value. Metrics report key-localization accuracy, value-copy exact match, joint exact match, and byte accuracy independently.
+The target format is P-position-V-value. Metrics report key-localization accuracy, value-copy exact match, joint exact match, and byte accuracy independently. Position and value are parsed separately, so an invalid position token does not automatically turn a correctly copied value into a copy error.
 
 A 3x3x3 factorial grid varies:
 - Fact count: 4, 8, 12.
 - Target fact position: front, middle, end.
 - Value length: 2, 4, 6 digits.
 
-The compact prompt uses one-character hexadecimal keys and a 128-byte maximum. Train and OOD target values are sampled from disjoint halves of the same fixed-width numeric namespace; fact counts, key alphabet, positions, and value-length distributions remain matched. The OOD split therefore tests new key-value assignments rather than a shifted key-ID range.
+The compact prompt uses one-character hexadecimal keys and a 128-byte maximum. Keys are randomly assigned to facts independently of fact-list position, so the queried key does not reveal the answer position. Train and OOD target values are sampled from disjoint halves of the same fixed-width numeric namespace; fact counts, key alphabet, positions, and value-length distributions remain matched. The OOD split therefore tests new key-value assignments rather than a shifted key-ID range.
 
 ## Compute plan
 
