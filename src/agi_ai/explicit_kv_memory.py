@@ -117,11 +117,11 @@ class ExplicitKVMemoryModel(nn.Module):
         batch, slots = memory.shape[:2]
         if query_ids.shape[0] != batch:
             raise ValueError("query batch dimension must match memory")
+        query_state = self._span_state(query_ids, "Q")
         if slots == 0 or mode in {"disabled", "no_write"}:
             weights = memory.new_zeros((batch, slots))
-            decoded = memory.new_zeros((batch, HIDDEN_SIZE))
+            decoded = self.value_decoder(self.value_encoder(query_state))
         else:
-            query_state = self._span_state(query_ids, "Q")
             query = F.normalize(self.query_encoder(query_state), dim=-1)
             keys, values = memory[:, :, 0, :], memory[:, :, 1, :]
             scores = torch.einsum("bd,bmd->bm", query, keys) * math.sqrt(MEMORY_WIDTH)
