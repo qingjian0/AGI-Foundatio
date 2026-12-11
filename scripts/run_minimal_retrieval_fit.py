@@ -1,4 +1,4 @@
-"""Minimal fixed-map associative retrieval fit diagnostic."""
+""""Minimal fixed-map associative retrieval fit diagnostic."""
 from __future__ import annotations
 
 import argparse
@@ -14,7 +14,13 @@ from torch import nn
 from agi_ai.benchmark import TaskExample
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
-from scripts.train_task_model import evaluate, example_loss_components
+
+try:
+    # Direct execution: python scripts/run_minimal_retrieval_fit.py
+    from train_task_model import evaluate, example_loss_components
+except ModuleNotFoundError:
+    # Module execution: python -m scripts.run_minimal_retrieval_fit / pytest import.
+    from scripts.train_task_model import evaluate, example_loss_components
 
 VARIANTS = ("recurrent-a", "memory-b", "memory-no-read")
 
