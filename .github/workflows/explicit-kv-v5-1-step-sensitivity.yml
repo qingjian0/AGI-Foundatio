@@ -1,0 +1,97 @@
+name: Candidate C v5.1 optimizer-step sensitivity
+
+on:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/explicit-kv-v5-1-step-sensitivity.yml"
+      - "scripts/run_explicit_kv_overwrite_v5_1.py"
+      - "src/agi_ai/explicit_kv_overwrite_v5_1_retrieval.py"
+      - "src/agi_ai/explicit_kv_memory_overwrite.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sensitivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        model_seed: [17, 29, 43, 71, 101]
+        dataset_seed: [20261214, 20261215]
+        steps: [100, 200, 400, 600, 800, 1200, 2400]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and CPU training dependencies
+        run: python -m pip install -e ".[dev,train]"
+      - name: Train one paired model/data-seed cell
+        run: |
+          python scripts/run_explicit_kv_overwrite_v5_1.py \
+            --seeds ${{ matrix.model_seed }} \
+            --dataset-seeds ${{ matrix.dataset_seed }} \
+            --steps ${{ matrix.steps }} \
+            --fact-counts 4 8 16 32 \
+            --signatures-per-cell 8 \
+            --replicas-per-signature 1 \
+            --output-dir artifacts/v5-1-step-sensitivity/steps-${{ matrix.steps }}/model-${{ matrix.model_seed }}-data-${{ matrix.dataset_seed }}
+      - name: Verify checkpoint round-trip and parameter budget
+        run: |
+          python - <<'PY'
+          import json
+          import torch
+          from pathlib import Path
+          from agi_ai.explicit_kv_memory_overwrite import ExplicitKVOverwriteMemoryModel
+
+          root = Path("artifacts/v5-1-step-sensitivity")
+          reports = list(root.glob("steps-*/model-*/summary.json"))
+          assert len(reports) == 1, reports
+          summary = json.loads(reports[0].read_text())
+          assert summary["run_count"] == 1
+          report = summary["reports"][0]
+          assert report["steps"] == ${{ matrix.steps }}
+          assert report["trainable_parameters"] == 129600
+          assert report["schedule_signature_intersection_count"] == 0
+          assert set(report["train_map_hashes"]).isdisjoint(report["ood_map_hashes"])
+          assert set(report["train_history_hashes"]).isdisjoint(report["ood_history_hashes"])
+          assert report["ood_controls"]["learned"]["total"] == report["ood_examples"]
+          assert report["ood_controls"]["latest_slot"]["total"] == report["ood_examples"]
+          for section in [report["train"], *report["ood_controls"].values()]:
+              for metric in ("loss", "exact_match", "map_macro_exact"):
+                  assert isinstance(section[metric], (int, float))
+                  assert torch.isfinite(torch.tensor(section[metric])).item()
+
+          checkpoints = list(reports[0].parent.glob("model-*.pt"))
+          assert len(checkpoints) == 1
+          payload = torch.load(checkpoints[0], map_location="cpu", weights_only=True)
+          model = ExplicitKVOverwriteMemoryModel(read_mode="learned")
+          model.load_state_dict(payload["model"], strict=True)
+          assert model.count_parameters() == 129600
+          assert sum(t.numel() for t in payload["model"].values()) == 129600
+          assert all(torch.isfinite(t).all().item() for t in payload["model"].values())
+          print({
+              "steps": report["steps"],
+              "model_seed": report["model_seed"],
+              "dataset_seed": report["dataset_seed"],
+              "train_exact": report["train"]["exact_match"],
+              "ood_learned_exact": report["ood_controls"]["learned"]["exact_match"],
+              "ood_latest_slot_exact": report["ood_controls"]["latest_slot"]["exact_match"],
+              "checkpoint": str(checkpoints[0]),
+              "parameters": model.count_parameters(),
+          })
+          PY
+      - name: Upload report and checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explicit-kv-v5-1-steps-${{ matrix.steps }}-model-${{ matrix.model_seed }}-data-${{ matrix.dataset_seed }}
+          path: artifacts/v5-1-step-sensitivity/steps-${{ matrix.steps }}/model-${{ matrix.model_seed }}-data-${{ matrix.dataset_seed }}/
+          if-no-files-found: warn
