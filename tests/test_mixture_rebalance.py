@@ -24,7 +24,7 @@ def _audit() -> dict:
 def test_report_computes_deficits_excesses_and_net_growth() -> None:
     report = build_report(_audit())
     assert report["current_category_token_total"] == 1_700
-    assert report["additional_tokens_needed_before_downsampling"] == 1_000
+    assert report["additional_tokens_needed_before_downsampling"] == 800
     assert report["existing_tokens_above_category_quotas"] == 500
     assert report["net_growth_to_target_total"] == 300
     assert report["overall_target_coverage"] == 0.85
