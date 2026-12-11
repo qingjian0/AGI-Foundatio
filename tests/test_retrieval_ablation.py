@@ -2,7 +2,7 @@ from __future__ import annotations
 import pytest
 import torch
 from scripts.run_retrieval_ablation import (
-    RetrievalHeads, add_unknown_examples, target_copy_positions,
+    RetrievalHeads, add_unknown_examples, decode_pointer_copy, target_copy_positions,
 )
 from scripts.run_retrieval_diagnostic import build_retrieval_examples
 
@@ -11,6 +11,19 @@ def test_target_copy_positions_uses_utf8_byte_offsets():
     prompt = "F:A=12;B=34;Q=B <A>"
     start = prompt.encode().index(b"34")
     assert target_copy_positions(prompt, "34") == [start, start + 1]
+
+
+def test_pointer_decoder_copies_the_exact_source_span():
+    prompt = "F:A=12;B=34;Q=B <A>"
+    start = prompt.encode().index(b"34")
+    assert decode_pointer_copy(prompt, start, 2) == "34"
+
+
+def test_pointer_decoder_rejects_out_of_bounds_spans():
+    with pytest.raises(ValueError):
+        decode_pointer_copy("abc", 2, 2)
+    with pytest.raises(ValueError):
+        decode_pointer_copy("abc", -1, 1)
 
 
 def test_target_copy_positions_rejects_missing_and_ambiguous_values():

@@ -55,6 +55,13 @@ def add_unknown_examples(rows):
     return list(rows) + list(selected.values())
 
 
+def decode_pointer_copy(prompt: str, start: int, length: int) -> str:
+    source = prompt.encode("utf-8")
+    if start < 0 or length < 1 or start + length > len(source):
+        raise ValueError("pointer span is outside the source prompt")
+    return source[start:start + length].decode("utf-8", errors="replace")
+
+
 def target_copy_positions(prompt: str, target_value: str) -> list[int]:
     """Return UTF-8 byte offsets for the unique target value in the source prompt."""
     raw, value = prompt.encode("utf-8"), target_value.encode("utf-8")
@@ -136,7 +143,7 @@ def predict(model, heads, prompt, arm, device, max_new_bytes=12):
     if route == 1:
         start = int(pointer_logits[0].argmax().item())
         length = int(length_logits[0].argmax().item()) + 1
-        copied = prompt.encode("utf-8")[start:start + length].decode("utf-8", errors="replace")
+        copied = decode_pointer_copy(prompt, start, length)
         return f"P{position:X}V{copied}", "pointer-copy"
     generated = generate(model, prompt, device, max_new_bytes)[0]
     if generated == "UNKNOWN":
