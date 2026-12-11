@@ -9,8 +9,8 @@ from dataclasses import replace
 
 from agi_ai.benchmark import TaskExample
 
-KEYS = "abcdefghijkmnpqrstuvwxyz23456789"
-VALUES = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+KEYS = "abcdefghijklmnopqrstuvwxyz0123456789!\"#$%&'()*+,-./:;=?@[]^_`{|}~"
+VALUES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!\"#$%&'()*+,-./:;=?@[]^_`{|}~"
 
 
 def _digest(mapping: dict[str, str]) -> str:
