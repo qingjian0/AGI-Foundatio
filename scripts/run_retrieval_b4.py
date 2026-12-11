@@ -129,13 +129,12 @@ def _loss_one(model, heads, row, device):
 def _predict(model, heads, prompt, device):
     scores, route_logits, parsed = _forward_one(model, heads, prompt, device)
     route = int(route_logits.argmax().item())
-    if route == 0:
-        return "UNKNOWN", "unknown", None
     selected = int(scores.argmax().item())
     fact = parsed.facts[selected]
     raw = prompt.encode("utf-8")
     value = raw[fact.value_start:fact.value_end].decode("utf-8")
-    return f"P{selected:X}V{value}", "answerable", selected
+    prediction = f"P{selected:X}V{value}" if route == 1 else "UNKNOWN"
+    return prediction, ("answerable" if route == 1 else "unknown"), selected, value
 
 
 @torch.no_grad()
@@ -143,20 +142,21 @@ def evaluate(model, heads, rows, device):
     answerable = [r for r in rows if r.metadata.get("answerable", "true") == "true"]
     unknown = [r for r in rows if r.metadata.get("answerable", "true") == "false"]
     selected_correct = copy_correct = joint_correct = unknown_correct = 0
+    answerable_route_correct = 0
     routes = defaultdict(int)
     # [joint correct, selected correct, copied value correct, answerable count, unknown correct, unknown count]
     by_condition = defaultdict(lambda: [0, 0, 0, 0, 0, 0])
     started = time.perf_counter()
     for row in rows:
-        pred, route, selected = _predict(model, heads, row.prompt, device)
+        pred, route, selected, predicted_value = _predict(model, heads, row.prompt, device)
         routes[route] += 1
         joint_correct += int(pred == row.target)
         if row in answerable:
             target_index = int(row.metadata["target_index"])
             selected_correct += int(selected == target_index)
-            predicted_value = pred.split("V", 1)[1] if pred.startswith("P") and "V" in pred else None
             value_is_correct = predicted_value == row.metadata["target_value"]
             copy_correct += int(value_is_correct)
+            answerable_route_correct += int(route == "answerable")
             key = "/".join((row.metadata["fact_count"], row.metadata["target_position"],
                             row.metadata["value_length"]))
             bucket = by_condition[key]
@@ -177,11 +177,12 @@ def evaluate(model, heads, rows, device):
         "fact_selection_accuracy_answerable_only": selected_correct / max(1, len(answerable)),
         "value_copy_exact_match_answerable_only": copy_correct / max(1, len(answerable)),
         "unknown_accuracy": unknown_correct / max(1, len(unknown)),
+        "answerable_route_accuracy": answerable_route_correct / max(1, len(answerable)),
         "answerable_examples": len(answerable), "unknown_examples": len(unknown),
         "route_counts": dict(routes),
         "by_condition": {
             k: {
-                "joint_exact_match_answerable": v[0] / max(1, v[2]),
+                "joint_exact_match_answerable": v[0] / max(1, v[3]),
                 "fact_selection_accuracy": v[1] / max(1, v[3]),
                 "value_copy_exact_match": v[2] / max(1, v[3]),
                 "answerable_examples": v[3],
