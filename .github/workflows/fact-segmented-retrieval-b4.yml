@@ -10,6 +10,12 @@ on:
       - ".github/workflows/fact-segmented-retrieval-b4.yml"
       - "src/agi_ai/retrieval_segments.py"
   workflow_dispatch:
+    inputs:
+      full_pilot:
+        description: "Run the 1,000-step Seed17 capability pilot"
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -28,11 +34,25 @@ jobs:
         run: PYTHONPATH=src:. python -m pytest -q tests/test_retrieval_segments.py tests/test_retrieval_b4.py
       - name: Run tiny B4 training smoke
         run: PYTHONPATH=src:. python scripts/run_retrieval_b4.py --seed 17 --steps 2 --batch-size 2 --examples-per-condition 1 --report artifacts/b4-smoke.json
+
+  b4-seed17-pilot:
+    if: github.event_name == 'workflow_dispatch' && inputs.full_pilot
+    needs: b4-contract-and-smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install test dependencies
+        run: python -m pip install pytest pyyaml numpy
       - name: Run B4 seed-17 pilot
         run: PYTHONPATH=src:. python scripts/run_retrieval_b4.py --seed 17 --steps 1000 --batch-size 8 --examples-per-condition 32 --report artifacts/b4-seed17-pilot.json
-      - name: Upload B4 reports
+      - name: Upload B4 pilot report
         uses: actions/upload-artifact@v4
         with:
           name: b4-seed17-pilot
-          path: artifacts/*.json
+          path: artifacts/b4-seed17-pilot.json
           if-no-files-found: error

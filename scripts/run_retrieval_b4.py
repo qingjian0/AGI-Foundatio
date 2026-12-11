@@ -37,7 +37,9 @@ class FactSegmentedHeads(nn.Module):
         super().__init__()
         self.query_projection = nn.Linear(width, width, bias=False)
         self.key_projection = nn.Linear(width, width, bias=False)
-        self.route = nn.Linear(width, 2)
+        # Route must inspect query-to-fact evidence; query-only routing cannot
+        # determine whether a key is present in the current fact set.
+        self.route = nn.Linear(width + 4, 2)
         self.max_facts = max_facts
 
     @staticmethod
@@ -55,7 +57,13 @@ class FactSegmentedHeads(nn.Module):
             fact_vectors.append(self.key_projection(fact_hidden))
         keys = torch.cat(fact_vectors, dim=0)
         scores = torch.matmul(query, keys.transpose(0, 1)) / (hidden.shape[-1] ** 0.5)
-        route_logits = self.route(query)
+        top = torch.topk(scores, k=min(2, scores.shape[-1]), dim=-1).values
+        best = top[:, 0:1]
+        second = top[:, 1:2] if top.shape[-1] > 1 else torch.zeros_like(best)
+        margin = best - second
+        log_partition = torch.logsumexp(scores, dim=-1, keepdim=True)
+        route_features = torch.cat((query, best, second, margin, log_partition), dim=-1)
+        route_logits = self.route(route_features)
         return scores, route_logits
 
 

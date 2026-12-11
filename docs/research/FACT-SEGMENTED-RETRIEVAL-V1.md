@@ -1,6 +1,6 @@
 # Fact-segmented retrieval v1
 
-**Status:** parser contract and B4 matcher implementation are available in the linked implementation PR; smoke validation and full benchmark are pending.
+**Status:** B4 first full pilot completed below promotion threshold; routing architecture revision is under test.
 **Motivation:** the B0–B3 1,000-step experiment showed that a free pointer over every prompt byte is poorly aligned with the task. B2 learned some localization/copy behavior but failed unknown-key handling; B3 mostly routed to autoregressive UNKNOWN. The next experiment removes the unconstrained byte-span search.
 
 ## B4: shared key matcher + deterministic value-span extraction
@@ -10,7 +10,7 @@
 3. Pool the hidden state over the query-key span.
 4. Pool each fact-key span with the same projection weights.
 5. Score each fact using scaled dot-product similarity between the query representation and each fact-key representation.
-6. Add a route classifier for answerable vs absent-key queries.
+6. Build route features from the query vector and the fact-score distribution (best score, second-best score, margin, and log-partition); classify answerable vs absent-key only after observing query-to-fact evidence.
 7. At inference, choose the highest-scoring fact only when the route says answerable; copy the value bytes from that selected fact's parsed value span.
 
 The parser supplies structural boundaries only. The neural model selects the matching fact key; inference does not receive the gold target index or value.
@@ -24,6 +24,8 @@ Report answerable-only fact selection, answerable-only exact value copy, unknown
 ## Implementation
 
 - src/agi_ai/retrieval_segments.py: strict parser and byte-span contract.
-- scripts/run_retrieval_b4.py: shared query/key matcher, route head, training loop, model-selected fact inference, deterministic value extraction, and evaluation.
+- scripts/run_retrieval_b4.py: shared query/key matcher, evidence-conditioned route head, training loop, model-selected fact inference, deterministic value extraction, and evaluation.
+- The first 1,000-step Seed17 pilot (commit 0954759) scored approximately 50% on all four OOD metrics and did not pass. The query-only route head was identified as structurally under-informed; the revised route head consumes fact-match score statistics.
+- Automatic PR/push CI is limited to contract tests and a 2-step smoke. The 1,000-step pilot is gated behind manual workflow dispatch to avoid launching expensive pilots on every code commit.
 - tests/test_retrieval_segments.py and tests/test_retrieval_b4.py: parser and B4 contracts.
 - .github/workflows/fact-segmented-retrieval-b4.yml: PR smoke validation.

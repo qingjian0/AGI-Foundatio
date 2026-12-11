@@ -16,6 +16,14 @@ def test_b4_heads_score_each_fact_and_route():
     assert scores.shape == (1, 3)
     assert route.shape == (1, 2)
 
+    # Keep the query span fixed while changing fact-key evidence. The route
+    # must respond to the candidate fact set, not only to the query token.
+    changed_hidden = hidden.clone()
+    fact = parsed.facts[0]
+    changed_hidden[:, fact.key_start:fact.key_end, :] += 3.0
+    _, changed_route = heads(changed_hidden, parsed)
+    assert not torch.allclose(route, changed_route)
+
 
 def test_ood_key_renaming_preserves_fact_order_values_and_query_match():
     row = TaskExample(
