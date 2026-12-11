@@ -195,3 +195,22 @@ This independent audit complements the workflow's own report. It does not replac
 - Local microbenchmark on one 94,500-character mixed Chinese/English sample: legacy implementation 0.620 s; bit-sliced implementation 0.131 s (about 4.7x faster). Both produced fingerprint `6f6bddd9234a4631`.
 - This is a single-document microbenchmark, not end-to-end corpus throughput. The large curation workflow must still complete before reporting real dataset throughput or deduplication rates.
 - The optimized curation run is workflow 48549744427, pinned to commit `f9f3b96dd2a0e62058371570d2fb83730760824f`. It completed privacy quarantine/source-registry construction and entered exact/near deduplication; token counting and audit outputs are pending.
+
+## 6. Acquired-corpus curation run 48709244802 (2026-12-11)
+
+The completed provisional candidate is available from [workflow run 48709244802](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48709244802).
+
+- Training candidate artifact: `agi-100m-curated-candidate-v1`, artifact ID `16493425651`, 2,061,282,550 bytes.
+- Audit/provenance artifact: `agi-100m-audit-pack-v1`, artifact ID `16492756772`, 3,601,369 bytes.
+- Candidate documents: 1,538,260 (train 1,507,332; validation 15,480; test 15,448).
+- Actual SentencePiece tokens: train 1,530,582,625; validation 15,457,773; test 15,920,601; total 1,561,960,999.
+- Tokenizer SHA-256: `f3634fe460d204d679d5d5365df94c7e99137d5a6b90a05b0bf30ba20dc9668f`.
+- Split SHA-256: train `6df4094d2bd16f8adb948ddbca2d33a6b58f75d08d031c4746d7ecb64278c672`; validation `c296076a9316dee250e946f38b15e0833bc0708db8ce3e89118ab8b887f3a0e2`; test `c8a47e6a6372209b9da69430d7cec9c96cf30a529412591afd6966ef8bf12cc1`.
+
+The stratified audit sample contains 711 records from 17 predicted-language × predicted-domain strata (seed 17, cap 50 per stratum). Each sample carries the stratum population/sample expansion weight. The sample is not a random unweighted estimate of the overall corpus; evaluate labels with the population-weighted metrics in `scripts/evaluate_corpus_labels.py`. The audit sheet is `AGI-100M-human-audit-worksheet-v2.xlsx`; human labels remain outstanding.
+
+Language token estimates from the current heuristic labels are English 78.85%, Chinese 16.10%, mixed zh/en 4.95%, and other/mixed below 0.1% each. These are independent of the domain/category labels and must not be conflated with the `zh-general` category share.
+
+The current contamination screen adds an exact-only normalized SHA-256 mode to avoid building a large shingle index over the full 1.53B-token train split. Workflow [48736569096](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48736569096) screens three deterministic seeds of the project's five synthetic cognitive task families (train and OOD prompts, 7,680 examples total). This is a narrow internal check only; it does not scan external public benchmarks or detect paraphrase/semantic contamination. External benchmark suites, privacy review beyond the current email/private-IP/credential regex, human labels, and all source-rights decisions remain release blockers.
+
+The candidate remains provisional: `release_ready=false`. No train manifest or source license status is promoted by the presence of the artifacts.
