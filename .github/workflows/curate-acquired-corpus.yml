@@ -29,7 +29,11 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install pinned project data dependencies
-        run: python -m pip install -e '.[data]'
+        run: python -m pip install -e '.[dev,data]'
+      - name: Validate corpus filtering, provenance, and audit metrics
+        run: |
+          python -m pytest tests/test_corpus_pipeline.py tests/test_evaluate_corpus_labels.py
+          ruff check scripts/filter_split_corpus.py scripts/audit_corpus.py scripts/evaluate_corpus_labels.py tests/test_corpus_pipeline.py tests/test_evaluate_corpus_labels.py
       - name: Download eight-category expansion and top-up shards
         uses: actions/download-artifact@v4
         with:
