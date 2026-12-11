@@ -182,3 +182,28 @@ The five-seed expanded run [48769644815](https://github.com/qingjian0/AGI-Founda
 - Disabled read and no-write: 3.67% each.
 
 OOD includes 16-fact maps although training stops at 8 facts. Accuracy by OOD fact count is 95.00% (2), 96.25% (4), 93.75% (8), and 94.38% (16). All five checkpoints passed weights-only loading. This makes Candidate C the leading associative-memory candidate for the next validation stage, while leaving language-model and AGI claims unsupported. The result still needs more seeds, new map-generation seeds, alphabet rotation, 32/64-fact tests, and a matched A/B implementation on the same protocol.
+
+
+## 10. Final contamination-screen result for the latest curated corpus
+
+The previously pending scan [48768366292](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48768366292) completed both exact and near-overlap jobs and uploaded artifact `16516067139`.
+
+The artifact was downloaded and independently inspected:
+- ZIP SHA-256: `56ff6f421635dd9a0bbf6129d18a0cd839c991c08c89475dcc27b9eeaa39bd97`.
+- Corpus run: `48737120045`; split: train.
+- Training corpus SHA-256: `89d0a5fbe34434c9db859fb9ba777689952fcf203c6e079186dc736f5b7303fb`.
+- Corpus documents scanned: 1,507,332.
+- Deterministic project benchmark documents: 2,711.
+- Normalized exact matches: 0.
+- Near-overlap findings at 0.8 query-shingle containment threshold: 0.
+
+The near scan uses 8-token/character shingles and one-document containment. It is a useful project-benchmark screen, not semantic/paraphrase detection and not a scan against all external public benchmark suites. The zero-flag result must not be interpreted as proof of zero contamination.
+
+## 11. Updated execution decisions
+
+1. Candidate C v2 is the leading synthetic associative-memory candidate: five of five seeds reached exact training fit, and the same learned checkpoints scored 94.50% OOD exact versus 0.17% under inference-time value shuffling. Preserve the full per-seed artifact and protocol.
+2. The next Candidate C stage should use at least 10 seeds, fresh map-generation seeds, key/value alphabet rotation, distractor insertion, and repeated-key overwrite/continual-write tests. Compare A/B baselines on the identical map protocol before calling C the final architecture winner.
+3. The current benchmark generator uses one-byte unique keys and values. Its current alphabets do not support 32/64 unique facts. A 32/64-fact stage must first introduce deterministic multi-byte symbol IDs and update parsing/encoding/oracle tests; do not silently reuse or truncate symbols.
+4. Add a numerical teacher-forced versus incremental-decoding parity test for the autoregressive A/B task trainer. Candidate C is currently a one-query explicit-slot classifier-style retrieval pilot, so its result does not substitute for that separate decoder correctness test.
+5. The new corpus remains provisional: 1,538,260 documents and 1,561,960,999 total SentencePiece tokens; five registered sources, zero declared verified license reviews; the 707-row human audit worksheet has no completed human labels; privacy screening is regex-limited. The project-benchmark contamination screen found zero exact/near flags but does not clear these other release gates.
+6. PR #30 remains open and draft. No formal 97.6M language-model checkpoint or full pretraining run is established by these experiments.
