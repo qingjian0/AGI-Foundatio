@@ -12,6 +12,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 from agi_ai.architecture_modules import instantiate_candidate
+from agi_ai.benchmark import TaskExample
 from scripts.compile_architecture_candidates import compile_portfolio
 from scripts.generate_architecture_candidates import generate_candidates
 from scripts.run_g1_candidate import encode, generate
@@ -40,6 +41,18 @@ class RetrievalHeads(nn.Module):
         keys = self.key(prompt_hidden)
         pointer = torch.einsum("bd,btd->bt", query, keys) / (hidden.shape[-1] ** 0.5)
         return self.position(query), pointer, self.length(query), self.route(query)
+
+
+def add_unknown_examples(rows):
+    selected = {}
+    for row in rows:
+        key = (row.metadata['fact_count'], row.metadata['target_position'], row.metadata['value_length'])
+        if key not in selected:
+            prompt = row.prompt.rsplit(';Q=', 1)[0] + ';Q=Z <A>'
+            metadata = dict(row.metadata)
+            metadata.update({'target_index': '-1', 'target_value': '', 'answerable': 'false'})
+            selected[key] = TaskExample(row.task, row.split, prompt, 'UNKNOWN', metadata)
+    return list(rows) + list(selected.values())
 
 
 def target_copy_positions(prompt: str, target_value: str) -> list[int]:
@@ -78,16 +91,18 @@ def compute_example_loss(model, heads, example, arm, device,
     loc_loss = pointer_loss = length_loss = route_loss = zero
     if arm != "B0":
         position_logits, pointer_logits, length_logits, route_logits = heads(hidden, prompt_length)
-        label = torch.tensor([int(example.metadata["target_index"])], device=device)
-        loc_loss = F.cross_entropy(position_logits, label)
-        if arm in {"B2", "B3"}:
-            positions = target_copy_positions(example.prompt, example.metadata["target_value"])
-            start_label = torch.tensor([positions[0]], device=device)
-            length_label = torch.tensor([len(positions) - 1], device=device)
-            pointer_loss = F.cross_entropy(pointer_logits, start_label)
-            length_loss = F.cross_entropy(length_logits, length_label)
+        answerable = example.metadata.get("answerable", "true") == "true"
+        if answerable:
+            label = torch.tensor([int(example.metadata["target_index"])], device=device)
+            loc_loss = F.cross_entropy(position_logits, label)
+            if arm in {"B2", "B3"}:
+                positions = target_copy_positions(example.prompt, example.metadata["target_value"])
+                start_label = torch.tensor([positions[0]], device=device)
+                length_label = torch.tensor([len(positions) - 1], device=device)
+                pointer_loss = F.cross_entropy(pointer_logits, start_label)
+                length_loss = F.cross_entropy(length_logits, length_label)
         if arm == "B3":
-            route_label = torch.ones(1, dtype=torch.long, device=device)
+            route_label = torch.tensor([1 if answerable else 0], dtype=torch.long, device=device)
             route_loss = F.cross_entropy(route_logits, route_label)
     total = ar_loss
     if arm != "B0":
@@ -113,6 +128,8 @@ def predict(model, heads, prompt, arm, device, max_new_bytes=12):
     position = int(position_logits[0].argmax().item())
     if arm == "B1":
         generated = generate(model, prompt, device, max_new_bytes)[0]
+        if generated == "UNKNOWN":
+            return generated, "autoregressive-unknown"
         value = generated.split("V", 1)[-1] if "V" in generated else ""
         return f"P{position:X}V{value}", "locator+autoregressive"
     route = int(route_logits[0].argmax().item()) if arm == "B3" else 1
@@ -122,35 +139,48 @@ def predict(model, heads, prompt, arm, device, max_new_bytes=12):
         copied = prompt.encode("utf-8")[start:start + length].decode("utf-8", errors="replace")
         return f"P{position:X}V{copied}", "pointer-copy"
     generated = generate(model, prompt, device, max_new_bytes)[0]
+    if generated == "UNKNOWN":
+        return generated, "autoregressive-unknown"
     value = generated.split("V", 1)[-1] if "V" in generated else ""
     return f"P{position:X}V{value}", "locator+autoregressive"
 
 
 def evaluate(model, heads, examples, arm, device):
-    counts, routes = defaultdict(lambda: [0, 0, 0, 0]), defaultdict(int)
+    counts, routes = defaultdict(lambda: [0, 0, 0, 0, 0, 0]), defaultdict(int)
+    answerable_total = unknown_total = unknown_correct = 0
     for row in examples:
         prediction, route = predict(model, heads, row.prompt, arm, device)
         key = "/".join((row.metadata["fact_count"], row.metadata["target_position"],
                         row.metadata["value_length"]))
+        answerable = row.metadata.get("answerable", "true") == "true"
         counts[key][0] += int(prediction == row.target)
-        counts[key][1] += int(prediction.startswith(f"P{int(row.metadata['target_index']):X}V"))
-        counts[key][2] += int(prediction.split("V", 1)[-1] == row.metadata["target_value"])
         counts[key][3] += 1
+        if answerable:
+            answerable_total += 1
+            counts[key][1] += int(prediction.startswith(f"P{int(row.metadata['target_index']):X}V"))
+            counts[key][2] += int(prediction.split("V", 1)[-1] == row.metadata["target_value"])
+            counts[key][4] += 1
+        else:
+            unknown_total += 1
+            unknown_correct += int(prediction == "UNKNOWN")
+            counts[key][5] += int(prediction == "UNKNOWN")
         routes[route] += 1
     total = len(examples)
     return {
         "examples": total,
         "joint_exact_match": sum(v[0] for v in counts.values()) / total,
-        "key_localization_accuracy": sum(v[1] for v in counts.values()) / total,
-        "value_copy_exact_match": sum(v[2] for v in counts.values()) / total,
+        "key_localization_accuracy": sum(v[1] for v in counts.values()) / max(1, answerable_total),
+        "value_copy_exact_match": sum(v[2] for v in counts.values()) / max(1, answerable_total),
+        "unknown_accuracy": unknown_correct / max(1, unknown_total),
+        "answerable_examples": answerable_total, "unknown_examples": unknown_total,
         "route_counts": dict(routes),
         "by_condition": {key: {
             "joint_exact_match": v[0] / v[3],
-            "key_localization_accuracy": v[1] / v[3],
-            "value_copy_exact_match": v[2] / v[3], "examples": v[3],
+            "key_localization_accuracy": v[1] / max(1, v[4]),
+            "value_copy_exact_match": v[2] / max(1, v[4]),
+            "unknown_correct": v[5], "examples": v[3],
         } for key, v in sorted(counts.items())},
     }
-
 
 def run(arm, seed, steps=50, batch_size=4, examples_per_condition=8):
     if arm not in ARMS or seed not in SEEDS or min(steps, batch_size, examples_per_condition) < 1:
@@ -161,8 +191,8 @@ def run(arm, seed, steps=50, batch_size=4, examples_per_condition=8):
                      if row["candidate_id"] == "EPI-005")
     model = instantiate_candidate(candidate).to(device)
     heads = RetrievalHeads(model.width).to(device)
-    train = build_retrieval_examples(seed, "train", examples_per_condition)
-    ood = build_retrieval_examples(seed, "ood", examples_per_condition)
+    train = add_unknown_examples(build_retrieval_examples(seed, "train", examples_per_condition))
+    ood = add_unknown_examples(build_retrieval_examples(seed, "ood", examples_per_condition))
     context = int(model.context_length)
     if max(len(row.prompt.encode("utf-8")) for row in train + ood) > context:
         raise ValueError("prompt exceeds model context")
@@ -191,7 +221,7 @@ def run(arm, seed, steps=50, batch_size=4, examples_per_condition=8):
         "arm": arm, "seed": seed,
         "protocol": {"steps": steps, "batch_size": batch_size,
                      "examples_per_condition": examples_per_condition, "conditions": 27,
-                     "train_examples": len(train), "ood_examples": len(ood)},
+                     "train_examples": len(train), "ood_examples": len(ood), "unknown_examples_per_split": 27},
         "base_parameters": model.trainable_parameter_count(),
         "auxiliary_parameters": sum(p.numel() for p in heads.parameters() if p.requires_grad)
                                 if arm != "B0" else 0,
