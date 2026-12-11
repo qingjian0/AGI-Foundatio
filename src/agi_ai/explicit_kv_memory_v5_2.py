@@ -7,10 +7,10 @@ import torch
 from torch import Tensor
 from torch.nn import functional as F
 
-from agi_ai.explicit_kv_memory import MEMORY_WIDTH, ExplicitKVMemoryModel
+from agi_ai.explicit_kv_memory import MEMORY_WIDTH\nfrom agi_ai.explicit_kv_memory_overwrite import ExplicitKVOverwriteMemoryModel
 
 
-class ExplicitKVMemorySequenceModel(ExplicitKVMemoryModel):
+class ExplicitKVMemorySequenceModel(ExplicitKVOverwriteMemoryModel):
     """v5.1 content-addressed memory with EOS-trained byte sequence decoding.
 
     The decoder adds no parameters: it reuses the value projection, shared
