@@ -1,0 +1,29 @@
+name: Teacher-forced and incremental decoder parity
+on:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/task-model-decode-parity.yml"
+      - "scripts/train_task_model.py"
+      - "src/agi_ai/foundation.py"
+      - "src/agi_ai/foundation_memory.py"
+      - "tests/test_task_model_decode_parity.py"
+permissions:
+  contents: read
+jobs:
+  decoder-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev,train]"
+      - name: Test teacher-forced and incremental parity for candidates A and B
+        run: python -m pytest tests/test_task_model_decode_parity.py -q
+      - name: Lint decoder parity implementation
+        run: ruff check scripts/train_task_model.py src/agi_ai/foundation.py src/agi_ai/foundation_memory.py tests/test_task_model_decode_parity.py
