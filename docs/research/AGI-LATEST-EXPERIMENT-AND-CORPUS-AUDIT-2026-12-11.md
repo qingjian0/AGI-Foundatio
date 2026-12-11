@@ -230,4 +230,27 @@ A separate overwrite-aware memory implementation and dataset protocol have been 
 - `src/agi_ai/explicit_kv_overwrite_retrieval.py`: each map writes two successive updates to the same key; the final update is the oracle answer. Training/OOD maps are hash-disjoint.
 - Batch writes reject mixed append/overwrite patterns explicitly; the v4 runner groups examples by write-event count and uses the same two-update schedule across rows.
 
-Contract workflows [48779339991](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48779339991) and [48779339951](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48779339951) passed their tests and Ruff checks. The ten-seed neural pilot [48779679555](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48779679555) is in progress; no training or OOD result is claimed yet.
+Contract workflows [48779339991](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48779339991) and [48779339951](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48779339951) passed their tests and Ruff checks.
+
+### First ten-seed overwrite training result
+
+Workflow [48779679555](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48779679555) succeeded and uploaded artifact `16521595545`. The archive SHA-256 was independently verified as `b2f80bfce60f1c185cd193bdd68ff2f4a048a5cef4678125b3ba9a4876bbbc53`.
+
+- Dataset seed 20261213; ten initialization seeds; 1,200 steps; learning rate 0.001.
+- 65 printable ASCII symbols per key/value role.
+- Train unique facts 2/4/8; OOD unique facts 2/4/8/16/32.
+- Two repeated updates to the same key per map; the final value is the target.
+- 10/10 seeds passed 100% training exact match.
+- All ten checkpoints loaded with `torch.load(weights_only=True)`; each has 129,600 trainable parameters.
+
+| Same-checkpoint inference mode | OOD exact | Map-macro exact |
+|---|---:|---:|
+| Learned read | 57.34% | 66.88% |
+| Shuffled values | 0.44% | 0.23% |
+| Random slot | 6.09% | 12.98% |
+| Position-only | 6.82% | 15.41% |
+| Disabled / no-write | 1.29% | 0.94% |
+
+Learned exact by unique fact count: 2=73.75%, 4=79.38%, 8=73.44%, 16=59.22%, 32=48.59%. This is close to Candidate C v3's 57.30% pooled OOD exact on the same 65-symbol space; overwrite support did not materially lift aggregate generalization. It does show that the latest-write-wins model can fit the two-update training protocol and remains strongly binding-sensitive under inference-time value shuffling.
+
+The first v4 artifact does not split OOD accuracy by whether the query targets the overwritten key. Follow-up workflow [48780514878](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48780514878) adds that query-type breakdown and is still running. Until that result is inspected, do not claim that overwritten-key queries generalize as well as untouched-key queries.
