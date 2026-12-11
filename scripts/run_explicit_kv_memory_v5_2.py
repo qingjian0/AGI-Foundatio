@@ -35,13 +35,12 @@ def make_value(rng: random.Random, kind: str) -> str:
         size = rng.randint(2, 16)
         return "".join(rng.choice(ASCII_ALPHABET) for _ in range(size))
     value = ""
-    while len(value.encode("utf-8")) < 2:
-        value += rng.choice(UNICODE_PARTS)
-    while True:
+    for _ in range(rng.randint(1, 5)):
         candidate = value + rng.choice(UNICODE_PARTS)
         if len(candidate.encode("utf-8")) > 16:
-            return value
+            break
         value = candidate
+    return value
 
 
 def make_map(rng: random.Random, fact_count: int, split: str, index: int) -> dict:
@@ -87,8 +86,7 @@ def batch_memory(model, maps, device):
     write_counts = {len(row["pairs"]) for row in maps}
     if len(write_counts) != 1:
         raise ValueError("batch rows must have the same number of write events")
-    max_writes = next(iter(write_counts))
-    for write_index in range(max_writes):
+    for write_index in range(next(iter(write_counts))):
         events = [row["pairs"][write_index] for row in maps]
         keys = torch.tensor(
             [[ord(char) for char in item[0]] for item in events],
@@ -133,6 +131,7 @@ def evaluate(model, maps, device, mode="learned", batch_size=16):
     exact = total = 0
     by_kind = {"ascii": [0, 0], "utf8": [0, 0]}
     by_length = {}
+    by_query_type = {"updated_key": [0, 0], "untouched_key": [0, 0]}
     with torch.no_grad():
         for facts in sorted({len(row["pairs"]) for row in maps}):
             subset = [row for row in maps if len(row["pairs"]) == facts]
@@ -158,6 +157,13 @@ def evaluate(model, maps, device, mode="learned", batch_size=16):
                     kind = "ascii" if row["target"].isascii() else "utf8"
                     by_kind[kind][0] += int(correct)
                     by_kind[kind][1] += 1
+                    query_type = (
+                        "updated_key"
+                        if row["query"] == row["updated_key"]
+                        else "untouched_key"
+                    )
+                    by_query_type[query_type][0] += int(correct)
+                    by_query_type[query_type][1] += 1
                     length = len(row["target"].encode("utf-8"))
                     bucket = by_length.setdefault(str(length), [0, 0])
                     bucket[0] += int(correct)
@@ -166,7 +172,14 @@ def evaluate(model, maps, device, mode="learned", batch_size=16):
         "exact_match": exact / max(1, total),
         "correct": exact,
         "examples": total,
-        "by_query_type": {\n            key: {"exact_match": value[0] / max(1, value[1]), "correct": value[0], "count": value[1]}\n            for key, value in by_query_type.items()\n        },\n        "by_encoding": {
+        "by_query_type": {
+            key: {
+                "exact_match": value[0] / max(1, value[1]),
+                "correct": value[0], "count": value[1],
+            }
+            for key, value in by_query_type.items()
+        },
+        "by_encoding": {
             key: {
                 "exact_match": value[0] / max(1, value[1]),
                 "correct": value[0], "count": value[1],
