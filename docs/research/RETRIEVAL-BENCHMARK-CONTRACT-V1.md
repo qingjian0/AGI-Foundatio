@@ -78,3 +78,19 @@ The old pilot's 9 passing unit tests did not establish training success. The new
 ## Balanced-negative revision
 
 The first smoke run used only 27 absent-key examples against 216 answerable examples and collapsed the B3 route head to pointer-copy. The next runner revision now adds one absent-key example for each answerable example (1:1), selecting an unused key from the same 0–F key alphabet per prompt. This is intended to remove both class imbalance and the fixed-key identity shortcut. The revised run is pending CI.
+
+
+## Balanced-negative pilot result
+
+The balanced-negative revision completed all four B0–B3 jobs and all 15 contract tests passed. With 50 steps, batch size 4, and 8 examples per condition (432 train and 432 OOD examples after balancing):
+
+| Arm | Train joint EM | OOD joint EM | OOD localization | OOD exact copy | OOD unknown accuracy |
+|---|---:|---:|---:|---:|---:|
+| B0 | 0.69% | 0.69% | 32.87% | 0.00% | 1.39% |
+| B1 | 0.69% | 1.85% | 33.33% | 0.00% | 3.70% |
+| B2 | 3.94% | 0.00% | 33.33% | 0.00% | 0.00% |
+| B3 | 7.41% | 3.24% | 30.56% | 0.00% | 6.48% |
+
+B3 no longer collapses exclusively to pointer-copy: it used all three routes. However, exact-copy OOD remains zero, and unknown-key accuracy remains low. At 50 steps this is still a smoke test, not a meaningful capacity comparison.
+
+The next run changes to a tiny-set overfit gate: one example per factor condition, balanced positive/negative pairs (54 examples per split), 250 optimizer steps, and the same four arms. The gate asks whether the training set can be fit through the actual inference path before spending compute on larger or multi-seed runs.
