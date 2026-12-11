@@ -1,0 +1,76 @@
+# Candidate C v3 Validation Plan — 2026-12-11
+
+## Current verified baseline
+
+The research branch currently points to commit `87ff908f1ac5d706940aba5b82e4e4a3b1127484`.
+
+Candidate C v2 workflow [48769644815](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48769644815) completed successfully and uploaded artifact [16517030033](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48769644815/artifacts/16517030033). The committed research record reports five seeds (17, 29, 43, 71, 101), 1,200 steps, exactly 129,600 trainable parameters, and 5/5 train-fit gates.
+
+Reported OOD exact match on the same trained checkpoints:
+- learned content-addressed read: 94.50%; map-macro 94.84%;
+- shuffled values: 0.17%; map-macro 0.63%;
+- random slot: 13.33%;
+- position-only: 12.50%;
+- disabled read and no-write: 3.67% each.
+
+OOD fact-count scores for learned read were 95.00%, 96.25%, 93.75%, and 94.38% at 2, 4, 8, and 16 facts. This is strong synthetic key/value binding evidence, not natural-language or general-intelligence evidence.
+
+## Next experiment: Candidate C v3
+
+Purpose: test whether v2 survives fresh map generation, ten seeds, and 32-fact capacity.
+
+### Dataset
+
+- New dataset seed: 20261212.
+- Train fact counts: 2, 4, 8.
+- Train maps per count: 8.
+- OOD fact counts: 2, 4, 8, 16, 32.
+- OOD maps per count: 4.
+- Every map is queried once per key.
+- Train/OOD map hashes must be disjoint.
+- Keep one-byte key/value alphabets and record the alphabet in every run manifest.
+
+### Training
+
+- Seeds: 17, 29, 43, 71, 101, 113, 127, 149, 173, 197.
+- 1,200 optimizer steps per seed.
+- Learning rate 0.001.
+- Exactly 129,600 trainable parameters.
+- CPU execution, identical optimizer and update schedule across seeds.
+
+### Same-checkpoint inference controls
+
+Evaluate each trained checkpoint with:
+1. learned content-addressed read;
+2. shuffled value bank;
+3. random slot read;
+4. position-only read;
+5. disabled read;
+6. no-write.
+
+All controls must use the exact same checkpoint, maps, queries, and targets. This avoids the training-condition confound from the first pilot.
+
+### Acceptance gates
+
+- 10/10 training-fit gates at 100% exact match.
+- Learned read at least 90% OOD exact on 2/4/8/16 facts.
+- Report 32-fact performance separately; do not pool it with in-range sizes.
+- Shuffled-value accuracy must fall near the within-map chance baseline.
+- Learned read must exceed random, position-only, disabled, and no-write controls on map-macro accuracy.
+- Report per-seed and per-map scores, not only pooled query accuracy.
+- Verify artifact SHA-256, JSON schema, checkpoint load, parameter count, and seed/dataset manifests.
+
+If any train-fit gate fails, treat the corresponding OOD score as diagnostic only. If 32-fact performance drops, report capacity saturation rather than extrapolating from the 16-fact result.
+
+## Follow-up after v3
+
+1. Rotate or permute key/value alphabets and evaluate unseen symbol assignments.
+2. Add distractor facts and variable query positions.
+3. Add overwrite semantics: write K->V1, then K->V2, and verify latest-write behavior.
+4. Add continual writes and multiple alternating queries.
+5. Adapt Candidate A and B to the exact same explicit-KV task interface for a fair architecture comparison.
+6. Keep natural-language prompts as a separate later stage.
+
+## Decision rule
+
+Candidate C remains the leading associative-memory candidate based on v2. It is not declared a final winner until v3 replication, symbol-rotation, overwrite, and matched A/B tests are complete. The 97.6M decoder-only language-model track remains independent; synthetic KV success does not substitute for next-token training or corpus release gates.
