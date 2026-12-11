@@ -88,3 +88,38 @@
 - Dolma license text: https://huggingface.co/datasets/allenai/dolma/blob/main/LICENSE.md
 - CulturaX dataset card: https://huggingface.co/datasets/uonlp/CulturaX
 - Wikimedia Terms of Use: https://foundation.wikimedia.org/wiki/Terms_of_Use
+
+
+## 7. 2026-12-11 acquired-corpus source review delta
+
+The completed curation artifact (run [48709244802](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48709244802)) contains five registered source repositories and 24 imported shard files. The pinned revisions and observed source mix are recorded in the artifact manifest. The token mix is highly concentrated: Dolma 3.5 Pool contributes 66.55%, Wikimedia Wikipedia 28.20%, and the remaining three sources together 5.25%. All five source entries remain `license_review_status=pending`; none is promoted to verified by this review.
+
+| Source | Pinned revision in artifact | Declared Hub license | Current review disposition |
+|---|---|---|---|
+| `allenai/dolma3.5_pool` | `d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279` | ODC-By | Database license only; review each included config and underlying content/source terms. |
+| `wikimedia/wikipedia` | `b04c8d1ceb2f5cd4588862100d08de323dccfbaa` | CC-BY-SA-3.0 and GFDL | Preserve dump date, page/revision attribution and license notices; determine applicable version and page-level exceptions. |
+| `CShorten/ML-ArXiv-Papers` | `c878972daa0a5ec5f0d684354b6c8018f27d1316` | AFL-3.0 | Dataset card says the subset contains arXiv cs.LG titles and abstracts; review underlying arXiv content terms separately. |
+| `microsoft/orca-math-word-problems-200k` | `29255d1770cc4eac66e5e7fa378cba542c026350` | MIT | Card says answers were generated with Azure GPT-4 Turbo and seed questions were expanded; retain synthetic/generated provenance and review the paper/card conditions. |
+| `RimshaAIWizard/armanc_scientific_papers_arxiv_dataset` | `77c09cb7d24d02ef959ce8065490568a95c4e966` | unknown | Keep isolated from any approved training subset until a license and upstream rights chain are documented. |
+
+### Source-specific findings
+
+- **Dolma 3.5 Pool:** its repository card declares ODC-By and lists multiple configurations. ODC-By governs database rights and explicitly does not automatically clear copyright or other rights in the individual contents. The actual import includes `swallow-code`, `common_pile_textbook`, `cc_all_dressed`, `finemath`, `proofpile2`, `swallow-math`, and `hplt`; each config needs a source-level mapping and attribution/terms review. Do not treat the single ODC-By tag as a blanket content license.
+- **Wikimedia:** the pinned Hub card identifies CC BY-SA 3.0 and GFDL for the 20231101 dump and notes that some text may have different licensing or public-domain status. Current Wikimedia contributor terms describe CC BY-SA 4.0 plus GFDL for contributor text, so the current terms must not be retroactively substituted for the pinned dump's stated license without establishing which terms apply to the archived material. Preserve the dump date and page/revision metadata where available.
+- **ML-ArXiv-Papers:** its card identifies AFL-3.0 and says the current iteration contains titles and abstracts filtered from arXiv cs.LG papers. A dataset-level tag does not itself establish the license of every paper abstract; keep the source-level declaration distinct from the underlying work and its metadata.
+- **Orca Math:** the card identifies MIT, describes approximately 200K grade-school math problems, and states that answers were generated using Azure GPT-4 Turbo, with seed questions expanded from Lila and DMath. Preserve that generated-data provenance; do not relabel generated answers as human-authored source text.
+- **Armanc scientific papers derivative:** the artifact's source ID is `RimshaAIWizard/armanc_scientific_papers_arxiv_dataset`, while the upstream `armanc/scientific_papers` dataset card also displays `unknown` license. The upstream card describes ArXiv and PubMed OpenAccess papers, but the present imported derivative is identified as ArXiv-only. The card's unknown license and incomplete source documentation are sufficient reason to keep this source quarantined pending a documented rights chain.
+
+### Required next evidence per source
+
+For each source/config, capture the exact repository revision, config name, imported file list and SHA-256, source card snapshot, license text snapshot, original upstream collection and terms, per-record source identifiers/URLs where available, attribution obligations, privacy review, reviewer, review date, and disposition. The release manifest must distinguish database license from individual-content license and must not infer a verified status from a Hub metadata tag.
+
+### Review references
+
+- Dolma 3.5 Pool card: https://huggingface.co/datasets/allenai/dolma3.5_pool
+- ODC-By 1.0 full text: https://opendatacommons.org/licenses/by/1-0/
+- Wikimedia 20231101 dataset card: https://huggingface.co/datasets/wikimedia/wikipedia
+- ML-ArXiv-Papers card: https://huggingface.co/datasets/CShorten/ML-ArXiv-Papers
+- Orca Math card: https://huggingface.co/datasets/microsoft/orca-math-word-problems-200k
+- Armanc scientific papers card: https://huggingface.co/datasets/armanc/scientific_papers
+
