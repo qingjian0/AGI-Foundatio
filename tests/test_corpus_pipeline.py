@@ -119,7 +119,7 @@ def test_filter_preserves_row_level_source_identity_in_mixed_shard(tmp_path: Pat
         },
     ]
     source.write_text(
-        "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows), encoding="utf-8"
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8"
     )
     metadata.write_text(json.dumps({
         source.name: {

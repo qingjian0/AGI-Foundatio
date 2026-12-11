@@ -212,6 +212,9 @@ def source_record(path: Path, metadata: dict) -> dict:
         "sha256": digest_file(path),
         "source_id": entry.get("source_id", "unregistered"),
         "source_url": entry.get("source_url"),
+        "dataset_revision": entry.get("dataset_revision"),
+        "config": entry.get("config"),
+        "category": entry.get("category"),
         "license": entry.get("license", "unknown"),
         "license_url": entry.get("license_url"),
         "terms_url": entry.get("terms_url"),
@@ -231,7 +234,21 @@ def merge_record_source(record_source: object, provenance: dict) -> dict:
     source_id = row.get("source_id") or provenance.get("source_id", "unregistered")
     merged["source_id"] = source_id
     merged["license"] = row.get("declared_license") or row.get("license") or provenance.get("license", "unknown")
-    if source_id != provenance.get("source_id"):
+    row_license = row.get("declared_license") or row.get("license")
+    mismatched_metadata = source_id != provenance.get("source_id") or any(
+        row.get(field) is not None
+        and provenance.get(reference) is not None
+        and row.get(field) != provenance.get(reference)
+        for field, reference in (
+            ("source_url", "source_url"),
+            ("config", "config"),
+            ("dataset_revision", "dataset_revision"),
+        )
+    ) or (
+        row_license is not None
+        and provenance.get("license") not in (None, "unknown", row_license)
+    )
+    if mismatched_metadata:
         merged["license_review_status"] = "pending"
         merged["reviewed_by"] = None
         merged["notes"] = (
