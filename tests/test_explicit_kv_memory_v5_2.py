@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import torch
 
 from agi_ai.explicit_kv_memory_v5_2 import ExplicitKVMemorySequenceModel
