@@ -84,9 +84,10 @@ def batch_memory(model, maps, device, write_enabled=True):
     batch = len(maps)
     memory = model.empty_memory(batch, device)
     write_counts = {len(row["pairs"]) for row in maps}
-    if len(write_counts) != 1:
+    if write_enabled and len(write_counts) != 1:
         raise ValueError("batch rows must have the same number of write events")
-    for write_index in range(next(iter(write_counts))):
+    write_total = next(iter(write_counts)) if write_enabled else 0
+    for write_index in range(write_total):
         events = [row["pairs"][write_index] for row in maps]
         keys = torch.tensor(
             [[ord(char) for char in item[0]] for item in events],
@@ -137,9 +138,12 @@ def evaluate(model, maps, device, mode="learned", batch_size=16):
             subset = [row for row in maps if len(row["pairs"]) == facts]
             for start in range(0, len(subset), batch_size):
                 rows = subset[start:start + batch_size]
-                memory, query, _, _, _ = batch_memory(model, rows, device)
+                memory, query, _, _, _ = batch_memory(
+                    model, rows, device, write_enabled=(mode != "no_write")
+                )
+                read_mode = "learned" if mode == "no_write" else mode
                 generated, _ = model.read_sequence(
-                    memory, query, max_bytes=16, read_mode=mode
+                    memory, query, max_bytes=16, read_mode=read_mode
                 )
                 for row, tokens in zip(rows, generated.tolist(), strict=True):
                     decoded = []
