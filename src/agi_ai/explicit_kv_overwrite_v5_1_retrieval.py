@@ -323,4 +323,4 @@ def solve_explicit_kv_overwrite_v5_1(example: TaskExample) -> str:
         mapping[key] = value
     if query.group(1) not in mapping:
         raise ValueError("queried key is absent from memory")
-    return mapping[query.group(1)
+    return mapping[query.group(1)]
