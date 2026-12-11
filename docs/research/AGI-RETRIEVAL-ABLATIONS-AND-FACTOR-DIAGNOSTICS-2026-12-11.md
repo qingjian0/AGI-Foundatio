@@ -14,6 +14,7 @@ A separate factorized retrieval diagnostic shows that models can sometimes local
 - 7 variants × 5 initialization seeds × 3 permutation seeds = 105 cells.
 - Every cell uses 8 training examples and 8 OOD examples, 500 optimizer steps, batch size 4, learning rate 0.001, and 129,600 trainable parameters.
 - Every cell passed the training exact-match gate (15/15 per variant).
+- All 105 checkpoint files were independently loaded with `torch.load(..., weights_only=True)`; 105/105 succeeded.
 
 | Variant | Memory read mode | Capacity | Train Exact Match | OOD Exact Match |
 |---|---|---:|---:|---:|
