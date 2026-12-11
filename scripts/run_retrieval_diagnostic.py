@@ -24,7 +24,17 @@ POSITIONS = ("front", "middle", "end")
 VALUE_LENGTHS = (2, 4, 6)
 SEEDS = (17, 29, 43)
 CANDIDATES = {"EPI-005": "v1", "V2-024": "v2"}
-ANSWER_RE = re.compile(r"^P([0-9A-B])V([0-9]+)$")
+POSITION_RE = re.compile(r"^P([0-9A-B])")
+VALUE_RE = re.compile(r"V([0-9]+)$")
+
+def parse_prediction(prediction: str) -> tuple[str | None, str | None]:
+    """Parse localization and copied value independently."""
+    position_match = POSITION_RE.search(prediction)
+    value_match = VALUE_RE.search(prediction)
+    return (
+        position_match.group(1) if position_match else None,
+        value_match.group(1) if value_match else None,
+    )
 
 def _value_bounds(length: int, split: str) -> tuple[int, int]:
     upper = 10 ** length
@@ -66,9 +76,7 @@ def _metrics(model: nn.Module, examples: list[TaskExample], device: torch.device
     condition_examples = defaultdict(int)
     for example in examples:
         prediction, _ = generate(model, example.prompt, device, max_new_bytes)
-        match = ANSWER_RE.fullmatch(prediction)
-        predicted_position = match.group(1) if match else None
-        predicted_value = match.group(2) if match else None
+        predicted_position, predicted_value = parse_prediction(prediction)
         target_position = f"{int(example.metadata['target_index']):X}"
         localization = predicted_position == target_position
         value_copy = predicted_value == example.metadata["target_value"]
