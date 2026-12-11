@@ -49,7 +49,7 @@ def make_map(rng: random.Random, fact_count: int, split: str, index: int) -> dic
     mapping = dict(pairs)
     return {
         "id": f"{split}-{fact_count}-{index}",
-        "pairs": pairs,
+        "pairs": write_events,\n        "updated_key": update_key,
         "query": keys[query_index],
         "target": mapping[keys[query_index]],
         "hash": digest(sorted(mapping.items())),
