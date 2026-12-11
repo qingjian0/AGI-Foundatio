@@ -14,6 +14,7 @@ permissions:
   contents: read
 jobs:
   candidate-c:
+    if: contains(github.event.head_commit.message, '[run-candidate-c-v3]')
     runs-on: ubuntu-latest
     timeout-minutes: 96
     steps:
