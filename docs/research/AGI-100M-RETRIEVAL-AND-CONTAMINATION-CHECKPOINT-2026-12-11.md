@@ -54,3 +54,17 @@ A separate 12-seed three-byte compositional copy/lookup experiment previously sh
 6. Keep formal 97.632M-parameter pretraining blocked until the production corpus release gate and hardware pilot are completed.
 
 No full 97.632M-parameter pretrained checkpoint, GPU throughput result, or production-approved corpus is claimed in this note.
+
+
+## Four-fact held-out permutation diagnostic
+
+- Workflow: [Four-fact associative retrieval permutation test, run 48749640325](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48749640325).
+- Artifact: `four-fact-retrieval-permutation-v1`, artifact ID `16504411267`; 15 JSON reports and 15 checkpoints were inspected.
+- Protocol: 3 variants × 5 seeds (17, 29, 43, 71, 101); 1,200 full-batch optimizer steps; learning rate 0.001; 129,600 trainable parameters per model.
+- The task uses exactly one fixed four-fact key/value map. Training contains two fact orders (8 query examples); evaluation uses four disjoint order permutations (16 query examples). It tests order-permutation robustness for a single memorized map, not generalization to unseen maps.
+- Aggregate:
+  - Recurrent A: mean train exact match 55.00%; held-out-order exact match 46.25%; train-fit gate 2/5; perfect held-out-order gate 1/5.
+  - Memory B: mean train exact match 95.00%; held-out-order exact match 81.25%; train-fit gate 4/5; perfect held-out-order gate 1/5.
+  - Memory with read disabled: mean train exact match 55.00%; held-out-order exact match 53.75%; train-fit gate 2/5; perfect held-out-order gate 2/5.
+- Memory B is materially higher on mean train and held-out-order accuracy in this fixed-map diagnostic, but only one of five B seeds achieved 100% held-out-order exact match. The no-read control also achieved two perfect held-out-order cells, so the result does not isolate a robust causal benefit from learned content addressing.
+- Decision: retain as a promising narrow diagnostic, not an architecture selection result. The next test must vary the underlying maps and key/value assignments, preserve train-fit gating, and report per-map/per-seed results. Do not label this as multi-map generalization.
