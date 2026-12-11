@@ -16,7 +16,7 @@ def test_target_copy_positions_uses_utf8_byte_offsets():
 
 def test_pointer_start_masks_spans_that_exceed_the_prompt():
     scores = torch.tensor([0.0, 1.0, 100.0, 2.0, 3.0])
-    assert select_valid_pointer_start(scores, length=3) == 1
+    assert select_valid_pointer_start(scores, length=4) == 1
 
 
 def test_pointer_decoder_copies_the_exact_source_span():
