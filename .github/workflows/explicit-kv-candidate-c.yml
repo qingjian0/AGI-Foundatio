@@ -1,0 +1,37 @@
+name: Explicit KV Candidate C training pilot
+on:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/explicit-kv-candidate-c.yml"
+      - "src/agi_ai/explicit_kv_memory.py"
+      - "src/agi_ai/explicit_kv_retrieval.py"
+      - "scripts/run_explicit_kv_candidate_c.py"
+      - "tests/test_explicit_kv_memory.py"
+permissions:
+  contents: read
+jobs:
+  candidate-c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and CPU training dependencies
+        run: |
+          python -m pip install -e ".[dev,train]"
+      - name: Run Candidate C unit tests
+        run: python -m pytest tests/test_explicit_kv_memory.py tests/test_explicit_kv_retrieval.py -q
+      - name: Run Candidate C matched-seed pilot
+        run: |
+          python scripts/run_explicit_kv_candidate_c.py --steps 400 --seeds 17 29 43 --modes learned disabled shuffled_values random_read position_only
+      - name: Upload Candidate C reports and checkpoints
+        uses: actions/upload-artifact@v4
+        with:
+          name: explicit-kv-candidate-c-pilot
+          path: artifacts/explicit-kv-candidate-c/
+          if-no-files-found: error
