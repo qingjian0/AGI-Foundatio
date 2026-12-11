@@ -43,16 +43,31 @@ class RetrievalHeads(nn.Module):
         return self.position(query), pointer, self.length(query), self.route(query)
 
 
-def add_unknown_examples(rows):
-    selected = {}
+def add_unknown_examples(rows, seed=0):
+    """Add one absent-key negative per positive, choosing only keys absent from that prompt."""
+    if not rows:
+        return []
+    split = rows[0].split
+    rng = random.Random(seed + (0 if split == "train" else 1_000_003))
+    unknown = []
     for row in rows:
-        key = (row.metadata['fact_count'], row.metadata['target_position'], row.metadata['value_length'])
-        if key not in selected:
-            prompt = row.prompt.rsplit(';Q=', 1)[0] + ';Q=Z <A>'
-            metadata = dict(row.metadata)
-            metadata.update({'target_index': '-1', 'target_value': '', 'answerable': 'false'})
-            selected[key] = TaskExample(row.task, row.split, prompt, 'UNKNOWN', metadata)
-    return list(rows) + list(selected.values())
+        facts_text = row.prompt.split("F:", 1)[1].split(";Q=", 1)[0]
+        present_keys = {fact.split("=", 1)[0] for fact in facts_text.split(";")}
+        missing_keys = [key for key in "0123456789ABCDEF" if key not in present_keys]
+        absent_key = rng.choice(missing_keys)
+        prompt = row.prompt.rsplit(";Q=", 1)[0] + f";Q={absent_key} <A>"
+        metadata = dict(row.metadata)
+        metadata.update({"target_index": "-1", "target_value": "",
+                         "answerable": "false", "absent_query_key": absent_key})
+        unknown.append(TaskExample(row.task, row.split, prompt, "UNKNOWN", metadata))
+    return list(rows) + unknown
+
+
+def decode_pointer_copy(prompt: str, start: int, length: int) -> str:
+    source = prompt.encode("utf-8")
+    if start < 0 or length < 1 or start + length > len(source):
+        raise ValueError("pointer span is outside the source prompt")
+    return source[start:start + length].decode("utf-8", errors="replace")
 
 
 def decode_pointer_copy(prompt: str, start: int, length: int) -> str:
@@ -198,8 +213,8 @@ def run(arm, seed, steps=50, batch_size=4, examples_per_condition=8):
                      if row["candidate_id"] == "EPI-005")
     model = instantiate_candidate(candidate).to(device)
     heads = RetrievalHeads(model.width).to(device)
-    train = add_unknown_examples(build_retrieval_examples(seed, "train", examples_per_condition))
-    ood = add_unknown_examples(build_retrieval_examples(seed, "ood", examples_per_condition))
+    train = add_unknown_examples(build_retrieval_examples(seed, "train", examples_per_condition), seed)
+    ood = add_unknown_examples(build_retrieval_examples(seed, "ood", examples_per_condition), seed)
     context = int(model.context_length)
     if max(len(row.prompt.encode("utf-8")) for row in train + ood) > context:
         raise ValueError("prompt exceeds model context")
@@ -228,7 +243,7 @@ def run(arm, seed, steps=50, batch_size=4, examples_per_condition=8):
         "arm": arm, "seed": seed,
         "protocol": {"steps": steps, "batch_size": batch_size,
                      "examples_per_condition": examples_per_condition, "conditions": 27,
-                     "train_examples": len(train), "ood_examples": len(ood), "unknown_examples_per_split": 27},
+                     "train_examples": len(train), "ood_examples": len(ood), "unknown_examples_per_split": len(train) // 2},
         "base_parameters": model.trainable_parameter_count(),
         "auxiliary_parameters": sum(p.numel() for p in heads.parameters() if p.requires_grad)
                                 if arm != "B0" else 0,

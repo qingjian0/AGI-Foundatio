@@ -70,6 +70,11 @@ The old pilot's 9 passing unit tests did not establish training success. The new
 ## Known benchmark limits
 
 - Values are currently numeric ASCII strings; this does not validate arbitrary Unicode copying.
-- The fixed absent key Z tests a simple missing-key case, not semantic ambiguity or adversarial distractors.
+- Absent-key tests currently use exact symbolic keys and numeric ASCII values; semantic ambiguity, paraphrased queries, contradictory facts, and adversarial distractors remain future work.
 - Train/OOD value namespaces are disjoint, but broader key renaming, paraphrase, format-shift, long-context and near-duplicate-key tests remain future work.
 - Symbolic lookup is a deliberately strong task-specific baseline; beating a random or positional heuristic is not sufficient evidence of language understanding.
+
+
+## Balanced-negative revision
+
+The first smoke run used only 27 absent-key examples against 216 answerable examples and collapsed the B3 route head to pointer-copy. The next runner revision now adds one absent-key example for each answerable example (1:1), selecting an unused key from the same 0–F key alphabet per prompt. This is intended to remove both class imbalance and the fixed-key identity shortcut. The revised run is pending CI.
