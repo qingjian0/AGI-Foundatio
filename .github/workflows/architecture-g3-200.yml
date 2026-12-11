@@ -7,6 +7,7 @@ on:
       - "scripts/run_g3_candidate.py"
       - "scripts/aggregate_g3_200.py"
       - "tests/test_g3_200.py"
+      - "tests/test_benchmark.py"
       - ".github/workflows/architecture-g3-200.yml"
       - "src/agi_ai/benchmark.py"
       - "experiments/architecture-search/g1-candidates-100.json"
@@ -30,6 +31,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project dependencies
+        run: python -m pip install -e ".[dev,data]"
+      - name: Run benchmark contract and G3 smoke tests
+        run: python -m pytest tests/test_benchmark.py tests/test_g3_200.py
       - id: candidates
         name: Validate and expand all 200 candidates
         run: |

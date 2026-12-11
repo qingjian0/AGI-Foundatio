@@ -144,7 +144,9 @@ def delayed_retrieval(seed: int, count: int, split: str) -> list[TaskExample]:
     rng = random.Random(seed)
     result = []
     for index in range(count):
-        key = f"K{index + (10000 if split == 'ood' else 0):04d}"
+        key_offset = 1000 if split == "ood" else 0
+        # Keep train/OOD key widths identical; only the identifier range is held out.
+        key = f"K{index + key_offset:04d}"
         value = f"V{rng.randrange(100000, 999999)}"
         distractors = [f"D{rng.randrange(100000, 999999)}" for _ in range(8)]
         facts = [f"{key}={value}", *(f"noise{n}={v}" for n, v in enumerate(distractors))]

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from agi_ai.benchmark import build_suite, serialize_example, validate_suite
+from agi_ai.benchmark import build_suite, delayed_retrieval, serialize_example, validate_suite
 
 
 def test_suite_is_deterministic_and_balanced() -> None:
@@ -70,3 +70,15 @@ def test_delayed_retrieval_prompt_fits_memory_candidate_capacity() -> None:
     train, ood = build_suite(seed=17, examples_per_task=16)
     examples = [item for item in train + ood if item.task == "delayed_retrieval"]
     assert max(len(item.prompt.encode("utf-8")) for item in examples) <= MEMORY_CAPACITY
+
+
+
+def test_delayed_retrieval_ood_uses_unseen_fixed_width_keys() -> None:
+    train = delayed_retrieval(seed=17, count=32, split="train")
+    ood = delayed_retrieval(seed=1017, count=32, split="ood")
+    train_keys = {item.metadata["key"] for item in train}
+    ood_keys = {item.metadata["key"] for item in ood}
+    assert train_keys.isdisjoint(ood_keys)
+    assert all(len(key) == 5 for key in train_keys | ood_keys)
+    assert len({len(item.prompt.encode("utf-8")) for item in train + ood}) == 1
+    assert all(len(item.target.encode("utf-8")) == 7 for item in train + ood)

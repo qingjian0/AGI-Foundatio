@@ -1,6 +1,20 @@
 # Architecture G3: full 200-candidate five-task validation
 
-**Status:** implementation added; the full workflow launches when this protocol is committed. Results remain pending until all 200 candidate jobs and the aggregate job complete.
+**Status:** G3 v1 run 48634543107 completed with 200/200 candidates and 1,000/1,000 reports. A protocol audit found an unintended key-width shift in delayed retrieval; G3 v1.1 is being rerun with fixed-width held-out keys.
+
+## G3 v1 result audit and v1.1 correction
+
+G3 v1 completed successfully on 2026-12-11:
+
+- 200 unique candidates, 5 seeds each, 1,000 validated reports
+- 46 candidates on the computed Pareto front
+- Preliminary macro-OOD Top 10: V2-021 (52.75%), HIE-005 (51.75%), EPI-005 (51.38%), V2-033 (51.38%), V2-034 (51.38%), V2-025 (51.25%), EPI-004 (51.00%), V2-024 (50.63%), V2-027 (50.63%), EPI-002 (50.63%)
+
+The v1 ranking is retained as an audit artifact, not used for architecture promotion. All 200 candidates scored 0% on delayed retrieval OOD. Inspection of the generator found that training keys were formatted as `K0000` while OOD keys were formatted as `K10000`: the OOD split unintentionally changed key width as well as identifier identity. For V2-021, delayed-retrieval train exact match averaged 76.875% across five seeds while OOD exact match was 0%.
+
+G3 v1.1 corrects this confound: train keys use `K0000`–style four-digit IDs and OOD keys use a disjoint four-digit range beginning at `K1000`. Prompt and target widths remain matched. A regression test checks disjoint IDs, equal key widths, equal prompt byte lengths, and fixed target byte lengths. The runner records benchmark version `cognitive-benchmark-v0.1`.
+
+All 200 candidates will be rerun under the same five-seed, 1,000-step protocol. Do not merge v1 and v1.1 scores into one ranking.
 
 ## Scope
 

@@ -150,7 +150,7 @@ def run_candidate(
         "factors": item["factors"],
         "seed": seed,
         "protocol": {
-            "benchmark": "cognitive-benchmark-v0",
+            "benchmark": "cognitive-benchmark-v0.1",
             "tasks": list(TASKS),
             "steps": steps,
             "batch_size": batch_size,
