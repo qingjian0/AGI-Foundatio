@@ -12,7 +12,7 @@ from statistics import fmean
 import torch
 from torch import nn
 
-from agi_ai.benchmark import build_suite
+from agi_ai.benchmark import build_suite, build_suite_v2
 from agi_ai.architecture_modules import instantiate_candidate
 try:
     from scripts.compile_architecture_candidates import compile_portfolio
@@ -60,6 +60,7 @@ def run_candidate(
     learning_rate: float = 1e-3,
     max_new_bytes: int = 16,
     device_name: str = "cpu",
+    benchmark_version: str = "v0.1",
 ) -> dict[str, object]:
     if catalog not in {"v1", "v2"}:
         raise ValueError("catalog must be v1 or v2")
@@ -76,7 +77,10 @@ def run_candidate(
     if item is None:
         raise ValueError(f"unknown candidate {candidate_id} in catalog {catalog}")
 
-    train_examples, ood_examples = build_suite(seed=seed, examples_per_task=examples_per_task)
+    if benchmark_version not in {"v0.1", "v0.2"}:
+        raise ValueError("benchmark_version must be v0.1 or v0.2")
+    suite_builder = build_suite if benchmark_version == "v0.1" else build_suite_v2
+    train_examples, ood_examples = suite_builder(seed=seed, examples_per_task=examples_per_task)
     if {row.task for row in train_examples} != set(TASKS):
         raise ValueError("G3 train suite task coverage mismatch")
     if {row.task for row in ood_examples} != set(TASKS):
@@ -150,7 +154,7 @@ def run_candidate(
         "factors": item["factors"],
         "seed": seed,
         "protocol": {
-            "benchmark": "cognitive-benchmark-v0.1",
+            "benchmark": f"cognitive-benchmark-{benchmark_version}",
             "tasks": list(TASKS),
             "steps": steps,
             "batch_size": batch_size,
@@ -207,6 +211,7 @@ def main() -> None:
     parser.add_argument("--learning-rate", type=float, default=1e-3)
     parser.add_argument("--max-new-bytes", type=int, default=16)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--benchmark-version", choices=("v0.1", "v0.2"), default="v0.1")
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
     report = run_candidate(
@@ -219,6 +224,7 @@ def main() -> None:
         learning_rate=args.learning_rate,
         max_new_bytes=args.max_new_bytes,
         device_name=args.device,
+        benchmark_version=args.benchmark_version,
     )
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
