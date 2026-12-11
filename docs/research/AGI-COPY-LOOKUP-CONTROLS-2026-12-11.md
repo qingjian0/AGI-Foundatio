@@ -74,3 +74,24 @@ The bootstrap intervals are exploratory: there are only five initialization seed
 6. Require 100% training exact match before interpreting OOD architecture differences. Report answer-byte accuracy and free-running exact match separately.
 
 These experiments are narrow synthetic diagnostics. They do not establish AGI, broad reasoning, or real-world transfer.
+
+
+## 5. Additional retrieval diagnostics
+
+The same matched-cognitive workflow also produced a staged retrieval curriculum artifact (Run [48706271455](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48706271455), Artifact 16484183799). It covers three seeds, eight train and eight OOD queries per cell, 250 optimizer steps, batch size two, and the same 129,600-parameter budget.
+
+| Candidate | Curriculum stage | Train teacher-forced byte accuracy | OOD teacher-forced byte accuracy | Train/OOD exact match |
+|---|---|---:|---:|---:|
+| A | Single fact | 28.57% | 20.24% | 0% / 0% |
+| A | Target + 2 distractors | 24.40% | 15.48% | 0% / 0% |
+| A | Target + 8 distractors, randomized target position | 13.69% | 11.31% | 0% / 0% |
+| A | 9 fully shuffled facts | 10.71% | 10.12% | 0% / 0% |
+| B | Single fact | 14.29% | 7.74% | 0% / 0% |
+| B | Target + 2 distractors | 4.76% | 2.98% | 0% / 0% |
+| B | Target + 8 distractors, randomized target position | 13.10% | 13.69% | 0% / 0% |
+| B | 9 fully shuffled facts | 16.07% | 7.14% | 0% / 0% |
+
+All 24 candidate/stage/seed cells fail exact-match training. Increasing distractor count and randomizing fact order does not reveal a stage at which either model learns the retrieval operation under this 250-step recipe.
+
+The one-example long-context overfit artifacts (same workflow) also fail exact match for both candidates. Candidate A reaches 1/7 teacher-forced target bytes on train and 1/7 on OOD; B reaches 6/7 on train but only 2/7 on OOD. A separate seed-17 delayed-retrieval diagnostic gives both candidates 0/8 exact match on train and OOD; both have 12/56 train bytes and 3/56 OOD bytes correct. These are small diagnostic samples, but they reinforce the main result: byte-level partial fitting is not yet translating into exact retrieval.
+
