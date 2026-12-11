@@ -31,11 +31,13 @@ def test_candidate_c_gradients_reach_all_four_projection_paths():
     model = ExplicitKVMemoryModel()
     device = torch.device("cpu")
     memory = model.empty_memory(2, device)
-    keys = torch.tensor([[ord("a")], [ord("b")]])
-    values = torch.tensor([[ord("X")], [ord("Y")]])
-    memory = model.write(memory, keys, values)
-    logits, _ = model.read(memory, keys)
-    loss = torch.nn.functional.cross_entropy(logits, torch.tensor([ord("X"), ord("Y")]))
+    keys = torch.tensor([[[ord("a")], [ord("b")]], [[ord("c")], [ord("d")]]])
+    values = torch.tensor([[[ord("X")], [ord("Y")]], [[ord("Z")], [ord("W")]]])
+    memory = model.write(memory, keys[:, 0, :], values[:, 0, :])
+    memory = model.write(memory, keys[:, 1, :], values[:, 1, :])
+    queries = torch.tensor([[ord("a")], [ord("c")]])
+    logits, _ = model.read(memory, queries)
+    loss = torch.nn.functional.cross_entropy(logits, torch.tensor([ord("X"), ord("Z")]))
     loss.backward()
     for name in ("key_encoder", "query_encoder", "value_encoder", "value_decoder"):
         parameter = dict(model.named_parameters())[f"{name}.weight"]
