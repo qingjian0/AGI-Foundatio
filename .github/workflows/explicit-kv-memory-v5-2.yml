@@ -1,4 +1,4 @@
-name: Candidate C v5.2 multibyte sequence validation
+name: Candidate C v5.2 multibyte sequence validation # dataset and decoder smoke
 on:
   push:
     branches: [research/candidate-c-v5-2-multibyte]
