@@ -26,7 +26,8 @@ class ExplicitKVMemoryModel(nn.Module):
         super().__init__()
         if read_mode not in {
             "learned", "disabled", "shuffled_values", "random_read",
-            "query_code_mod_slot", "position_only", "latest_slot", "no_write",
+            "query_code_mod_slot", "query_modulo_slot", "position_only",
+            "first_slot", "latest_slot", "no_write",
         }:
             raise ValueError(f"unsupported read mode: {read_mode}")
         self.read_mode = read_mode
@@ -107,7 +108,8 @@ class ExplicitKVMemoryModel(nn.Module):
         mode = read_mode or self.read_mode
         if mode not in {
             "learned", "disabled", "shuffled_values", "random_read",
-            "query_code_mod_slot", "position_only", "latest_slot", "no_write",
+            "query_code_mod_slot", "query_modulo_slot", "position_only",
+            "first_slot", "latest_slot", "no_write",
         }:
             raise ValueError(f"unsupported read mode: {mode}")
         if memory.ndim != 4 or memory.shape[2:] != (2, MEMORY_WIDTH):
@@ -130,7 +132,7 @@ class ExplicitKVMemoryModel(nn.Module):
             elif mode == "shuffled_values":
                 weights = torch.softmax(scores, dim=-1)
                 values = values.roll(shifts=1, dims=1) if slots > 1 else values
-            elif mode == "position_only":
+            elif mode in {"position_only", "first_slot"}:
                 weights = F.one_hot(
                     torch.zeros(batch, dtype=torch.long, device=query_ids.device),
                     num_classes=slots,
@@ -140,7 +142,7 @@ class ExplicitKVMemoryModel(nn.Module):
                     (batch,), slots - 1, dtype=torch.long, device=query_ids.device
                 )
                 weights = F.one_hot(indices, num_classes=slots).to(memory.dtype)
-            elif mode in {"random_read", "query_code_mod_slot"}:
+            elif mode in {"random_read", "query_code_mod_slot", "query_modulo_slot"}:
                 indices = torch.remainder(query_ids[:, 0], slots)
                 weights = F.one_hot(indices, num_classes=slots).to(memory.dtype)
             else:
