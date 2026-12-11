@@ -26,7 +26,7 @@ class ExplicitKVMemoryModel(nn.Module):
         super().__init__()
         if read_mode not in {
             "learned", "disabled", "shuffled_values", "random_read",
-            "position_only", "no_write",
+            "query_code_mod_slot", "position_only", "latest_slot", "no_write",
         }:
             raise ValueError(f"unsupported read mode: {read_mode}")
         self.read_mode = read_mode
@@ -107,7 +107,7 @@ class ExplicitKVMemoryModel(nn.Module):
         mode = read_mode or self.read_mode
         if mode not in {
             "learned", "disabled", "shuffled_values", "random_read",
-            "position_only", "no_write",
+            "query_code_mod_slot", "position_only", "latest_slot", "no_write",
         }:
             raise ValueError(f"unsupported read mode: {mode}")
         if memory.ndim != 4 or memory.shape[2:] != (2, MEMORY_WIDTH):
@@ -135,9 +135,16 @@ class ExplicitKVMemoryModel(nn.Module):
                     torch.zeros(batch, dtype=torch.long, device=query_ids.device),
                     num_classes=slots,
                 ).to(memory.dtype)
-            else:
+            elif mode == "latest_slot":
+                indices = torch.full(
+                    (batch,), slots - 1, dtype=torch.long, device=query_ids.device
+                )
+                weights = F.one_hot(indices, num_classes=slots).to(memory.dtype)
+            elif mode in {"random_read", "query_code_mod_slot"}:
                 indices = torch.remainder(query_ids[:, 0], slots)
                 weights = F.one_hot(indices, num_classes=slots).to(memory.dtype)
+            else:
+                raise ValueError(f"unsupported read mode: {mode}")
             retrieved = torch.einsum("bm,bmd->bd", weights, values)
             decoded = self.value_decoder(retrieved)
         logits = decoded @ self.embedding.weight.t()
