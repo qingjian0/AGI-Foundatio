@@ -38,6 +38,27 @@ All nine cells again failed the exact-train-fit gate. OOD scores remain near the
 
 The target-weighted rerun therefore reinforces the same decision: do not promote an architecture, and investigate the training/evaluation path and optimization dynamics before spending more compute on architecture sweeps.
 
+## Minimal fixed-map fit diagnostic after import-path repair
+
+Workflow runs:
+- [48718678287](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48718678287), artifact ID `16489587816` (2,886,901 bytes).
+- [48718702133](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48718702133), artifact ID `16489296498` (2,882,123 bytes).
+
+Both runs passed task-construction tests, Ruff, training, and artifact upload. Each run used three 129,600-parameter variants, two seeds (17 and 29), 1,200 optimizer steps, and the same fixed map with two facts, two queries, and two fact orders (four distinct training prompts). The two artifacts produced the same categorical result:
+
+| Variant | Seed 17 train exact | Seed 29 train exact | Fit-gate passes |
+|---|---:|---:|---:|
+| recurrent-a | 50% (2/4) | 50% (2/4) | 0/2 |
+| memory-b | 50% (2/4) | 50% (2/4) | 0/2 |
+| memory-no-read | 100% (4/4) | 0% (0/4) | 1/2 |
+| **Total** | — | — | **1/6** |
+
+Mean train exact match was 50% across the six cells. The memory-no-read seed-17 cell reduced answer loss from about 5.40 to 0.002–0.004 and reached exact fit; its seed-29 counterpart did not fit. The other four cells each reached 50% exact match. Runtime was approximately 20–22 seconds per memory-no-read cell, 22–25 seconds per recurrent-a cell, and 61–62 seconds per memory-b cell.
+
+This is evidence that the tiny fixed training set is learnable in at least one initialization, but the one-of-two seed success and zero performance in the other seed show poor optimization stability. It does not establish associative retrieval: there is no OOD evaluation in this protocol, and the no-read control itself can fit one seed. Treat this as a training-path diagnostic, not an architecture win. The two independent workflow artifacts agree on the pass/fail pattern; small loss/runtime differences are expected from separate executions.
+
+The import-path issue that caused the two preceding failed workflow runs was fixed by running the script as a module (`python -m scripts.run_minimal_retrieval_fit`). Both repaired runs completed successfully.
+
 ## Shared-map v4 evaluator equivalence and runtime
 
 Compared artifacts:
