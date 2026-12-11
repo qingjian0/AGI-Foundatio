@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
 import re
 import statistics
@@ -191,6 +192,20 @@ def train_one(model_seed, dataset_seed, args):
     }
     train_sigs = {x.metadata["schedule_signature"] for x in train}
     ood_sigs = {x.metadata["schedule_signature"] for x in ood}
+    train_maps = {x.metadata["map_hash"] for x in train}
+    ood_maps = {x.metadata["map_hash"] for x in ood}
+    train_histories = {x.metadata["history_hash"] for x in train}
+    ood_histories = {x.metadata["history_hash"] for x in ood}
+    if model.count_parameters() != 129_600:
+        raise RuntimeError("Candidate C parameter budget changed")
+    if train_sigs & ood_sigs or train_maps & ood_maps or train_histories & ood_histories:
+        raise RuntimeError("train/OOD structural or data hashes overlap")
+    for metrics in [train_metrics, *controls.values()]:
+        for field in ("loss", "exact_match", "map_macro_exact"):
+            if not math.isfinite(metrics[field]):
+                raise RuntimeError(f"non-finite metric: {field}")
+    if any(metrics["total"] != len(ood) for metrics in controls.values()):
+        raise RuntimeError("control denominators do not match OOD query count")
     report = {
         "protocol": "explicit-kv-overwrite-v5.1",
         "model_seed": model_seed,
@@ -206,10 +221,10 @@ def train_one(model_seed, dataset_seed, args):
         "train_schedule_signature_count": len(train_sigs),
         "ood_schedule_signature_count": len(ood_sigs),
         "schedule_signature_intersection_count": len(train_sigs & ood_sigs),
-        "train_map_hashes": sorted({x.metadata["map_hash"] for x in train}),
-        "ood_map_hashes": sorted({x.metadata["map_hash"] for x in ood}),
-        "train_history_hashes": sorted({x.metadata["history_hash"] for x in train}),
-        "ood_history_hashes": sorted({x.metadata["history_hash"] for x in ood}),
+        "train_map_hashes": sorted(train_maps),
+        "ood_map_hashes": sorted(ood_maps),
+        "train_history_hashes": sorted(train_histories),
+        "ood_history_hashes": sorted(ood_histories),
         "first_group_equal_loss": first_group_equal_loss,
         "final_group_equal_loss": final_group_equal_loss,
         "first_query_weighted_loss": first_weighted_loss,
@@ -229,7 +244,7 @@ def train_one(model_seed, dataset_seed, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seeds", nargs="+", type=int, default=[17])
+    parser.add_argument("--seeds", nargs="+", type=int, default=[17, 29, 43, 71, 101, 113, 127, 149, 173, 197])
     parser.add_argument("--dataset-seeds", nargs="+", type=int, default=[20261214, 20261215, 20261216])
     parser.add_argument("--steps", type=int, default=1200)
     parser.add_argument("--learning-rate", type=float, default=0.001)

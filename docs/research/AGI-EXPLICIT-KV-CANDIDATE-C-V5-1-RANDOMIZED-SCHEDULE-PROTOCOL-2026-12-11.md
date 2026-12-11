@@ -30,7 +30,7 @@ Report target-position histograms and verify that no insertion index is systemat
 Split on canonical full structural schedule signatures, not profile labels alone.
 
 - Build a finite schedule pool per fact count and update-count profile.
-- Assign complete signatures to train or OOD before generating byte keys and values.
+- Shuffle the generated canonical signatures with the schedule RNG, then assign complete signatures to train or OOD before generating byte keys and values.
 - Assert train-signature and OOD-signature sets are disjoint.
 - Generate multiple independent map/value realizations per signature.
 - Report signature counts, per-signature query counts, and performance for seen and unseen signatures separately.
@@ -45,7 +45,7 @@ Every control is evaluated using the same trained checkpoint and the exact same 
 2. latest_slot: read the value in the final occupied slot, independent of query key.
 3. first_slot: read the first occupied slot.
 4. query_modulo_slot: deterministic query-code modulo slot baseline; do not call it stochastic random read.
-5. shuffled_values: permute values independently within each map while keeping keys fixed; use a recorded permutation, not cyclic roll.
+5. permuted_values: permute values independently within each map while keeping keys fixed; record the seed/permutation, not a cyclic roll.
 6. disabled: disable retrieval.
 7. no_write: evaluate with empty memory.
 

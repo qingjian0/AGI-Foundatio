@@ -75,7 +75,9 @@ def _signature_pool(
             f"could only generate {len(found)}/{wanted} interleaved signatures "
             f"for facts={fact_count}, updates={update_count}"
         )
-    return [(events, signature) for signature, events in sorted(found.items())]
+    pool = list(found.items())
+    rng.shuffle(pool)
+    return [(events, signature) for signature, events in pool]
 
 
 def _make_examples(
