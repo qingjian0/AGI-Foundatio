@@ -97,7 +97,7 @@ def evaluate(model, examples, device, read_mode="learned"):
     }
 
 
-def run_seed(seed, steps, learning_rate, output_dir, train, ood):
+def run_seed(seed, steps, learning_rate, output_dir, train, ood, dataset_seed):
     random.seed(seed)
     torch.manual_seed(seed)
     device = torch.device("cpu")
@@ -176,7 +176,7 @@ def main():
         ood_fact_counts=tuple(args.ood_fact_counts),
     )
     reports = [
-        run_seed(seed, args.steps, args.learning_rate, args.output_dir, train, ood)
+        run_seed(seed, args.steps, args.learning_rate, args.output_dir, train, ood, args.dataset_seed)
         for seed in args.seeds
     ]
     modes = CONTROL_MODES
