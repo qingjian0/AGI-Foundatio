@@ -169,3 +169,16 @@ The official dataset-card review was refreshed in [AGI-100M-DATASET-SOURCE-REVIE
 - Branch: `research/agi-100m-from-scratch-v1`
 - PR #30 remains open and draft; not merged.
 - No formal 97.6M language-model checkpoint exists and no formal pretraining has started.
+
+
+### Candidate C v2 final result
+
+The five-seed expanded run [48769644815](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48769644815) completed successfully and produced artifact `16517030033`. All five seeds passed the 100% training-fit gate. The same trained checkpoint was evaluated with inference-time binding corruption:
+
+- Learned read: 94.50% OOD exact, 94.84% map-macro exact.
+- Shuffled values: 0.17% OOD exact.
+- Random slot read: 13.33%.
+- Position-only: 12.50%.
+- Disabled read and no-write: 3.67% each.
+
+OOD includes 16-fact maps although training stops at 8 facts. Accuracy by OOD fact count is 95.00% (2), 96.25% (4), 93.75% (8), and 94.38% (16). All five checkpoints passed weights-only loading. This makes Candidate C the leading associative-memory candidate for the next validation stage, while leaving language-model and AGI claims unsupported. The result still needs more seeds, new map-generation seeds, alphabet rotation, 32/64-fact tests, and a matched A/B implementation on the same protocol.
