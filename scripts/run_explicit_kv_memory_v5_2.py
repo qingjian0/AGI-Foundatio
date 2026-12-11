@@ -75,7 +75,7 @@ def batch_memory(model, maps, device):
         if any(item is None for item in active):
             raise ValueError("all maps in a batch must have equal fact counts")
         keys = torch.tensor([[ord(c) for c in item[0]] for item in active], dtype=torch.long, device=device)
-        values = torch.tensor([list(item[1].encode("utf-8")) for item in active], dtype=torch.long, device=device)
+        raw_values = [list(item[1].encode("utf-8")) for item in active]\n        max_value_bytes = max(map(len, raw_values))\n        values = torch.zeros((batch, max_value_bytes), dtype=torch.long, device=device)\n        for row_index, raw in enumerate(raw_values):\n            values[row_index, :len(raw)] = torch.tensor(raw, dtype=torch.long, device=device)
         memory = model.write(memory, keys, values)
     query = torch.tensor([[ord(c) for c in row["query"]] for row in maps], dtype=torch.long, device=device)
     target_bytes = [list(row["target"].encode("utf-8")) + [0] for row in maps]
