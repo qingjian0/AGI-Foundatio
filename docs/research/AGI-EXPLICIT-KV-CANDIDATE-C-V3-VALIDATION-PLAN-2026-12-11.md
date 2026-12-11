@@ -2,7 +2,7 @@
 
 ## Current verified baseline
 
-The research branch currently points to commit `87ff908f1ac5d706940aba5b82e4e4a3b1127484`.
+The research branch baseline at plan creation was `87ff908f1ac5d706940aba5b82e4e4a3b1127484`; the active branch has since advanced.
 
 Candidate C v2 workflow [48769644815](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48769644815) completed successfully and uploaded artifact [16517030033](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48769644815/artifacts/16517030033). The committed research record reports five seeds (17, 29, 43, 71, 101), 1,200 steps, exactly 129,600 trainable parameters, and 5/5 train-fit gates.
 
@@ -28,7 +28,7 @@ Purpose: test whether v2 survives fresh map generation, ten seeds, and 32-fact c
 - OOD maps per count: 4.
 - Every map is queried once per key.
 - Train/OOD map hashes must be disjoint.
-- Keep one-byte key/value alphabets and record the alphabet in every run manifest.
+- Use deterministic printable one-byte ASCII alphabets with at least 64 distinct symbols per role; exclude `<` and `>` so prompt delimiters remain unambiguous. Record the exact alphabets in every run manifest. The previous alphabets had fewer than 32 symbols, so the old 32-fact target was not executable without this expansion. A multi-byte encoding is unnecessary for 32/64 unique symbols under the current byte-level model; reserve multi-byte IDs for capacities beyond the available safe one-byte alphabet.
 
 ### Training
 
@@ -83,3 +83,10 @@ Candidate C remains the leading associative-memory candidate based on v2. It is 
 - Updated the Candidate C workflow to run ten seeds (17, 29, 43, 71, 101, 113, 127, 149, 173, 197), dataset seed 20261212, and OOD fact counts 2/4/8/16/32.
 - Runner manifests now record dataset seed, key/value alphabets, and train/OOD map hashes. Artifact output is versioned as `explicit-kv-candidate-c-v3`.
 - This commit starts the v3 workflow through the existing push trigger. Results remain pending until Actions completes and the artifact is independently inspected.
+
+
+## Implementation correction — 2026-12-11
+
+The original v3 plan's 32-fact requirement conflicted with the v2 key/value alphabets, which each contained fewer than 32 symbols. The v3 implementation expands both roles to at least 64 distinct printable ASCII bytes, excludes the prompt delimiters `<` and `>`, and records the alphabets and dataset seed in each run report. This keeps the existing byte-level model interface intact while enabling 32/64-fact protocol validation. It does not claim support for arbitrary multi-byte values.
+
+The v3 workflow is separate from the v2 workflow and runs ten seeds on the 2/4/8 train maps with OOD fact counts 2/4/8/16/32. A separate contract test validates 64-fact map generation and oracle coverage; 64-fact model training is not part of this v3 run.
