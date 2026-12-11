@@ -223,6 +223,27 @@ def source_record(path: Path, metadata: dict) -> dict:
     }
 
 
+def merge_record_source(record_source: object, provenance: dict) -> dict:
+    """Preserve row-level provenance; shard metadata may describe only its first row."""
+    row = record_source if isinstance(record_source, dict) else {}
+    merged = {key: value for key, value in provenance.items() if key not in ("path", "sha256")}
+    merged.update({key: value for key, value in row.items() if value is not None})
+    source_id = row.get("source_id") or provenance.get("source_id", "unregistered")
+    merged["source_id"] = source_id
+    merged["license"] = row.get("declared_license") or row.get("license") or provenance.get("license", "unknown")
+    if source_id != provenance.get("source_id"):
+        merged["license_review_status"] = "pending"
+        merged["reviewed_by"] = None
+        merged["notes"] = (
+            "Row-level source ID differs from shard-level registry identity; "
+            "source-specific license review remains pending."
+        )
+    else:
+        merged["license_review_status"] = provenance.get("license_review_status", "unverified")
+        merged["reviewed_by"] = provenance.get("reviewed_by")
+    return merged
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, nargs="+", required=True)
@@ -265,7 +286,7 @@ def main() -> None:
     domain_counts: Counter[str] = Counter()
     source_metadata = load_source_metadata(args.source_metadata)
     source_records = []
-    source_manifest = []
+    source_registry: dict[str, dict] = {}
     started_at = time.monotonic()
     last_progress = 0
     current_input = None
@@ -295,7 +316,6 @@ def main() -> None:
             current_input = str(path)
             provenance = source_record(path, source_metadata)
             source_records.append(provenance)
-            source_manifest.append(provenance)
             with path.open("r", encoding="utf-8", errors="strict") as handle:
                 for line in handle:
                     if not line.strip():
@@ -332,7 +352,30 @@ def main() -> None:
                     record["classification"] = classify_text(cleaned)
                     language_counts[record["classification"]["language"]] += 1
                     domain_counts[record["classification"]["domain"]] += 1
-                    record["source"] = {key: value for key, value in provenance.items() if key not in ("path", "sha256")}
+                    row_source = merge_record_source(record.get("source"), provenance)
+                    record["source"] = row_source
+                    source_id = row_source["source_id"]
+                    registry_entry = source_registry.setdefault(source_id, {
+                        "source_id": source_id, "source_urls": [], "licenses": [],
+                        "license_review_status": "verified" if row_source["license_review_status"] == "verified" else "pending",
+                        "dataset_revisions": [], "configs": [], "categories": [],
+                        "input_files": [], "observed_records": 0,
+                    })
+                    for field, value in (
+                        ("source_urls", row_source.get("source_url")),
+                        ("licenses", row_source.get("license")),
+                        ("dataset_revisions", row_source.get("dataset_revision")),
+                        ("configs", row_source.get("config")),
+                        ("categories", row_source.get("category") or row_source.get("primary_category")),
+                        ("input_files", str(path)),
+                    ):
+                        if value is not None and value not in registry_entry[field]:
+                            registry_entry[field].append(value)
+                    registry_entry["observed_records"] += 1
+                    if row_source["license_review_status"] != "verified":
+                        registry_entry["license_review_status"] = "pending"
+                    if len(registry_entry["licenses"]) > 1 or len(registry_entry["source_urls"]) > 1:
+                        registry_entry["license_review_status"] = "pending"
                     split = assign_split(key, args.train_ratio, args.validation_ratio)
                     record["split"] = split
                     outputs[split].write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -366,10 +409,11 @@ def main() -> None:
         "inputs": source_records,
         "provenance": {
             "metadata_file": str(args.source_metadata) if args.source_metadata else None,
-            "registered_sources": sum(1 for item in source_manifest if item["source_id"] != "unregistered"),
-            "declared_verified_license_sources": sum(1 for item in source_manifest if item["license_review_status"] == "verified"),
-            "unverified_or_unknown_license_sources": sum(1 for item in source_manifest if item["license_review_status"] != "verified"),
-            "note": "Metadata is recorded as supplied; the pipeline does not independently verify license terms or collection rights.",
+            "registered_sources": sum(1 for source_id in source_registry if source_id != "unregistered"),
+            "declared_verified_license_sources": sum(1 for item in source_registry.values() if item["license_review_status"] == "verified"),
+            "unverified_or_unknown_license_sources": sum(1 for item in source_registry.values() if item["license_review_status"] != "verified"),
+            "sources": [source_registry[key] for key in sorted(source_registry)],
+            "note": "Row-level source identities are retained; shard-level review status is not inherited by a different source ID. Metadata is recorded as supplied and not independently verified.",
         },
         "classification": {
             "method": "Unicode script ratios and domain keyword/code-marker heuristics",

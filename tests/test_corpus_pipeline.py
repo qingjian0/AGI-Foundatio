@@ -102,6 +102,56 @@ def test_domain_classifier_does_not_treat_generic_equals_as_math() -> None:
     assert math["domain"] == "math"
 
 
+def test_filter_preserves_row_level_source_identity_in_mixed_shard(tmp_path: Path) -> None:
+    source = tmp_path / "mixed-shard.jsonl"
+    output = tmp_path / "mixed-out"
+    metadata = tmp_path / "sources.json"
+    rows = [
+        {
+            "text": "A unique document from source alpha describing astronomy and observational science.",
+            "source": {"source_id": "source-alpha", "source_url": "https://alpha.invalid/data",
+                       "declared_license": "MIT", "dataset_revision": "alpha-r1", "config": "alpha"},
+        },
+        {
+            "text": "A different unique document from source beta describing numerical analysis methods.",
+            "source": {"source_id": "source-beta", "source_url": "https://beta.invalid/data",
+                       "declared_license": "CC-BY-4.0", "dataset_revision": "beta-r2", "config": "beta"},
+        },
+    ]
+    source.write_text(
+        "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows), encoding="utf-8"
+    )
+    metadata.write_text(json.dumps({
+        source.name: {
+            "source_id": "source-alpha",
+            "source_url": "https://alpha.invalid/data",
+            "license": "MIT",
+            "license_review_status": "verified",
+            "reviewed_by": "fixture-reviewer",
+        }
+    }), encoding="utf-8")
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "filter_split_corpus.py"
+    subprocess.run(
+        [sys.executable, str(script), "--input", str(source), "--output-dir", str(output),
+         "--source-metadata", str(metadata), "--min-chars", "10", "--near-duplicate-distance", "0"],
+        check=True,
+    )
+    manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+    emitted = []
+    for split in ("train", "validation", "test"):
+        emitted.extend(json.loads(line) for line in (output / f"{split}.jsonl").read_text(encoding="utf-8").splitlines())
+    by_source = {row["source"]["source_id"]: row["source"] for row in emitted}
+    assert set(by_source) == {"source-alpha", "source-beta"}
+    assert by_source["source-alpha"]["license"] == "MIT"
+    assert by_source["source-alpha"]["license_review_status"] == "verified"
+    assert by_source["source-beta"]["license"] == "CC-BY-4.0"
+    assert by_source["source-beta"]["license_review_status"] == "pending"
+    assert manifest["provenance"]["registered_sources"] == 2
+    assert manifest["provenance"]["declared_verified_license_sources"] == 1
+    assert len(manifest["provenance"]["sources"]) == 2
+
+
 def _legacy_simhash64(text: str, ngram_size: int = 3) -> int:
     import re
 
