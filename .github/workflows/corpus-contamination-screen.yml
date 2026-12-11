@@ -10,6 +10,17 @@ on:
       - ".github/workflows/corpus-contamination-screen.yml"
       - "scripts/check_benchmark_contamination.py"
       - "tests/test_benchmark_contamination.py"
+  workflow_dispatch:
+    inputs:
+      corpus_run_id:
+        description: "GitHub Actions run ID that produced the candidate artifact"
+        required: true
+        type: string
+      artifact_name:
+        description: "Candidate artifact name"
+        required: true
+        default: "agi-100m-curated-candidate-v1"
+        type: string
 
 permissions:
   actions: read
@@ -32,9 +43,9 @@ jobs:
       - name: Download frozen candidate artifact
         uses: actions/download-artifact@v4
         with:
-          name: agi-100m-curated-candidate-v1
+          name: ${{ inputs.artifact_name || 'agi-100m-curated-candidate-v1' }}
           repository: ${{ github.repository }}
-          run-id: 48709244802
+          run-id: ${{ inputs.corpus_run_id || '48709244802' }}
           github-token: ${{ github.token }}
           path: /tmp/agi-corpus
           merge-multiple: true
@@ -99,6 +110,13 @@ jobs:
             --benchmarks /tmp/agi-benchmarks.jsonl \
             --output /tmp/contamination-report.json \
             --exact-only
+      - name: Scan training split for near-duplicate benchmark overlap
+        run: |
+          python scripts/check_benchmark_contamination.py \\
+            --corpus "$CORPUS_DIR/train.jsonl" \\
+            --benchmarks /tmp/agi-benchmarks.jsonl \\
+            --output /tmp/contamination-near-report.json \\
+            --overlap-threshold 0.8
       - name: Record scan provenance
         run: |
           python - <<'PY'
@@ -110,14 +128,15 @@ jobs:
                   for chunk in iter(lambda:f.read(1024*1024), b""): h.update(chunk)
               return h.hexdigest()
           context={
-              "corpus_artifact_run_id":48709244802,
+              "corpus_artifact_run_id":int("${{ inputs.corpus_run_id || '48709244802' }}"),
               "corpus_split":"train",
               "corpus_sha256":sha(Path(__import__("os").environ["CORPUS_DIR"]) / "train.jsonl"),
               "benchmark_generator":"agi_ai.benchmark.build_suite",
               "benchmark_seeds":[17,29,43],
               "examples_per_task_per_split_per_seed":256,
               "benchmark_sha256":sha("/tmp/agi-benchmarks.jsonl"),
-              "scan_mode":"exact-only",
+              "scan_mode":["normalized-exact-sha256","8-token-or-character-shingle-overlap"],
+            "near_overlap_threshold":0.8,
               "deduplication":"unique task/split/prompt; conflicting targets rejected",
               "scope_note":"This screens the project's deterministic synthetic benchmark prompts; it is not a scan against external public benchmark suites and cannot rule out paraphrase/semantic contamination."
           }
@@ -130,6 +149,7 @@ jobs:
           name: agi-100m-synthetic-contamination-screen
           path: |
             /tmp/contamination-report.json
+            /tmp/contamination-near-report.json
             /tmp/scan-context.json
           if-no-files-found: error
           retention-days: 30
