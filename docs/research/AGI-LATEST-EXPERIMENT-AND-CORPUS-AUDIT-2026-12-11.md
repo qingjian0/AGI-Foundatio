@@ -167,6 +167,5 @@ The official dataset-card review was refreshed in [AGI-100M-DATASET-SOURCE-REVIE
 ## 9. Current branch state
 
 - Branch: `research/agi-100m-from-scratch-v1`
-- Current HEAD at this update: `738426c78c480c07cff0388ab4df2b399dee944d`
 - PR #30 remains open and draft; not merged.
 - No formal 97.6M language-model checkpoint exists and no formal pretraining has started.
