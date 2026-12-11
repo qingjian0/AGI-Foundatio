@@ -10,6 +10,20 @@ def solve_example(example: TaskExample) -> str:
     """Solve an example from its prompt only; never read its target or metadata."""
     prompt = example.prompt
 
+    if example.task == "explicit_kv_retrieval":
+        facts = re.findall(r"<WRITE><KEY>(.)<VALUE>(.)</WRITE>", prompt)
+        query = re.search(r"<QUERY>(.)<ANSWER>$", prompt)
+        if query is None or not facts:
+            raise ValueError("malformed explicit key/value retrieval prompt")
+        mapping: dict[str, str] = {}
+        for key, value in facts:
+            if key in mapping:
+                raise ValueError("duplicate explicit key in memory")
+            mapping[key] = value
+        if query.group(1) not in mapping:
+            raise ValueError("queried explicit key is absent from memory")
+        return mapping[query.group(1)]
+
     if example.task == "copy_lookup":
         match = re.fullmatch(r"[PQ]([A-H])\|", prompt)
         if match is None:
