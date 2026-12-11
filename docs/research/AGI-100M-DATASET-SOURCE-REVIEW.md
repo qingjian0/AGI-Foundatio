@@ -92,7 +92,7 @@
 
 ## 7. 2026-12-11 acquired-corpus source review delta
 
-The completed curation artifact (run [48709244802](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48709244802)) contains five registered source repositories and 24 imported shard files. The pinned revisions and observed source mix are recorded in the artifact manifest. The token mix is highly concentrated: Dolma 3.5 Pool contributes 66.55%, Wikimedia Wikipedia 28.20%, and the remaining three sources together 5.25%. All five source entries remain `license_review_status=pending`; none is promoted to verified by this review.
+The completed curation artifact (run [48737120045](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48737120045), training artifact 16510221721, audit pack 16509376802) contains five registered source repositories and 24 imported shard files. The pinned revisions and observed source mix are recorded in the artifact manifest. The token mix is highly concentrated: Dolma 3.5 Pool contributes 66.55%, Wikimedia Wikipedia 28.20%, and the remaining three sources together 5.25%. All five source entries remain `license_review_status=pending`; none is promoted to verified by this review.
 
 | Source | Pinned revision in artifact | Declared Hub license | Current review disposition |
 |---|---|---|---|
