@@ -1,4 +1,4 @@
-name: Candidate C v5.2 multibyte sequence validation # dataset and decoder smoke
+name: Candidate C v5.2 multibyte sequence validation # UTF-8 runner repaired; run end-to-end smoke
 on:
   push:
     branches: [research/candidate-c-v5-2-multibyte]
