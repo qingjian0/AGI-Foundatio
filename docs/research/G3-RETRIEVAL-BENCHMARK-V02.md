@@ -8,7 +8,7 @@ The v0.1 prompt was 189 UTF-8 bytes, while HIE-005 had a 128-byte context window
 
 ## v0.2 changes
 
-- Compact prompt format: `<F>facts;Q=key;A=`, with maximum length below 128 bytes.
+- Compact prompt format: `<F>facts;Q=key <ANSWER>`, with maximum length below 128 bytes.
 - Random four-digit key IDs sampled from one shared distribution.
 - Train and OOD key IDs are disjoint partitions of the same sampled ID pool.
 - Target value IDs are also disjoint partitions of one shared six-digit distribution.

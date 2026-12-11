@@ -178,7 +178,7 @@ def delayed_retrieval_v2(seed: int, count: int, split: str) -> list[TaskExample]
         distractors = [f"D{n}={rng.randrange(100000, 999999):06d}" for n in range(8)]
         facts = [f"{key}={value}", *distractors]
         rng.shuffle(facts)
-        prompt = "<F>" + ";".join(facts) + f";Q={key};A="
+        prompt = "<F>" + ";".join(facts) + f";Q={key} <ANSWER>"
         result.append(_example("delayed_retrieval", split, prompt, value, key=key))
     return result
 

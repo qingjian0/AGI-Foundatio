@@ -98,7 +98,7 @@ def test_delayed_retrieval_v2_has_matched_disjoint_random_key_and_value_ids() ->
     assert train_values.isdisjoint(ood_values)
     assert all(len(key) == 5 for key in train_keys | ood_keys)
     assert all(len(item.prompt.encode("utf-8")) <= 128 for item in train + ood)
-    assert all(item.prompt.endswith(";A=") for item in train + ood)
+    assert all(item.prompt.endswith("<ANSWER>") for item in train + ood)
 
 
 def test_build_suite_v2_is_deterministic_balanced_and_context_safe() -> None:
