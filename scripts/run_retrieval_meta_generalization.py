@@ -200,14 +200,12 @@ def main() -> None:
         raise SystemExit("seeds and variants must be non-empty")
     train = build_map_split(1701, args.train_maps, "train")
     ood = build_map_split(2903, args.ood_maps, "ood")
-    train_maps = {
-        tuple(sorted((part.split("=") for part in item.prompt.split("<FACTS> ", 1)[1].split(" <QUERY>", 1)[0].split(";")))
-        for item in train[::len(KEYS)]
-    }
-    ood_maps = {
-        tuple(sorted((part.split("=") for part in item.prompt.split("<FACTS> ", 1)[1].split(" <QUERY>", 1)[0].split(";")))
-        for item in ood[::len(KEYS)]
-    }
+    def map_signature(item: TaskExample) -> tuple[tuple[str, str], ...]:
+        facts = item.prompt.split("<FACTS> ", 1)[1].split(" <QUERY>", 1)[0]
+        return tuple(sorted(tuple(part.split("=")) for part in facts.split(";")))
+
+    train_maps = {map_signature(item) for item in train[::len(KEYS)]}
+    ood_maps = {map_signature(item) for item in ood[::len(KEYS)]}
     if train_maps & ood_maps:
         raise RuntimeError("train and OOD maps must be disjoint")
     reports = [
