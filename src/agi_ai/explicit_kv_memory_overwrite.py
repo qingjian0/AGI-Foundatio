@@ -5,7 +5,7 @@ import torch
 from torch import Tensor
 from torch.nn import functional as F
 
-from agi_ai.explicit_kv_memory import ExplicitKVMemoryModel, MEMORY_WIDTH
+from agi_ai.explicit_kv_memory import MEMORY_WIDTH, ExplicitKVMemoryModel
 
 
 class ExplicitKVOverwriteMemoryModel(ExplicitKVMemoryModel):
