@@ -33,9 +33,14 @@ def build_record(
         row.get(language_field) if language_field else
         (source_language or _first_value(row, "language", "lang", "source_language"))
     )
+    normalized_text = text.strip()
+    source_record_id = _first_value(row, "id", "document_id", "doc_id")
+    content_sha256 = hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
     return {
-        "text": text.strip(),
-        "document_id": _first_value(row, "id", "document_id", "doc_id") or hashlib.sha256(text.strip().encode("utf-8")).hexdigest(),
+        "text": normalized_text,
+        "document_id": source_record_id or content_sha256,
+        "source_record_id": source_record_id,
+        "content_sha256": content_sha256,
         "document_url": _first_value(row, "url", "document_url", "source_url"),
         "title": _first_value(row, "title", "document_title"),
         "source_language": row_language or source_language,
