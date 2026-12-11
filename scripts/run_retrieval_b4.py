@@ -197,6 +197,7 @@ def evaluate(model, heads, rows, device):
         "by_condition": {
             k: {
                 "joint_exact_match_answerable": v[0] / max(1, v[3]),
+                "joint_exact_match_all": (v[0] + v[4]) / max(1, v[3] + v[5]),
                 "fact_selection_accuracy": v[1] / max(1, v[3]),
                 "value_copy_exact_match": v[2] / max(1, v[3]),
                 "answerable_examples": v[3],
@@ -248,7 +249,7 @@ def run(seed=17, steps=100, batch_size=8, examples_per_condition=8):
     train_metrics = evaluate(model, heads, train, device)
     ood_metrics = evaluate(model, heads, ood, device)
     dataset_hash = hashlib.sha256("\n".join(r.prompt + "|" + r.target for r in train).encode()).hexdigest()
-    ood_dataset_hash = hashlib.sha256("\\n".join(r.prompt + "|" + r.target for r in ood).encode()).hexdigest()
+    ood_dataset_hash = hashlib.sha256("\n".join(r.prompt + "|" + r.target for r in ood).encode()).hexdigest()
     return {
         "schema_version": "fact-segmented-retrieval-b4-v1",
         "candidate_id": "EPI-005", "arm": "B4", "seed": seed,
