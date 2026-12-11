@@ -275,3 +275,32 @@ def test_filter_emits_machine_readable_progress(tmp_path: Path) -> None:
     assert progress[-1]["processed_input_documents"] == 3
     assert progress[-1]["documents_per_second"] > 0
     assert progress[-1]["elapsed_seconds"] >= 0
+
+
+
+def test_domain_classifier_uses_high_precision_code_markers_and_content_flags() -> None:
+    golden_ratio = filter_split_corpus.classify_text(
+        "黄金比例是数学常数，也是无理数。它在几何和代数中有应用。"
+    )
+    topology = filter_split_corpus.classify_text(
+        "有向图的拓扑排序是一种算法，涉及图论和复杂度分析。"
+    )
+    hydrogen = filter_split_corpus.classify_text(
+        "氢是一种化学元素，氢原子是宇宙中常见的原子。"
+    )
+    maps = filter_split_corpus.classify_text(
+        "百度地图是一项电子地图服务，用户可以查询街道和建筑物。"
+    )
+    adult = filter_split_corpus.classify_text(
+        "日本AV女优的成人DVD作品与成人影片发行信息。"
+    )
+    code = filter_split_corpus.classify_text(
+        "def calculate(value):\n    return value + 1\n\nclass Calculator:\n    pass"
+    )
+
+    assert golden_ratio["domain"] == "math"
+    assert topology["domain"] == "math"
+    assert hydrogen["domain"] == "science"
+    assert maps["domain"] == "general"
+    assert "adult_industry" in adult["content_flags"]
+    assert code["domain"] == "code"

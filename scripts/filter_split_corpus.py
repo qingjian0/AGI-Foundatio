@@ -179,11 +179,31 @@ def classify_text(text: str) -> dict[str, str]:
         language = "mixed"
 
     lower = text.casefold()
-    code_markers = ("def ", "class ", "function ", "import ", "return ", "=>", "#include", "console.log")
-    math_markers = ("\\\\", "∑", "∫", "√", " theorem", "proof", "equation", "方程", "定理", "证明")
-    science_markers = ("experiment", "hypothesis", "molecule", "physics", "biology", "astronomy",
-                       "实验", "假设", "分子", "物理", "生物", "天文学")
-    if sum(marker in lower for marker in code_markers) >= 2:
+    # Require multiple actual code declarations/imports at line starts. Generic words
+    # such as "return" or "import" inside prose no longer make an encyclopedia page code.
+    code_patterns = (
+        r"(?m)^\\s*(?:async\\s+)?def\\s+\\w+\\s*\\(",
+        r"(?m)^\\s*class\\s+\\w+\\b",
+        r"(?m)^\\s*(?:export\\s+)?function\\s+\\w+\\s*\\(",
+        r"(?m)^\\s*(?:from\\s+[\\w.]+\\s+import|import\\s+[\\w.]+)",
+        r"(?m)^\\s*#include\\s*[<\\"]",
+        r"(?m)^\\s*(?:const|let|var)\\s+\\w+\\s*=",
+        r"(?m)^\\s*public\\s+static\\s+",
+        r"(?m)^\\s*package\\s+[\\w.]+;",
+    )
+    code_declaration_count = sum(len(re.findall(pattern, text)) for pattern in code_patterns)
+    math_markers = (
+        "∑", "∫", "√", "theorem", "proof", "equation", "matrix", "linear algebra",
+        "algorithm", "topological sort", "greatest common divisor", "euclidean",
+        "number theory", "方程", "定理", "证明", "算法", "拓扑排序", "最大公约数",
+        "辗转相除法", "黄金比例", "数论", "图论", "整除", "几何", "代数", "勾股定理",
+    )
+    science_markers = (
+        "experiment", "hypothesis", "molecule", "physics", "biology", "astronomy",
+        "hydrogen", "chemical", "chemistry", "element", "atomic", "nuclear",
+        "实验", "假设", "分子", "物理", "生物", "天文学", "氢", "化学", "元素", "原子",
+    )
+    if code_declaration_count >= 2:
         domain = "code"
     elif sum(marker in lower for marker in math_markers) >= 2:
         domain = "math"
@@ -191,7 +211,19 @@ def classify_text(text: str) -> dict[str, str]:
         domain = "science"
     else:
         domain = "general"
-    return {"language": language, "domain": domain, "method": "unicode-script-and-keyword-heuristic"}
+
+    adult_markers = (
+        "av女优", "av女優", "成人影片", "成人视频", "成人dvd", "成人视频",
+        "无码作品", "無碼作品", "色情", "性交", "成人游戏", "成人遊戲",
+        "adult video", "pornography", "pornographic", "アダルトビデオ",
+    )
+    content_flags = ["adult_industry"] if any(marker in lower for marker in adult_markers) else []
+    return {
+        "language": language,
+        "domain": domain,
+        "method": "unicode-script-and-high-precision-keyword-heuristic",
+        "content_flags": content_flags,
+    }
 
 
 def load_source_metadata(path: Path | None) -> dict:

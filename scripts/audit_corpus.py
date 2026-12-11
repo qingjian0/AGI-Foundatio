@@ -56,6 +56,7 @@ def stratified_sample(
                     "input_file": str(path),
                     "predicted_language": language,
                     "predicted_domain": domain,
+                    "predicted_content_flags": list(classification.get("content_flags", [])),
                     "audited_language": None,
                     "audited_domain": None,
                     "audit_notes": "",
