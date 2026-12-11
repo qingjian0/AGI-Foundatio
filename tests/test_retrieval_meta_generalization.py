@@ -22,6 +22,7 @@ def test_meta_retrieval_splits_have_disjoint_maps_and_full_query_coverage() -> N
     ood = build_map_split(2903, 4, "ood")
     assert len(train) == 8 * len(KEYS)
     assert len(ood) == 4 * len(KEYS)
+    assert 1 / len(KEYS) == 0.25
     assert _map_signatures(train).isdisjoint(_map_signatures(ood))
     for examples in (train, ood):
         for start in range(0, len(examples), len(KEYS)):
