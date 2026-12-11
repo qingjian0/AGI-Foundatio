@@ -151,12 +151,15 @@ def evaluate(model, heads, rows, device):
     unknown = [r for r in rows if r.metadata.get("answerable", "true") == "false"]
     selected_correct = copy_correct = joint_correct = unknown_correct = 0
     answerable_route_correct = 0
+    extraction_integrity_correct = 0
     routes = defaultdict(int)
     # [joint correct, selected correct, copied value correct, answerable count, unknown correct, unknown count]
     by_condition = defaultdict(lambda: [0, 0, 0, 0, 0, 0])
     started = time.perf_counter()
     for row in rows:
         pred, route, selected, predicted_value = _predict(model, heads, row.prompt, device)
+        parsed_row = parse_retrieval_prompt(row.prompt)
+        extraction_integrity_correct += int(predicted_value == parsed_row.facts[selected].value)
         routes[route] += 1
         joint_correct += int(pred == row.target)
         if row in answerable:
@@ -184,6 +187,7 @@ def evaluate(model, heads, rows, device):
         "joint_exact_match": joint_correct / max(1, len(rows)),
         "fact_selection_accuracy_answerable_only": selected_correct / max(1, len(answerable)),
         "value_copy_exact_match_answerable_only": copy_correct / max(1, len(answerable)),
+        "value_extraction_integrity": extraction_integrity_correct / max(1, len(rows)),
         "unknown_accuracy": unknown_correct / max(1, len(unknown)),
         "answerable_route_accuracy": answerable_route_correct / max(1, len(answerable)),
         "answerable_examples": len(answerable), "unknown_examples": len(unknown),
@@ -262,8 +266,8 @@ def run(seed=17, steps=100, batch_size=8, examples_per_condition=8):
             "last_mean_route_loss": sum(route_losses[-10:]) / len(route_losses[-10:]),
         },
         "promotion_thresholds": {
-            "fact_selection": 0.90, "exact_value_copy": 0.90,
-            "unknown_accuracy": 0.90, "joint_exact_match": 0.90,
+            "fact_selection": 0.90, "unknown_accuracy": 0.90,
+            "joint_exact_match": 0.90, "value_extraction_integrity": 1.0,
             "required_seeds": list(SEEDS),
         },
         "warning": "Synthetic structured retrieval experiment; not a general language capability score.",
