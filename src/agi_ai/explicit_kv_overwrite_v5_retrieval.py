@@ -59,8 +59,8 @@ def _make_map(
     rng: random.Random, count: int, profile: str, split: str, index: int
 ) -> tuple[list[TaskExample], str, str]:
     schedule = _schedule(profile, count)
-    update_keys = _updated_key_plan(profile, rng.sample(KEYS, count), rng)
     keys = rng.sample(KEYS, count)
+    update_keys = _updated_key_plan(profile, keys, rng)
     values_needed = count + len(update_keys)
     if values_needed > len(VALUES):
         raise ValueError("fact count plus update events exceeds value alphabet")
@@ -138,10 +138,6 @@ def build_explicit_kv_overwrite_v5_splits(
         raise ValueError("fact count plus maximum update count exceeds value alphabet")
     if train_maps_per_cell < 1 or ood_maps_per_cell < 1:
         raise ValueError("map counts must be positive")
-    if any(n < 4 for n in ood_fact_counts) and "interleaved_four_keys" in OOD_PROFILES:
-        # The four-key profile is omitted for counts below four.
-        pass
-
     train: list[TaskExample] = []
     ood: list[TaskExample] = []
     train_map_hashes: set[str] = set()
