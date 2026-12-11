@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+import torch
+
+from agi_ai.retrieval_segments import parse_retrieval_prompt
+from scripts.run_retrieval_b4 import FactSegmentedHeads, _rename_keys
+from agi_ai.benchmark import TaskExample
+
+
+def test_b4_heads_score_each_fact_and_route():
+    prompt = "F:A=12;B=345;C=6;Q=B <A>"
+    parsed = parse_retrieval_prompt(prompt)
+    hidden = torch.randn(1, len(prompt.encode("utf-8")), 16)
+    heads = FactSegmentedHeads(16)
+    scores, route = heads(hidden, parsed)
+    assert scores.shape == (1, 3)
+    assert route.shape == (1, 2)
+
+
+def test_ood_key_renaming_preserves_fact_order_values_and_query_match():
+    row = TaskExample(
+        "retrieval_diagnostic", "ood",
+        "F:A=12;B=345;C=6;Q=B <A>", "P1V345",
+        {"target_index": "1", "target_value": "345", "answerable": "true"},
+    )
+    renamed = _rename_keys(row, 123)
+    original = parse_retrieval_prompt(row.prompt)
+    changed = parse_retrieval_prompt(renamed.prompt)
+    assert [f.value for f in original.facts] == [f.value for f in changed.facts]
+    assert [f.index for f in original.facts] == [f.index for f in changed.facts]
+    assert changed.query_key == changed.facts[1].key
+    assert renamed.target == row.target
