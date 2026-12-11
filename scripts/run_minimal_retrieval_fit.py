@@ -14,7 +14,7 @@ from torch import nn
 from agi_ai.benchmark import TaskExample
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
-from train_task_model import evaluate, example_loss_components
+from scripts.train_task_model import evaluate, example_loss_components
 
 VARIANTS = ("recurrent-a", "memory-b", "memory-no-read")
 
