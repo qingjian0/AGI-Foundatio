@@ -8,7 +8,6 @@ import random
 from agi_ai.benchmark import TaskExample
 from agi_ai.explicit_kv_retrieval import KEYS, VALUES
 
-
 TRAIN_PROFILES = ("none", "late_single", "interleaved_single", "late_double_same")
 OOD_PROFILES = ("interleaved_double_same", "interleaved_two_keys", "interleaved_four_keys")
 

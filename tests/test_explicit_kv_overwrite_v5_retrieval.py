@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from collections import defaultdict
 import json
 import re
+from collections import defaultdict
 
 from agi_ai.explicit_kv_overwrite_v5_retrieval import (
     build_explicit_kv_overwrite_v5_splits,
