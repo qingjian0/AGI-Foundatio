@@ -222,7 +222,9 @@ def run_cell(
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.001)
     started = time.perf_counter()
     model.train()
-    for _ in range(steps):
+    first_training_loss = None
+    recent_training_losses = []
+    for step in range(steps):
         batch = [train[rng.randrange(len(train))] for _ in range(16)]
         memory, query, inputs, targets, mask = batch_memory(model, batch, device)
         initial, _ = model.retrieve(memory, query)
@@ -235,6 +237,12 @@ def run_cell(
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
+        loss_value = float(loss.detach())
+        if first_training_loss is None:
+            first_training_loss = loss_value
+        recent_training_losses.append(loss_value)
+        if len(recent_training_losses) > 100:
+            recent_training_losses.pop(0)
 
     train_metrics = evaluate(model, train, device)
     ood_metrics = evaluate(model, ood, device)
@@ -257,6 +265,11 @@ def run_cell(
         "data_seed": data_seed,
         "parameters": model.count_parameters(),
         "steps": steps,
+        "train_query_exposures": steps * 16,
+        "mean_query_exposures_per_train_map": steps * 16 / len(train),
+        "first_training_loss": first_training_loss,
+        "final_training_loss": loss_value,
+        "last_100_training_loss_mean": sum(recent_training_losses) / len(recent_training_losses),
         "train": train_metrics,
         "ood": ood_metrics,
         "controls": controls,
