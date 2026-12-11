@@ -61,10 +61,10 @@ def evaluate_oracles(model, rows, device) -> dict:
             oracle_slot_value = memory[:, expected_slot, 1, :]
             outputs["oracle_slot"] = model.value_decoder(oracle_slot_value)
 
-            target_ids = torch.tensor(
-                [list(row["target"].encode("utf-8"))],
-                dtype=torch.long,
-                device=device,
+            target_ids = torch.zeros((1, 16), dtype=torch.long, device=device)
+            target_bytes = list(row["target"].encode("utf-8"))
+            target_ids[0, :len(target_bytes)] = torch.tensor(
+                target_bytes, dtype=torch.long, device=device
             )
             oracle_value_state = model.value_encoder(model._span_state(target_ids, "V"))
             outputs["oracle_value"] = model.value_decoder(oracle_value_state)
