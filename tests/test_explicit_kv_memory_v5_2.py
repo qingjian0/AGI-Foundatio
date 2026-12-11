@@ -5,6 +5,7 @@ import torch
 from agi_ai.explicit_kv_memory_v5_2 import ExplicitKVMemorySequenceModel
 from scripts.run_explicit_kv_memory_v5_2 import build_maps
 
+
 def test_exact_parameter_budget():
     assert ExplicitKVMemorySequenceModel().count_parameters() == 129600
 
