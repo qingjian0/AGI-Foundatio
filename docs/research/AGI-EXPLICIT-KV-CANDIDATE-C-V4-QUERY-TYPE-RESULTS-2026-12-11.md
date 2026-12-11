@@ -37,7 +37,7 @@ Per-fact-count mean OOD exact match:
 | 16 | 59.53% |
 | 32 | 48.91% |
 
-The updated-key split contains 20 queries per seed; untouched-key contains 228 per seed. Therefore query-type rates have very different denominators and must not be interpreted as equally weighted map-level estimates.
+The updated-key split contains 20 queries per seed; untouched-key contains 228 per seed. Therefore query-type rates have very different denominators and must not be interpreted as equally weighted map-level estimates. All seeds share the same fixed dataset seed (20261213), so the reported across-seed intervals quantify initialization/training-seed variation on this dataset, not variation across independently sampled datasets.
 
 ## Same-checkpoint inference controls
 
