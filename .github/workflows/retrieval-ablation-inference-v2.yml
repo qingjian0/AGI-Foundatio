@@ -39,7 +39,7 @@ jobs:
           mkdir -p reports
           python -m scripts.run_retrieval_ablation \
             --arm "${{ matrix.arm }}" --seed "${{ matrix.seed }}" \
-            --steps 250 --batch-size 4 --examples-per-condition 1 \
+            --steps 1000 --batch-size 8 --examples-per-condition 32 \
             --report "reports/${{ matrix.arm }}-seed-${{ matrix.seed }}.json"
       - uses: actions/upload-artifact@v4
         with:

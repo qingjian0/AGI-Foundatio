@@ -94,3 +94,25 @@ The balanced-negative revision completed all four B0–B3 jobs and all 15 contra
 B3 no longer collapses exclusively to pointer-copy: it used all three routes. However, exact-copy OOD remains zero, and unknown-key accuracy remains low. At 50 steps this is still a smoke test, not a meaningful capacity comparison.
 
 The next run changes to a tiny-set overfit gate: one example per factor condition, balanced positive/negative pairs (54 examples per split), 250 optimizer steps, and the same four arms. The gate asks whether the training set can be fit through the actual inference path before spending compute on larger or multi-seed runs.
+
+
+## Tiny-set overfit gate result
+
+Workflow: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48772939012 — all four jobs succeeded; all mechanism contract tests passed. Each arm used 250 optimizer steps, batch size 4, and one example per condition (27 answerable + 27 absent-key examples per split).
+
+| Arm | Train joint EM | Train localization | Train exact copy | Train unknown | OOD joint EM | OOD localization | OOD exact copy | OOD unknown |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| B0 | 37.0% | 48.1% | 29.6% | 44.4% | 16.7% | 18.5% | 0.0% | 33.3% |
+| B1 | 44.4% | 40.7% | 18.5% | 70.4% | 42.6% | 7.4% | 0.0% | 85.2% |
+| B2 | 31.5% | 66.7% | 88.9% | 0.0% | 0.0% | 25.9% | 0.0% | 0.0% |
+| B3 | 44.4% | 37.0% | 44.4% | 55.6% | 33.3% | 7.4% | 0.0% | 66.7% |
+
+Interpretation:
+- B2's pointer path can memorize source spans on the tiny training set (88.9% exact copy), but transfers none of that exact-copy performance to OOD assignments.
+- B1/B3 show better absent-key generalization than B0/B2, but their localization and answerable retrieval remain weak.
+- No arm passes the retrieval promotion gate. The fusion hypothesis remains unvalidated.
+- This run confirms the actual pointer decoder executes and can overfit part of the task. It does not establish a useful retrieval capability.
+
+## Next experiment
+
+Scale the same controlled B0–B3 experiment to 32 examples per condition and 1,000 steps, starting with seed 17. This separates insufficient sample coverage/optimization from a mechanism-level generalization failure. Keep the train/OOD value namespaces disjoint, preserve balanced absent-key examples, and compare all four arms with identical manifests and optimizer budgets. If the larger run still produces zero OOD exact-copy, pause architecture fusion and redesign the retrieval representation/benchmark before adding seeds or modules.
