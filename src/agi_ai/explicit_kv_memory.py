@@ -26,7 +26,7 @@ class ExplicitKVMemoryModel(nn.Module):
         super().__init__()
         if read_mode not in {
             "learned", "disabled", "shuffled_values", "random_read",
-            "position_only", "no_write",
+            "position_only", "latest_slot", "no_write",
         }:
             raise ValueError(f"unsupported read mode: {read_mode}")
         self.read_mode = read_mode
