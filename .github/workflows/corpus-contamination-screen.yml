@@ -45,7 +45,7 @@ jobs:
         with:
           name: ${{ inputs.artifact_name || 'agi-100m-curated-candidate-v1' }}
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.corpus_run_id || '48709244802' }}
+          run-id: ${{ inputs.corpus_run_id || '48737120045' }}
           github-token: ${{ github.token }}
           path: /tmp/agi-corpus
           merge-multiple: true
@@ -128,7 +128,7 @@ jobs:
                   for chunk in iter(lambda:f.read(1024*1024), b""): h.update(chunk)
               return h.hexdigest()
           context={
-              "corpus_artifact_run_id":int("${{ inputs.corpus_run_id || '48709244802' }}"),
+              "corpus_artifact_run_id":int("${{ inputs.corpus_run_id || '48737120045' }}"),
               "corpus_split":"train",
               "corpus_sha256":sha(Path(__import__("os").environ["CORPUS_DIR"]) / "train.jsonl"),
               "benchmark_generator":"agi_ai.benchmark.build_suite",
