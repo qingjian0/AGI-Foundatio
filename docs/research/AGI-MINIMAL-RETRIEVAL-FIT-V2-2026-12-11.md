@@ -23,11 +23,11 @@ The full-batch two-fact diagnostic now fits its entire tiny training set in ever
 
 ## Results
 
-| Variant | Exact-match cells | Training exact match | Mean final answer loss | Mean runtime/cell |
+| Variant | Cells passing fit gate | Training examples correct | Mean final answer loss | Mean runtime/cell |
 |---|---:|---:|---:|---:|
-| Recurrent A | 5/5 | 20/20 examples | 100% | 0.0000229 | 81.7 s |
-| Memory B | 5/5 | 20/20 examples | 100% | 0.000608 | 221.1 s |
-| Memory B No-Read | 5/5 | 20/20 examples | 100% | 0.000155 | 78.9 s |
+| Recurrent A | 5/5 | 20/20 (100%) | 0.0000229 | 81.7 s |
+| Memory B | 5/5 | 20/20 (100%) | 0.000608 | 221.1 s |
+| Memory B No-Read | 5/5 | 20/20 (100%) | 0.000155 | 78.9 s |
 
 All 15 cells reached 100% greedy exact match on the four training prompts. Every key/order prompt was answered correctly.
 
