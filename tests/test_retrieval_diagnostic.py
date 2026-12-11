@@ -25,3 +25,9 @@ def test_factor_levels_are_explicit() -> None:
     assert FACT_COUNTS == (4, 8, 12)
     assert POSITIONS == ("front", "middle", "end")
     assert VALUE_LENGTHS == (2, 4, 6)
+
+def test_value_copy_parser_is_independent_of_position_parser() -> None:
+    from scripts.run_retrieval_diagnostic import parse_prediction
+
+    assert parse_prediction("PXV0012") == (None, "0012")
+    assert parse_prediction("PAV") == ("A", None)
