@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 import re
 import statistics
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import torch
@@ -25,8 +26,8 @@ CONTROL_MODES = (
     "learned",
     "shuffled_values",
     "disabled",
-    "query_code_mod_slot",
-    "position_only",
+    "query_modulo_slot",
+    "first_slot",
     "latest_slot",
     "no_write",
 )
@@ -52,6 +53,8 @@ def parse_example(example):
         metadata["query_type"],
         metadata["history_hash"],
         metadata["schedule_signature"],
+        int(metadata["query_key_position"]),
+        metadata["updated_key_positions"],
     )
 
 
@@ -84,6 +87,16 @@ def encode_batch(rows, device):
     return keys, values, queries, targets
 
 
+def _value_permutation(map_id: str, slots: int) -> list[int]:
+    seed = int(hashlib.sha256(map_id.encode("utf-8")).hexdigest()[:16], 16)
+    rng = random.Random(seed)
+    permutation = list(range(slots))
+    rng.shuffle(permutation)
+    if slots > 1 and permutation == list(range(slots)):
+        permutation = permutation[1:] + permutation[:1]
+    return permutation
+
+
 def run_group(model, rows, device, read_mode="learned"):
     keys, values, queries, targets = encode_batch(rows, device)
     memory = model.empty_memory(len(rows), device)
@@ -91,10 +104,25 @@ def run_group(model, rows, device, read_mode="learned"):
         memory = model.write(
             memory, keys[:, event_index, :], values[:, event_index, :]
         )
+    value_permutations = {}
+    effective_mode = read_mode
+    if read_mode == "shuffled_values" and memory.shape[1] > 1:
+        memory = memory.clone()
+        for row_index, row in enumerate(rows):
+            permutation = _value_permutation(row[3], memory.shape[1])
+            memory[row_index, :, 1, :] = memory[row_index, permutation, 1, :]
+            value_permutations[row[3]] = permutation
+        effective_mode = "learned"
     if read_mode == "no_write":
         memory = model.empty_memory(len(rows), device)
-    logits, weights = model.read(memory, queries, read_mode=read_mode)
-    return F.cross_entropy(logits, targets), logits.argmax(dim=-1), targets, weights
+    logits, weights = model.read(memory, queries, read_mode=effective_mode)
+    return (
+        F.cross_entropy(logits, targets),
+        logits.argmax(dim=-1),
+        targets,
+        weights,
+        value_permutations,
+    )
 
 
 def evaluate(model, examples, device, read_mode="learned"):
@@ -107,11 +135,15 @@ def evaluate(model, examples, device, read_mode="learned"):
     by_update_count = defaultdict(lambda: [0, 0])
     by_updated_key_count = defaultdict(lambda: [0, 0])
     by_schedule_signature = defaultdict(lambda: [0, 0])
+    by_query_position = defaultdict(lambda: [0, 0])
+    update_positions_by_map = {}
+    value_permutations = {}
     with torch.no_grad():
         for rows in grouped_rows(examples):
-            _, predictions, targets, _ = run_group(
+            _, predictions, targets, _, permutations = run_group(
                 model, rows, device, read_mode
             )
+            value_permutations.update(permutations)
             for row, prediction, target in zip(
                 rows, predictions.tolist(), targets.tolist()
             ):
@@ -132,6 +164,9 @@ def evaluate(model, examples, device, read_mode="learned"):
                 by_schedule_signature[row[12]][1] += 1
                 by_query_type[row[10]][0] += ok
                 by_query_type[row[10]][1] += 1
+                by_query_position[row[13]][0] += ok
+                by_query_position[row[13]][1] += 1
+                update_positions_by_map[row[3]] = json.loads(row[14])
 
     def serialize(groups):
         return {
@@ -144,6 +179,11 @@ def evaluate(model, examples, device, read_mode="learned"):
         }
 
     map_scores = [good / count for good, count in by_map.values()]
+    update_target_position_counts = Counter(
+        position
+        for positions in update_positions_by_map.values()
+        for position in positions
+    )
     return {
         "exact_match": correct / total if total else 0.0,
         "correct": correct,
@@ -156,6 +196,9 @@ def evaluate(model, examples, device, read_mode="learned"):
         "by_update_event_count": serialize(by_update_count),
         "by_distinct_updated_key_count": serialize(by_updated_key_count),
         "by_schedule_signature": serialize(by_schedule_signature),
+        "by_query_position": serialize(by_query_position),
+        "update_target_position_counts": dict(sorted(update_target_position_counts.items())),
+        "value_permutations": value_permutations,
         "per_map": serialize(by_map),
     }
 
@@ -169,20 +212,43 @@ def run_seed(
     model = ExplicitKVOverwriteMemoryModel(read_mode="learned").to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
     groups = grouped_rows(train)
+    group_sizes = [len(rows) for rows in groups]
+    group_size_tensor = torch.tensor(group_sizes, dtype=torch.float32, device=device)
+    group_sample_counts = [
+        {
+            "fact_count": rows[0][5],
+            "write_pattern": rows[0][6],
+            "examples": len(rows),
+            "optimizer_exposures": steps * len(rows),
+        }
+        for rows in groups
+    ]
+    exposure_by_fact_count = Counter()
+    exposure_by_schedule_signature = Counter()
+    for rows in groups:
+        for row in rows:
+            exposure_by_fact_count[str(row[5])] += steps
+            exposure_by_schedule_signature[row[12]] += steps
     started = time.perf_counter()
     model.train()
-    first_loss = final_loss = None
+    first_group_balanced_loss = final_group_balanced_loss = None
+    first_query_weighted_loss = final_query_weighted_loss = None
     for _ in range(steps):
-        losses = [
+        losses = torch.stack([
             run_group(model, rows, device, "learned")[0] for rows in groups
-        ]
-        loss = torch.stack(losses).mean()
+        ])
+        group_balanced_loss = losses.mean()
+        query_weighted_loss = (losses * group_size_tensor).sum() / group_size_tensor.sum()
+        loss = query_weighted_loss
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
         optimizer.step()
-        first_loss = float(loss.detach()) if first_loss is None else first_loss
-        final_loss = float(loss.detach())
+        if first_group_balanced_loss is None:
+            first_group_balanced_loss = float(group_balanced_loss.detach())
+            first_query_weighted_loss = float(query_weighted_loss.detach())
+        final_group_balanced_loss = float(group_balanced_loss.detach())
+        final_query_weighted_loss = float(query_weighted_loss.detach())
 
     train_metrics = evaluate(model, train, device, "learned")
     controls = {
@@ -222,10 +288,16 @@ def run_seed(
         "train_schedule_signatures": sorted(
             {x.metadata["schedule_signature"] for x in train}
         ),
+        "train_schedule_signature_count": len(
+            {x.metadata["schedule_signature"] for x in train}
+        ),
         "ood_write_patterns": sorted(
             {x.metadata["write_pattern"] for x in ood}
         ),
         "ood_schedule_signatures": sorted(
+            {x.metadata["schedule_signature"] for x in ood}
+        ),
+        "ood_schedule_signature_count": len(
             {x.metadata["schedule_signature"] for x in ood}
         ),
         "train_fact_counts": sorted(
@@ -236,8 +308,19 @@ def run_seed(
         ),
         "key_alphabet": KEYS,
         "value_alphabet": VALUES,
-        "first_loss": first_loss,
-        "final_loss": final_loss,
+        "optimization_objectives": {
+            "primary": "query_count_weighted",
+            "first_group_balanced_loss": first_group_balanced_loss,
+            "final_group_balanced_loss": final_group_balanced_loss,
+            "first_query_weighted_loss": first_query_weighted_loss,
+            "final_query_weighted_loss": final_query_weighted_loss,
+        },
+        "training_exposure": {
+            "optimizer_steps": steps,
+            "group_sample_counts": group_sample_counts,
+            "query_exposures_by_fact_count": dict(sorted(exposure_by_fact_count.items())),
+            "query_exposures_by_schedule_signature": dict(sorted(exposure_by_schedule_signature.items())),
+        },
         "train": train_metrics,
         "inference_controls": controls,
         "train_fit_gate_passed": train_metrics["exact_match"] == 1.0,
