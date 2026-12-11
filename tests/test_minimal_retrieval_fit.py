@@ -14,3 +14,11 @@ def test_minimal_map_has_two_queries_and_two_fact_orders() -> None:
         assert item.target not in item.prompt.split("<ANSWER>")[-1]
         assert "<QUERY>" in item.prompt
         assert item.prompt.endswith("<ANSWER>")
+
+
+def test_minimal_map_query_does_not_contain_answer_value() -> None:
+    examples = build_minimal_map_examples()
+    for item in examples:
+        queried_key = item.metadata["query_key"]
+        assert f"{queried_key}={item.target}" in item.prompt
+        assert item.prompt.count("=") == 2
