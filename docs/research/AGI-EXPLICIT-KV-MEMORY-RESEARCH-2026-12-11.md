@@ -240,3 +240,16 @@ Do not change the curation scripts/workflow while the active curation run is exe
 **Best next project-level priority: finish and audit the new corpus pipeline in parallel, then run the measured 10M-token language-model pilot.**
 
 No current evidence supports calling Candidate A or B the best associative-memory architecture, and no formal 97.6M base-model checkpoint exists yet.
+
+
+## 10. Initial benchmark implementation status
+
+The first implementation slice is now on the research branch:
+
+- `src/agi_ai/explicit_kv_retrieval.py`: deterministic complete-map generator with one query per stored key, stable SHA-256 map signatures, disjoint train/OOD map hashes, and a shuffled-value binding control.
+- `src/agi_ai/symbolic_oracle.py`: prompt-only solver for the explicit write/key/value/query protocol; it does not read target or metadata.
+- `tests/test_explicit_kv_retrieval.py`: seven tests for oracle correctness, full query coverage, map-hash disjointness, target/metadata independence, binding permutation, missing-key rejection, and duplicate-key rejection.
+- `.github/workflows/explicit-kv-benchmark.yml`: dedicated CPU test and Ruff workflow.
+- Validation: [Run 48757062642](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48757062642) completed successfully; 7/7 tests passed and Ruff reported all checks passed.
+
+This validates the benchmark contract and oracle only. Candidate C's learned memory module and training results have not yet been implemented or evaluated.
