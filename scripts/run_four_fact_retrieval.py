@@ -47,7 +47,7 @@ def build_examples() -> tuple[list[TaskExample], list[TaskExample]]:
     """Build train examples and disjoint held-out permutations of the same map."""
     train = _make_examples(TRAIN_ORDERS, "train")
     test = _make_examples(TEST_ORDERS, "test")
-    if set(item.prompt for item in train) & set(item.prompt for item in test):
+    if {item.prompt for item in train} & {item.prompt for item in test}:
         raise RuntimeError("train and held-out permutation prompts overlap")
     return train, test
 
