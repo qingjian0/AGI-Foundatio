@@ -1,0 +1,68 @@
+# Replication and checkpoint diagnostics — 2026-12-11
+
+## Summary
+
+This report records newly completed replications and the checkpoint serialization repair on the research branch. These are small synthetic diagnostics; none establishes general associative retrieval or general intelligence.
+
+## Parameter-matched copy-lookup controls
+
+- Workflow: [Run 48749640479](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48749640479)
+- Artifact: `16503121378` (`copy-lookup-controls-v1.zip`)
+- Downloaded artifact SHA-256: `0adaae4c5df1bcf7d2bfec7216b493fc2d52fdec8813cf56657d2f48f1383813`
+- Protocol: 4 candidates × 5 seeds × 3 permutations = 60 cells; 129,600 trainable parameters per candidate; 8 examples per split; 500 optimizer steps.
+- All 60 checkpoints loaded with `torch.load(..., weights_only=True)`.
+
+| Candidate | Train Exact Match | Held-out composition Exact Match |
+|---|---:|---:|
+| A | 100.00% | 49.17% |
+| B | 100.00% | 88.33% |
+| GRU control | 35.83% | 0.00% |
+| MLP control | 100.00% | 52.50% |
+
+B exceeds A by 39.16 percentage points and MLP by 35.83 points on this protocol. This task tests prefix/symbol-pair copy composition. It does not test retrieval of a value bound to a hidden key.
+
+## Candidate B memory ablations
+
+- Workflow: [Run 48749640473](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48749640473)
+- Artifact: `16503585107` (`candidate-b-memory-ablations-v1.zip`)
+- Downloaded artifact SHA-256: `96eae6008c4cb19f15b7b7b7d6aff3e90f489622a195cb9a98a4721b10ebd439`
+- Protocol: 7 variants × 5 seeds × 3 permutations = 105 cells; all variants passed the 100% train-fit gate.
+- All 105 checkpoints loaded with `torch.load(..., weights_only=True)`.
+
+| Variant | Train Exact Match | OOD Exact Match |
+|---|---:|---:|
+| Learned reader, cap 256 | 100.00% | 88.33% |
+| No-read, cap 256 | 100.00% | 59.17% |
+| Shuffled values, cap 256 | 100.00% | 89.17% |
+| Learned reader, cap 1 | 100.00% | 90.83% |
+| Learned reader, cap 2 | 100.00% | 88.33% |
+| Learned reader, cap 3 | 100.00% | 88.33% |
+| Learned reader, cap 8 | 100.00% | 88.33% |
+
+The learned-reader variant is 29.16 percentage points above no-read, but shuffled values are 0.84 points above the learned reader. Capacity 1 is the strongest listed condition; increasing capacity does not improve this score. Therefore these ablations do not establish correct key/value binding or a benefit from larger memory capacity.
+
+## Nested memorization curve
+
+- Workflow: [Run 48747494048](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48747494048)
+- Artifact: `16502123302` (`delayed-retrieval-memorization-curve.zip`)
+- Artifact SHA-256: `3c7bd4657b2af3a8cb0fa34138d18b5846f3b3c4ea330a4c0cbaedaf9ba43b96`
+- Protocol: A/B × 1/2/4/8 examples per task × 3 seeds = 24 cells.
+- Training Exact Match and OOD Exact Match were both 0% in every cell.
+- The 24 checkpoints from this pre-fix run all contained `pathlib.PosixPath` in the config and failed `weights_only=True` loading.
+
+This rules out the explanation that the current failure is only due to having too many training examples: the one-example condition also failed exact fit. It does not rule out prompt/target construction, optimization, or task difficulty as causes.
+
+## Checkpoint serialization repair
+
+- Commit: `88b6dc73ff37b7ce145766eada9b4be3d36ec2ed`
+- The trainer now builds checkpoint payloads with `Path` configuration values converted to strings.
+- A newly produced long-context Candidate A checkpoint from the same commit was downloaded and loaded successfully using `weights_only=True`.
+- Regression test: `tests/test_task_training.py::test_checkpoint_payload_is_loadable_with_weights_only`.
+- Dedicated workflow: [Run 48750310001](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48750310001), Success (pytest and Ruff both passed).
+
+## Decision
+
+1. Keep Candidate B as the leading copy-composition candidate only; do not promote it as an associative-retrieval architecture.
+2. Do not interpret the memory ablation gap as proof that the reader follows correct key/value bindings; the shuffled-value control prevents that conclusion.
+3. The next retrieval experiments must separately test whether the model can fit one fixed key/value mapping, whether it can use the key to select a value, and whether that rule transfers to entirely unseen maps.
+4. Keep both chance baselines explicit: uniform over the value alphabet and uniform over values present in a map.
