@@ -24,7 +24,7 @@ Purpose: test whether v2 survives fresh map generation, ten seeds, and 32-fact c
 - New dataset seed: 20261212.
 - Train fact counts: 2, 4, 8.
 - Train maps per count: 8.
-- OOD fact counts: 2, 4, 8, 16, 32.
+- OOD fact counts: 2, 4, 8, 16, 32. The key alphabet is expanded to 32 unique symbols so the 32-fact map is constructible.
 - OOD maps per count: 4.
 - Every map is queried once per key.
 - Train/OOD map hashes must be disjoint.
@@ -74,3 +74,12 @@ If any train-fit gate fails, treat the corresponding OOD score as diagnostic onl
 ## Decision rule
 
 Candidate C remains the leading associative-memory candidate based on v2. It is not declared a final winner until v3 replication, symbol-rotation, overwrite, and matched A/B tests are complete. The 97.6M decoder-only language-model track remains independent; synthetic KV success does not substitute for next-token training or corpus release gates.
+
+
+## v3 implementation update
+
+- Expanded the unique key alphabet to 32 symbols; the previous alphabet had only 31 and could not construct a 32-fact map.
+- Added an explicit 32-fact OOD generator/oracle regression test.
+- Updated the Candidate C workflow to run ten seeds (17, 29, 43, 71, 101, 113, 127, 149, 173, 197), dataset seed 20261212, and OOD fact counts 2/4/8/16/32.
+- Runner manifests now record dataset seed, key/value alphabets, and train/OOD map hashes. Artifact output is versioned as `explicit-kv-candidate-c-v3`.
+- This commit starts the v3 workflow through the existing push trigger. Results remain pending until Actions completes and the artifact is independently inspected.

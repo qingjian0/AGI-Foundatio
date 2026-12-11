@@ -1,4 +1,4 @@
-name: Explicit KV Candidate C training pilot
+name: Explicit KV Candidate C v3 ten-seed validation
 on:
   push:
     branches:
@@ -31,10 +31,10 @@ jobs:
         run: ruff check src/agi_ai/explicit_kv_memory.py src/agi_ai/explicit_kv_retrieval.py scripts/run_explicit_kv_candidate_c.py tests/test_explicit_kv_memory.py tests/test_explicit_kv_retrieval.py
       - name: Run five-seed Candidate C generalization pilot
         run: |
-          python scripts/run_explicit_kv_candidate_c.py --steps 1200 --seeds 17 29 43 71 101
+          python scripts/run_explicit_kv_candidate_c.py --steps 1200 --dataset-seed 20261212 --ood-fact-counts 2 4 8 16 32 --seeds 17 29 43 71 101 113 127 149 173 197
       - name: Upload Candidate C reports and checkpoints
         uses: actions/upload-artifact@v4
         with:
-          name: explicit-kv-candidate-c-v2
-          path: artifacts/explicit-kv-candidate-c-v2/
+          name: explicit-kv-candidate-c-v3
+          path: artifacts/explicit-kv-candidate-c-v3/
           if-no-files-found: error

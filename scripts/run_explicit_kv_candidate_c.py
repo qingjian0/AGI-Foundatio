@@ -14,7 +14,7 @@ import torch
 from torch.nn import functional as F
 
 from agi_ai.explicit_kv_memory import ExplicitKVMemoryModel
-from agi_ai.explicit_kv_retrieval import build_explicit_kv_splits
+from agi_ai.explicit_kv_retrieval import KEYS, VALUES, build_explicit_kv_splits
 
 FACT_RE = re.compile(r"<WRITE><KEY>(.)<VALUE>(.)</WRITE>")
 QUERY_RE = re.compile(r"<QUERY>(.)<ANSWER>$")
@@ -122,7 +122,7 @@ def run_seed(seed, steps, learning_rate, output_dir, train, ood):
         for mode in CONTROL_MODES
     }
     report = {
-        "protocol": "explicit-kv-candidate-c-v2",
+        "protocol": "explicit-kv-candidate-c-v3",
         "seed": seed,
         "trainable_parameters": model.count_parameters(),
         "steps": steps,
@@ -131,6 +131,11 @@ def run_seed(seed, steps, learning_rate, output_dir, train, ood):
         "ood_examples": len(ood),
         "train_fact_counts": sorted({int(x.metadata["fact_count"]) for x in train}),
         "ood_fact_counts": sorted({int(x.metadata["fact_count"]) for x in ood}),
+        "dataset_seed": dataset_seed,
+        "key_alphabet": KEYS,
+        "value_alphabet": VALUES,
+        "train_map_hashes": sorted({x.metadata["map_hash"] for x in train}),
+        "ood_map_hashes": sorted({x.metadata["map_hash"] for x in ood}),
         "train_maps": len({x.metadata["map_id"] for x in train}),
         "ood_maps": len({x.metadata["map_id"] for x in ood}),
         "first_loss": first_loss,
@@ -154,19 +159,21 @@ def run_seed(seed, steps, learning_rate, output_dir, train, ood):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seeds", nargs="+", type=int, default=[17, 29, 43, 71, 101])
+    parser.add_argument("--seeds", nargs="+", type=int, default=[17, 29, 43, 71, 101, 113, 127, 149, 173, 197])
     parser.add_argument("--steps", type=int, default=1200)
     parser.add_argument("--learning-rate", type=float, default=0.001)
-    parser.add_argument("--output-dir", type=Path, default=Path("artifacts/explicit-kv-candidate-c-v2"))
+    parser.add_argument("--dataset-seed", type=int, default=20261212)
+    parser.add_argument("--ood-fact-counts", nargs="+", type=int, default=[2, 4, 8, 16, 32])
+    parser.add_argument("--output-dir", type=Path, default=Path("artifacts/explicit-kv-candidate-c-v3"))
     args = parser.parse_args()
     if not args.seeds or args.steps < 1 or args.learning_rate <= 0:
         raise SystemExit("seeds, steps, and learning rate must be positive")
     train, ood = build_explicit_kv_splits(
-        20261211,
+        args.dataset_seed,
         fact_counts=(2, 4, 8),
         train_maps_per_length=8,
         ood_maps_per_length=4,
-        ood_fact_counts=(2, 4, 8, 16),
+        ood_fact_counts=tuple(args.ood_fact_counts),
     )
     reports = [
         run_seed(seed, args.steps, args.learning_rate, args.output_dir, train, ood)
@@ -174,7 +181,8 @@ def main():
     ]
     modes = CONTROL_MODES
     summary = {
-        "protocol": "explicit-kv-candidate-c-v2",
+        "protocol": "explicit-kv-candidate-c-v3",
+        "dataset_seed": args.dataset_seed,
         "cell_count": len(reports),
         "fit_gate_passed_cells": sum(r["train_fit_gate_passed"] for r in reports),
         "train_exact_mean": statistics.fmean(r["train"]["exact_match"] for r in reports),
@@ -191,7 +199,7 @@ def main():
                         r["inference_controls"][mode]["by_fact_count"][str(count)]["exact_match"]
                         for r in reports
                     )
-                    for count in (2, 4, 8, 16)
+                    for count in args.ood_fact_counts
                 },
             } for mode in modes
         },

@@ -9,7 +9,7 @@ from dataclasses import replace
 
 from agi_ai.benchmark import TaskExample
 
-KEYS = "abcdefghjkmnpqrstuvwxyz23456789"
+KEYS = "abcdefghijkmnpqrstuvwxyz23456789"
 VALUES = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 

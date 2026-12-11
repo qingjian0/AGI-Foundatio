@@ -80,3 +80,16 @@ def test_explicit_kv_rejects_duplicate_keys() -> None:
     )
     with pytest.raises(ValueError, match="duplicate"):
         solve_example(replace(item, prompt=malformed_prompt))
+
+
+def test_explicit_kv_supports_32_fact_ood_maps():
+    train, ood = build_explicit_kv_splits(
+        20261212, (2, 4, 8), 2, 2, ood_fact_counts=(2, 4, 8, 16, 32)
+    )
+    assert {int(x.metadata["fact_count"]) for x in train} == {2, 4, 8}
+    assert {int(x.metadata["fact_count"]) for x in ood} == {2, 4, 8, 16, 32}
+    grouped = defaultdict(list)
+    for item in ood:
+        grouped[item.metadata["map_id"]].append(item)
+    assert max(len(items) for items in grouped.values()) == 32
+    assert all(solve_example(item) == item.target for item in ood)
