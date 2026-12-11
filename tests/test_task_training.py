@@ -78,10 +78,8 @@ def test_teacher_forced_metrics_localize_byte_errors() -> None:
     assert teacher["per_position"]["1"]["accuracy"] == 0.0
 
 
-
 def test_checkpoint_payload_is_loadable_with_weights_only(tmp_path) -> None:
     from argparse import Namespace
-    from pathlib import Path
 
     from scripts.train_task_model import checkpoint_payload
 
