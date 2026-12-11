@@ -3,6 +3,7 @@ from __future__ import annotations
 import torch
 import torch.nn.functional as F
 import pytest
+from types import SimpleNamespace
 
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
@@ -45,9 +46,9 @@ def test_teacher_forced_and_incremental_logits_match_at_every_target_byte(candid
                 teacher_step,
                 rtol=1e-5,
                 atol=1e-6,
-                msg=lambda message: (
+                msg=(
                     f"candidate={candidate}, target_position={position}, "
-                    f"first_argmax_divergence={first_argmax_divergence}: {message}"
+                    f"first_argmax_divergence={first_argmax_divergence}"
                 ),
             )
             if position + 1 < target_ids.numel():
@@ -66,8 +67,7 @@ def test_teacher_forced_and_incremental_logits_match_at_every_target_byte(candid
             torch.testing.assert_close(memory, expected_memory, rtol=1e-5, atol=1e-6)
 
         expected_loss = F.cross_entropy(teacher_logits.squeeze(0), target_ids)
-        actual_loss = example_loss(model, type("Example", (), {
-            "prompt": prompt,
-            "target": target[:-1],
-        })(), device)
+        actual_loss = example_loss(
+            model, SimpleNamespace(prompt=prompt, target=target[:-1]), device
+        )
         torch.testing.assert_close(actual_loss, expected_loss, rtol=1e-5, atol=1e-6)
