@@ -170,6 +170,15 @@ def limit_examples_per_task(examples: list[TaskExample], limit: int) -> list[Tas
     return selected
 
 
+def checkpoint_payload(model: nn.Module, args: argparse.Namespace) -> dict[str, object]:
+    """Build a weights_only-compatible checkpoint with primitive config values."""
+    config = {
+        key: str(value) if isinstance(value, Path) else value
+        for key, value in vars(args).items()
+    }
+    return {"model": model.state_dict(), "config": config}
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", choices=("a", "b"), required=True)
@@ -246,7 +255,7 @@ def main() -> None:
     }
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"model": model.state_dict(), "config": vars(args)}, args.checkpoint)
+    torch.save(checkpoint_payload(model, args), args.checkpoint)
     args.report.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({"checkpoint": str(args.checkpoint), "report": str(args.report), "ood_exact_match": ood_metrics["exact_match"]}), flush=True)
 

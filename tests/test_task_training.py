@@ -76,3 +76,28 @@ def test_teacher_forced_metrics_localize_byte_errors() -> None:
     assert teacher["byte_accuracy"] == 0.5
     assert teacher["per_position"]["0"]["accuracy"] == 1.0
     assert teacher["per_position"]["1"]["accuracy"] == 0.0
+
+
+
+def test_checkpoint_payload_is_loadable_with_weights_only(tmp_path) -> None:
+    from argparse import Namespace
+    from pathlib import Path
+
+    from scripts.train_task_model import checkpoint_payload
+
+    model = FoundationModel()
+    args = Namespace(
+        candidate="a",
+        checkpoint=tmp_path / "model.pt",
+        report=tmp_path / "report.json",
+        steps=10,
+        device="cpu",
+    )
+    path = tmp_path / "checkpoint.pt"
+    torch.save(checkpoint_payload(model, args), path)
+    loaded = torch.load(path, map_location="cpu", weights_only=True)
+
+    assert set(loaded) == {"model", "config"}
+    assert loaded["config"]["checkpoint"] == str(args.checkpoint)
+    assert loaded["config"]["report"] == str(args.report)
+    assert loaded["config"]["candidate"] == "a"
