@@ -17,7 +17,8 @@ def test_target_fact_is_at_declared_position_and_prompt_fits_128_bytes() -> None
         for row in build_retrieval_examples(29, split, 4):
             facts = row.prompt.split("F:", 1)[1].split(";Q=", 1)[0].split(";")
             index = int(row.metadata["target_index"])
-            assert facts[index].split("=", 1)[0] == f"{index:X}"
+            assert facts[index].split("=", 1)[0] == row.metadata["target_key"]
+            assert f";Q={row.metadata['target_key']} " in row.prompt
             assert row.target.startswith(f"P{index:X}V")
             assert len(row.prompt.encode("utf-8")) <= 128
 
@@ -31,3 +32,7 @@ def test_value_copy_parser_is_independent_of_position_parser() -> None:
 
     assert parse_prediction("PXV0012") == (None, "0012")
     assert parse_prediction("PAV") == ("A", None)
+
+def test_query_key_does_not_encode_fact_position() -> None:
+    rows = build_retrieval_examples(101, "train", 4)
+    assert any(row.metadata["target_key"] != f"{int(row.metadata['target_index']):X}" for row in rows)

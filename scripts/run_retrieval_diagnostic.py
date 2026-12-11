@@ -58,16 +58,17 @@ def build_retrieval_examples(seed: int, split: str, examples_per_condition: int 
                 low, high = _value_bounds(value_length, split)
                 for _ in range(examples_per_condition):
                     values = rng.sample(range(low, high), fact_count)
-                    facts = [f"{index:X}={value:0{value_length}d}" for index, value in enumerate(values)]
-                    target_key = f"{target_position:X}"
+                    keys = rng.sample("0123456789ABCDEF", fact_count)
+                    facts = [f"{key}={value:0{value_length}d}" for key, value in zip(keys, values)]
+                    target_key = keys[target_position]
                     prompt = f"F:{';'.join(facts)};Q={target_key} <A>"
                     target_value = f"{values[target_position]:0{value_length}d}"
                     target = f"P{target_position:X}V{target_value}"
                     examples.append(TaskExample(
                         "retrieval_diagnostic", split, prompt, target,
                         {"fact_count": str(fact_count), "target_position": position_name,
-                         "target_index": str(target_position), "value_length": str(value_length),
-                         "target_value": target_value},
+                         "target_index": str(target_position), "target_key": target_key,
+                         "value_length": str(value_length), "target_value": target_value},
                     ))
     return examples
 
