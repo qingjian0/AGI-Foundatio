@@ -95,37 +95,60 @@ def main() -> None:
                     grouped: dict[str, list] = {}
                     for item in group:
                         grouped.setdefault(item.metadata["map_id"], []).append(item)
+
+                    # Evaluate each OOD query once, then derive all summaries from
+                    # cached query results. The previous path repeated inference for
+                    # map, whole-group, and position-bucket aggregates.
+                    per_query: list[dict] = []
+                    for item in group:
+                        metrics = evaluate(model, [item], torch.device("cpu"), max_new_bytes=2)
+                        per_query.append({
+                            "map_id": item.metadata["map_id"],
+                            "map_sha256": item.metadata["map_sha256"],
+                            "query_position_bucket": item.metadata["query_position_bucket"],
+                            "exact_match": metrics["exact_match"],
+                            "correct": metrics["correct"],
+                            "total": metrics["total"],
+                            "byte_correct": metrics["teacher_forced"]["correct_bytes"],
+                            "byte_total": metrics["teacher_forced"]["total_bytes"],
+                        })
+
                     per_map = []
                     for map_id, map_examples in sorted(grouped.items()):
-                        metrics = evaluate(model, map_examples, torch.device("cpu"), max_new_bytes=2)
+                        rows = [row for row in per_query if row["map_id"] == map_id]
+                        byte_correct = sum(row["byte_correct"] for row in rows)
+                        byte_total = sum(row["byte_total"] for row in rows)
                         per_map.append({
                             "map_id": map_id,
                             "map_sha256": map_examples[0].metadata["map_sha256"],
-                            "queries": len(map_examples),
-                            "exact_match": metrics["exact_match"],
-                            "byte_accuracy": metrics["teacher_forced"]["byte_accuracy"],
+                            "queries": len(rows),
+                            "exact_match": statistics.fmean(row["exact_match"] for row in rows),
+                            "byte_accuracy": byte_correct / byte_total if byte_total else 0.0,
                         })
+
                     map_results[str(length)] = {"maps": per_map}
-                    ci = cluster_bootstrap_mean_ci(
+                    map_ci = cluster_bootstrap_mean_ci(
                         [item["exact_match"] for item in per_map],
                         seed=seed * 1009 + permutation * 31 + length,
                         replicates=args.bootstrap_replicates,
                     )
-                    ood_summary[str(length)] = {
-                        "query_exact_match": evaluate(
-                            model, group, torch.device("cpu"), max_new_bytes=2
-                        )["exact_match"],
-                        "map_macro_exact_match": ci,
-                    }
+                    query_correct = sum(row["correct"] for row in per_query)
+                    query_total = sum(row["total"] for row in per_query)
+                    bucket_summary = {}
                     for bucket in ("early", "middle", "late"):
-                        bucket_examples = [
-                            item for item in group
-                            if item.metadata["query_position_bucket"] == bucket
-                        ]
-                        ood_summary[str(length)].setdefault("by_query_position", {})[bucket] = (
-                            evaluate(model, bucket_examples, torch.device("cpu"), max_new_bytes=2)
-                            if bucket_examples else {"exact_match": None, "count": 0}
-                        )
+                        rows = [row for row in per_query if row["query_position_bucket"] == bucket]
+                        bucket_correct = sum(row["correct"] for row in rows)
+                        bucket_total = sum(row["total"] for row in rows)
+                        bucket_summary[bucket] = {
+                            "exact_match": bucket_correct / bucket_total if bucket_total else None,
+                            "correct": bucket_correct,
+                            "total": bucket_total,
+                        }
+                    ood_summary[str(length)] = {
+                        "query_exact_match": query_correct / query_total if query_total else 0.0,
+                        "map_macro_exact_match": map_ci,
+                        "by_query_position": bucket_summary,
+                    }
                 report = {
                     "protocol": "associative-retrieval-shared-map-v4",
                     "variant": variant, "seed": seed, "permutation_seed": permutation,
