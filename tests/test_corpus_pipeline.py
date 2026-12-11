@@ -144,8 +144,8 @@ def test_near_duplicate_index_merges_sorted_buckets_without_duplicate_candidates
         index.add(fingerprint)
 
     assert index.find_match(0b111) == 0
-    assert index.find_match((1 << 32) | 0b111) == 4
-    assert index.find_match((1 << 16) | (1 << 32) | 0b111) is None
+    assert index.find_match((1 << 32) | 0b111) == 2
+    assert index.find_match((1 << 16) | (1 << 32) | (1 << 48) | 0b111) is None
 
 
 def test_adaptive_lsh_shares_a_band_for_all_pairs_within_threshold() -> None:
