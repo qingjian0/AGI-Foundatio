@@ -80,7 +80,7 @@ def build_maps(
     ]
 
 
-def batch_memory(model, maps, device):
+def batch_memory(model, maps, device, write_enabled=True):
     batch = len(maps)
     memory = model.empty_memory(batch, device)
     write_counts = {len(row["pairs"]) for row in maps}
