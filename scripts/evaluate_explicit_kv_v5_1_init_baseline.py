@@ -13,7 +13,7 @@ from agi_ai.explicit_kv_memory_overwrite import ExplicitKVOverwriteMemoryModel
 from agi_ai.explicit_kv_overwrite_v5_1_retrieval import (
     build_explicit_kv_overwrite_v5_1_splits,
 )
-from scripts.run_explicit_kv_overwrite_v5_1 import CONTROL_MODES, evaluate
+from run_explicit_kv_overwrite_v5_1 import CONTROL_MODES, evaluate
 
 
 def main():
