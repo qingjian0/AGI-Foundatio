@@ -32,7 +32,7 @@ jobs:
           ruff check scripts/run_minimal_retrieval_fit.py tests/test_minimal_retrieval_fit.py
       - name: Run fixed two-fact map fit diagnostic
         run: |
-          python scripts/run_minimal_retrieval_fit.py \
+          python -m scripts.run_minimal_retrieval_fit \
             --variants recurrent-a memory-b memory-no-read \
             --seeds 17 29 \
             --steps 1200 \
