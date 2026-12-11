@@ -43,15 +43,19 @@ def _schedule(profile: str, count: int) -> list[str]:
 def _updated_key_plan(profile: str, keys: list[str], rng: random.Random) -> list[str]:
     if profile in {"none"}:
         return []
-    if profile in {"late_single", "interleaved_single"}:
+    if profile == "late_single":
         return [rng.choice(keys)]
-    if profile in {"late_double_same", "interleaved_double_same"}:
+    if profile == "interleaved_single":
+        return [keys[0]]
+    if profile == "late_double_same":
         key = rng.choice(keys)
         return [key, key]
+    if profile == "interleaved_double_same":
+        return [keys[0], keys[0]]
     if profile == "interleaved_two_keys":
-        return rng.sample(keys, 2)
+        return keys[:2]
     if profile == "interleaved_four_keys":
-        return rng.sample(keys, 4)
+        return keys[:4]
     raise ValueError(f"unknown overwrite profile: {profile}")
 
 
@@ -66,7 +70,6 @@ def _make_map(
         raise ValueError("fact count plus update events exceeds value alphabet")
     sampled_values = rng.sample(VALUES, values_needed)
     initial_pairs = list(zip(keys, sampled_values[:count], strict=True))
-    rng.shuffle(initial_pairs)
     initial_by_key = dict(initial_pairs)
     final_mapping = dict(initial_by_key)
     for key, value in zip(update_keys, sampled_values[count:], strict=True):

@@ -50,6 +50,8 @@ def test_v5_updated_and_untouched_queries_are_separately_labeled() -> None:
         grouped[item.metadata["map_id"]].append(item)
     for examples in grouped.values():
         updated = set(json.loads(examples[0].metadata["updated_keys"]))
+        query_keys = {x.metadata["query_key"] for x in examples}
+        assert updated <= query_keys
         for item in examples:
             expected = "updated_key" if item.metadata["query_key"] in updated else "untouched_key"
             assert item.metadata["query_type"] == expected
