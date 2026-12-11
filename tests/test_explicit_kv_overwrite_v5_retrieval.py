@@ -9,7 +9,6 @@ from agi_ai.explicit_kv_overwrite_v5_retrieval import (
     solve_explicit_kv_overwrite_v5,
 )
 
-
 WRITE_RE = re.compile(r"<WRITE><KEY>(.)<VALUE>(.)</WRITE>")
 
 
