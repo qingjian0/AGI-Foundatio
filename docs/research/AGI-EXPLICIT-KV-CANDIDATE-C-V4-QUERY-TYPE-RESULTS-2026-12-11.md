@@ -63,3 +63,16 @@ The model can fit the v4 training maps and has a clear binding-sensitive OOD sig
 The next experiment should vary update position, number of updated keys, update count, and update schedule signatures. It should include maps with no updates, updates interleaved with new-key writes, and held-out schedule patterns. Updated-key and untouched-key metrics must remain separate.
 
 This benchmark measures a synthetic KV memory mechanism only. It does not establish natural-language memory, long-context language understanding, or general intelligence.
+
+
+## Re-run reproducibility check
+
+The earlier v4 run `48779679555` (artifact `16521595545`) was downloaded and compared with the query-type follow-up run `48780514878` (artifact `16520696434`).
+
+- Earlier run: 1,422 / 2,480 correct = 57.34%.
+- Query-type follow-up: 1,428 / 2,480 correct = 57.58%.
+- Difference: 6 predictions, or 0.24 percentage points.
+- Both runs used the same ten initialization seeds, dataset seed, model size, and nominal training configuration.
+- The query-type instrumentation did not alter the optimizer loop, but CPU training was not configured with an explicit deterministic-algorithm guarantee.
+
+The difference is small but demonstrates that reruns are not bitwise reproducible under the current workflow. Treat the per-seed confidence intervals as variation across initialization seeds for a single run, not as a complete estimate of both seed and execution variability. V5 should record deterministic backend settings, thread counts, package versions, and run-level repeat experiments on at least a subset of seeds.
