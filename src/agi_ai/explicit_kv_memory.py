@@ -107,7 +107,7 @@ class ExplicitKVMemoryModel(nn.Module):
         mode = read_mode or self.read_mode
         if mode not in {
             "learned", "disabled", "shuffled_values", "random_read",
-            "position_only", "no_write",
+            "position_only", "latest_slot", "no_write",
         }:
             raise ValueError(f"unsupported read mode: {mode}")
         if memory.ndim != 4 or memory.shape[2:] != (2, MEMORY_WIDTH):
@@ -127,6 +127,14 @@ class ExplicitKVMemoryModel(nn.Module):
             scores = torch.einsum("bd,bmd->bm", query, keys) * math.sqrt(MEMORY_WIDTH)
             if mode == "learned":
                 weights = torch.softmax(scores, dim=-1)
+            elif mode == "latest_slot":
+                weights = F.one_hot(
+                    torch.full(
+                        (batch,), slots - 1, dtype=torch.long,
+                        device=query_ids.device,
+                    ),
+                    num_classes=slots,
+                ).to(memory.dtype)
             elif mode == "shuffled_values":
                 weights = torch.softmax(scores, dim=-1)
                 values = values.roll(shifts=1, dims=1) if slots > 1 else values
