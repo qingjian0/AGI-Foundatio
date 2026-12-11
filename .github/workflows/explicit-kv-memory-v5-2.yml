@@ -1,4 +1,4 @@
-name: Candidate C v5.2 multibyte sequence validation # UTF-8 runner repaired; run end-to-end smoke
+name: Candidate C v5.2 multibyte sequence validation # Import ordering fixed; rerun full validation
 on:
   push:
     branches: [research/candidate-c-v5-2-multibyte]
