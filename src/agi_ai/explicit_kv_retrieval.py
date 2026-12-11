@@ -90,10 +90,24 @@ def shuffle_bindings(example: TaskExample, seed: int) -> TaskExample:
     if query is None or len(facts) < 2:
         raise ValueError("malformed explicit KV prompt")
     keys, values = [x[0] for x in facts], [x[1] for x in facts]
+    query_key = query.group(1)
+    if query_key not in keys:
+        raise ValueError("queried key is absent from memory")
     shuffled = values[:]
-    random.Random(seed).shuffle(shuffled)
-    if shuffled == values:
-        shuffled = shuffled[1:] + shuffled[:1]
+    rng = random.Random(seed)
+    rng.shuffle(shuffled)
+    query_index = keys.index(query_key)
+    if shuffled[query_index] == values[query_index]:
+        swap_candidates = [
+            index for index, value in enumerate(shuffled)
+            if value != values[query_index]
+        ]
+        if not swap_candidates:
+            raise ValueError("cannot corrupt queried binding without another value")
+        swap_index = rng.choice(swap_candidates)
+        shuffled[query_index], shuffled[swap_index] = (
+            shuffled[swap_index], shuffled[query_index]
+        )
     mapping = dict(zip(keys, shuffled, strict=True))
     prompt = "".join(
         f"<WRITE><KEY>{key}<VALUE>{mapping[key]}</WRITE>" for key in keys

@@ -58,6 +58,10 @@ def test_explicit_kv_shuffled_binding_changes_oracle_target() -> None:
     assert shuffled.prompt != original.prompt
     assert shuffled.target == solve_example(shuffled)
     assert shuffled.target != original.target
+    for seed in range(20):
+        corrupted = shuffle_bindings(original, seed)
+        assert corrupted.target != original.target
+        assert corrupted.target == solve_example(corrupted)
 
 
 def test_explicit_kv_rejects_missing_query_key() -> None:

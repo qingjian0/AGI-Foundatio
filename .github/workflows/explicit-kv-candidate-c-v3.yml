@@ -29,7 +29,7 @@ jobs:
       - name: Run Candidate C unit tests
         run: python -m pytest tests/test_explicit_kv_memory.py tests/test_explicit_kv_retrieval.py -q
       - name: Lint Candidate C implementation
-        run: ruff check src/agi_ai/explicit_kv_memory.py src/agi_ai/explicit_kv_retrieval.py scripts/run_explicit_kv_candidate_c.py tests/test_explicit_kv_memory.py tests/test_explicit_kv_retrieval.py
+        run: ruff check src/agi_ai/explicit_kv_memory.py src/agi_ai/explicit_kv_retrieval.py scripts/run_explicit_kv_candidate_c_v3.py tests/test_explicit_kv_memory.py tests/test_explicit_kv_retrieval.py
       - name: Run ten-seed Candidate C v3 generalization pilot
         run: |
           python scripts/run_explicit_kv_candidate_c.py --steps 1200 --dataset-seed 20261212 --ood-fact-counts 2 4 8 16 32 --seeds 17 29 43 71 101 113 127 149 173 197

@@ -124,10 +124,6 @@ def run_seed(seed, steps, learning_rate, output_dir, train, ood, dataset_seed):
     report = {
         "protocol": "explicit-kv-candidate-c-v3",
         "seed": seed,
-        "dataset_seed": 20261212,
-        "key_alphabet": KEYS,
-        "value_alphabet": VALUES,
-        "max_unique_symbols_per_role": min(len(KEYS), len(VALUES)),
         "trainable_parameters": model.count_parameters(),
         "steps": steps,
         "learning_rate": learning_rate,
