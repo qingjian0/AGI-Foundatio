@@ -1,6 +1,8 @@
 name: Candidate C v5.3 oracle decomposition
 
 on:
+  pull_request:
+    branches: [research/candidate-c-v5-3-generalization-diagnostics]
   push:
     branches: [research/candidate-c-v5-3-oracle-decomposition]
     paths:
