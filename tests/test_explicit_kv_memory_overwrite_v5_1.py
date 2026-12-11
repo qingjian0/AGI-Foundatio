@@ -69,3 +69,16 @@ def test_random_value_permutation_control_preserves_normalized_read_weights():
     )
     assert logits.shape == (1, 256)
     torch.testing.assert_close(weights.sum(dim=-1), torch.ones(1))
+
+def test_consecutive_overwrites_keep_one_slot_and_store_last_value():
+    torch.manual_seed(43)
+    model = ExplicitKVOverwriteMemoryModel().eval()
+    memory = model.empty_memory(1, torch.device("cpu"))
+    memory = model.write(memory, _ids("a"), _ids("X"))
+    original_key = memory[:, 0, 0, :].clone()
+    for value in ("Y", "Z", "W"):
+        memory = model.write(memory, _ids("a"), _ids(value))
+    expected = model.value_encoder(model._span_state(_ids("W"), "V"))
+    assert memory.shape == (1, 1, 2, 32)
+    assert torch.equal(memory[:, 0, 0, :], original_key)
+    torch.testing.assert_close(memory[:, 0, 1, :], expected)
