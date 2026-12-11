@@ -222,3 +222,12 @@ Full analysis: [AGI-EXPLICIT-KV-CANDIDATE-C-V3-VALIDATION-PLAN-2026-12-11.md](AG
 Workflow [48777644287](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48777644287) completed successfully. Its two tests and Ruff checks passed for both Candidate A and Candidate B. The test compares every next-byte logit across full teacher-forced execution and incremental execution, then compares final hidden state and (for B) the full memory tensor. The target includes a UTF-8 multi-byte character and the newline stop byte. The test also confirms `example_loss` equals cross-entropy over the aligned teacher-forced target logits.
 
 This closes the previously identified decoder indexing/parity verification gap at unit-test level; it does not imply the models have learned the retrieval task.
+
+## 14. Candidate C v4 latest-write-wins overwrite pilot
+
+A separate overwrite-aware memory implementation and dataset protocol have been added:
+- `src/agi_ai/explicit_kv_memory_overwrite.py`: exact projected-key match updates the existing slot's value instead of appending a duplicate slot. The trainable parameter budget remains 129,600.
+- `src/agi_ai/explicit_kv_overwrite_retrieval.py`: each map writes two successive updates to the same key; the final update is the oracle answer. Training/OOD maps are hash-disjoint.
+- Batch writes reject mixed append/overwrite patterns explicitly; the v4 runner groups examples by write-event count and uses the same two-update schedule across rows.
+
+Contract workflows [48779339991](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48779339991) and [48779339951](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48779339951) passed their tests and Ruff checks. The ten-seed neural pilot [48779679555](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48779679555) is in progress; no training or OOD result is claimed yet.
