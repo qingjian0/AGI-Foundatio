@@ -67,7 +67,7 @@ def aggregate(reports: list[dict[str, Any]], split: str) -> dict[str, Any]:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidates", nargs="+", choices=("a", "b"), default=["a", "b"])
+    parser.add_argument("--candidates", nargs="+", choices=("a", "b", "a-expanded"), default=["a", "b"])
     parser.add_argument("--seeds", nargs="+", type=int, default=[17, 29, 43, 71, 101])
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=8)
@@ -135,20 +135,33 @@ def main() -> None:
         summary["candidates"][candidate] = {
             "trainable_parameters": parameter_counts.pop(),
             "train": aggregate(reports, "train"),
+            "validation": aggregate(reports, "validation"),
             "ood": aggregate(reports, "ood"),
             "per_seed": reports,
         }
 
-    if len(summary["candidates"]) == 2:
-        budgets = {
-            result["trainable_parameters"] for result in summary["candidates"].values()
-        }
-        if len(budgets) != 1:
-            raise ValueError(f"candidate parameter budgets are not matched: {sorted(budgets)}")
+    counts = {
+        name: result["trainable_parameters"]
+        for name, result in summary["candidates"].items()
+    }
+    if "a" in counts and "b" in counts and counts["a"] != counts["b"]:
+        raise ValueError(f"A/B comparator budgets are not matched: {counts}")
+    if "a" in counts and "a-expanded" in counts and counts["a-expanded"] != 1000 * counts["a"]:
+        raise ValueError(f"A-Expanded must be exactly 1000x A Core: {counts}")
 
     summary_path = args.output_dir / "summary.json"
     summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(json.dumps({"summary": str(summary_path)}), flush=True)
+    print(json.dumps({
+        "summary": str(summary_path),
+        "results": {
+            name: {
+                "train": result["train"],
+                "validation": result["validation"],
+                "ood": result["ood"],
+            }
+            for name, result in summary["candidates"].items()
+        },
+    }), flush=True)
 
 
 if __name__ == "__main__":

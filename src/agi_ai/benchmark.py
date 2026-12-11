@@ -29,14 +29,24 @@ def _example(task: str, split: str, prompt: str, target: str, **metadata: str) -
     return TaskExample(task, split, prompt, target, metadata)
 
 
-def delayed_retrieval(seed: int, count: int, split: str) -> list[TaskExample]:
-    """Remember a key/value across distractors; eval uses unseen key/value pairs."""
+def delayed_retrieval(
+    seed: int,
+    count: int,
+    split: str,
+    distractor_count: int = 8,
+) -> list[TaskExample]:
+    """Remember a key/value across a controlled number of distractors."""
+    if distractor_count < 0:
+        raise ValueError("distractor_count must be non-negative")
     rng = random.Random(seed)
     result = []
     for index in range(count):
-        key = f"K{index + (10000 if split == 'ood' else 0):04d}"
+        namespace_offset = {"validation": 20_000, "ood": 10_000}.get(split, 0)
+        key = f"K{index + namespace_offset:04d}"
         value = f"V{rng.randrange(100000, 999999)}"
-        distractors = [f"D{rng.randrange(100000, 999999)}" for _ in range(8)]
+        distractors = [
+            f"D{rng.randrange(100000, 999999)}" for _ in range(distractor_count)
+        ]
         facts = [f"{key}={value}", *(f"noise{n}={v}" for n, v in enumerate(distractors))]
         rng.shuffle(facts)
         prompt = (
@@ -119,7 +129,8 @@ def selective_unknown(seed: int, count: int, split: str) -> list[TaskExample]:
     rng = random.Random(seed)
     result = []
     for index in range(count):
-        entity = f"entity_{index + (50000 if split == 'ood' else 0)}"
+        namespace_offset = {"validation": 25_000, "ood": 50_000}.get(split, 0)
+        entity = f"entity_{index + namespace_offset}"
         known = rng.choice([True, False])
         facts = f"{entity}.color=blue; other.color=red"
         query = f"{entity}.color" if known else f"{entity}.mass"
@@ -129,10 +140,16 @@ def selective_unknown(seed: int, count: int, split: str) -> list[TaskExample]:
     return result
 
 
-def build_suite(seed: int = 0, examples_per_task: int = 128) -> tuple[list[TaskExample], list[TaskExample]]:
+def build_suite(
+    seed: int = 0,
+    examples_per_task: int = 128,
+    retrieval_distractors: int = 8,
+) -> tuple[list[TaskExample], list[TaskExample]]:
     """Build deterministic train/OOD splits with task-family-specific shift."""
     if examples_per_task < 1:
         raise ValueError("examples_per_task must be positive")
+    if retrieval_distractors < 0:
+        raise ValueError("retrieval_distractors must be non-negative")
     generators = (
         delayed_retrieval,
         compositional_rules,
@@ -143,10 +160,83 @@ def build_suite(seed: int = 0, examples_per_task: int = 128) -> tuple[list[TaskE
     train: list[TaskExample] = []
     ood: list[TaskExample] = []
     for offset, generator in enumerate(generators):
-        train.extend(generator(seed + offset, examples_per_task, "train"))
-        ood.extend(generator(seed + 1000 + offset, examples_per_task, "ood"))
+        if generator is delayed_retrieval:
+            train.extend(
+                generator(seed + offset, examples_per_task, "train", retrieval_distractors)
+            )
+            ood.extend(
+                generator(seed + 1000 + offset, examples_per_task, "ood", retrieval_distractors)
+            )
+        else:
+            train.extend(generator(seed + offset, examples_per_task, "train"))
+            ood.extend(generator(seed + 1000 + offset, examples_per_task, "ood"))
     return train, ood
 
+
+def _namespace_low_entropy_prompts(
+    examples: list[TaskExample], namespace_seed: int
+) -> list[TaskExample]:
+    """Give repeated low-entropy task cases unique, split-disjoint instance IDs."""
+    counters: dict[str, int] = {}
+    namespaced: list[TaskExample] = []
+    low_entropy_tasks = {"compositional_rules", "causal_intervention", "grid_planning"}
+    for item in examples:
+        if item.task in low_entropy_tasks:
+            index = counters.get(item.task, 0)
+            counters[item.task] = index + 1
+            prompt = item.prompt.replace(
+                " <ANSWER>",
+                f" <CASE> {namespace_seed}-{index:04d} <ANSWER>",
+            )
+            namespaced.append(
+                TaskExample(item.task, item.split, prompt, item.target, item.metadata)
+            )
+        else:
+            namespaced.append(item)
+    return namespaced
+
+def build_suite_with_validation(
+    seed: int = 0,
+    examples_per_task: int = 128,
+    retrieval_distractors: int = 8,
+) -> tuple[list[TaskExample], list[TaskExample], list[TaskExample]]:
+    """Build deterministic train/validation/OOD sets with disjoint identities.
+
+    Validation uses the training task distribution and a separate seed and
+    entity namespace. OOD retains the task-family shifts in build_suite.
+    """
+    train, ood = build_suite(seed, examples_per_task, retrieval_distractors)
+    train = _namespace_low_entropy_prompts(train, seed)
+    ood = _namespace_low_entropy_prompts(ood, seed + 1000)
+    generators = (
+        delayed_retrieval,
+        compositional_rules,
+        causal_intervention,
+        grid_planning,
+        selective_unknown,
+    )
+    validation: list[TaskExample] = []
+    for offset, generator in enumerate(generators):
+        split_seed = seed + 500 + offset
+        if generator is delayed_retrieval:
+            validation.extend(
+                generator(split_seed, examples_per_task, "validation", retrieval_distractors)
+            )
+        else:
+            validation.extend(generator(split_seed, examples_per_task, "validation"))
+    validation = _namespace_low_entropy_prompts(validation, seed + 500)
+    validate_suite(train)
+    validate_suite(validation)
+    validate_suite(ood)
+
+    prompt_sets = [{item.prompt for item in split} for split in (train, validation, ood)]
+    if (
+        prompt_sets[0] & prompt_sets[1]
+        or prompt_sets[0] & prompt_sets[2]
+        or prompt_sets[1] & prompt_sets[2]
+    ):
+        raise RuntimeError("train, validation, and OOD prompts must be disjoint")
+    return train, validation, ood
 
 def validate_suite(examples: Iterable[TaskExample]) -> None:
     """Reject malformed or duplicate prompt/target records."""

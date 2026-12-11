@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import pytest
 
-from agi_ai.benchmark import build_suite, serialize_example, validate_suite
+from agi_ai.benchmark import (
+    build_suite,
+    build_suite_with_validation,
+    serialize_example,
+    validate_suite,
+)
 
 
 def test_suite_is_deterministic_and_balanced() -> None:
@@ -62,3 +67,52 @@ def test_validation_rejects_malformed_answer_marker() -> None:
 
     with pytest.raises(ValueError):
         validate_suite([TaskExample("x", "train", "no marker", "yes", {})])
+
+
+def test_retrieval_distractor_count_is_configurable() -> None:
+    train, ood = build_suite(seed=17, examples_per_task=2, retrieval_distractors=2)
+    train_retrieval = [item for item in train if item.task == "delayed_retrieval"]
+    ood_retrieval = [item for item in ood if item.task == "delayed_retrieval"]
+    assert len(train_retrieval) == len(ood_retrieval) == 2
+    assert all(item.prompt.count("noise") == 2 for item in train_retrieval + ood_retrieval)
+    assert all(len(item.prompt.encode("utf-8")) < 128 for item in train_retrieval + ood_retrieval)
+
+
+def test_negative_retrieval_distractor_count_is_rejected() -> None:
+    with pytest.raises(ValueError, match="distractors"):
+        build_suite(seed=17, examples_per_task=1, retrieval_distractors=-1)
+
+
+
+def test_three_way_suite_is_deterministic_balanced_and_disjoint() -> None:
+    train_a, validation_a, ood_a = build_suite_with_validation(
+        seed=17, examples_per_task=12
+    )
+    train_b, validation_b, ood_b = build_suite_with_validation(
+        seed=17, examples_per_task=12
+    )
+    assert (train_a, validation_a, ood_a) == (train_b, validation_b, ood_b)
+    assert len(train_a) == len(validation_a) == len(ood_a) == 60
+    assert {item.split for item in train_a} == {"train"}
+    assert {item.split for item in validation_a} == {"validation"}
+    assert {item.split for item in ood_a} == {"ood"}
+    prompt_sets = [{item.prompt for item in split} for split in (train_a, validation_a, ood_a)]
+    assert not (prompt_sets[0] & prompt_sets[1])
+    assert not (prompt_sets[0] & prompt_sets[2])
+    assert not (prompt_sets[1] & prompt_sets[2])
+
+
+def test_validation_uses_training_grammar_with_disjoint_entity_namespaces() -> None:
+    train, validation, ood = build_suite_with_validation(seed=9, examples_per_task=8)
+    train_rules = [item.prompt for item in train if item.task == "compositional_rules"]
+    validation_rules = [item.prompt for item in validation if item.task == "compositional_rules"]
+    ood_rules = [item.prompt for item in ood if item.task == "compositional_rules"]
+    assert all("AND(OR(A,B),C)" in prompt for prompt in train_rules + validation_rules)
+    assert all("XOR(AND(A,B),C)" in prompt for prompt in ood_rules)
+
+    train_keys = {item.metadata["key"] for item in train if item.task == "delayed_retrieval"}
+    validation_keys = {
+        item.metadata["key"] for item in validation if item.task == "delayed_retrieval"
+    }
+    ood_keys = {item.metadata["key"] for item in ood if item.task == "delayed_retrieval"}
+    assert not (train_keys & validation_keys or train_keys & ood_keys or validation_keys & ood_keys)

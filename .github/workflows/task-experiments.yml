@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   matched-seed-pilot:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -48,6 +49,7 @@ jobs:
           retention-days: 30
 
   single-task-diagnostic:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -85,6 +87,7 @@ jobs:
           retention-days: 30
 
   optimization-sanity:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -109,6 +112,7 @@ jobs:
             --learning-rate 0.001
 
   single-example-long-context:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -143,5 +147,277 @@ jobs:
         with:
           name: long-context-overfit-${{ matrix.candidate }}
           path: artifacts/long-context/
+          if-no-files-found: error
+          retention-days: 30
+
+  recurrent-gain-sweep:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [a, b]
+        recurrent_gain: ["0.05", "0.1", "0.2", "1.0"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Train one matched long-context retrieval example
+        run: |
+          python scripts/train_task_model.py \
+            --candidate ${{ matrix.candidate }} \
+            --task delayed_retrieval \
+            --seed 17 \
+            --steps 500 \
+            --batch-size 1 \
+            --examples-per-task 1 \
+            --learning-rate 0.001 \
+            --recurrent-gain ${{ matrix.recurrent_gain }} \
+            --max-new-bytes 16 \
+            --checkpoint artifacts/gain-sweep/candidate-${{ matrix.candidate }}-gain-${{ matrix.recurrent_gain }}.pt \
+            --report artifacts/gain-sweep/candidate-${{ matrix.candidate }}-gain-${{ matrix.recurrent_gain }}.json
+      - name: Upload gain-sweep report and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: recurrent-gain-${{ matrix.candidate }}-${{ matrix.recurrent_gain }}
+          path: artifacts/gain-sweep/
+          if-no-files-found: error
+          retention-days: 30
+
+
+
+  a-expanded-route-gradient-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        seed: [17, 29, 43]
+        up_init_std: ["0.0", "0.0001", "0.001"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Measure routing balance and first/second-step gradient flow
+        run: |
+          python scripts/diagnose_a_expanded.py \
+            --seed ${{ matrix.seed }} \
+            --batch-size 4 \
+            --sequence-length 128 \
+            --up-init-std ${{ matrix.up_init_std }} \
+            --report artifacts/a-expanded/route-gradient-diagnostic-seed-${{ matrix.seed }}-upstd-${{ matrix.up_init_std }}.json
+      - name: Upload A-Expanded diagnostic report
+        uses: actions/upload-artifact@v4
+        with:
+          name: a-expanded-route-gradient-diagnostic-seed-${{ matrix.seed }}-upstd-${{ matrix.up_init_std }}
+          path: artifacts/a-expanded/
+          if-no-files-found: error
+          retention-days: 30
+
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run test suite
+        run: python -m pytest
+      - name: Run Ruff
+        run: ruff check .
+
+
+  multi-example-gain-sweep:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [a, b]
+        recurrent_gain: ["0.05", "0.1", "1.0"]
+        seed: [17, 29]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Train on eight paired retrieval examples
+        run: |
+          python scripts/train_task_model.py \
+            --candidate ${{ matrix.candidate }} \
+            --task delayed_retrieval \
+            --seed ${{ matrix.seed }} \
+            --steps 500 \
+            --batch-size 4 \
+            --examples-per-task 8 \
+            --learning-rate 0.001 \
+            --recurrent-gain ${{ matrix.recurrent_gain }} \
+            --max-new-bytes 16 \
+            --checkpoint artifacts/multi-example/candidate-${{ matrix.candidate }}-gain-${{ matrix.recurrent_gain }}-seed-${{ matrix.seed }}.pt \
+            --report artifacts/multi-example/candidate-${{ matrix.candidate }}-gain-${{ matrix.recurrent_gain }}-seed-${{ matrix.seed }}.json
+      - name: Upload multi-example report and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-example-${{ matrix.candidate }}-${{ matrix.recurrent_gain }}-${{ matrix.seed }}
+          path: artifacts/multi-example/
+          if-no-files-found: error
+          retention-days: 30
+
+ 
+  memory-window-validation:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        recurrent_gain: ["0.05", "0.1"]
+        seed: [17, 29]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Train candidate B with a full-context memory window
+        run: |
+          python scripts/train_task_model.py \
+            --candidate b \
+            --task delayed_retrieval \
+            --seed ${{ matrix.seed }} \
+            --steps 500 \
+            --batch-size 4 \
+            --examples-per-task 8 \
+            --learning-rate 0.001 \
+            --recurrent-gain ${{ matrix.recurrent_gain }} \
+            --memory-capacity 256 \
+            --max-new-bytes 16 \
+            --checkpoint artifacts/memory-window/candidate-b-gain-${{ matrix.recurrent_gain }}-capacity-256-seed-${{ matrix.seed }}.pt \
+            --report artifacts/memory-window/candidate-b-gain-${{ matrix.recurrent_gain }}-capacity-256-seed-${{ matrix.seed }}.json
+      - name: Upload memory-window report and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-window-b-${{ matrix.recurrent_gain }}-${{ matrix.seed }}
+          path: artifacts/memory-window/
+          if-no-files-found: error
+          retention-days: 30
+
+ 
+  compact-retrieval-gain-sweep:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [a, b]
+        recurrent_gain: ["0.05", "0.1"]
+        seed: [17, 29]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Train on eight retrieval examples with two distractors
+        run: |
+          python scripts/train_task_model.py \
+            --candidate ${{ matrix.candidate }} \
+            --task delayed_retrieval \
+            --seed ${{ matrix.seed }} \
+            --steps 500 \
+            --batch-size 4 \
+            --examples-per-task 8 \
+            --retrieval-distractors 2 \
+            --learning-rate 0.001 \
+            --recurrent-gain ${{ matrix.recurrent_gain }} \
+            --max-new-bytes 16 \
+            --checkpoint artifacts/compact-retrieval/candidate-${{ matrix.candidate }}-gain-${{ matrix.recurrent_gain }}-seed-${{ matrix.seed }}.pt \
+            --report artifacts/compact-retrieval/candidate-${{ matrix.candidate }}-gain-${{ matrix.recurrent_gain }}-seed-${{ matrix.seed }}.json
+      - name: Upload compact-retrieval report and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: compact-retrieval-${{ matrix.candidate }}-${{ matrix.recurrent_gain }}-${{ matrix.seed }}
+          path: artifacts/compact-retrieval/
+          if-no-files-found: error
+          retention-days: 30
+
+ 
+  single-fact-retrieval-gain-sweep:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [a, b]
+        recurrent_gain: ["0.05", "0.1"]
+        seed: [17, 29]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Train on eight single-fact retrieval examples
+        run: |
+          python scripts/train_task_model.py \
+            --candidate ${{ matrix.candidate }} \
+            --task delayed_retrieval \
+            --seed ${{ matrix.seed }} \
+            --steps 500 \
+            --batch-size 4 \
+            --examples-per-task 8 \
+            --retrieval-distractors 0 \
+            --learning-rate 0.001 \
+            --recurrent-gain ${{ matrix.recurrent_gain }} \
+            --max-new-bytes 16 \
+            --checkpoint artifacts/single-fact/candidate-${{ matrix.candidate }}-gain-${{ matrix.recurrent_gain }}-seed-${{ matrix.seed }}.pt \
+            --report artifacts/single-fact/candidate-${{ matrix.candidate }}-gain-${{ matrix.recurrent_gain }}-seed-${{ matrix.seed }}.json
+      - name: Upload single-fact report and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: single-fact-${{ matrix.candidate }}-${{ matrix.recurrent_gain }}-${{ matrix.seed }}
+          path: artifacts/single-fact/
           if-no-files-found: error
           retention-days: 30

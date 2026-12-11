@@ -30,8 +30,10 @@ jobs:
         run: |
           python scripts/train_task_model.py --candidate a --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --checkpoint /tmp/task-a.pt --report /tmp/task-a.json
           python scripts/train_task_model.py --candidate b --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --checkpoint /tmp/task-b.pt --report /tmp/task-b.json
+          python scripts/train_task_model.py --candidate a-expanded --task delayed_retrieval --steps 1 --batch-size 1 --examples-per-task 1 --retrieval-distractors 0 --max-new-bytes 1 --checkpoint /tmp/task-a-expanded.pt --report /tmp/task-a-expanded.json
       - name: Smoke-run multi-seed experiment orchestrator
         run: |
           python scripts/run_task_experiments.py --candidates a b --seeds 17 --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --output-dir /tmp/task-experiment-smoke
+          python scripts/run_task_experiments.py --candidates a a-expanded --seeds 17 --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 1 --output-dir /tmp/dual-scale-smoke
       - name: Lint
         run: ruff check .
