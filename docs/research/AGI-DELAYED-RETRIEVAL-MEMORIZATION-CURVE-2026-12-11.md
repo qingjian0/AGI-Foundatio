@@ -45,6 +45,16 @@ Post-fix Candidate A and B diagnostic artifacts from Run `48749640364` were down
 
 Both diagnostic cells still scored 0% train and OOD Exact Match. The serialization fix addresses checkpoint portability; it does not improve retrieval performance.
 
+## Post-serialization matched five-seed pilot
+
+- Workflow: [Run 48749640364](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48749640364)
+- Artifact: `16503092509`, ZIP SHA-256 `c5b5ddc8341152e0c35558eb50f5c3a937b65ac061ba5cc6b9ce867284ddb762`.
+- The artifact contains 10 per-seed checkpoints (A/B × seeds 17, 29, 43, 71, 101) and 10 reports.
+- All 10 checkpoints loaded successfully with `torch.load(..., weights_only=True)`.
+- All 10 cells still scored 0% train Exact Match and 0% OOD Exact Match (8 train and 8 OOD examples per cell).
+
+This confirms the serialization fix works across both candidates and all five seeds in this pilot. It does not change the retrieval result: neither candidate fits the delayed-retrieval task under this training configuration.
+
 ## Next gate
 
 1. Confirm the regression test passes in CI.
