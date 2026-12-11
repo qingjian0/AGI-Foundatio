@@ -37,7 +37,6 @@ jobs:
             --seeds 17 29 43 71 101 \
             --steps 2400 \
             --learning-rate 0.001 \
-            --batch-mode full \
             --output-dir artifacts/minimal-retrieval-fit-v2
       - name: Upload reports and checkpoints
         if: always()
