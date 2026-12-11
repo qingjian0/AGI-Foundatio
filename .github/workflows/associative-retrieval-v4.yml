@@ -55,6 +55,7 @@ jobs:
             --bootstrap-replicates 2000 \
             --output-dir artifacts/associative-retrieval-v4
       - name: Upload v4 reports and checkpoints
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: associative-retrieval-shared-map-v4
