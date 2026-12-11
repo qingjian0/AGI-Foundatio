@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: agi-100m-corpus-curation-v2
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   curate:
