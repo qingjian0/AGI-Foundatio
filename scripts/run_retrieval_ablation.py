@@ -211,9 +211,12 @@ def evaluate(model, heads, examples, arm, device):
         } for key, v in sorted(counts.items())},
     }
 
-def run(arm, seed, steps=50, batch_size=4, examples_per_condition=8):
+def run(arm, seed, steps=50, batch_size=4, examples_per_condition=8,
+        localization_weight=0.1, pointer_weight=0.1, route_weight=0.05):
     if arm not in ARMS or seed not in SEEDS or min(steps, batch_size, examples_per_condition) < 1:
         raise ValueError("invalid arm, seed, or run dimensions")
+    if min(localization_weight, pointer_weight, route_weight) < 0:
+        raise ValueError("loss weights must be non-negative")
     random.seed(seed); torch.manual_seed(seed); torch.set_num_threads(1)
     device = torch.device("cpu")
     candidate = next(row for row in compile_portfolio(generate_candidates())
@@ -233,7 +236,8 @@ def run(arm, seed, steps=50, batch_size=4, examples_per_condition=8):
     for step in range(steps):
         batch = random.choices(train, k=batch_size)
         optimizer.zero_grad(set_to_none=True)
-        loss = torch.stack([compute_example_loss(model, heads, row, arm, device)[0]
+        loss = torch.stack([compute_example_loss(model, heads, row, arm, device,
+                                                 localization_weight, pointer_weight, route_weight)[0]
                             for row in batch]).mean()
         if not torch.isfinite(loss):
             raise FloatingPointError(f"non-finite loss at step {step}")
@@ -250,7 +254,9 @@ def run(arm, seed, steps=50, batch_size=4, examples_per_condition=8):
         "arm": arm, "seed": seed,
         "protocol": {"steps": steps, "batch_size": batch_size,
                      "examples_per_condition": examples_per_condition, "conditions": 27,
-                     "train_examples": len(train), "ood_examples": len(ood), "unknown_examples_per_split": len(train) // 2},
+                     "train_examples": len(train), "ood_examples": len(ood), "unknown_examples_per_split": len(train) // 2,
+                     "localization_weight": localization_weight, "pointer_weight": pointer_weight,
+                     "route_weight": route_weight},
         "base_parameters": model.trainable_parameter_count(),
         "auxiliary_parameters": sum(p.numel() for p in heads.parameters() if p.requires_grad)
                                 if arm != "B0" else 0,
@@ -267,9 +273,13 @@ def main():
     parser.add_argument("--steps", type=int, default=50)
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--examples-per-condition", type=int, default=8)
+    parser.add_argument("--localization-weight", type=float, default=0.1)
+    parser.add_argument("--pointer-weight", type=float, default=0.1)
+    parser.add_argument("--route-weight", type=float, default=0.05)
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
-    result = run(args.arm, args.seed, args.steps, args.batch_size, args.examples_per_condition)
+    result = run(args.arm, args.seed, args.steps, args.batch_size, args.examples_per_condition,
+                 args.localization_weight, args.pointer_weight, args.route_weight)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"arm": args.arm, "seed": args.seed,
