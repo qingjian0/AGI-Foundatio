@@ -12,10 +12,19 @@ on:
   workflow_dispatch:
     inputs:
       full_pilot:
-        description: "Run the 1,000-step Seed17 capability pilot"
+        description: "Run the 1,000-step capability pilot"
         required: true
         type: boolean
         default: false
+      pilot_seed:
+        description: "Pilot seed (run 17, 29, and 43 separately for promotion)"
+        required: true
+        type: choice
+        options:
+          - "17"
+          - "29"
+          - "43"
+        default: "17"
 permissions:
   contents: read
 jobs:
@@ -35,7 +44,7 @@ jobs:
       - name: Run tiny B4 training smoke
         run: PYTHONPATH=src:. python scripts/run_retrieval_b4.py --seed 17 --steps 2 --batch-size 2 --examples-per-condition 1 --report artifacts/b4-smoke.json
 
-  b4-seed17-pilot:
+  b4-seed-pilot:
     if: github.event_name == 'workflow_dispatch' && inputs.full_pilot
     needs: b4-contract-and-smoke
     runs-on: ubuntu-latest
@@ -48,11 +57,11 @@ jobs:
         run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Install test dependencies
         run: python -m pip install pytest pyyaml numpy
-      - name: Run B4 seed-17 pilot
-        run: PYTHONPATH=src:. python scripts/run_retrieval_b4.py --seed 17 --steps 1000 --batch-size 8 --examples-per-condition 32 --report artifacts/b4-seed17-pilot.json
+      - name: Run B4 seed pilot
+        run: PYTHONPATH=src:. python scripts/run_retrieval_b4.py --seed "${{ inputs.pilot_seed }}" --steps 1000 --batch-size 8 --examples-per-condition 32 --report "artifacts/b4-seed-${{ inputs.pilot_seed }}-pilot.json"
       - name: Upload B4 pilot report
         uses: actions/upload-artifact@v4
         with:
-          name: b4-seed17-pilot
-          path: artifacts/b4-seed17-pilot.json
+          name: b4-seed-${{ inputs.pilot_seed }}-pilot
+          path: artifacts/b4-seed-${{ inputs.pilot_seed }}-pilot.json
           if-no-files-found: error
