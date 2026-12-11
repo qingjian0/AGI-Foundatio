@@ -174,7 +174,7 @@ def classify_text(text: str) -> dict[str, str]:
 
     lower = text.casefold()
     code_markers = ("def ", "class ", "function ", "import ", "return ", "=>", "#include", "console.log")
-    math_markers = ("\\\\", "=", "∑", "∫", "√", " theorem", "proof", "equation", "方程", "定理", "证明")
+    math_markers = ("\\\\", "∑", "∫", "√", " theorem", "proof", "equation", "方程", "定理", "证明")
     science_markers = ("experiment", "hypothesis", "molecule", "physics", "biology", "astronomy",
                        "实验", "假设", "分子", "物理", "生物", "天文学")
     if sum(marker in lower for marker in code_markers) >= 2:

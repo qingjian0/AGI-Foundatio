@@ -91,6 +91,17 @@ def test_corpus_filter_records_provenance_and_heuristic_labels(tmp_path: Path) -
     assert all(row["classification"]["method"] == "unicode-script-and-keyword-heuristic" for row in emitted)
 
 
+def test_domain_classifier_does_not_treat_generic_equals_as_math() -> None:
+    science = filter_split_corpus.classify_text(
+        "The experiment and hypothesis explain the physics result = baseline."
+    )
+    math = filter_split_corpus.classify_text(
+        "The proof derives an equation and theorem from the stated assumptions."
+    )
+    assert science["domain"] == "science"
+    assert math["domain"] == "math"
+
+
 def _legacy_simhash64(text: str, ngram_size: int = 3) -> int:
     import re
 
