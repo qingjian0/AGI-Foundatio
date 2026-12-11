@@ -2,7 +2,7 @@
 
 ## Scope
 
-This note records two completed artifact-level checks. Both are small synthetic associative-retrieval diagnostics using 129,600-parameter models; neither is an AGI-100M language-model pretraining result.
+This note records completed artifact-level checks. These are small synthetic associative-retrieval diagnostics using 129,600-parameter models; none is an AGI-100M language-model pretraining result.
 
 ## 4,800-step fit calibration
 
@@ -20,6 +20,23 @@ Protocol: 3 variants × 3 seeds, permutation 101, 24 training examples per cell,
 The fit gate requires exact memorization of the training set. No cell passed. With 32 possible target symbols, the nominal uniform-guess baseline is 3.125%; OOD scores are close to this level. OOD results therefore do not establish generalization.
 
 The cap256 model has the highest mean training exact match, but 20.83% is still far from fitting the 24 training examples. Its median cell runtime is about 2.95× recurrent-a, so the accuracy difference does not justify selecting it as a mature architecture.
+
+## Target-weighted 4,800-step follow-up
+
+Workflow run: [48706341016](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48706341016)  
+Artifact: `associative-retrieval-target-weighted-4800` (artifact ID `16485711819`, 4,394,971 bytes).  
+Protocol: 3 variants × 3 seeds (17, 29, 43), permutation 101, 4,800 optimizer steps per cell, 24 training examples per cell. The follow-up uses target-weighted OOD aggregation.
+
+| Variant | Cells | Fit-gate passes | Mean train exact | Mean OOD-16 map macro | Mean OOD-24 map macro | Median cell elapsed |
+|---|---:|---:|---:|---:|---:|---:|
+| recurrent-a | 3 | 0 | 6.94% | 3.65% | 2.08% | 153.90 s |
+| memory-b-cap256 | 3 | 0 | 12.50% | 6.25% | 4.69% | 458.00 s |
+| memory-b-no-read | 3 | 0 | 13.89% | 4.17% | 4.69% | 159.14 s |
+| **Total** | **9** | **0** | — | — | — | — |
+
+All nine cells again failed the exact-train-fit gate. OOD scores remain near the 3.125% uniform baseline for 32 target symbols. The no-read variant has the highest mean training exact match in this follow-up, while cap256 has the highest OOD-16 mean; neither result is meaningful evidence of retrieval because no model memorized the training set. Cap256 also remains roughly three times slower than recurrent-a and no-read.
+
+The target-weighted rerun therefore reinforces the same decision: do not promote an architecture, and investigate the training/evaluation path and optimization dynamics before spending more compute on architecture sweeps.
 
 ## Shared-map v4 evaluator equivalence and runtime
 
