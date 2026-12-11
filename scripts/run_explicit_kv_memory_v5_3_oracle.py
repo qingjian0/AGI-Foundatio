@@ -104,7 +104,7 @@ def main():
     train = build_maps(20261215, "train", (4,), args.train_maps)
     train_keys = sorted({key for row in train for key, _ in row["pairs"]})
     train_values = sorted({value for row in train for _, value in row["pairs"]})
-    unseen_keys = sorted(set(f"K{i:03d}" for i in range(1000)) - set(train_keys))
+    unseen_keys = sorted({f"K{i:03d}" for i in range(1000)} - set(train_keys))
     train_value_set = set(train_values)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
