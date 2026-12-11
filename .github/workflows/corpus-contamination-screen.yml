@@ -21,6 +21,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Test contamination scanner and lint
+        run: |
+          python -m pip install pytest ruff
+          python -m pytest -q tests/test_benchmark_contamination.py
+          ruff check scripts/check_benchmark_contamination.py tests/test_benchmark_contamination.py
       - name: Download frozen candidate artifact
         uses: actions/download-artifact@v4
         with:
@@ -53,7 +58,7 @@ jobs:
                   handle.write(json.dumps({
                       "seed": seed, "task": item.task, "split": item.split,
                       "question": item.prompt, "target": item.target
-                  }, ensure_ascii=False) + "\\n")
+                  }, ensure_ascii=False) + "\n")
           print(json.dumps({"seed_count": 3, "benchmark_records": len(rows)}))
           PY
       - name: Scan full training split for exact normalized benchmark matches
@@ -84,7 +89,7 @@ jobs:
               "scan_mode":"exact-only",
               "scope_note":"This screens the project's deterministic synthetic benchmark prompts; it is not a scan against external public benchmark suites and cannot rule out paraphrase/semantic contamination."
           }
-          Path("/tmp/scan-context.json").write_text(json.dumps(context,indent=2)+"\\n")
+          Path("/tmp/scan-context.json").write_text(json.dumps(context,indent=2)+"\n")
           print(json.dumps(context))
           PY
       - name: Upload contamination report
