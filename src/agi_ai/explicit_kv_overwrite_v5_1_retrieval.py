@@ -57,9 +57,11 @@ def _sample_schedule(
         raise ValueError(f"unknown overwrite profile: {profile}")
     if any(index < 0 or index >= count for index in target_indices):
         raise ValueError("update target index is outside the fact set")
-    if profile in {"late_double_same", "interleaved_double_same"}:
-        if len(set(target_indices)) != 1:
-            raise ValueError("same-key double update requires one target key")
+    if (
+        profile in {"late_double_same", "interleaved_double_same"}
+        and len(set(target_indices)) != 1
+    ):
+        raise ValueError("same-key double update requires one target key")
     if profile == "interleaved_two_keys" and len(set(target_indices)) != 2:
         raise ValueError("two-key update requires two distinct target keys")
     if profile == "interleaved_four_keys" and len(set(target_indices)) != 4:
