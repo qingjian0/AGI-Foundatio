@@ -154,7 +154,7 @@ def evaluate(model, heads, rows, device):
     extraction_integrity_correct = 0
     routes = defaultdict(int)
     # [joint correct, selected correct, copied value correct, answerable count, unknown correct, unknown count]
-    by_condition = defaultdict(lambda: [0, 0, 0, 0, 0, 0])
+    by_condition = defaultdict(lambda: [0, 0, 0, 0, 0, 0, 0])
     started = time.perf_counter()
     for row in rows:
         pred, route, selected, predicted_value = _predict(model, heads, row.prompt, device)
@@ -175,6 +175,7 @@ def evaluate(model, heads, rows, device):
             bucket[1] += int(selected == target_index)
             bucket[2] += int(value_is_correct)
             bucket[3] += 1
+            bucket[6] += int(route == "answerable")
         else:
             unknown_correct += int(pred == "UNKNOWN")
             key = "/".join((row.metadata["fact_count"], row.metadata["target_position"],
@@ -188,6 +189,7 @@ def evaluate(model, heads, rows, device):
         "fact_selection_accuracy_answerable_only": selected_correct / max(1, len(answerable)),
         "value_copy_exact_match_answerable_only": copy_correct / max(1, len(answerable)),
         "value_extraction_integrity": extraction_integrity_correct / max(1, len(rows)),
+        "value_extraction_integrity_definition": "parser span equals parsed fact value; parser consistency only, not learned copying",
         "unknown_accuracy": unknown_correct / max(1, len(unknown)),
         "answerable_route_accuracy": answerable_route_correct / max(1, len(answerable)),
         "answerable_examples": len(answerable), "unknown_examples": len(unknown),
@@ -198,7 +200,9 @@ def evaluate(model, heads, rows, device):
                 "fact_selection_accuracy": v[1] / max(1, v[3]),
                 "value_copy_exact_match": v[2] / max(1, v[3]),
                 "answerable_examples": v[3],
+                "answerable_route_accuracy": v[6] / max(1, v[3]),
                 "unknown_correct": v[4], "unknown_examples": v[5],
+                "unknown_accuracy": v[4] / max(1, v[5]),
             } for k, v in sorted(by_condition.items())
         },
         "latency_ms_per_example": elapsed * 1000 / max(1, len(rows)),
@@ -255,7 +259,8 @@ def run(seed=17, steps=100, batch_size=8, examples_per_condition=8):
             "ood_key_renaming": "per-example deterministic bijection",
             "value_extraction": "parser-provided span from model-selected fact",
             "gold_index_or_value_at_inference": False,
-            "dataset_sha256": dataset_hash,
+            "train_dataset_sha256": dataset_hash,
+            "ood_dataset_sha256": ood_dataset_hash,
         },
         "base_parameters": model.trainable_parameter_count(),
         "auxiliary_parameters": sum(p.numel() for p in heads.parameters()),
