@@ -10,8 +10,6 @@ import torch
 
 from agi_ai.explicit_kv_memory_v5_2 import ExplicitKVMemorySequenceModel
 from scripts.run_explicit_kv_memory_v5_2 import (
-    ASCII_ALPHABET,
-    UNICODE_PARTS,
     batch_memory,
     build_maps,
     make_value,
