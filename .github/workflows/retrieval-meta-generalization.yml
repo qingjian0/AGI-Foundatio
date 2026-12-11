@@ -1,4 +1,7 @@
 name: Multi-map retrieval meta-generalization
+concurrency:
+  group: retrieval-meta-generalization-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches:
