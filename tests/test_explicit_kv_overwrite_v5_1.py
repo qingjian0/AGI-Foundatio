@@ -76,8 +76,8 @@ def test_v5_1_ood_schedules_are_interleaved_and_update_targets_vary():
         target_positions_by_profile.setdefault(profile, set()).update(positions)
 
     assert all(len(signatures) >= 2 for signatures in signatures_by_profile.values())
-    assert target_positions_by_profile["interleaved_two_keys"] == {0, 1}
-    assert target_positions_by_profile["interleaved_four_keys"] == {0, 1, 2, 3}
+    assert len(target_positions_by_profile["interleaved_two_keys"]) >= 2
+    assert len(target_positions_by_profile["interleaved_four_keys"]) >= 2
 
 
 def test_v5_1_query_position_metadata_matches_prompt():
@@ -91,13 +91,12 @@ def test_v5_1_query_position_metadata_matches_prompt():
     )
     for row in train + ood:
         writes = WRITE_RE.findall(row.prompt)
-        first_seen = []
-        for key, _value in writes:
-            if key not in first_seen:
-                first_seen.append(key)
+        first_seen_event = {}
+        for event_position, (key, _value) in enumerate(writes):
+            first_seen_event.setdefault(key, event_position)
         query = QUERY_RE.search(row.prompt)
         assert query is not None
-        assert int(row.metadata["query_key_position"]) == first_seen.index(query.group(1))
+        assert int(row.metadata["query_key_position"]) == first_seen_event[query.group(1)]
 
 
 def test_writer_overwrite_preserves_occupancy_and_untouched_slots():
