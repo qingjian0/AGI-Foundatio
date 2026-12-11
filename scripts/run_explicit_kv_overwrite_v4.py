@@ -34,6 +34,7 @@ def parse_example(example):
         example.metadata["map_id"],
         len(facts),
         int(example.metadata["unique_fact_count"]),
+        query.group(1) == example.metadata["overwritten_key"],
     )
 
 
@@ -76,6 +77,7 @@ def evaluate(model, examples, device, read_mode="learned"):
     total = correct = 0
     by_map = defaultdict(lambda: [0, 0])
     by_count = defaultdict(lambda: [0, 0])
+    by_query_type = defaultdict(lambda: [0, 0])
     with torch.no_grad():
         for rows in grouped_rows(examples):
             _, predictions, targets, _ = run_group(model, rows, device, read_mode)
@@ -87,6 +89,9 @@ def evaluate(model, examples, device, read_mode="learned"):
                 by_map[row[3]][1] += 1
                 by_count[row[5]][0] += ok
                 by_count[row[5]][1] += 1
+                query_type = "overwritten_key" if row[6] else "unmodified_key"
+                by_query_type[query_type][0] += ok
+                by_query_type[query_type][1] += 1
     map_scores = [good / count for good, count in by_map.values()]
     return {
         "exact_match": correct / total if total else 0.0,
@@ -94,6 +99,14 @@ def evaluate(model, examples, device, read_mode="learned"):
         "total": total,
         "map_macro_exact": statistics.fmean(map_scores) if map_scores else 0.0,
         "map_count": len(by_map),
+        "by_query_type": {
+            name: {
+                "correct": good,
+                "total": count,
+                "exact_match": good / count,
+            }
+            for name, (good, count) in sorted(by_query_type.items())
+        },
         "by_fact_count": {
             str(n): {"correct": good, "total": count, "exact_match": good / count}
             for n, (good, count) in sorted(by_count.items())
@@ -196,6 +209,13 @@ def main():
         "cell_count": len(reports),
         "fit_gate_passed_cells": sum(r["train_fit_gate_passed"] for r in reports),
         "train_exact_mean": statistics.fmean(r["train"]["exact_match"] for r in reports),
+        "query_type_ood_exact_mean": {
+            query_type: statistics.fmean(
+                report["inference_controls"]["learned"]["by_query_type"][query_type]["exact_match"]
+                for report in reports
+            )
+            for query_type in ("overwritten_key", "unmodified_key")
+        },
         "inference_controls": {
             mode: {
                 "ood_exact_mean": statistics.fmean(
