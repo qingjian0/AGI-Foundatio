@@ -38,11 +38,15 @@ jobs:
           github-token: ${{ github.token }}
           path: /tmp/agi-corpus
           merge-multiple: true
-      - name: Verify candidate files
+      - name: Locate and verify candidate files
         run: |
-          test -s /tmp/agi-corpus/train.jsonl
-          test -s /tmp/agi-corpus/validation.jsonl
-          test -s /tmp/agi-corpus/test.jsonl
+          train_path="$(find /tmp/agi-corpus -type f -name train.jsonl -print -quit)"
+          test -n "$train_path"
+          corpus_dir="$(dirname "$train_path")"
+          test -s "$corpus_dir/validation.jsonl"
+          test -s "$corpus_dir/test.jsonl"
+          echo "CORPUS_DIR=$corpus_dir" >> "$GITHUB_ENV"
+          find "$corpus_dir" -maxdepth 1 -type f -printf '%f %s bytes\\n'
       - name: Generate deterministic project benchmark prompts
         run: |
           PYTHONPATH=src python - <<'PY'
@@ -68,7 +72,7 @@ jobs:
       - name: Scan full training split for exact normalized benchmark matches
         run: |
           python scripts/check_benchmark_contamination.py \
-            --corpus /tmp/agi-corpus/train.jsonl \
+            --corpus "$CORPUS_DIR/train.jsonl" \
             --benchmarks /tmp/agi-benchmarks.jsonl \
             --output /tmp/contamination-report.json \
             --exact-only
@@ -85,7 +89,7 @@ jobs:
           context={
               "corpus_artifact_run_id":48709244802,
               "corpus_split":"train",
-              "corpus_sha256":sha("/tmp/agi-corpus/train.jsonl"),
+              "corpus_sha256":sha(Path(__import__("os").environ["CORPUS_DIR"]) / "train.jsonl"),
               "benchmark_generator":"agi_ai.benchmark.build_suite",
               "benchmark_seeds":[17,29,43],
               "examples_per_task_per_split_per_seed":256,
