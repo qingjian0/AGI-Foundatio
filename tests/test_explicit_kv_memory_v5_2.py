@@ -18,7 +18,7 @@ def test_teacher_forced_decoder_shapes_and_backpropagates():
     logits = model.decode_teacher_forced(initial, inputs)
     assert logits.shape == (3, 3, 256)
     loss = torch.nn.functional.cross_entropy(
-        logits.reshape(-1, 256), torch.tensor([66, 0, 65, 0, 67, 0])
+        logits.reshape(-1, 256), torch.tensor([66, 0, 0, 68, 0, 0, 70, 0, 0])
     )
     loss.backward()
     assert initial.grad is not None
