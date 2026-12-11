@@ -56,7 +56,11 @@ def make_map(rng: random.Random, fact_count: int, split: str, index: int) -> dic
         rng, "ascii" if rng.random() < 0.5 else "utf8"
     )
     write_events = pairs + [(update_key, update_value)]
-    query_key = rng.choice(keys)
+    # Stratify query types: half target the updated key, half an untouched key.
+    query_key = (
+        update_key if index % 2 == 0
+        else rng.choice([key for key in keys if key != update_key])
+    )
     mapping = dict(pairs)
     mapping[update_key] = update_value
     return {
@@ -261,16 +265,16 @@ def run_cell(
         "checkpoint": checkpoint.name,
         "elapsed_seconds": time.perf_counter() - started,
     }
-    (output_dir / f"result-{model_seed}-{data_seed}.json").write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
     loaded = torch.load(checkpoint, map_location=device, weights_only=True)
     replica = ExplicitKVMemorySequenceModel().to(device)
     replica.load_state_dict(loaded["model"])
     if replica.count_parameters() != 129600:
         raise RuntimeError("checkpoint parameter count mismatch")
     payload["checkpoint_reload_passed"] = True
+    (output_dir / f"result-{model_seed}-{data_seed}.json").write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
     return payload
 
 
