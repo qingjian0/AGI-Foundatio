@@ -83,7 +83,8 @@ The learned component is the content-addressed read: the query representation sc
 The write controller still uses exact equality of encoded key vectors to determine whether a key already exists and should be overwritten. Therefore, the result demonstrates a learned neural read over a deterministic latest-write-wins memory controller; it does **not** demonstrate learned write-address discovery or autonomous memory formation.
 
 The benchmark also remains synthetic:
-- keys and values are short byte-level symbols;
+- keys are single-byte symbols from a 16-symbol alphabet and values are single-byte ASCII symbols;
+- the current `value_decoder` emits one byte per read; it is not an autoregressive sequence decoder and has no learned EOS/length prediction;
 - there are no paraphrased or semantically described keys;
 - no natural-language conflict resolution is tested;
 - no persistent multi-session memory lifecycle is tested;
@@ -91,7 +92,7 @@ The benchmark also remains synthetic:
 
 ## Next research gates
 
-1. Add randomized multi-character and Unicode keys/values, variable-length payloads, and longer contexts.
+1. Add a v5.2 sequence decoder for multi-byte values (teacher-forced byte targets plus EOS), then test variable-length ASCII and UTF-8 payloads; expand keys to multi-character and Unicode strings.
 2. Add semantically equivalent query descriptions and controlled key paraphrases; separate exact symbolic lookup from semantic retrieval.
 3. Test learned write-addressing separately from the deterministic equality-based overwrite controller.
 4. Test memory growth, eviction, deletion, collision handling, and repeated conflicting updates.
