@@ -136,6 +136,18 @@ def test_bit_sliced_simhash_matches_legacy_fingerprint() -> None:
         assert filter_split_corpus.simhash64(sample) == _legacy_simhash64(sample)
 
 
+
+def test_near_duplicate_index_merges_sorted_buckets_without_duplicate_candidates() -> None:
+    index = filter_split_corpus.NearDuplicateIndex(max_distance=3)
+    fingerprints = [0, 1 << 63, 0b101, 0b1111, (1 << 32) | 0b101]
+    for fingerprint in fingerprints:
+        index.add(fingerprint)
+
+    assert index.find_match(0b111) == 0
+    assert index.find_match((1 << 32) | 0b111) == 4
+    assert index.find_match((1 << 16) | (1 << 32) | 0b111) is None
+
+
 def test_adaptive_lsh_shares_a_band_for_all_pairs_within_threshold() -> None:
     import random
 

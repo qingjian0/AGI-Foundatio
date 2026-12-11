@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import heapq
 import json
 import re
 import time
@@ -103,7 +104,7 @@ class NearDuplicateIndex:
         for width in self.band_widths:
             self.band_offsets.append(offset)
             offset += width
-        self.buckets: dict[tuple[int, int], set[int]] = defaultdict(set)
+        self.buckets: dict[tuple[int, int], list[int]] = defaultdict(list)
         self.fingerprints: list[int] = []
 
     def _band_keys(self, fingerprint: int) -> list[tuple[int, int]]:
@@ -113,10 +114,15 @@ class NearDuplicateIndex:
         ]
 
     def find_match(self, fingerprint: int) -> int | None:
-        candidates: set[int] = set()
-        for key in self._band_keys(fingerprint):
-            candidates.update(self.buckets.get(key, ()))
-        for index in sorted(candidates):
+        # Each bucket is append-only, so its indices are already sorted.
+        # Merge the small number of candidate lists instead of allocating a
+        # potentially large set and sorting it for every document.
+        buckets = [self.buckets.get(key, ()) for key in self._band_keys(fingerprint)]
+        previous = -1
+        for index in heapq.merge(*buckets):
+            if index == previous:
+                continue
+            previous = index
             if hamming_distance(fingerprint, self.fingerprints[index]) <= self.max_distance:
                 return index
         return None
@@ -125,7 +131,7 @@ class NearDuplicateIndex:
         index = len(self.fingerprints)
         self.fingerprints.append(fingerprint)
         for key in self._band_keys(fingerprint):
-            self.buckets[key].add(index)
+            self.buckets[key].append(index)
 
 
 def quality_score(text: str) -> dict[str, float | int]:
