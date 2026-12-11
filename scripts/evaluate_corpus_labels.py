@@ -54,6 +54,8 @@ def classification_metrics(
         "evaluated": len(pairs),
         "weighted_evaluated": total,
         "excluded": excluded,
+        "coverage": len(pairs) / (len(pairs) + excluded)
+        if len(pairs) + excluded else 0.0,
         "accuracy": correct / total if total else 0.0,
         "macro_f1": sum(f1_values) / len(f1_values) if f1_values else 0.0,
         "per_class": per_class,
@@ -108,7 +110,7 @@ def score_field(rows: list[dict[str, Any]], field: str) -> dict[str, Any]:
 
     weighted = classification_metrics(pairs, excluded=sum(excluded.values()), weights=weights)
     sample = classification_metrics(pairs, excluded=sum(excluded.values()))
-    result = {
+    return {
         **sample,
         "population_weighted": weighted,
         "weighted_coverage": (
@@ -119,7 +121,6 @@ def score_field(rows: list[dict[str, Any]], field: str) -> dict[str, Any]:
         "excluded_by_reason": dict(sorted(excluded.items())),
         "label_field": field,
     }
-    return result
 
 
 def main() -> None:
