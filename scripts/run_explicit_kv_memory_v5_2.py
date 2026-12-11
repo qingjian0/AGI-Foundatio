@@ -166,7 +166,7 @@ def evaluate(model, maps, device, mode="learned", batch_size=16):
         "exact_match": exact / max(1, total),
         "correct": exact,
         "examples": total,
-        "by_encoding": {
+        "by_query_type": {\n            key: {"exact_match": value[0] / max(1, value[1]), "correct": value[0], "count": value[1]}\n            for key, value in by_query_type.items()\n        },\n        "by_encoding": {
             key: {
                 "exact_match": value[0] / max(1, value[1]),
                 "correct": value[0], "count": value[1],
