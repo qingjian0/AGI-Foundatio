@@ -4,8 +4,13 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import sys
 import time
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 import torch
 import torch.nn.functional as F
@@ -16,8 +21,7 @@ from scripts.compile_architecture_candidates import compile_portfolio
 from scripts.generate_architecture_candidates import generate_candidates
 from scripts.run_g1_candidate import encode
 from scripts.run_retrieval_diagnostic import (
-    CANDIDATES, _set_training_retrieval_index, _metrics,
-    build_retrieval_examples,
+    _set_training_retrieval_index, _metrics, build_retrieval_examples,
 )
 
 ARMS = ("M0", "M1", "M2", "M3")
@@ -31,11 +35,20 @@ class RetrievalAuxiliaryHeads(nn.Module):
         self.query = nn.Linear(width, width, bias=False)
         self.key = nn.Linear(width, width, bias=False)
 
-    def forward(self, hidden: torch.Tensor, prompt_length: int) -> tuple[torch.Tensor, torch.Tensor]:
+    def forward(
+        self,
+        hidden: torch.Tensor,
+        prompt_length: int,
+        value_query_start: int,
+        value_length: int,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         prompt_hidden = hidden[:, :prompt_length]
-        query = self.query(prompt_hidden[:, -1:])
+        value_query_hidden = hidden[:, value_query_start : value_query_start + value_length]
+        if value_query_hidden.shape[1] != value_length:
+            raise ValueError("value query positions exceed the teacher-forced hidden sequence")
+        query = self.query(value_query_hidden)
         keys = self.key(prompt_hidden)
-        pointer_scores = torch.matmul(query, keys.transpose(-1, -2)).squeeze(1) / (hidden.shape[-1] ** 0.5)
+        pointer_scores = torch.matmul(query, keys.transpose(-1, -2)) / (hidden.shape[-1] ** 0.5)
         position_logits = self.position(prompt_hidden[:, -1])
         return position_logits, pointer_scores
 
@@ -70,10 +83,16 @@ def compute_example_loss(model: nn.Module, heads: RetrievalAuxiliaryHeads,
         label = torch.tensor([int(example.metadata["target_index"])], device=device)
         loc_loss = F.cross_entropy(position_logits, label)
     if arm in {"M2", "M3"}:
-        _, pointer_scores = heads(hidden, prompt.numel())
-        source_positions = target_copy_positions(example.prompt, example.metadata["target_value"])
+        target_value = example.metadata["target_value"]
+        _, pointer_scores = heads(
+            hidden,
+            prompt.numel(),
+            prompt.numel() - 1 + example.target.encode("ascii").find(target_value.encode("ascii")),
+            len(target_value.encode("ascii")),
+        )
+        source_positions = target_copy_positions(example.prompt, target_value)
         indices = torch.tensor(source_positions, dtype=torch.long, device=device)
-        copy_loss = F.cross_entropy(pointer_scores.expand(indices.numel(), -1), indices)
+        copy_loss = F.cross_entropy(pointer_scores[0], indices)
     total = autoregressive
     if arm in {"M1", "M3"}:
         total = total + localization_weight * loc_loss
