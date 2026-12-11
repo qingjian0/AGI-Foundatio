@@ -1,0 +1,98 @@
+name: AGI-100M synthetic benchmark contamination screen
+
+on:
+  push:
+    branches: [research/agi-100m-from-scratch-v1]
+    paths:
+      - ".github/workflows/corpus-contamination-screen.yml"
+      - "scripts/check_benchmark_contamination.py"
+      - "tests/test_benchmark_contamination.py"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  exact-screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download frozen candidate artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: agi-100m-curated-candidate-v1
+          repository: ${{ github.repository }}
+          run-id: 48709244802
+          github-token: ${{ github.token }}
+          path: /tmp/agi-corpus
+      - name: Verify candidate files
+        run: |
+          test -s /tmp/agi-corpus/train.jsonl
+          test -s /tmp/agi-corpus/validation.jsonl
+          test -s /tmp/agi-corpus/test.jsonl
+      - name: Generate deterministic project benchmark prompts
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          import json
+          from pathlib import Path
+          from agi_ai.benchmark import build_suite, validate_suite
+          output = Path("/tmp/agi-benchmarks.jsonl")
+          rows = []
+          for seed in (17, 29, 43):
+              train, ood = build_suite(seed=seed, examples_per_task=256)
+              validate_suite(train)
+              validate_suite(ood)
+              rows.extend((seed, item) for item in train)
+              rows.extend((seed, item) for item in ood)
+          with output.open("w", encoding="utf-8") as handle:
+              for seed, item in rows:
+                  handle.write(json.dumps({
+                      "seed": seed, "task": item.task, "split": item.split,
+                      "question": item.prompt, "target": item.target
+                  }, ensure_ascii=False) + "\\n")
+          print(json.dumps({"seed_count": 3, "benchmark_records": len(rows)}))
+          PY
+      - name: Scan full training split for exact normalized benchmark matches
+        run: |
+          python scripts/check_benchmark_contamination.py \
+            --corpus /tmp/agi-corpus/train.jsonl \
+            --benchmarks /tmp/agi-benchmarks.jsonl \
+            --output /tmp/contamination-report.json \
+            --exact-only
+      - name: Record scan provenance
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          def sha(path):
+              h=hashlib.sha256()
+              with Path(path).open("rb") as f:
+                  for chunk in iter(lambda:f.read(1024*1024), b""): h.update(chunk)
+              return h.hexdigest()
+          context={
+              "corpus_artifact_run_id":48709244802,
+              "corpus_split":"train",
+              "corpus_sha256":sha("/tmp/agi-corpus/train.jsonl"),
+              "benchmark_generator":"agi_ai.benchmark.build_suite",
+              "benchmark_seeds":[17,29,43],
+              "examples_per_task_per_split_per_seed":256,
+              "benchmark_sha256":sha("/tmp/agi-benchmarks.jsonl"),
+              "scan_mode":"exact-only",
+              "scope_note":"This screens the project's deterministic synthetic benchmark prompts; it is not a scan against external public benchmark suites and cannot rule out paraphrase/semantic contamination."
+          }
+          Path("/tmp/scan-context.json").write_text(json.dumps(context,indent=2)+"\\n")
+          print(json.dumps(context))
+          PY
+      - name: Upload contamination report
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi-100m-synthetic-contamination-screen
+          path: |
+            /tmp/contamination-report.json
+            /tmp/scan-context.json
+          if-no-files-found: error
+          retention-days: 30
