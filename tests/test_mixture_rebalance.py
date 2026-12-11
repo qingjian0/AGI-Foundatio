@@ -32,6 +32,43 @@ def test_report_computes_deficits_excesses_and_net_growth() -> None:
     assert report["categories"]["zh"]["additional_tokens_needed"] == 700
 
 
+def test_latest_agi100m_expansion_arithmetic() -> None:
+    targets = {
+        "zh-general": 640_000_000,
+        "en-general": 360_000_000,
+        "math-logic": 200_000_000,
+        "code": 240_000_000,
+        "science-tech": 200_000_000,
+        "books-encyclopedia": 160_000_000,
+        "education-tutorials": 100_000_000,
+        "other-languages": 100_000_000,
+    }
+    actuals = {
+        "zh-general": 79_813_135,
+        "en-general": 108_544_337,
+        "math-logic": 534_713_359,
+        "code": 154_677_095,
+        "science-tech": 49_143_730,
+        "books-encyclopedia": 90_232_437,
+        "education-tutorials": 104_882_957,
+        "other-languages": 89_909_445,
+    }
+    audit = {
+        "target_training_tokens": 2_000_000_000,
+        "actual_tokens": 1_211_916_495,
+        "categories": {
+            name: {"target_tokens": targets[name], "actual_tokens": actuals[name]}
+            for name in targets
+        },
+    }
+    report = build_report(audit)
+    assert report["current_category_token_total"] == 1_211_916_495
+    assert report["additional_tokens_needed_before_downsampling"] == 1_127_679_821
+    assert report["existing_tokens_above_category_quotas"] == 339_596_316
+    assert report["net_growth_to_target_total"] == 788_083_505
+    assert report["declared_actual_matches_category_sum"] is True
+
+
 def test_report_flags_inconsistent_declared_total() -> None:
     audit = _audit()
     audit["actual_tokens"] = 1_699
