@@ -103,7 +103,7 @@ def main() -> None:
                             "map_sha256": map_examples[0].metadata["map_sha256"],
                             "queries": len(map_examples),
                             "exact_match": metrics["exact_match"],
-                            "byte_accuracy": metrics["byte_accuracy"],
+                            "byte_accuracy": metrics["teacher_forced"]["byte_accuracy"],
                         })
                     map_results[str(length)] = {"maps": per_map}
                     ci = cluster_bootstrap_mean_ci(
