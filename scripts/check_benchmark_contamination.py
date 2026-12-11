@@ -46,6 +46,8 @@ def main() -> None:
     parser.add_argument("--benchmarks", type=Path, nargs="+", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--overlap-threshold", type=float, default=0.8)
+    parser.add_argument("--exact-only", action="store_true",
+                        help="Index and compare normalized exact hashes only; skip shingle indexing.")
     args = parser.parse_args()
     if not 0 < args.overlap_threshold <= 1:
         raise ValueError("overlap threshold must be in (0, 1]")
@@ -70,10 +72,11 @@ def main() -> None:
                     corpus_docs += 1
                     exact = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
                     db.execute("INSERT OR IGNORE INTO fingerprints VALUES ('exact', ?)", (exact,))
-                    db.executemany(
-                        "INSERT OR IGNORE INTO fingerprints VALUES ('shingle', ?)",
-                        ((value,) for value in shingles(normalized)),
-                    )
+                    if not args.exact_only:
+                        db.executemany(
+                            "INSERT OR IGNORE INTO fingerprints VALUES ('shingle', ?)",
+                            ((value,) for value in shingles(normalized)),
+                        )
         db.commit()
 
         findings = []
@@ -93,20 +96,21 @@ def main() -> None:
                     exact_hit = db.execute(
                         "SELECT 1 FROM fingerprints WHERE kind='exact' AND value=?", (exact,)
                     ).fetchone() is not None
-                    query_shingles = shingles(normalized)
+                    query_shingles = set() if args.exact_only else shingles(normalized)
                     hits = 0
-                    values = sorted(query_shingles)
-                    for offset in range(0, len(values), 400):
-                        batch = values[offset:offset + 400]
-                        if not batch:
-                            continue
-                        placeholders = ",".join("?" for _ in batch)
-                        hits += db.execute(
-                            f"SELECT COUNT(*) FROM fingerprints WHERE kind='shingle' AND value IN ({placeholders})",
-                            batch,
-                        ).fetchone()[0]
-                    overlap = hits / max(len(query_shingles), 1)
-                    if exact_hit or overlap >= args.overlap_threshold:
+                    if not args.exact_only:
+                        values = sorted(query_shingles)
+                        for offset in range(0, len(values), 400):
+                            batch = values[offset:offset + 400]
+                            if not batch:
+                                continue
+                            placeholders = ",".join("?" for _ in batch)
+                            hits += db.execute(
+                                f"SELECT COUNT(*) FROM fingerprints WHERE kind='shingle' AND value IN ({placeholders})",
+                                batch,
+                            ).fetchone()[0]
+                    overlap = hits / max(len(query_shingles), 1) if query_shingles else 0.0
+                    if exact_hit or (not args.exact_only and overlap >= args.overlap_threshold):
                         findings.append({
                             "benchmark_file": str(path),
                             "line": line_number,
@@ -120,7 +124,9 @@ def main() -> None:
 
     report = {
         "format_version": 1,
-        "method": "normalized SHA-256 exact match + 8-token/character-shingle overlap",
+        "method": ("normalized SHA-256 exact match only" if args.exact_only else
+                   "normalized SHA-256 exact match + 8-token/character-shingle overlap"),
+        "exact_only": args.exact_only,
         "overlap_threshold": args.overlap_threshold,
         "corpus_documents": corpus_docs,
         "benchmark_documents": benchmark_docs,
