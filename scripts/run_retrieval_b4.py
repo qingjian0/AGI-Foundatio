@@ -80,10 +80,18 @@ def _rename_keys(row, seed: int):
     rng.shuffle(renamed)
     mapping = dict(zip(KEY_ALPHABET, renamed))
     parsed = parse_retrieval_prompt(row.prompt)
-    facts = [f"{mapping[f.key]}={f.value}" for f in parsed.facts]
+    ordered_facts = list(parsed.facts)
+    rng.shuffle(ordered_facts)
+    facts = [f"{mapping[f.key]}={f.value}" for f in ordered_facts]
     prompt = f"F:{';'.join(facts)};Q={mapping[parsed.query_key]} <A>"
     from agi_ai.benchmark import TaskExample
-    return TaskExample(row.task, row.split, prompt, row.target, dict(row.metadata))
+    metadata = dict(row.metadata)
+    old_target_index = int(metadata["target_index"])
+    new_target_index = next(i for i, fact in enumerate(ordered_facts) if fact.index == old_target_index)
+    target_value = metadata["target_value"]
+    metadata["target_index"] = str(new_target_index)
+    target = f"P{new_target_index:X}V{target_value}"
+    return TaskExample(row.task, row.split, prompt, target, metadata)
 
 
 def _examples(seed: int, split: str, examples_per_condition: int):
@@ -136,7 +144,8 @@ def evaluate(model, heads, rows, device):
     unknown = [r for r in rows if r.metadata.get("answerable", "true") == "false"]
     selected_correct = copy_correct = joint_correct = unknown_correct = 0
     routes = defaultdict(int)
-    by_condition = defaultdict(lambda: [0, 0, 0, 0, 0])
+    # [joint correct, selected correct, copied value correct, answerable count, unknown correct, unknown count]
+    by_condition = defaultdict(lambda: [0, 0, 0, 0, 0, 0])
     started = time.perf_counter()
     for row in rows:
         pred, route, selected = _predict(model, heads, row.prompt, device)
@@ -145,19 +154,22 @@ def evaluate(model, heads, rows, device):
         if row in answerable:
             target_index = int(row.metadata["target_index"])
             selected_correct += int(selected == target_index)
-            copy_correct += int(pred == row.target)
+            predicted_value = pred.split("V", 1)[1] if pred.startswith("P") and "V" in pred else None
+            value_is_correct = predicted_value == row.metadata["target_value"]
+            copy_correct += int(value_is_correct)
             key = "/".join((row.metadata["fact_count"], row.metadata["target_position"],
                             row.metadata["value_length"]))
             bucket = by_condition[key]
             bucket[0] += int(pred == row.target)
             bucket[1] += int(selected == target_index)
-            bucket[2] += 1
+            bucket[2] += int(value_is_correct)
+            bucket[3] += 1
         else:
             unknown_correct += int(pred == "UNKNOWN")
             key = "/".join((row.metadata["fact_count"], row.metadata["target_position"],
                             row.metadata["value_length"]))
-            by_condition[key][3] += int(pred == "UNKNOWN")
-            by_condition[key][4] += 1
+            by_condition[key][4] += int(pred == "UNKNOWN")
+            by_condition[key][5] += 1
     elapsed = time.perf_counter() - started
     return {
         "examples": len(rows),
@@ -170,9 +182,10 @@ def evaluate(model, heads, rows, device):
         "by_condition": {
             k: {
                 "joint_exact_match_answerable": v[0] / max(1, v[2]),
-                "fact_selection_accuracy": v[1] / max(1, v[2]),
-                "answerable_examples": v[2],
-                "unknown_correct": v[3], "unknown_examples": v[4],
+                "fact_selection_accuracy": v[1] / max(1, v[3]),
+                "value_copy_exact_match": v[2] / max(1, v[3]),
+                "answerable_examples": v[3],
+                "unknown_correct": v[4], "unknown_examples": v[5],
             } for k, v in sorted(by_condition.items())
         },
         "latency_ms_per_example": elapsed * 1000 / max(1, len(rows)),
