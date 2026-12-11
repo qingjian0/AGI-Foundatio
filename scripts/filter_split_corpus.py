@@ -182,14 +182,14 @@ def classify_text(text: str) -> dict[str, str]:
     # Require multiple actual code declarations/imports at line starts. Generic words
     # such as "return" or "import" inside prose no longer make an encyclopedia page code.
     code_patterns = (
-        r"(?m)^\\s*(?:async\\s+)?def\\s+\\w+\\s*\\(",
-        r"(?m)^\\s*class\\s+\\w+\\b",
-        r"(?m)^\\s*(?:export\\s+)?function\\s+\\w+\\s*\\(",
-        r"(?m)^\\s*(?:from\\s+[\\w.]+\\s+import|import\\s+[\\w.]+)",
-        r"(?m)^\\s*#include\\s*[<\\"]",
-        r"(?m)^\\s*(?:const|let|var)\\s+\\w+\\s*=",
-        r"(?m)^\\s*public\\s+static\\s+",
-        r"(?m)^\\s*package\\s+[\\w.]+;",
+        r'(?m)^\s*(?:async\s+)?def\s+\w+\s*\(',
+        r'(?m)^\s*class\s+\w+\b',
+        r'(?m)^\s*(?:export\s+)?function\s+\w+\s*\(',
+        r'(?m)^\s*(?:from\s+[\w.]+\s+import|import\s+[\w.]+)',
+        r'(?m)^\s*#include\s*[<"]',
+        r'(?m)^\s*(?:const|let|var)\s+\w+\s*=',
+        r'(?m)^\s*public\s+static\s+',
+        r'(?m)^\s*package\s+[\w.]+;',
     )
     code_declaration_count = sum(len(re.findall(pattern, text)) for pattern in code_patterns)
     math_markers = (
@@ -333,6 +333,7 @@ def main() -> None:
     quality_score_sum = 0.0
     language_counts: Counter[str] = Counter()
     domain_counts: Counter[str] = Counter()
+    content_flag_counts: Counter[str] = Counter()
     source_metadata = load_source_metadata(args.source_metadata)
     source_records = []
     source_registry: dict[str, dict] = {}
@@ -401,6 +402,7 @@ def main() -> None:
                     record["classification"] = classify_text(cleaned)
                     language_counts[record["classification"]["language"]] += 1
                     domain_counts[record["classification"]["domain"]] += 1
+                    content_flag_counts.update(record["classification"].get("content_flags", []))
                     row_source = merge_record_source(record.get("source"), provenance)
                     record["source"] = row_source
                     source_id = row_source["source_id"]
@@ -468,6 +470,7 @@ def main() -> None:
             "method": "Unicode script ratios and domain keyword/code-marker heuristics",
             "language_counts": dict(language_counts),
             "domain_counts": dict(domain_counts),
+            "content_flag_counts": dict(content_flag_counts),
             "note": "Weak heuristic labels; audit samples and replace with validated classifiers before relying on domain proportions.",
         },
         "filters": {"min_chars": args.min_chars, "max_chars": args.max_chars,
