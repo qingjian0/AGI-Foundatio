@@ -94,3 +94,23 @@ def test_v5_1_has_multiple_random_schedules_per_fact_count():
                 row.metadata["schedule_signature"]
             )
         assert all(len(signatures) > 1 for signatures in by_count.values())
+
+
+def test_v5_1_records_updated_key_and_update_event_positions():
+    import json
+
+    train, ood = build_explicit_kv_overwrite_v5_1_splits(
+        20261215, fact_counts=(8,), signatures_per_cell=8,
+        replicas_per_signature=1,
+    )
+    for row in train + ood:
+        updated_positions = set(json.loads(row.metadata["updated_key_positions"]))
+        update_event_positions = json.loads(row.metadata["update_event_positions"])
+        assert updated_positions
+        assert update_event_positions
+        query_position = int(row.metadata["query_insertion_index"])
+        assert (row.metadata["query_type"] == "updated_key") == (
+            query_position in updated_positions
+        )
+        assert all(0 <= position < 8 + len(update_event_positions)
+                   for position in update_event_positions)

@@ -85,7 +85,10 @@ def evaluate(model, examples, device, read_mode, permutation_seed):
     by_signature = defaultdict(lambda: [0, 0])
     by_updated_key_count = defaultdict(lambda: [0, 0])
     by_target_position = defaultdict(lambda: [0, 0])
+    by_updated_target_position = defaultdict(lambda: [0, 0])
     per_map = {}
+    update_target_position_exposure = defaultdict(int)
+    update_event_position_exposure = defaultdict(int)
     with torch.no_grad():
         for group_index, rows in enumerate(grouped_rows(examples)):
             loss_sum, correct, count, _ = run_group(
@@ -96,6 +99,10 @@ def evaluate(model, examples, device, read_mode, permutation_seed):
             total += count
             first = rows[0]["metadata"]
             per_map[first["map_id"]] = {"correct": correct, "total": count}
+            for position in json.loads(first["updated_key_positions"]):
+                update_target_position_exposure[str(position)] += 1
+            for position in json.loads(first["update_event_positions"]):
+                update_event_position_exposure[str(position)] += 1
             for row in rows:
                 meta = row["metadata"]
                 _, row_correct, _, _ = run_group(
@@ -110,6 +117,10 @@ def evaluate(model, examples, device, read_mode, permutation_seed):
                 ):
                     table[key][0] += row_correct
                     table[key][1] += 1
+                if meta["query_type"] == "updated_key":
+                    key = meta["query_insertion_index"]
+                    by_updated_target_position[key][0] += row_correct
+                    by_updated_target_position[key][1] += 1
 
     def serialize(table):
         return {
@@ -136,6 +147,9 @@ def evaluate(model, examples, device, read_mode, permutation_seed):
         "by_schedule_signature": serialize(by_signature),
         "by_distinct_updated_key_count": serialize(by_updated_key_count),
         "by_target_insertion_position": serialize(by_target_position),
+        "by_updated_target_insertion_position": serialize(by_updated_target_position),
+        "update_target_position_exposure": dict(sorted(update_target_position_exposure.items())),
+        "update_event_position_exposure": dict(sorted(update_event_position_exposure.items())),
         "per_map": per_map,
     }
 
@@ -206,6 +220,18 @@ def train_one(model_seed, dataset_seed, args):
                 raise RuntimeError(f"non-finite metric: {field}")
     if any(metrics["total"] != len(ood) for metrics in controls.values()):
         raise RuntimeError("control denominators do not match OOD query count")
+    learned_by_map = controls["learned"]["per_map"]
+    latest_by_map = controls["latest_slot"]["per_map"]
+    paired_map_deltas = {
+        map_id: (
+            learned_by_map[map_id]["correct"] / learned_by_map[map_id]["total"]
+            - latest_by_map[map_id]["correct"] / latest_by_map[map_id]["total"]
+        )
+        for map_id in learned_by_map
+    }
+    paired_micro_delta = (
+        controls["learned"]["correct"] - controls["latest_slot"]["correct"]
+    ) / len(ood)
     report = {
         "protocol": "explicit-kv-overwrite-v5.1",
         "model_seed": model_seed,
@@ -231,6 +257,13 @@ def train_one(model_seed, dataset_seed, args):
         "final_query_weighted_loss": final_weighted_loss,
         "train": train_metrics,
         "ood_controls": controls,
+        "paired_learned_minus_latest_slot": {
+            "micro_exact_match_delta": paired_micro_delta,
+            "map_macro_exact_match_delta": statistics.fmean(paired_map_deltas.values()),
+            "maps_learned_win": sum(value > 0 for value in paired_map_deltas.values()),
+            "maps_tie": sum(value == 0 for value in paired_map_deltas.values()),
+            "maps_latest_slot_win": sum(value < 0 for value in paired_map_deltas.values()),
+        },
         "train_fit_gate_passed": train_metrics["exact_match"] == 1.0,
         "optimizer_query_exposures": dict(sorted(exposures.items())),
         "elapsed_seconds": time.perf_counter() - started,

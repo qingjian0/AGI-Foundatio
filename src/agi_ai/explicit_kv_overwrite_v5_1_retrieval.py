@@ -106,6 +106,9 @@ def _make_examples(
     updated_indices = {
         target for kind, _, target in events if kind == "U" and target is not None
     }
+    update_event_positions = [
+        position for position, (kind, _, _) in enumerate(events) if kind == "U"
+    ]
     write_text = "".join(
         f"<WRITE><KEY>{key}<VALUE>{value}</WRITE>" for key, value in writes
     )
@@ -129,6 +132,8 @@ def _make_examples(
                 "update_count": str(update_count),
                 "distinct_updated_key_count": str(len(updated_indices)),
                 "updated_keys": json.dumps(sorted(keys[i] for i in updated_indices)),
+                "updated_key_positions": json.dumps(sorted(updated_indices)),
+                "update_event_positions": json.dumps(update_event_positions),
                 "query_key": keys[index],
                 "query_type": "updated_key" if index in updated_indices else "untouched_key",
                 "query_insertion_index": str(index),
