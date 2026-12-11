@@ -78,3 +78,16 @@ This rules out the explanation that the current failure is only due to having to
 - All 10 checkpoints loaded successfully with `weights_only=True`.
 
 This is a post-fix replication of the task failure, not a success result. The serialization repair is validated, while delayed retrieval remains unlearned under this training setup.
+
+## Synthetic benchmark contamination screen: exact + near overlap
+
+- Workflow: [Run 48747494033](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48747494033)
+- Artifact: `16502419658` (`agi-100m-synthetic-contamination-screen.zip`)
+- Downloaded artifact SHA-256: `dcc7d6a340ec958dbd6f4d5e82da2b82f5b6f71825b9567e57fac28e2a1a2341`
+- Corpus: 1,507,332 training documents; SHA-256 `6df4094d2bd16f8adb948ddbca2d33a6b58f75d08d031c4746d7ecb64278c672`.
+- Project benchmark: 2,711 unique task/split/prompt records; SHA-256 `14154d272c64adf42c74c6fea84525605d6e1864de9c08c83a8c66308497a50a`.
+- Exact normalized SHA-256 matches: 0.
+- Per-document 8-token/character-shingle containment matches at threshold 0.8: 0.
+- Scanner tests and Ruff passed; both full scans completed successfully.
+
+**Scope:** this checks only the project's deterministic synthetic benchmark prompts. It is not a scan of external public benchmark suites. The shingle method can miss paraphrases, semantic leakage, embedded partial matches for short queries, and other forms of contamination. Report as "no matches detected under these two screening methods", not as proof that the corpus is uncontaminated.
