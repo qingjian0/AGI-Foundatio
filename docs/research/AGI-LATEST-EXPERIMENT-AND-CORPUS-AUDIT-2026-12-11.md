@@ -1,0 +1,143 @@
+# Latest research and corpus audit — 2026-12-11
+
+## 1. Executive summary
+
+The new curation workflow completed and emitted a provisional 1.562B-token candidate plus a compact audit pack. The audit pack explicitly marks the dataset `release_ready: false`; all five registered source licenses remain pending, the 707-row human audit is still an unlabelled worksheet, the privacy scan is regex-limited, and the new candidate has not yet received a contamination scan.
+
+Candidate C's first exact-parameter-count implementation and matched-control pilot have been committed. Its workflow is running; no Candidate C training result is available yet.
+
+The latest fixed-map four-fact experiment now fits some seeds, but it still tests fact-order changes on one fixed mapping. It does not establish generalization to unseen key/value maps.
+
+## 2. New corpus run 48737120045
+
+Workflow: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48737120045
+
+Artifacts:
+- `agi-100m-curated-candidate-v1`, artifact ID `16510221721`, 2,062,841,388 bytes.
+- `agi-100m-audit-pack-v1`, artifact ID `16509376802`, 3,371,487 bytes.
+
+The training artifact download endpoint failed during this audit session, so its archive contents and SHA-256 could not be independently rechecked here. The audit pack does contain the run's curation report, manifest, token counts, source metadata, privacy summary, quarantine, and audit worksheet.
+
+### Corpus counts
+
+- Input records: 1,885,? — see the workflow's curation report for exact totals.
+- Privacy-quarantined: 34,156.
+- Exact duplicates: 174,612.
+- Near duplicates: 96,582.
+- Length filtered: 42,374.
+- Encoding filtered: 776.
+- Final documents: 1,538,260.
+- Train tokens: 1,530,582,625.
+- Validation tokens: 15,457,773.
+- Test tokens: 15,920,601.
+- Total: 1,561,960,999 SentencePiece tokens.
+- Tokenizer SHA-256: `f3634fe460d204d679d5d5365df94c7e99137d5a6b90a05b0bf30ba20dc9668f`.
+
+The token totals are a candidate corpus count, not a training-ready approval. They are short of the 2B target by about 438M tokens if counting all splits, or about 469M if the target is training tokens only.
+
+### Source concentration
+
+- `allenai/dolma3.5_pool`: 1,039,457,219 tokens.
+- `wikimedia/wikipedia`: 440,518,559 tokens.
+- Those two sources account for about 94.75% of the token total.
+- Orca Math: 29,607,356.
+- ML-ArXiv: 34,786,161.
+- Armanc scientific papers: 17,591,704.
+
+All five sources have `license_review_status=pending`; none is declared verified by this run. The Armanc source declares unknown license. Dataset-level license metadata does not settle rights in underlying works. The source mix also remains highly concentrated.
+
+### Human audit and privacy
+
+- Audit worksheet: 707 stratified records, seed 17, maximum 50 per language×domain stratum.
+- The worksheet instructions ask a human reviewer to fill audited language/domain labels. The report contains sampling metadata, not completed label agreement or accuracy.
+- Privacy scanner only checks email, private IP, and credential-like strings. Names, postal addresses, and phone numbers are not comprehensively detected.
+- Quarantined rows are review candidates, not confirmed PII.
+- The curation report explicitly lists license review, human labels, contamination screening, privacy review, and category validation as blockers.
+
+**Decision: retain as a provisional research candidate only. Do not start formal pretraining from this artifact.**
+
+## 3. Latest fixed-map four-fact run 48755320201
+
+Workflow: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48755320201  
+Artifact: `16510942520`
+
+15 cells; five seeds per variant; 1,200 steps; 129,600 parameters per model.
+
+| Variant | Train exact | Held-out order exact | Fit-gate cells |
+|---|---:|---:|---:|
+| Recurrent A | 70.00% | 68.75% | 3/5 |
+| Memory B | 60.00% | 53.75% | 2/5 |
+| Memory B no-read | 45.00% | 45.00% | 2/5 |
+
+Overall: 7/15 cells passed the train-fit gate; 5/15 passed the held-out order gate.
+
+This is an improvement over earlier runs where no cells fit, but it remains a single fixed four-fact mapping. Train/test differ only in fact order, and all cells share the same key/value assignment. Recurrent A is ahead of B on this protocol. Do not call this unseen-map meta-generalization.
+
+## 4. Latest Candidate B copy-control ablation 48756917824
+
+Workflow: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48756917824  
+Artifact: `16506822599`
+
+105 cells: seven read/capacity variants × five initialization seeds × three prompt permutations. Every cell fit the training examples exactly.
+
+| Variant | OOD exact |
+|---|---:|
+| Learned reader, capacity 256 | 88.33% |
+| Shuffled values, capacity 256 | 89.17% |
+| No-read, capacity 256 | 59.17% |
+| Learned reader, capacity 1 | 90.83% |
+| Learned reader, capacity 2 | 88.33% |
+| Learned reader, capacity 3 | 88.33% |
+| Learned reader, capacity 8 | 88.33% |
+
+The task is still the copy/invariance control: the target symbol is present directly in the prompt. The no-read drop suggests the recurrent/memory pathway helps this narrow control, but shuffled values matching or slightly exceeding the learned reader and capacity 1 outperforming larger capacities show that the score does not prove multi-slot key/value binding.
+
+## 5. Latest long-context associative retrieval run 48756917783
+
+Workflow: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48756917783  
+Artifact: `16513538038`
+
+30 cells across five variants and six matched seed/permutation cells each. No cell passed the training-fit gate.
+
+| Variant | Train exact | OOD 16 facts | OOD 24 facts |
+|---|---:|---:|---:|
+| Recurrent A | 6.94% | 3.13% | 3.13% |
+| B, capacity 64 | 11.81% | 0.52% | 0.35% |
+| B, capacity 256 | 9.03% | 3.13% | 3.82% |
+| B, no-read | 11.81% | 2.60% | 3.47% |
+| B, shuffled values | 9.03% | 3.13% | 3.82% |
+
+All OOD figures are diagnostic only because 0/30 cells fit training. The 64-to-256 capacity increase did not produce consistent improvement.
+
+## 6. Candidate C implementation and active validation
+
+Candidate C source now exists:
+- `src/agi_ai/explicit_kv_memory.py`
+- `scripts/run_explicit_kv_candidate_c.py`
+- `tests/test_explicit_kv_memory.py`
+- `.github/workflows/explicit-kv-candidate-c.yml`
+
+Its parameter allocation is exactly 129,600 trainable scalars:
+- byte embedding: 256×216 = 55,296;
+- recurrent transition: 216×216 = 46,656;
+- independent key/query/value/value-decoder projections: 4×(32×216) = 27,648.
+
+Runtime memory stores separate 32-dimensional key and value vectors per slot. Query vectors address keys; weighted values are decoded through the tied byte embedding. The pilot includes learned read, disabled read, shuffled values, random read, and position-only read controls.
+
+The workflow is currently running under IDs:
+- `48768006586`
+- `48768086000`
+- `48768091792`
+
+These duplicate runs were triggered by successive commits while the implementation was being corrected. The latest run is the one to use for final validation; earlier runs may reflect intermediate commits.
+
+## 7. Next gates
+
+1. Finish Candidate C workflow; inspect unit tests, Ruff, all per-seed reports, map-level scores, and checkpoint loads.
+2. If learned read cannot fit the training maps, stop scaling and diagnose before reading OOD results.
+3. Compare learned read against shuffled values, no-read, random read, and position-only read on identical seeds.
+4. Trigger contamination screening against run `48737120045`, not the older corpus run.
+5. Complete human language/domain labels and source-specific license/rights review.
+6. Only after all corpus gates are cleared, benchmark tokenizer and run the 10M-token measured LM pilot.
+
+No formal base-model checkpoint exists; no formal pretraining has started.
