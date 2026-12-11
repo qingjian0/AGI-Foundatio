@@ -66,3 +66,15 @@ This rules out the explanation that the current failure is only due to having to
 2. Do not interpret the memory ablation gap as proof that the reader follows correct key/value bindings; the shuffled-value control prevents that conclusion.
 3. The next retrieval experiments must separately test whether the model can fit one fixed key/value mapping, whether it can use the key to select a value, and whether that rule transfers to entirely unseen maps.
 4. Keep both chance baselines explicit: uniform over the value alphabet and uniform over values present in a map.
+
+## Five-seed delayed-retrieval replication after checkpoint repair
+
+- Workflow: [Run 48749640364](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48749640364)
+- Artifact: `16503092509` (`cognitive-task-v0-five-seed-pilot.zip`)
+- Downloaded artifact SHA-256: `c5b5ddc8341152e0c35558eb50f5c3a937b65ac061ba5cc6b9ce867284ddb762`
+- Protocol: Candidate A/B × five seeds (17, 29, 43, 71, 101), eight training and eight OOD examples, 100 steps.
+- Both candidates had 0% training Exact Match and 0% OOD Exact Match across all five seeds.
+- Mean teacher-forced target-byte accuracy: A 11.07% train / 4.64% OOD; B 13.57% train / 7.50% OOD.
+- All 10 checkpoints loaded successfully with `weights_only=True`.
+
+This is a post-fix replication of the task failure, not a success result. The serialization repair is validated, while delayed retrieval remains unlearned under this training setup.
