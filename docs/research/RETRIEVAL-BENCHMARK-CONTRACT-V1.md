@@ -116,3 +116,31 @@ Interpretation:
 ## Next experiment
 
 Scale the same controlled B0–B3 experiment to 32 examples per condition and 1,000 steps, starting with seed 17. This separates insufficient sample coverage/optimization from a mechanism-level generalization failure. Keep the train/OOD value namespaces disjoint, preserve balanced absent-key examples, and compare all four arms with identical manifests and optimizer budgets. If the larger run still produces zero OOD exact-copy, pause architecture fusion and redesign the retrieval representation/benchmark before adding seeds or modules.
+
+
+## Scaled inference-integrated pilot result (2026-12-11; seed 17)
+
+Workflow: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48773861360 — all four B0–B3 jobs and contract tests passed. Each arm used 1,000 steps, batch size 8, 32 examples per condition, 27 conditions, and 1,728 train plus 1,728 OOD examples (balanced 864 answerable / 864 absent-key).
+
+| Arm | Split | Joint EM | Localization | Exact value copy | Unknown accuracy | Inference routes |
+|---|---|---:|---:|---:|---:|---|
+| B0 | OOD | 45.25% | 2.31% | 0.00% | 90.51% | autoregressive 1,728 |
+| B1 | OOD | 45.89% | 3.12% | 0.00% | 91.78% | unknown 1,580; locator+AR 148 |
+| B2 | OOD | 5.21% | 32.52% | 23.38% | 0.00% | pointer-copy 1,728 |
+| B3 | OOD | 45.25% | 3.59% | 1.04% | 90.05% | unknown 1,550; locator+AR 120; pointer-copy 58 |
+
+Train metrics:
+- B0: joint EM 46.01%, localization 3.94%, exact copy 1.62%, unknown 91.32%.
+- B1: joint EM 45.37%, localization 3.70%, exact copy 0.69%, unknown 90.39%.
+- B2: joint EM 12.04%, localization 37.15%, exact copy 41.20%, unknown 0.00%.
+- B3: joint EM 45.02%, localization 5.21%, exact copy 2.89%, unknown 88.54%.
+
+Interpretation:
+- B0/B1/B3 obtain most of their joint score by predicting UNKNOWN correctly; their answerable retrieval/copy path is effectively non-functional on OOD.
+- B2 is the only arm that meaningfully attempts pointer-copy and transfers some value-copy behavior to OOD (23.38%), but it has no abstention route and therefore scores 0% on unknown examples.
+- B3's route head selects pointer-copy for only 58/1,728 OOD cases (3.36%) despite balanced answerable/unknown data. The current route loss weight 0.05 is a concrete calibration/optimization suspect; this is a hypothesis, not a proven cause.
+- No arm passes the retrieval promotion gate. Do not fuse or promote EPI-005 on this evidence.
+
+## Next controlled experiment: B3 route-loss weight sweep
+
+The runner now exposes localization, pointer, and route loss weights as explicit CLI parameters and records them in each report. The next workflow holds architecture, seed, data, optimizer, batch size, and training steps fixed while sweeping B3 route weight over 0.05, 0.25, 0.5, and 1.0. Primary readouts are answerable pointer-route rate, unknown-route rate, OOD exact copy, OOD unknown accuracy, and joint exact match. If no weight yields a useful balance, inspect per-class route logits and gradients before changing architecture or adding seeds.
