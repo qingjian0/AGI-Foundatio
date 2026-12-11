@@ -20,7 +20,7 @@ The training artifact download endpoint failed during this audit session, so its
 
 ### Corpus counts
 
-- Input records: 1,885,? — see the workflow's curation report for exact totals.
+- Input records: 1,886,760; 1,852,604 remained after the privacy quarantine.
 - Privacy-quarantined: 34,156.
 - Exact duplicates: 174,612.
 - Near duplicates: 96,582.
