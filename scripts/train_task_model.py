@@ -23,6 +23,25 @@ def _encode(text: str, device: torch.device) -> Tensor:
     return torch.tensor(list(text.encode("utf-8")), dtype=torch.long, device=device)
 
 
+def example_loss_components(
+    model: nn.Module, example: TaskExample, device: torch.device
+) -> tuple[Tensor, Tensor]:
+    """Return answer-byte loss and stop-byte loss as separate scalars."""
+    target = _encode(example.target, device)
+    prompt = _encode(example.prompt, device)
+    if prompt.numel() == 0 or target.numel() == 0:
+        raise ValueError("prompt and target must be non-empty")
+    inputs = torch.cat((prompt, target)).unsqueeze(0)
+    logits = model(inputs)[0]
+    start = prompt.numel() - 1
+    target_logits = logits[0, start : start + target.numel()]
+    stop_logits = logits[0, start + target.numel() : start + target.numel() + 1]
+    target_loss = nn.functional.cross_entropy(target_logits, target)
+    stop_target = torch.tensor([10], dtype=torch.long, device=device)
+    stop_loss = nn.functional.cross_entropy(stop_logits, stop_target)
+    return target_loss, stop_loss
+
+
 def example_loss(model: nn.Module, example: TaskExample, device: torch.device) -> Tensor:
     """Teacher-force target bytes; score target only, never the supplied prompt."""
     target = _encode(example.target + "\n", device)
