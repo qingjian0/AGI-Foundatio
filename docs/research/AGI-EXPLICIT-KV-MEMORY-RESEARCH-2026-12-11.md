@@ -291,3 +291,53 @@ This is the first Candidate C result that supports the explicit key/value bindin
 - The random-read baseline is deterministic pseudo-random slot selection based on query byte, not a stochastic Monte Carlo baseline.
 
 **Decision:** promote Candidate C to the next validation stage, not to a final winner. Increase training-fit reliability, add inference-time binding corruption on the same checkpoint, and test 8/16-fact maps with at least five seeds before making an architecture ranking claim.
+
+
+## 12. Candidate C v2 five-seed binding and capacity result
+
+Workflow [48769644815](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48769644815) completed successfully. Artifact [16517030033](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48769644815/artifacts/16517030033) contains five JSON reports, five checkpoints, and the aggregate summary. The artifact was downloaded and inspected; all five checkpoints loaded with `torch.load(..., weights_only=True)`.
+
+### Protocol
+
+- Five seeds: 17, 29, 43, 71, 101.
+- 1,200 optimizer steps per seed.
+- Exactly 129,600 trainable parameters per model.
+- Train: 2/4/8 facts, 8 disjoint maps per length = 24 maps and 112 query examples.
+- OOD: 2/4/8/16 facts, 4 disjoint maps per length = 16 maps and 120 query examples.
+- Every map is queried once per key.
+- The same learned checkpoint is evaluated under all inference-time read controls; only the read operation is changed.
+
+### Aggregate results
+
+All five seeds reached 100% training exact match (5/5 fit gates).
+
+| Inference mode on the same trained checkpoint | OOD exact | OOD map-macro exact |
+|---|---:|---:|
+| Learned content-addressed read | **94.50%** | **94.84%** |
+| Shuffled values | 0.17% | 0.63% |
+| Random slot read | 13.33% | 15.63% |
+| Position-only slot read | 12.50% | 23.05% |
+| Disabled read | 3.67% | 3.83% |
+| No-write | 3.67% | 3.83% |
+
+### OOD exact by fact count
+
+| OOD facts | Learned read | Shuffled values | Within-map random choice |
+|---:|---:|---:|---:|
+| 2 | 95.00% | 2.50% | 50.00% |
+| 4 | 96.25% | 0.00% | 25.00% |
+| 8 | 93.75% | 0.00% | 12.50% |
+| 16 | 94.38% | 0.00% | 6.25% |
+
+The map-level chance average across equally weighted map counts is 23.44%; the example-weighted chance across the 120 OOD queries is 13.33%. Learned read is far above both. The shuffled-value control is effectively at zero, showing that correct key/value binding is required for this task, rather than merely storing or copying values.
+
+### Decision
+
+This is strong evidence that Candidate C learns the intended explicit key/value retrieval operation on the tested synthetic benchmark:
+- all five seeds fit the training maps;
+- unseen key/value maps are retrieved accurately;
+- performance remains high at 16 facts, beyond the largest training map size of 8;
+- inference-time value permutation destroys retrieval;
+- random, position-only, disabled and no-write controls do not reproduce the result.
+
+Promote Candidate C to **leading associative-memory candidate for the next validation stage**. This is not a general-language or AGI result, and it is not yet a head-to-head comparison with A/B using an identical model interface. Next gates: at least 10 seeds, new random map-generation seeds, key/value alphabet rotation, 32/64-fact capacity tests, distractor insertion, overwrite/continual-write tests, and a matched A/B baseline adapted to the same explicit-KV protocol.
