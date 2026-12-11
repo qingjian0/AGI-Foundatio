@@ -73,3 +73,19 @@ If no step count meets these conditions, expand the seed/data matrix and investi
 ## Interpretation boundary
 
 This measures training-budget sensitivity on the synthetic byte-symbol v5.1 protocol only. It does not establish natural-language memory, general reasoning, or AGI. Do not pool these results with v4/v5 because their data protocols differ.
+
+
+## Zero-update initialization baseline (added 2026-12-12)
+
+A separate paired baseline workflow evaluates the exact same model/data seed cells before any optimizer update:
+
+- Model seeds: 17, 29, 43, 71, 101.
+- Dataset seeds: 20261214, 20261215.
+- Total: 10 zero-update evaluations.
+- The model is initialized with the same model seed and evaluated on the same deterministic v5.1 split.
+- It reports train and OOD metrics for the same read controls and validates split hashes and checkpoint parameter count.
+- This baseline is separate from the 70 trained cells; it does not alter or restart the active sensitivity matrix.
+
+## Metric interpretation caveat
+
+The current runner's `by_updated_target_insertion_position` table is keyed by the query key's insertion index for updated-key queries; it is not a per-write-target-slot accuracy table. The separate `update_target_position_exposure` field records the exposure distribution of updated key slots. Do not interpret the former as accuracy by write-target slot. A dedicated per-update-target accuracy breakdown is deferred to a later runner revision to avoid mutating the active matrix's code revision.
