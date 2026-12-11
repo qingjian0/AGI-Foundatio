@@ -15,10 +15,9 @@ class Task:
 
 class TaskGraph:
     def __init__(self, tasks: Iterable[Task]) -> None:
-        self.tasks = {task.task_id: task for task in tasks}
-        if len(self.tasks) == 0:
-            return
-        if len(self.tasks) != len(list(self.tasks.values())):
+        task_list = list(tasks)
+        self.tasks = {task.task_id: task for task in task_list}
+        if len(self.tasks) != len(task_list):
             raise ValueError("duplicate task id")
         for task in self.tasks.values():
             missing = set(task.dependencies) - self.tasks.keys()
@@ -59,6 +58,10 @@ class RetryPolicy:
     base_delay: float = 0.25
     max_delay: float = 8.0
 
+    def __post_init__(self) -> None:
+        if self.max_attempts < 1 or self.base_delay < 0 or self.max_delay < 0:
+            raise ValueError("retry limits must be positive and delays non-negative")
+
     def delay(self, attempt: int, retry_after: float | None = None) -> float:
         if attempt < 1:
             raise ValueError("attempt is one-based")
@@ -88,6 +91,8 @@ class AdaptiveScheduler:
             raise ValueError("initial concurrency must be within bounds")
         if self.window_size < 1 or self.latency_target <= 0:
             raise ValueError("window_size and latency_target must be positive")
+        if not 0 <= self.error_threshold <= 1:
+            raise ValueError("error_threshold must be between 0 and 1")
         self.current = self.initial
         self._samples = deque(maxlen=self.window_size)
 
@@ -96,7 +101,7 @@ class AdaptiveScheduler:
             raise ValueError("latency must be non-negative")
         self._samples.append((latency, success))
         if retry_after is not None or not success:
-            self.current = max(self.minimum, max(self.minimum, self.current // 2))
+            self.current = max(self.minimum, self.current // 2)
         elif len(self._samples) == self.window_size:
             error_rate = sum(not ok for _, ok in self._samples) / len(self._samples)
             mean_latency = sum(value for value, _ in self._samples) / len(self._samples)
@@ -113,7 +118,7 @@ def run_with_retry(operation: Callable[[], object], policy: RetryPolicy,
     while True:
         try:
             return operation()
-        except Exception:
+        except Exception:  # noqa: BLE001 - retry wrapper delegates final error to caller
             if not policy.can_retry(attempt):
                 raise
             sleep(policy.delay(attempt))
