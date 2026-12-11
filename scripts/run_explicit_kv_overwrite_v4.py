@@ -14,8 +14,8 @@ import torch
 from torch.nn import functional as F
 
 from agi_ai.explicit_kv_memory_overwrite import ExplicitKVOverwriteMemoryModel
-from agi_ai.explicit_kv_retrieval import KEYS, VALUES
 from agi_ai.explicit_kv_overwrite_retrieval import build_explicit_kv_overwrite_splits
+from agi_ai.explicit_kv_retrieval import KEYS, VALUES
 
 FACT_RE = re.compile(r"<WRITE><KEY>(.)<VALUE>(.)</WRITE>")
 QUERY_RE = re.compile(r"<QUERY>(.)<ANSWER>$")
@@ -27,7 +27,14 @@ def parse_example(example):
     query = QUERY_RE.search(example.prompt)
     if query is None or not facts:
         raise ValueError("malformed explicit KV example")
-    return facts, query.group(1), example.target, example.metadata["map_id"], len(facts), int(example.metadata["unique_fact_count"])
+    return (
+        facts,
+        query.group(1),
+        example.target,
+        example.metadata["map_id"],
+        len(facts),
+        int(example.metadata["unique_fact_count"]),
+    )
 
 
 def encode_batch(rows, device):
@@ -79,7 +86,7 @@ def evaluate(model, examples, device, read_mode="learned"):
                 by_map[row[3]][0] += ok
                 by_map[row[3]][1] += 1
                 by_count[row[5]][0] += ok
-                by_count[row[4]][1] += 1
+                by_count[row[5]][1] += 1
     map_scores = [good / count for good, count in by_map.values()]
     return {
         "exact_match": correct / total if total else 0.0,
