@@ -1,11 +1,7 @@
-"""Controlled auxiliary-supervision ablation for synthetic key/value retrieval."""
+"""Inference-integrated locator and source-span pointer-copy ablation."""
 from __future__ import annotations
-
-import argparse
-import json
-import random
-import sys
-import time
+import argparse, json, random, sys, time
+from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,165 +11,211 @@ if str(ROOT) not in sys.path:
 import torch
 import torch.nn.functional as F
 from torch import nn
-
 from agi_ai.architecture_modules import instantiate_candidate
 from scripts.compile_architecture_candidates import compile_portfolio
 from scripts.generate_architecture_candidates import generate_candidates
-from scripts.run_g1_candidate import encode
-from scripts.run_retrieval_diagnostic import (
-    _set_training_retrieval_index, _metrics, build_retrieval_examples,
-)
+from scripts.run_g1_candidate import encode, generate
+from scripts.run_retrieval_diagnostic import build_retrieval_examples
 
-ARMS = ("M0", "M1", "M2", "M3")
+ARMS = ("B0", "B1", "B2", "B3")
+SEEDS = (17, 29, 43)
+MAX_VALUE_BYTES = 6
 
 
-class RetrievalAuxiliaryHeads(nn.Module):
-    """Position classifier and pointer scorer over prompt hidden states."""
-    def __init__(self, width: int, max_facts: int = 12) -> None:
+class RetrievalHeads(nn.Module):
+    """Predict fact index, source span start/length, and copy-vs-generate route."""
+    def __init__(self, width: int, max_facts: int = 12, max_value_bytes: int = MAX_VALUE_BYTES):
         super().__init__()
-        self.position = nn.Linear(width, max_facts)
         self.query = nn.Linear(width, width, bias=False)
         self.key = nn.Linear(width, width, bias=False)
+        self.position = nn.Linear(width, max_facts)
+        self.length = nn.Linear(width, max_value_bytes)
+        self.route = nn.Linear(width, 2)
 
-    def forward(
-        self,
-        hidden: torch.Tensor,
-        prompt_length: int,
-        value_query_start: int,
-        value_length: int,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, hidden: torch.Tensor, prompt_length: int):
+        if prompt_length < 1 or hidden.shape[1] < prompt_length:
+            raise ValueError("invalid prompt length")
         prompt_hidden = hidden[:, :prompt_length]
-        value_query_hidden = hidden[:, value_query_start : value_query_start + value_length]
-        if value_query_hidden.shape[1] != value_length:
-            raise ValueError("value query positions exceed the teacher-forced hidden sequence")
-        query = self.query(value_query_hidden)
+        query = self.query(prompt_hidden[:, -1])
         keys = self.key(prompt_hidden)
-        pointer_scores = torch.matmul(query, keys.transpose(-1, -2)) / (hidden.shape[-1] ** 0.5)
-        position_logits = self.position(prompt_hidden[:, -1])
-        return position_logits, pointer_scores
+        pointer = torch.einsum("bd,btd->bt", query, keys) / (hidden.shape[-1] ** 0.5)
+        return self.position(query), pointer, self.length(query), self.route(query)
 
 
 def target_copy_positions(prompt: str, target_value: str) -> list[int]:
-    """Return byte offsets of the unique gold value in the source prompt."""
-    raw = prompt.encode("utf-8")
-    value = target_value.encode("ascii")
+    """Return UTF-8 byte offsets for the unique target value in the source prompt."""
+    raw, value = prompt.encode("utf-8"), target_value.encode("utf-8")
     start = raw.find(value)
     if start < 0 or raw.find(value, start + 1) >= 0:
         raise ValueError("target value must occur exactly once in source prompt")
     return list(range(start, start + len(value)))
 
 
-def compute_example_loss(model: nn.Module, heads: RetrievalAuxiliaryHeads,
-                         example, arm: str, device: torch.device,
-                         localization_weight: float, copy_weight: float) -> tuple[torch.Tensor, dict[str, float]]:
+def _hidden_and_logits(model: nn.Module, sequence: torch.Tensor):
+    captured = []
+    hook = model.output_norm.register_forward_hook(
+        lambda _module, _inputs, output: captured.append(output)
+    )
+    try:
+        logits = model(sequence)
+    finally:
+        hook.remove()
+    if len(captured) != 1:
+        raise RuntimeError("expected exactly one output_norm activation")
+    return captured[0], logits
+
+
+def compute_example_loss(model, heads, example, arm, device,
+                         localization_weight=0.1, pointer_weight=0.1, route_weight=0.05):
     prompt = encode(example.prompt, device)
     target = encode(example.target + "\n", device)
     sequence = torch.cat((prompt, target[:-1])).unsqueeze(0)
-    captured: list[torch.Tensor] = []
-    hook = model.output_norm.register_forward_hook(lambda _module, _inputs, output: captured.append(output))
-    logits = model(sequence)
-    hook.remove()
-    hidden = captured[0]
-    selected = logits[0, prompt.numel() - 1 : prompt.numel() - 1 + target.numel()]
-    autoregressive = F.cross_entropy(selected, target)
-    zero = autoregressive.new_zeros(())
-    loc_loss, copy_loss = zero, zero
-    if arm in {"M1", "M3"}:
-        position_logits, _ = heads(hidden, prompt.numel())
+    hidden, logits = _hidden_and_logits(model, sequence)
+    prompt_length = prompt.numel()
+    selected = logits[0, prompt_length - 1:prompt_length - 1 + target.numel()]
+    ar_loss = F.cross_entropy(selected, target)
+    zero = ar_loss.new_zeros(())
+    loc_loss = pointer_loss = length_loss = route_loss = zero
+    if arm != "B0":
+        position_logits, pointer_logits, length_logits, route_logits = heads(hidden, prompt_length)
         label = torch.tensor([int(example.metadata["target_index"])], device=device)
         loc_loss = F.cross_entropy(position_logits, label)
-    if arm in {"M2", "M3"}:
-        target_value = example.metadata["target_value"]
-        _, pointer_scores = heads(
-            hidden,
-            prompt.numel(),
-            prompt.numel() - 1 + example.target.encode("ascii").find(target_value.encode("ascii")),
-            len(target_value.encode("ascii")),
-        )
-        source_positions = target_copy_positions(example.prompt, target_value)
-        indices = torch.tensor(source_positions, dtype=torch.long, device=device)
-        copy_loss = F.cross_entropy(pointer_scores[0], indices)
-    total = autoregressive
-    if arm in {"M1", "M3"}:
+        if arm in {"B2", "B3"}:
+            positions = target_copy_positions(example.prompt, example.metadata["target_value"])
+            start_label = torch.tensor([positions[0]], device=device)
+            length_label = torch.tensor([len(positions) - 1], device=device)
+            pointer_loss = F.cross_entropy(pointer_logits, start_label)
+            length_loss = F.cross_entropy(length_logits, length_label)
+        if arm == "B3":
+            route_label = torch.ones(1, dtype=torch.long, device=device)
+            route_loss = F.cross_entropy(route_logits, route_label)
+    total = ar_loss
+    if arm != "B0":
         total = total + localization_weight * loc_loss
-    if arm in {"M2", "M3"}:
-        total = total + copy_weight * copy_loss
-    return total, {"ar": float(autoregressive.detach()), "loc": float(loc_loss.detach()),
-                   "copy": float(copy_loss.detach())}
+    if arm in {"B2", "B3"}:
+        total = total + pointer_weight * (pointer_loss + length_loss)
+    if arm == "B3":
+        total = total + route_weight * route_loss
+    return total, {"autoregressive": float(ar_loss.detach()),
+                   "localization": float(loc_loss.detach()),
+                   "pointer_start": float(pointer_loss.detach()),
+                   "pointer_length": float(length_loss.detach()),
+                   "route": float(route_loss.detach())}
 
 
-def run(arm: str, seed: int, steps: int, batch_size: int,
-        localization_weight: float = 0.1, copy_weight: float = 0.1) -> dict[str, object]:
-    if arm not in ARMS or seed not in (17, 29, 43) or min(steps, batch_size) < 1:
-        raise ValueError("invalid arm, seed, steps, or batch size")
-    random.seed(seed)
-    torch.manual_seed(seed)
-    torch.set_num_threads(1)
-    device = torch.device("cpu")
-    candidate = next(row for row in compile_portfolio(generate_candidates())
-                    if row["candidate_id"] == "EPI-005")
-    model = instantiate_candidate(candidate).to(device)
-    heads = RetrievalAuxiliaryHeads(model.width).to(device)
-    train = build_retrieval_examples(seed, "train", 32)
-    ood = build_retrieval_examples(seed, "ood", 32)
-    _set_training_retrieval_index(model, candidate, train, device)
-    optimizer = torch.optim.AdamW(
-        list(model.parameters()) + (list(heads.parameters()) if arm != "M0" else []),
-        lr=1e-3,
-    )
-    model.train()
-    if arm != "M0":
-        heads.train()
-    losses = []
-    started = time.perf_counter()
-    for step in range(steps):
-        batch = random.choices(train, k=batch_size)
-        optimizer.zero_grad(set_to_none=True)
-        batch_losses = [compute_example_loss(model, heads, row, arm, device,
-                         localization_weight, copy_weight)[0] for row in batch]
-        loss = torch.stack(batch_losses).mean()
-        if not torch.isfinite(loss):
-            raise FloatingPointError(f"non-finite loss at step {step}")
-        loss.backward()
-        nn.utils.clip_grad_norm_(list(model.parameters()) + (list(heads.parameters()) if arm != "M0" else []), 1.0)
-        optimizer.step()
-        losses.append(float(loss.detach()))
-    train_seconds = time.perf_counter() - started
-    _set_training_retrieval_index(model, candidate, train, device)
-    model.eval(); heads.eval()
-    # Primary autoregressive metrics use the same decoder as diagnostic v1.
-    train_metrics = _metrics(model, train, device)
-    ood_metrics = _metrics(model, ood, device)
+@torch.no_grad()
+def predict(model, heads, prompt, arm, device, max_new_bytes=12):
+    if arm == "B0":
+        return generate(model, prompt, device, max_new_bytes)[0], "autoregressive"
+    prompt_ids = encode(prompt, device).unsqueeze(0)
+    hidden, _ = _hidden_and_logits(model, prompt_ids)
+    position_logits, pointer_logits, length_logits, route_logits = heads(hidden, prompt_ids.shape[1])
+    position = int(position_logits[0].argmax().item())
+    if arm == "B1":
+        generated = generate(model, prompt, device, max_new_bytes)[0]
+        value = generated.split("V", 1)[-1] if "V" in generated else ""
+        return f"P{position:X}V{value}", "locator+autoregressive"
+    route = int(route_logits[0].argmax().item()) if arm == "B3" else 1
+    if route == 1:
+        start = int(pointer_logits[0].argmax().item())
+        length = int(length_logits[0].argmax().item()) + 1
+        copied = prompt.encode("utf-8")[start:start + length].decode("utf-8", errors="replace")
+        return f"P{position:X}V{copied}", "pointer-copy"
+    generated = generate(model, prompt, device, max_new_bytes)[0]
+    value = generated.split("V", 1)[-1] if "V" in generated else ""
+    return f"P{position:X}V{value}", "locator+autoregressive"
+
+
+def evaluate(model, heads, examples, arm, device):
+    counts, routes = defaultdict(lambda: [0, 0, 0, 0]), defaultdict(int)
+    for row in examples:
+        prediction, route = predict(model, heads, row.prompt, arm, device)
+        key = "/".join((row.metadata["fact_count"], row.metadata["target_position"],
+                        row.metadata["value_length"]))
+        counts[key][0] += int(prediction == row.target)
+        counts[key][1] += int(prediction.startswith(f"P{int(row.metadata['target_index']):X}V"))
+        counts[key][2] += int(prediction.split("V", 1)[-1] == row.metadata["target_value"])
+        counts[key][3] += 1
+        routes[route] += 1
+    total = len(examples)
     return {
-        "schema_version": "retrieval-ablation-v1", "candidate_id": "EPI-005",
-        "arm": arm, "seed": seed, "steps": steps, "batch_size": batch_size,
-        "localization_weight": localization_weight, "copy_weight": copy_weight,
-        "base_parameters": model.trainable_parameter_count(),
-        "auxiliary_parameters": sum(parameter.numel() for parameter in heads.parameters() if parameter.requires_grad) if arm != "M0" else 0,
-        "train": train_metrics, "ood": ood_metrics,
-        "optimization": {"seconds": train_seconds, "first_loss": losses[0],
-                         "last_loss": losses[-1]},
-        "warning": "Synthetic retrieval ablation; not a general language or intelligence benchmark.",
+        "examples": total,
+        "joint_exact_match": sum(v[0] for v in counts.values()) / total,
+        "key_localization_accuracy": sum(v[1] for v in counts.values()) / total,
+        "value_copy_exact_match": sum(v[2] for v in counts.values()) / total,
+        "route_counts": dict(routes),
+        "by_condition": {key: {
+            "joint_exact_match": v[0] / v[3],
+            "key_localization_accuracy": v[1] / v[3],
+            "value_copy_exact_match": v[2] / v[3], "examples": v[3],
+        } for key, v in sorted(counts.items())},
     }
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
+def run(arm, seed, steps=50, batch_size=4, examples_per_condition=8):
+    if arm not in ARMS or seed not in SEEDS or min(steps, batch_size, examples_per_condition) < 1:
+        raise ValueError("invalid arm, seed, or run dimensions")
+    random.seed(seed); torch.manual_seed(seed); torch.set_num_threads(1)
+    device = torch.device("cpu")
+    candidate = next(row for row in compile_portfolio(generate_candidates())
+                     if row["candidate_id"] == "EPI-005")
+    model = instantiate_candidate(candidate).to(device)
+    heads = RetrievalHeads(model.width).to(device)
+    train = build_retrieval_examples(seed, "train", examples_per_condition)
+    ood = build_retrieval_examples(seed, "ood", examples_per_condition)
+    context = int(model.context_length)
+    if max(len(row.prompt.encode("utf-8")) for row in train + ood) > context:
+        raise ValueError("prompt exceeds model context")
+    params = list(model.parameters()) + (list(heads.parameters()) if arm != "B0" else [])
+    optimizer = torch.optim.AdamW(params, lr=1e-3)
+    model.train()
+    if arm != "B0": heads.train()
+    losses, started = [], time.perf_counter()
+    for step in range(steps):
+        batch = random.choices(train, k=batch_size)
+        optimizer.zero_grad(set_to_none=True)
+        loss = torch.stack([compute_example_loss(model, heads, row, arm, device)[0]
+                            for row in batch]).mean()
+        if not torch.isfinite(loss):
+            raise FloatingPointError(f"non-finite loss at step {step}")
+        loss.backward()
+        nn.utils.clip_grad_norm_(params, 1.0)
+        optimizer.step()
+        losses.append(float(loss.detach()))
+    elapsed = time.perf_counter() - started
+    model.eval(); heads.eval()
+    train_metrics = evaluate(model, heads, train, arm, device)
+    ood_metrics = evaluate(model, heads, ood, arm, device)
+    return {
+        "schema_version": "retrieval-ablation-inference-v2", "candidate_id": "EPI-005",
+        "arm": arm, "seed": seed,
+        "protocol": {"steps": steps, "batch_size": batch_size,
+                     "examples_per_condition": examples_per_condition, "conditions": 27,
+                     "train_examples": len(train), "ood_examples": len(ood)},
+        "base_parameters": model.trainable_parameter_count(),
+        "auxiliary_parameters": sum(p.numel() for p in heads.parameters() if p.requires_grad)
+                                if arm != "B0" else 0,
+        "train": train_metrics, "ood": ood_metrics,
+        "optimization": {"seconds": elapsed, "first_loss": losses[0], "last_loss": losses[-1]},
+        "warning": "Synthetic mechanism experiment; not a general language capability score.",
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arm", choices=ARMS, required=True)
-    parser.add_argument("--seed", type=int, choices=(17, 29, 43), required=True)
+    parser.add_argument("--seed", type=int, choices=SEEDS, required=True)
     parser.add_argument("--steps", type=int, default=50)
     parser.add_argument("--batch-size", type=int, default=4)
-    parser.add_argument("--localization-weight", type=float, default=0.1)
-    parser.add_argument("--copy-weight", type=float, default=0.1)
+    parser.add_argument("--examples-per-condition", type=int, default=8)
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
-    result = run(args.arm, args.seed, args.steps, args.batch_size,
-                 args.localization_weight, args.copy_weight)
+    result = run(args.arm, args.seed, args.steps, args.batch_size, args.examples_per_condition)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"arm": args.arm, "seed": args.seed,
-                      "ood_copy": result["ood"]["value_copy_exact_match"],
-                      "ood_joint": result["ood"]["joint_exact_match"]}))
+                      "ood_joint": result["ood"]["joint_exact_match"],
+                      "ood_copy": result["ood"]["value_copy_exact_match"]}), flush=True)
 
 
 if __name__ == "__main__":
