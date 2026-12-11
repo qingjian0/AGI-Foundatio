@@ -1,4 +1,7 @@
 name: AGI-100M synthetic benchmark contamination screen
+concurrency:
+  group: corpus-contamination-screen-${{ github.ref }}
+  cancel-in-progress: true
 
 on:
   push:
@@ -34,6 +37,7 @@ jobs:
           run-id: 48709244802
           github-token: ${{ github.token }}
           path: /tmp/agi-corpus
+          merge-multiple: true
       - name: Verify candidate files
         run: |
           test -s /tmp/agi-corpus/train.jsonl
