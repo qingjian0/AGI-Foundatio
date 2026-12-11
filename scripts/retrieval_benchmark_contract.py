@@ -108,6 +108,8 @@ def run_contract(seed: int = 17, examples_per_condition: int = 8):
         raise AssertionError("symbolic/oracle upper-bound baseline did not solve the benchmark")
     return {
         "schema_version": "retrieval-benchmark-contract-v1",
+        "hash_contract": {"assignment": "sha256(query_key=target_value UTF-8)",
+                          "example": "sha256(canonical JSON UTF-8)"},
         "seed": seed, "examples_per_condition": examples_per_condition,
         "condition_count": len(expected_conditions),
         "train_examples": len(train), "ood_examples": len(ood),
