@@ -1,0 +1,41 @@
+name: Explicit KV Candidate C v3 ten-seed validation
+on:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/explicit-kv-candidate-c-v3.yml"
+      - "src/agi_ai/explicit_kv_memory.py"
+      - "src/agi_ai/explicit_kv_retrieval.py"
+      - "scripts/run_explicit_kv_candidate_c_v3.py"
+      - "tests/test_explicit_kv_retrieval.py"
+      - "tests/test_explicit_kv_memory.py"
+      - "tests/test_explicit_kv_retrieval.py"
+permissions:
+  contents: read
+jobs:
+  candidate-c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 96
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and CPU training dependencies
+        run: |
+          python -m pip install -e ".[dev,train]"
+      - name: Run Candidate C unit tests
+        run: python -m pytest tests/test_explicit_kv_memory.py tests/test_explicit_kv_retrieval.py -q
+      - name: Lint Candidate C implementation
+        run: ruff check src/agi_ai/explicit_kv_memory.py src/agi_ai/explicit_kv_retrieval.py scripts/run_explicit_kv_candidate_c.py tests/test_explicit_kv_memory.py tests/test_explicit_kv_retrieval.py
+      - name: Run ten-seed Candidate C v3 generalization pilot
+        run: |
+          python scripts/run_explicit_kv_candidate_c.py --steps 1200 --dataset-seed 20261212 --ood-fact-counts 2 4 8 16 32 --seeds 17 29 43 71 101 113 127 149 173 197
+      - name: Upload Candidate C reports and checkpoints
+        uses: actions/upload-artifact@v4
+        with:
+          name: explicit-kv-candidate-c-v3
+          path: artifacts/explicit-kv-candidate-c-v3/
+          if-no-files-found: error
