@@ -112,10 +112,10 @@ jobs:
             --exact-only
       - name: Scan training split for near-duplicate benchmark overlap
         run: |
-          python scripts/check_benchmark_contamination.py \\
-            --corpus "$CORPUS_DIR/train.jsonl" \\
-            --benchmarks /tmp/agi-benchmarks.jsonl \\
-            --output /tmp/contamination-near-report.json \\
+          python scripts/check_benchmark_contamination.py \
+            --corpus "$CORPUS_DIR/train.jsonl" \
+            --benchmarks /tmp/agi-benchmarks.jsonl \
+            --output /tmp/contamination-near-report.json \
             --overlap-threshold 0.8
       - name: Record scan provenance
         run: |
