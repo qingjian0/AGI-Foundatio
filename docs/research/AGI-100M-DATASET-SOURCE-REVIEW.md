@@ -123,3 +123,53 @@ For each source/config, capture the exact repository revision, config name, impo
 - Orca Math card: https://huggingface.co/datasets/microsoft/orca-math-word-problems-200k
 - Armanc scientific papers card: https://huggingface.co/datasets/armanc/scientific_papers
 
+
+
+## 8. Official dataset-card review refresh — 2026-12-11
+
+The official Hugging Face dataset cards were read again for the exact five registered source IDs in the completed run 48737120045. This is a source-card review, not a grant of rights or a completed legal review.
+
+### Dolma 3.5 Pool
+
+The card identifies the repository as a nearly 10-trillion-token pool and declares ODC-By. It says the pool contains web content, academic publications, code and other material, and directs users to the prior Dolma 3 documentation. It describes several distinct components and upstreams, including:
+- Swallow Code v2, described as LLM-rewritten Python derived from The Stack v2, released under Apache 2.0.
+- Common Pile Code Text, including GitHub Archive, Stack Exchange and Ubuntu IRC, with the card stating these subsets were license-filtered, decontaminated and n-gram filtered.
+- FinePDFs, academic PDF collections and other source families.
+
+The artifact's imported configs include `swallow-code`, `common_pile_textbook`, `cc_all_dressed`, `finemath`, `proofpile2`, `swallow-math` and `hplt`. The workflow registry records only the umbrella repository and does not allocate the 1.039B tokens across those configs. Add config-level source accounting before any source is approved. The card also describes the pool as intended for research and educational use and points to Ai2 Responsible Use Guidelines.
+
+### Wikimedia Wikipedia
+
+The official 20231101 dataset card declares CC BY-SA 3.0 and GFDL for original textual content, and explicitly notes that some text may be CC-only, additionally licensed or public domain. Preserve the dump-specific license terms; do not replace them with a newer general contributor license without establishing applicability to this archived dump. Retain page/revision attribution and notices where available.
+
+### Orca Math
+
+The official card describes approximately 200K grade-school math questions. It states that answers were generated using Azure GPT-4 Turbo, and that seed questions were expanded using Lila and DMath. The repository declares MIT, but generated-answer provenance and upstream seed-question provenance must remain separate in the manifest. The card also marks educational systems or organizations as out-of-scope use.
+
+### ML-ArXiv-Papers
+
+The official card declares AFL-3.0 for the dataset repository, describes the subset as arXiv cs.LG titles and abstracts, and says its current iteration contains only those fields. It does not include the underlying paper license field in this iteration. Retain the AFL-3.0 dataset declaration as metadata, but do not infer that it licenses each paper's abstract.
+
+### Armanc scientific papers derivative
+
+The exact imported repository card has no license declaration in its README. The upstream `armanc/scientific_papers` card also displays unknown license metadata. This source remains excluded from any approved training subset until an auditable license and upstream rights chain are documented.
+
+### Source decisions
+
+| Source | Card-level evidence | Decision |
+|---|---|---|
+| Dolma 3.5 Pool | ODC-By; research/education intent; multiple upstream components | Keep provisional; require config-level mapping and upstream review |
+| Wikimedia 20231101 | CC BY-SA 3.0 and GFDL, with exceptions noted | Keep provisional; preserve attribution and dump-specific notices |
+| Orca Math | MIT dataset; Azure GPT-4 Turbo generated answers; Lila/DMath seed provenance | Keep provisional; retain generation lineage and use constraints |
+| ML-ArXiv-Papers | AFL-3.0 dataset card; underlying arXiv license absent from current schema | Keep provisional; resolve paper-level content terms |
+| Armanc derivative | No declared license; upstream unknown | Quarantine from training candidate pending evidence |
+
+### Official card snapshots
+
+- https://huggingface.co/datasets/allenai/dolma3.5_pool/blob/main/README.md
+- https://huggingface.co/datasets/wikimedia/wikipedia/blob/main/README.md
+- https://huggingface.co/datasets/microsoft/orca-math-word-problems-200k/blob/main/README.md
+- https://huggingface.co/datasets/CShorten/ML-ArXiv-Papers/blob/main/README.md
+- https://huggingface.co/datasets/RimshaAIWizard/armanc_scientific_papers_arxiv_dataset/blob/main/README.md
+
+All five entries remain `license_review_status=pending`. No card-level license label is automatically promoted to a verified source status.
