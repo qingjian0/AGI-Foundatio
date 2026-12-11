@@ -166,7 +166,7 @@ def run_cell(
         ),
         "ood_by_map": map_rows,
         "ood_per_example": per_example,
-        "random_guess_baseline": 1 / len(VALUES),
+        "random_fact_value_baseline": 1 / len(KEYS),
         "elapsed_seconds": time.perf_counter() - started,
     }
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -223,7 +223,7 @@ def main() -> None:
         "ood_maps": args.ood_maps,
         "ood_examples": len(ood),
         "facts_per_map": len(KEYS),
-        "random_guess_baseline": 1 / len(VALUES),
+        "random_fact_value_baseline": 1 / len(KEYS),
         "cell_count": len(reports),
         "variants": {
             variant: {
