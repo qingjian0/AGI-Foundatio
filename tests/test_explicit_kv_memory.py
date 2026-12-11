@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import torch
 
-from agi_ai.explicit_kv_memory import ExplicitKVMemoryModel, MEMORY_PARAMETER_BUDGET
+from agi_ai.explicit_kv_memory import MEMORY_PARAMETER_BUDGET, ExplicitKVMemoryModel
 
 
 def test_candidate_c_has_exact_parameter_budget_and_separate_encoders():

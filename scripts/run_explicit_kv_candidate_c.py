@@ -13,8 +13,8 @@ from pathlib import Path
 import torch
 from torch.nn import functional as F
 
+from agi_ai.explicit_kv_memory import ExplicitKVMemoryModel
 from agi_ai.explicit_kv_retrieval import build_explicit_kv_splits
-from agi_ai.explicit_kv_memory import ExplicitKVMemoryModel, MEMORY_PARAMETER_BUDGET
 
 FACT_RE = re.compile(r"<WRITE><KEY>(.)<VALUE>(.)</WRITE>")
 QUERY_RE = re.compile(r"<QUERY>(.)<ANSWER>$")
