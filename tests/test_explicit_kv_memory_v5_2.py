@@ -13,12 +13,12 @@ def test_v5_2_keeps_exact_parameter_budget():
 def test_teacher_forced_decoder_shapes_and_backpropagates():
     model = ExplicitKVMemorySequenceModel()
     initial = torch.randn(3, 216, requires_grad=True)
-    # Two payload bytes followed by EOS; inputs are the preceding gold bytes.
-    inputs = torch.tensor([[65, 66, 0], [67, 68, 0], [69, 70, 0]], dtype=torch.long)
+    # Shifted teacher-forcing inputs: start token, then preceding gold bytes.
+    inputs = torch.tensor([[0, 65, 66], [0, 67, 68], [0, 69, 70]], dtype=torch.long)
     logits = model.decode_teacher_forced(initial, inputs)
     assert logits.shape == (3, 3, 256)
     loss = torch.nn.functional.cross_entropy(
-        logits.reshape(-1, 256), torch.tensor([66, 0, 0, 68, 0, 0, 70, 0, 0])
+        logits.reshape(-1, 256), torch.tensor([65, 66, 0, 67, 68, 0, 69, 70, 0])
     )
     loss.backward()
     assert initial.grad is not None
