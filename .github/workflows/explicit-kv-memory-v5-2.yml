@@ -1,4 +1,4 @@
-name: Candidate C v5.2 multibyte sequence validation # Import ordering fixed; rerun full validation
+name: Candidate C v5.2 multibyte sequence validation
 on:
   push:
     branches: [research/candidate-c-v5-2-multibyte]
@@ -47,3 +47,35 @@ jobs:
           path: artifacts/v5-2-smoke
           if-no-files-found: error
           retention-days: 14
+
+  full-nine-cell-matrix:
+    needs: v5-2-contract-and-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        model_seed: [17, 29, 43]
+        data_seed: [20261215, 20261216, 20261217]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Run one independent v5.2 matrix cell
+        run: |
+          PYTHONPATH=src:. python scripts/run_explicit_kv_memory_v5_2.py \
+            --model-seeds "${{ matrix.model_seed }}" \
+            --data-seeds "${{ matrix.data_seed }}" \
+            --steps 1200 --train-maps 128 --ood-maps 32 \
+            --output-dir "artifacts/v5-2-${{ matrix.model_seed }}-${{ matrix.data_seed }}"
+      - name: Upload cell reports and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-c-v5-2-model-${{ matrix.model_seed }}-data-${{ matrix.data_seed }}
+          path: artifacts/v5-2-${{ matrix.model_seed }}-${{ matrix.data_seed }}
+          if-no-files-found: error
+          retention-days: 30
