@@ -9,12 +9,13 @@ on:
       - "src/agi_ai/explicit_kv_retrieval.py"
       - "scripts/run_explicit_kv_candidate_c.py"
       - "tests/test_explicit_kv_memory.py"
+      - "tests/test_explicit_kv_retrieval.py"
 permissions:
   contents: read
 jobs:
   candidate-c:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,12 +27,14 @@ jobs:
           python -m pip install -e ".[dev,train]"
       - name: Run Candidate C unit tests
         run: python -m pytest tests/test_explicit_kv_memory.py tests/test_explicit_kv_retrieval.py -q
-      - name: Run Candidate C matched-seed pilot
+      - name: Lint Candidate C implementation
+        run: ruff check src/agi_ai/explicit_kv_memory.py src/agi_ai/explicit_kv_retrieval.py scripts/run_explicit_kv_candidate_c.py tests/test_explicit_kv_memory.py tests/test_explicit_kv_retrieval.py
+      - name: Run five-seed Candidate C generalization pilot
         run: |
-          python scripts/run_explicit_kv_candidate_c.py --steps 400 --seeds 17 29 43 --modes learned disabled shuffled_values random_read position_only
+          python scripts/run_explicit_kv_candidate_c.py --steps 1200 --seeds 17 29 43 71 101
       - name: Upload Candidate C reports and checkpoints
         uses: actions/upload-artifact@v4
         with:
-          name: explicit-kv-candidate-c-pilot
-          path: artifacts/explicit-kv-candidate-c/
+          name: explicit-kv-candidate-c-v2
+          path: artifacts/explicit-kv-candidate-c-v2/
           if-no-files-found: error

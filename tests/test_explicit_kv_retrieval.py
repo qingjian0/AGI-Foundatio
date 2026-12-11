@@ -36,6 +36,15 @@ def test_explicit_kv_train_and_ood_map_hashes_are_disjoint() -> None:
     )
 
 
+def test_explicit_kv_extrapolates_fact_count_without_training_on_larger_maps() -> None:
+    train, ood = build_explicit_kv_splits(
+        30, (2, 4, 8), 2, 2, ood_fact_counts=(2, 4, 8, 16)
+    )
+    assert {int(x.metadata["fact_count"]) for x in train} == {2, 4, 8}
+    assert {int(x.metadata["fact_count"]) for x in ood} == {2, 4, 8, 16}
+    assert all(solve_example(item) == item.target for item in train + ood)
+
+
 def test_explicit_kv_oracle_uses_prompt_not_target_or_metadata() -> None:
     train, _ = build_explicit_kv_splits(31, (2,), 1, 1)
     poisoned = replace(train[0], target="!", metadata={"query_key": "?"})

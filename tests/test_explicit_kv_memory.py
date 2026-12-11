@@ -46,16 +46,17 @@ def test_candidate_c_gradients_reach_all_four_projection_paths():
         assert parameter.grad.abs().sum() > 0
 
 
-def test_candidate_c_shuffle_values_preserves_keys_but_changes_read_weights_result():
+def test_candidate_c_inference_time_value_corruption_changes_multi_slot_read():
     model = ExplicitKVMemoryModel()
     device = torch.device("cpu")
     memory = model.empty_memory(1, device)
-    keys = torch.tensor([[ord("a")]])
-    values = torch.tensor([[ord("X")]])
-    memory = model.write(memory, keys, values)
-    learned_logits, _ = model.read(memory, keys, "learned")
-    shuffled_logits, _ = model.read(memory, keys, "shuffled_values")
-    assert torch.equal(learned_logits, shuffled_logits)
+    memory = model.write(memory, torch.tensor([[ord("a")]]), torch.tensor([[ord("X")]]))
+    memory = model.write(memory, torch.tensor([[ord("b")]]), torch.tensor([[ord("Y")]]))
+    query = torch.tensor([[ord("a")]])
+    learned_logits, learned_weights = model.read(memory, query, "learned")
+    shuffled_logits, shuffled_weights = model.read(memory, query, "shuffled_values")
+    assert torch.allclose(learned_weights, shuffled_weights)
+    assert not torch.allclose(learned_logits, shuffled_logits)
 
 
 def test_candidate_c_empty_memory_and_no_write_are_finite():

@@ -51,18 +51,24 @@ def build_explicit_kv_splits(
     fact_counts: tuple[int, ...] = (2, 4),
     train_maps_per_length: int = 8,
     ood_maps_per_length: int = 4,
+    ood_fact_counts: tuple[int, ...] | None = None,
 ) -> tuple[list[TaskExample], list[TaskExample]]:
-    """Build complete-map splits; every map is queried once for every key."""
+    """Build complete-map splits with optional fact-count extrapolation."""
+    test_counts = fact_counts if ood_fact_counts is None else ood_fact_counts
     if not fact_counts or min(fact_counts) < 2:
         raise ValueError("fact_counts must be non-empty and >= 2")
+    if not test_counts or min(test_counts) < 2:
+        raise ValueError("ood_fact_counts must be non-empty and >= 2")
+    if max((*fact_counts, *test_counts)) > min(len(KEYS), len(VALUES)):
+        raise ValueError("fact count exceeds unique key/value alphabet")
     if train_maps_per_length < 1 or ood_maps_per_length < 1:
         raise ValueError("map counts must be positive")
     train, ood, train_hashes, ood_hashes = [], [], set(), set()
-    for count in fact_counts:
-        for split, n_maps, offset, output, hashes in (
-            ("train", train_maps_per_length, 0, train, train_hashes),
-            ("ood", ood_maps_per_length, 10_000_000, ood, ood_hashes),
-        ):
+    for split, counts, n_maps, offset, output, hashes in (
+        ("train", fact_counts, train_maps_per_length, 0, train, train_hashes),
+        ("ood", test_counts, ood_maps_per_length, 10_000_000, ood, ood_hashes),
+    ):
+        for count in counts:
             for index in range(n_maps):
                 rng = random.Random(seed + offset + count * 100_000 + index)
                 examples, digest = _make_map(rng, count, split, index)
