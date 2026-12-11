@@ -215,7 +215,9 @@ def _make_map(
                 "update_event_count": str(len(target_indices)),
                 "distinct_updated_key_count": str(len(updated_indices)),
                 "updated_keys": json.dumps(updated_keys),
+                "updated_key_positions": json.dumps(sorted(updated_indices)),
                 "query_key": query_key,
+                "query_key_position": str(keys.index(query_key)),
                 "query_type": (
                     "updated_key"
                     if keys.index(query_key) in updated_indices
