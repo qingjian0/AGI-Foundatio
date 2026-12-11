@@ -248,6 +248,7 @@ def run(seed=17, steps=100, batch_size=8, examples_per_condition=8):
     train_metrics = evaluate(model, heads, train, device)
     ood_metrics = evaluate(model, heads, ood, device)
     dataset_hash = hashlib.sha256("\n".join(r.prompt + "|" + r.target for r in train).encode()).hexdigest()
+    ood_dataset_hash = hashlib.sha256("\\n".join(r.prompt + "|" + r.target for r in ood).encode()).hexdigest()
     return {
         "schema_version": "fact-segmented-retrieval-b4-v1",
         "candidate_id": "EPI-005", "arm": "B4", "seed": seed,
