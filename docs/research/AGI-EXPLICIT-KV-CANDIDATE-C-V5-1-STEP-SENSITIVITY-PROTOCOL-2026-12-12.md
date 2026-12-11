@@ -89,3 +89,19 @@ A separate paired baseline workflow evaluates the exact same model/data seed cel
 ## Metric interpretation caveat
 
 The current runner's `by_updated_target_insertion_position` table is keyed by the query key's insertion index for updated-key queries; it is not a per-write-target-slot accuracy table. The separate `update_target_position_exposure` field records the exposure distribution of updated key slots. Do not interpret the former as accuracy by write-target slot. A dedicated per-update-target accuracy breakdown is deferred to a later runner revision to avoid mutating the active matrix's code revision.
+
+
+## Adaptive second-stage refinement
+
+After the 70-cell screen completes:
+
+- If 200 updates passes the train-fit gate and remains within the OOD non-inferiority margin across all 10 paired cells, refine the 100–200 interval with 125, 150, and 175 updates.
+- If 200 updates is unstable but 400 updates is stable, refine the 200–400 interval with 250, 300, and 350 updates.
+- If 400 updates is still unstable, do not assume a larger budget alone is the answer; inspect per-seed losses, gradient/optimization behavior, and data-seed effects before expanding the step grid.
+- If the threshold is seed-dependent, report the distribution of the minimum successful budget rather than a single universal number.
+
+## Confirmation split
+
+The first-stage matrix is a budget-selection screen. After choosing a candidate minimum budget, run a confirmation matrix on previously unused model seeds and dataset seeds. Keep the 1,200-update baseline in the confirmation set as a paired reference. The final budget decision must be based on the confirmation matrix, not on the best observed discovery-set mean.
+
+Report every model-seed × dataset-seed cell, the paired differences against 1,200 updates and the zero-update baseline, median/mean/range, and hierarchical uncertainty intervals. With only five model seeds in the discovery screen, intervals are exploratory; do not overstate their precision.
