@@ -1,5 +1,4 @@
-name: Candidate C v5.2 autoregressive decoder contracts
-
+name: Candidate C v5.2 multibyte sequence validation
 on:
   push:
     branches: [research/candidate-c-v5-2-multibyte]
@@ -7,17 +6,16 @@ on:
       - "src/agi_ai/explicit_kv_memory.py"
       - "src/agi_ai/explicit_kv_memory_overwrite.py"
       - "src/agi_ai/explicit_kv_memory_v5_2.py"
+      - "scripts/run_explicit_kv_memory_v5_2.py"
       - "tests/test_explicit_kv_memory_v5_2.py"
       - ".github/workflows/explicit-kv-memory-v5-2.yml"
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  decoder-contract:
+  v5-2-contract-and-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,16 +34,16 @@ jobs:
             tests/test_explicit_kv_overwrite_v5_1.py \
             tests/test_explicit_kv_memory_v5_2.py
       - name: Run Ruff
-        run: ruff check src/agi_ai/explicit_kv_memory_v5_2.py tests/test_explicit_kv_memory_v5_2.py
-      - name: Verify exact parameter budget and decoder output
+        run: ruff check src/agi_ai/explicit_kv_memory_v5_2.py scripts/run_explicit_kv_memory_v5_2.py tests/test_explicit_kv_memory_v5_2.py
+      - name: Run one-cell multibyte training and checkpoint reload smoke
         run: |
-          PYTHONPATH=src:. python - <<'PY'
-          import torch
-          from agi_ai.explicit_kv_memory_v5_2 import ExplicitKVMemorySequenceModel
-          model = ExplicitKVMemorySequenceModel()
-          assert model.count_parameters() == 129600
-          state = torch.zeros(2, 216)
-          inputs = torch.tensor([[0, 65], [0, 66]])
-          assert model.decode_teacher_forced(state, inputs).shape == (2, 2, 256)
-          print({"parameters": model.count_parameters(), "decoder_vocab": 256})
-          PY
+          PYTHONPATH=src:. python scripts/run_explicit_kv_memory_v5_2.py \
+            --model-seeds 17 --data-seeds 20261215 --steps 2 \
+            --train-maps 8 --ood-maps 2 --output-dir artifacts/v5-2-smoke
+      - name: Upload smoke artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-c-v5-2-smoke
+          path: artifacts/v5-2-smoke
+          if-no-files-found: error
+          retention-days: 14
