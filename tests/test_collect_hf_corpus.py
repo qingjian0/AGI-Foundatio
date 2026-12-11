@@ -21,3 +21,7 @@ def test_collector_preserves_declared_license_without_approving_source() -> None
     assert record["source"]["declared_license"] == "ODC-BY"
     assert record["source"]["license_review_status"] == "pending"
     assert record["text"] == "Document body"
+    assert record["source_record_id"] == "doc-1"
+    assert record["content_sha256"] == __import__("hashlib").sha256(
+        b"Document body"
+    ).hexdigest()
