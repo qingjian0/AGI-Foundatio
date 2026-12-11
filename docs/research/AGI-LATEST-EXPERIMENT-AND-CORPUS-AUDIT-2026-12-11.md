@@ -141,3 +141,32 @@ These duplicate runs were triggered by successive commits while the implementati
 6. Only after all corpus gates are cleared, benchmark tokenizer and run the 10M-token measured LM pilot.
 
 No formal base-model checkpoint exists; no formal pretraining has started.
+
+
+## 8. Candidate C and new-corpus screening refresh
+
+### Candidate C v1
+
+- Workflow [48768091792](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48768091792), artifact `16514405093`.
+- 15 cells; exact 129,600-parameter count.
+- Learned content read: 99.31% train exact, 65.28% OOD exact, 66.67% OOD map-macro; 2/3 seeds passed 100% train fit.
+- Same architecture trained with shuffled values: 27.78% OOD exact.
+- Random read: 4.17%; position-only: 26.39%; disabled read: 0%.
+- This is an initial binding-sensitive signal, not a final architecture win.
+
+### Candidate C v2
+
+Workflow [48769644815](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48769644815) is running the expanded five-seed 1,200-step validation. The same learned checkpoint is evaluated under learned, shuffled-value, disabled, random, position-only and no-write modes. Training uses 2/4/8 facts; OOD includes 2/4/8/16 facts. The training-fit gate and inference-time binding corruption are the key decisions.
+
+### New candidate contamination screen
+
+Workflow [48768366292](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48768366292) successfully downloaded the artifact from curation run `48737120045`, located the frozen train split, generated the project benchmark set, and completed the exact normalized-match scan. The near-duplicate per-document shingle scan is still running. No final contamination report artifact is available until both scans and provenance upload finish.
+
+The official dataset-card review was refreshed in [AGI-100M-DATASET-SOURCE-REVIEW.md](AGI-100M-DATASET-SOURCE-REVIEW.md). All five sources remain pending; in particular, Dolma configs need separate upstream mapping, Wikimedia requires dump-specific attribution/licensing, Orca Math's GPT-4 Turbo generation lineage must be preserved, ML-ArXiv does not carry per-paper license metadata in its current schema, and the Armanc derivative remains unknown-license.
+
+## 9. Current branch state
+
+- Branch: `research/agi-100m-from-scratch-v1`
+- Current HEAD at this update: `738426c78c480c07cff0388ab4df2b399dee944d`
+- PR #30 remains open and draft; not merged.
+- No formal 97.6M language-model checkpoint exists and no formal pretraining has started.
