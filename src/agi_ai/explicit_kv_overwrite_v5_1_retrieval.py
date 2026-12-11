@@ -32,27 +32,38 @@ def _signature(events: list[tuple[str, int, int | None]]) -> str:
 
 
 def _sample_schedule(
-    count: int, profile: str, rng: random.Random
+    count: int,
+    profile: str,
+    rng: random.Random,
+    target_indices_override: list[int] | None = None,
 ) -> list[tuple[str, int, int | None]]:
     """Sample a legal topological event order before sampling key/value bytes."""
     if profile == "none":
         return [("A", index, None) for index in range(count)]
 
     if profile in {"late_single", "interleaved_single"}:
-        target_indices = [rng.randrange(count)]
+        target_indices = target_indices_override or [rng.randrange(count)]
     elif profile in {"late_double_same", "interleaved_double_same"}:
-        target = rng.randrange(count)
-        target_indices = [target, target]
+        target_indices = target_indices_override or [rng.randrange(count)] * 2
     elif profile == "interleaved_two_keys":
         if count < 2:
             raise ValueError("interleaved_two_keys requires at least two facts")
-        target_indices = rng.sample(range(count), 2)
+        target_indices = target_indices_override or rng.sample(range(count), 2)
     elif profile == "interleaved_four_keys":
         if count < 4:
             raise ValueError("interleaved_four_keys requires at least four facts")
-        target_indices = rng.sample(range(count), 4)
+        target_indices = target_indices_override or rng.sample(range(count), 4)
     else:
         raise ValueError(f"unknown overwrite profile: {profile}")
+    if any(index < 0 or index >= count for index in target_indices):
+        raise ValueError("update target index is outside the fact set")
+    if profile in {"late_double_same", "interleaved_double_same"}:
+        if len(set(target_indices)) != 1:
+            raise ValueError("same-key double update requires one target key")
+    if profile == "interleaved_two_keys" and len(set(target_indices)) != 2:
+        raise ValueError("two-key update requires two distinct target keys")
+    if profile == "interleaved_four_keys" and len(set(target_indices)) != 4:
+        raise ValueError("four-key update requires four distinct target keys")
 
     if profile.startswith("late_"):
         return (
@@ -128,10 +139,27 @@ def _build_schedule_pool(
     rng = random.Random(seed)
     pool: list[list[tuple[str, int, int | None]]] = []
     signatures: set[str] = set()
-    max_pool = 1 if profile == "none" else min(pool_size, count * 4)
-    for _ in range(max_pool):
+    if profile == "none":
+        max_pool = 1
+    elif profile in {"late_single", "late_double_same", "interleaved_single", "interleaved_double_same"}:
+        max_pool = min(pool_size, count)
+    else:
+        max_pool = min(pool_size, count * 4)
+    for pool_index in range(max_pool):
+        target_override = None
+        if profile in {"late_single", "interleaved_single"}:
+            target_override = [(pool_index * max(1, count // max_pool)) % count]
+        elif profile in {"late_double_same", "interleaved_double_same"}:
+            target = (pool_index * max(1, count // max_pool)) % count
+            target_override = [target, target]
+        elif profile == "interleaved_two_keys":
+            start = (pool_index * max(1, count // max_pool)) % count
+            target_override = [start, (start + 1) % count]
+        elif profile == "interleaved_four_keys":
+            start = (pool_index * max(1, count // max_pool)) % count
+            target_override = [(start + offset) % count for offset in range(4)]
         for _attempt in range(2048):
-            events = _sample_schedule(count, profile, rng)
+            events = _sample_schedule(count, profile, rng, target_override)
             signature = _signature(events)
             if signature not in signatures:
                 signatures.add(signature)
@@ -196,6 +224,14 @@ def _make_map(
     signature = _signature(events)
     updated_indices = set(target_indices)
     updated_keys = sorted(keys[position] for position in updated_indices)
+    append_event_positions = {
+        event_index: position
+        for position, (kind, event_index, _target_index) in enumerate(events)
+        if kind == "A"
+    }
+    updated_key_positions = sorted(
+        append_event_positions[position] for position in updated_indices
+    )
     map_id = f"{split}-{count}-{profile}-{index:04d}"
     examples = [
         TaskExample(
@@ -215,9 +251,9 @@ def _make_map(
                 "update_event_count": str(len(target_indices)),
                 "distinct_updated_key_count": str(len(updated_indices)),
                 "updated_keys": json.dumps(updated_keys),
-                "updated_key_positions": json.dumps(sorted(updated_indices)),
+                "updated_key_positions": json.dumps(updated_key_positions),
                 "query_key": query_key,
-                "query_key_position": str(keys.index(query_key)),
+                "query_key_position": str(append_event_positions[keys.index(query_key)]),
                 "query_type": (
                     "updated_key"
                     if keys.index(query_key) in updated_indices
