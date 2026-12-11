@@ -75,9 +75,20 @@ def stratified_sample(
             reservoirs[key],
             key=lambda item: (item.get("text", ""), item.get("input_file", "")),
         )
-        report[f"{key[0]}|{key[1]}"] = {
-            "population": populations[key],
-            "sampled": len(chosen),
+        population = populations[key]
+        sampled = len(chosen)
+        # Horvitz-Thompson expansion factor for this predicted-label stratum.
+        weight = population / sampled
+        stratum = f"{key[0]}|{key[1]}"
+        for item in chosen:
+            item["audit_stratum"] = stratum
+            item["audit_stratum_population"] = population
+            item["audit_stratum_sampled"] = sampled
+            item["audit_sampling_weight"] = weight
+        report[stratum] = {
+            "population": population,
+            "sampled": sampled,
+            "sampling_weight": weight,
         }
         selected.extend(chosen)
     return selected, report, total_rows
@@ -101,6 +112,7 @@ def main() -> None:
     with args.output.open("w", encoding="utf-8") as handle:
         for row in selected:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    report_path = args.report or args.output.with_suffix(".report.json")
     report = {
         "method": "deterministic-stratified-reservoir-sampling",
         "seed": args.seed,
@@ -109,12 +121,12 @@ def main() -> None:
         "sample_count": len(selected),
         "input_sha256": {str(path): sha256_file(path) for path in args.input},
         "strata": strata,
+        "weighting": "Each row carries population/sample expansion weight for its predicted language×domain stratum.",
         "labeling_instructions": (
             "Fill audited_language and audited_domain independently of predicted labels; "
             "use 'uncertain' when a human label cannot be assigned."
         ),
     }
-    report_path = args.report or args.output.with_suffix(".report.json")
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                            encoding="utf-8")
     print(json.dumps({"population": population, "sample_count": len(selected),

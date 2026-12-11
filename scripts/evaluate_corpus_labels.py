@@ -4,19 +4,28 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
 
 def classification_metrics(
-    pairs: list[tuple[str, str]], excluded: int = 0
+    pairs: list[tuple[str, str]], excluded: int = 0,
+    weights: list[float] | None = None,
 ) -> dict[str, Any]:
-    """Return a dependency-free confusion matrix and per-class/macro metrics."""
+    """Return confusion-matrix metrics; optional weights expand stratified samples."""
+    if weights is None:
+        weights = [1.0] * len(pairs)
+    if len(weights) != len(pairs):
+        raise ValueError("weights must have one value per evaluated pair")
+    if any(not math.isfinite(weight) or weight <= 0 for weight in weights):
+        raise ValueError("weights must be finite and positive")
+
     labels = sorted({label for pair in pairs for label in pair})
-    matrix = {actual: {predicted: 0 for predicted in labels} for actual in labels}
-    for actual, predicted in pairs:
-        matrix[actual][predicted] += 1
+    matrix = {actual: {predicted: 0.0 for predicted in labels} for actual in labels}
+    for (actual, predicted), weight in zip(pairs, weights):
+        matrix[actual][predicted] += weight
 
     per_class = {}
     f1_values = []
@@ -38,19 +47,19 @@ def classification_metrics(
         if support:
             f1_values.append(f1)
 
-    total = len(pairs)
+    total = sum(weights)
     correct = sum(matrix[label][label] for label in labels)
     return {
         "labels": labels,
-        "evaluated": total,
+        "evaluated": len(pairs),
+        "weighted_evaluated": total,
         "excluded": excluded,
-        "coverage": total / (total + excluded) if total + excluded else 0.0,
         "accuracy": correct / total if total else 0.0,
         "macro_f1": sum(f1_values) / len(f1_values) if f1_values else 0.0,
         "per_class": per_class,
         "confusion_matrix": {
             "axis_order": "rows=true_label, columns=predicted_label",
-            "counts": matrix,
+            "weighted_counts": matrix,
         },
     }
 
@@ -70,23 +79,46 @@ def load_audit_rows(path: Path) -> list[dict[str, Any]]:
 
 def score_field(rows: list[dict[str, Any]], field: str) -> dict[str, Any]:
     pairs = []
+    weights = []
     excluded = Counter()
+    excluded_weight = 0.0
+    total_weight = 0.0
     predicted_key = f"predicted_{field}"
     audited_key = f"audited_{field}"
     for index, row in enumerate(rows, start=1):
+        weight = float(row.get("audit_sampling_weight", 1.0))
+        if not math.isfinite(weight) or weight <= 0:
+            raise ValueError(f"row {index} has invalid audit_sampling_weight")
+        total_weight += weight
         predicted = row.get(predicted_key)
         audited = row.get(audited_key)
+        reason = None
         if not isinstance(predicted, str) or not predicted:
-            excluded["missing_prediction"] += 1
+            reason = "missing_prediction"
         elif not isinstance(audited, str) or not audited:
-            excluded["unlabeled"] += 1
+            reason = "unlabeled"
         elif audited == "uncertain":
-            excluded["uncertain"] += 1
+            reason = "uncertain"
+        if reason:
+            excluded[reason] += 1
+            excluded_weight += weight
         else:
             pairs.append((audited, predicted))
-    result = classification_metrics(pairs, excluded=sum(excluded.values()))
-    result["excluded_by_reason"] = dict(sorted(excluded.items()))
-    result["label_field"] = field
+            weights.append(weight)
+
+    weighted = classification_metrics(pairs, excluded=sum(excluded.values()), weights=weights)
+    sample = classification_metrics(pairs, excluded=sum(excluded.values()))
+    result = {
+        **sample,
+        "population_weighted": weighted,
+        "weighted_coverage": (
+            weighted["weighted_evaluated"] / total_weight if total_weight else 0.0
+        ),
+        "weighted_excluded": excluded_weight,
+        "total_expansion_weight": total_weight,
+        "excluded_by_reason": dict(sorted(excluded.items())),
+        "label_field": field,
+    }
     return result
 
 
@@ -108,9 +140,11 @@ def main() -> None:
         "language": score_field(rows, "language"),
         "domain": score_field(rows, "domain"),
         "interpretation": (
-            "Unlabeled and uncertain human labels are excluded from accuracy/F1 and "
-            "reported separately. Rows are human true labels; columns are predictions. "
-            "Metrics describe only this audited sample."
+            "Unweighted metrics describe the realized audit sample. population_weighted "
+            "metrics expand each sampled row by its predicted language×domain stratum's "
+            "population/sample ratio. Unlabeled and uncertain labels are excluded from "
+            "classification scores and separately reported; weighted_coverage accounts "
+            "for their expansion weights. Estimates remain conditional on the audited corpus."
         ),
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
