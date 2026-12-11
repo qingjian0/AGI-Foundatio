@@ -94,10 +94,10 @@ jobs:
           PY
       - name: Scan full training split for exact normalized benchmark matches
         run: |
-          python scripts/check_benchmark_contamination.py \\
-            --corpus "$CORPUS_DIR/train.jsonl" \\
-            --benchmarks /tmp/agi-benchmarks.jsonl \\
-            --output /tmp/contamination-report.json \\
+          python scripts/check_benchmark_contamination.py \
+            --corpus "$CORPUS_DIR/train.jsonl" \
+            --benchmarks /tmp/agi-benchmarks.jsonl \
+            --output /tmp/contamination-report.json \
             --exact-only
       - name: Record scan provenance
         run: |
