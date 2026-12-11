@@ -93,3 +93,25 @@ def test_explicit_kv_supports_32_fact_ood_maps():
         grouped[item.metadata["map_id"]].append(item)
     assert max(len(items) for items in grouped.values()) == 32
     assert all(solve_example(item) == item.target for item in ood)
+
+
+def test_explicit_kv_supports_32_and_64_distinct_single_byte_symbols() -> None:
+    from agi_ai.explicit_kv_retrieval import KEYS, VALUES
+
+    assert len(KEYS) >= 64
+    assert len(VALUES) >= 64
+    assert not ({"<", ">"} & set(KEYS))
+    assert not ({"<", ">"} & set(VALUES))
+    train, ood = build_explicit_kv_splits(
+        20261212,
+        fact_counts=(2, 4, 8),
+        train_maps_per_length=1,
+        ood_maps_per_length=1,
+        ood_fact_counts=(2, 4, 8, 16, 32, 64),
+    )
+    assert {int(x.metadata["fact_count"]) for x in train} == {2, 4, 8}
+    assert {int(x.metadata["fact_count"]) for x in ood} == {2, 4, 8, 16, 32, 64}
+    assert all(solve_example(item) == item.target for item in train + ood)
+    assert {x.metadata["map_hash"] for x in train}.isdisjoint(
+        {x.metadata["map_hash"] for x in ood}
+    )
