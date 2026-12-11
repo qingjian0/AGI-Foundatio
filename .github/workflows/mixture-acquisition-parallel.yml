@@ -225,7 +225,7 @@ jobs:
             if report["all_eight_categories_present"] else "sample_incomplete"
           )
           (root / "mixture-acquisition-audit.json").write_text(
-            json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )
           print(json.dumps(report, ensure_ascii=False, indent=2))
           PY
