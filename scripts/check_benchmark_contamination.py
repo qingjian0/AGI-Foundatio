@@ -1,16 +1,15 @@
-"""Disk-backed benchmark contamination screening for JSONL corpora.
+"""Disk-backed exact and document-level benchmark contamination screening.
 
-Reports exact normalized matches and high n-gram overlap. It flags only; it
-never removes training records. This is a screening heuristic, not proof of leakage.
+Near matches are measured within one corpus document, not across a corpus-wide
+union of shingles. The scanner flags candidates only; it never edits the corpus.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
-import sqlite3
-import tempfile
 import unicodedata
+from collections import defaultdict
 from pathlib import Path
 
 
@@ -47,101 +46,138 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--overlap-threshold", type=float, default=0.8)
     parser.add_argument("--exact-only", action="store_true",
-                        help="Index and compare normalized exact hashes only; skip shingle indexing.")
+                        help="Compare normalized exact hashes only; skip shingle indexing.")
     args = parser.parse_args()
     if not 0 < args.overlap_threshold <= 1:
         raise ValueError("overlap threshold must be in (0, 1]")
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="agi-contamination-") as temp_dir:
-        db = sqlite3.connect(str(Path(temp_dir) / "fingerprints.sqlite3"))
-        db.execute("CREATE TABLE fingerprints (kind TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(kind, value))")
-        corpus_docs = 0
-        for path in args.corpus:
-            with path.open("r", encoding="utf-8") as handle:
-                for line in handle:
-                    if not line.strip():
-                        continue
-                    record = json.loads(line)
-                    text = read_text(record)
-                    if text is None:
-                        continue
-                    normalized = normalize(text)
-                    if not normalized:
-                        continue
-                    corpus_docs += 1
-                    exact = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-                    db.execute("INSERT OR IGNORE INTO fingerprints VALUES ('exact', ?)", (exact,))
-                    if not args.exact_only:
-                        db.executemany(
-                            "INSERT OR IGNORE INTO fingerprints VALUES ('shingle', ?)",
-                            ((value,) for value in shingles(normalized)),
-                        )
-        db.commit()
 
-        findings = []
-        benchmark_docs = 0
-        for path in args.benchmarks:
-            with path.open("r", encoding="utf-8") as handle:
-                for line_number, line in enumerate(handle, 1):
-                    if not line.strip():
+    # The benchmark side is small: build an inverted index from each shingle
+    # to benchmark rows. Corpus shingles are compared document by document.
+    benchmark_rows: list[dict] = []
+    exact_to_benchmarks: dict[str, list[int]] = defaultdict(list)
+    shingle_to_benchmarks: dict[str, list[int]] = defaultdict(list)
+    for path in args.benchmarks:
+        with path.open("r", encoding="utf-8") as handle:
+            for line_number, line in enumerate(handle, 1):
+                if not line.strip():
+                    continue
+                record = json.loads(line)
+                text = read_text(record)
+                if text is None:
+                    continue
+                normalized = normalize(text)
+                if not normalized:
+                    continue
+                exact = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+                query_shingles = set() if args.exact_only else shingles(normalized)
+                row = {
+                    "benchmark_file": str(path),
+                    "line": line_number,
+                    "exact_hash": exact,
+                    "query_shingles": query_shingles,
+                    "exact_match": False,
+                    "max_shingle_overlap": 0.0,
+                    "matched_shingles": 0,
+                    "best_corpus_file": None,
+                    "best_corpus_line": None,
+                }
+                index = len(benchmark_rows)
+                benchmark_rows.append(row)
+                exact_to_benchmarks[exact].append(index)
+                for value in query_shingles:
+                    shingle_to_benchmarks[value].append(index)
+
+    corpus_docs = 0
+    for path in args.corpus:
+        with path.open("r", encoding="utf-8") as handle:
+            for line_number, line in enumerate(handle, 1):
+                if not line.strip():
+                    continue
+                record = json.loads(line)
+                text = read_text(record)
+                if text is None:
+                    continue
+                normalized = normalize(text)
+                if not normalized:
+                    continue
+                corpus_docs += 1
+                exact = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+                for index in exact_to_benchmarks.get(exact, ()):
+                    row = benchmark_rows[index]
+                    row["exact_match"] = True
+                    row["max_shingle_overlap"] = 1.0
+                    row["matched_shingles"] = len(row["query_shingles"])
+                    row["best_corpus_file"] = str(path)
+                    row["best_corpus_line"] = line_number
+
+                if args.exact_only:
+                    continue
+
+                # Count each shared shingle once per corpus document. This
+                # prevents matches scattered across unrelated documents from
+                # being aggregated into a false near-duplicate hit.
+                shared_counts: dict[int, int] = defaultdict(int)
+                seen_shared: set[str] = set()
+                for value in shingles(normalized):
+                    candidate_ids = shingle_to_benchmarks.get(value)
+                    if not candidate_ids or value in seen_shared:
                         continue
-                    record = json.loads(line)
-                    text = read_text(record)
-                    if text is None:
-                        continue
-                    benchmark_docs += 1
-                    normalized = normalize(text)
-                    exact = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-                    exact_hit = db.execute(
-                        "SELECT 1 FROM fingerprints WHERE kind='exact' AND value=?", (exact,)
-                    ).fetchone() is not None
-                    query_shingles = set() if args.exact_only else shingles(normalized)
-                    hits = 0
-                    if not args.exact_only:
-                        values = sorted(query_shingles)
-                        for offset in range(0, len(values), 400):
-                            batch = values[offset:offset + 400]
-                            if not batch:
-                                continue
-                            placeholders = ",".join("?" for _ in batch)
-                            hits += db.execute(
-                                f"SELECT COUNT(*) FROM fingerprints WHERE kind='shingle' AND value IN ({placeholders})",
-                                batch,
-                            ).fetchone()[0]
-                    overlap = hits / max(len(query_shingles), 1) if query_shingles else 0.0
-                    if exact_hit or (not args.exact_only and overlap >= args.overlap_threshold):
-                        findings.append({
-                            "benchmark_file": str(path),
-                            "line": line_number,
-                            "exact_match": exact_hit,
-                            "shingle_overlap": round(overlap, 4),
-                            "matched_shingles": hits,
-                            "query_shingles": len(query_shingles),
-                            "status": "flagged",
-                        })
-        db.close()
+                    seen_shared.add(value)
+                    for index in candidate_ids:
+                        shared_counts[index] += 1
+                for index, hits in shared_counts.items():
+                    row = benchmark_rows[index]
+                    denominator = max(len(row["query_shingles"]), 1)
+                    overlap = hits / denominator
+                    if overlap > row["max_shingle_overlap"]:
+                        row["max_shingle_overlap"] = overlap
+                        row["matched_shingles"] = hits
+                        row["best_corpus_file"] = str(path)
+                        row["best_corpus_line"] = line_number
+
+    findings = []
+    for row in benchmark_rows:
+        overlap = row["max_shingle_overlap"]
+        if row["exact_match"] or (
+            not args.exact_only and overlap >= args.overlap_threshold
+        ):
+            findings.append({
+                "benchmark_file": row["benchmark_file"],
+                "line": row["line"],
+                "exact_match": row["exact_match"],
+                "shingle_overlap": round(overlap, 4),
+                "matched_shingles": row["matched_shingles"],
+                "query_shingles": len(row["query_shingles"]),
+                "best_corpus_file": row["best_corpus_file"],
+                "best_corpus_line": row["best_corpus_line"],
+                "status": "flagged",
+            })
 
     report = {
-        "format_version": 1,
+        "format_version": 2,
         "method": ("normalized SHA-256 exact match only" if args.exact_only else
-                   "normalized SHA-256 exact match + 8-token/character-shingle overlap"),
-        "exact_only": args.exact_only,
+                   "normalized SHA-256 exact match + per-document 8-token/character-shingle containment"),
         "overlap_threshold": args.overlap_threshold,
         "corpus_documents": corpus_docs,
-        "benchmark_documents": benchmark_docs,
+        "benchmark_documents": len(benchmark_rows),
         "flagged_documents": len(findings),
         "findings": findings,
         "limitations": [
             "Heuristic screening only; paraphrases and semantic leakage may be missed.",
             "Common phrases can cause false positives; inspect flagged examples manually.",
+            "Near-overlap is measured against one corpus document using query-shingle containment.",
+            "Queries shorter than eight tokens/characters use one whole-query shingle; embedded partial matches may be missed.",
             "This tool flags contamination candidates and does not delete or modify corpus records.",
         ],
     }
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({key: report[key] for key in (
-        "corpus_documents", "benchmark_documents", "flagged_documents"
-    )}, ensure_ascii=False, sort_keys=True))
+    print(json.dumps({
+        "corpus_documents": corpus_docs,
+        "benchmark_documents": len(benchmark_rows),
+        "flagged_documents": len(findings),
+    }, ensure_ascii=False, sort_keys=True))
 
 
 if __name__ == "__main__":
