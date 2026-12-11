@@ -253,3 +253,41 @@ The first implementation slice is now on the research branch:
 - Validation: [Run 48757062642](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48757062642) completed successfully; 7/7 tests passed and Ruff reported all checks passed.
 
 This validates the benchmark contract and oracle only. Candidate C's learned memory module and training results have not yet been implemented or evaluated.
+
+
+## 11. Candidate C first matched-seed pilot result
+
+Workflow [48768091792](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48768091792) completed successfully and uploaded artifact `16514405093`.
+
+The final workflow revision passed all Candidate C unit tests. The pilot ran 15 cells: five read modes × three seeds (17, 29, 43), 400 optimizer steps per cell, with 16 disjoint training maps and 8 disjoint OOD maps across 2- and 4-fact settings.
+
+| Mode | Train exact | OOD exact | OOD map-macro exact | Train-fit cells |
+|---|---:|---:|---:|---:|
+| Learned content read | 99.31% | 65.28% | 66.67% | 2/3 |
+| Shuffled values | 100.00% | 27.78% | 35.42% | 3/3 |
+| Position-only | 56.25% | 26.39% | 28.13% | 0/3 |
+| Random read | 46.53% | 4.17% | 3.13% | 0/3 |
+| Disabled read | 52.08% | 0.00% | 0.00% | 0/3 |
+
+Chance from choosing uniformly among the values present in a map is 50% for 2-fact maps and 25% for 4-fact maps. Since OOD evaluation contains equal numbers of maps, the map-level chance average is 37.5%. The example-weighted chance is 33.33% because 4-fact maps contribute twice as many queries. Learned read exceeds both baselines in this pilot.
+
+### Capacity-specific observation
+
+- Learned-read 2-fact OOD map-macro accuracy: 70.83%.
+- Learned-read 4-fact OOD map-macro accuracy: 62.50%.
+- Shuffled-value 2-fact OOD map-macro accuracy: 58.33%.
+- Shuffled-value 4-fact OOD map-macro accuracy: 12.50%.
+
+The sharp drop for shuffled values on 4-fact maps is a first binding-sensitive signal. The learned reader's OOD exact score exceeds shuffled values by 37.50 percentage points overall. It also exceeds position-only and random-read controls.
+
+### Interpretation and limits
+
+This is the first Candidate C result that supports the explicit key/value binding hypothesis on a genuinely disjoint-map benchmark. However:
+- Only two of three learned-read seeds reached 100% training exact match; seed 29 reached 97.92%.
+- Only three seeds were tested.
+- The benchmark uses single-byte symbolic keys and values, not natural language.
+- Only 2- and 4-fact maps were tested.
+- The shuffled-value control was trained under the shuffled-value condition, not just evaluated as a post-hoc corruption of the learned checkpoint. A follow-up should evaluate each learned checkpoint both with correct and shuffled value banks to isolate inference-time binding sensitivity.
+- The random-read baseline is deterministic pseudo-random slot selection based on query byte, not a stochastic Monte Carlo baseline.
+
+**Decision:** promote Candidate C to the next validation stage, not to a final winner. Increase training-fit reliability, add inference-time binding corruption on the same checkpoint, and test 8/16-fact maps with at least five seeds before making an architecture ranking claim.
