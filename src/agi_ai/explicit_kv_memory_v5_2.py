@@ -85,11 +85,13 @@ class ExplicitKVMemorySequenceModel(ExplicitKVMemoryModel):
         previous = None
         finished = torch.zeros(state.shape[0], dtype=torch.bool, device=state.device)
         generated = []
-        for _ in range(max_bytes + 1):
+        for step in range(max_bytes + 1):
             if previous is not None:
                 embedded = self.embedding(previous)
                 state = torch.tanh(embedded + state + state @ self.recurrent.t())
             token = (state @ self.embedding.weight.t()).argmax(dim=-1)
+            if step == max_bytes:
+                token = torch.full_like(token, self.EOS_ID)
             token = torch.where(finished, torch.full_like(token, self.EOS_ID), token)
             generated.append(token)
             finished = finished | token.eq(self.EOS_ID)
