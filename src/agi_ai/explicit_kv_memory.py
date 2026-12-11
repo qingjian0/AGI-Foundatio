@@ -107,7 +107,7 @@ class ExplicitKVMemoryModel(nn.Module):
         mode = read_mode or self.read_mode
         if mode not in {
             "learned", "disabled", "shuffled_values", "random_read",
-            "position_only", "latest_slot", "no_write",
+            "position_only", "latest_slot", "permuted_values", "no_write",
         }:
             raise ValueError(f"unsupported read mode: {mode}")
         if memory.ndim != 4 or memory.shape[2:] != (2, MEMORY_WIDTH):
