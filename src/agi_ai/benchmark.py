@@ -144,7 +144,9 @@ def delayed_retrieval(seed: int, count: int, split: str) -> list[TaskExample]:
     rng = random.Random(seed)
     result = []
     for index in range(count):
-        key = f"K{index + (10000 if split == 'ood' else 0):04d}"
+        key_offset = 1000 if split == "ood" else 0
+        # Keep train/OOD key widths identical; only the identifier range is held out.
+        key = f"K{index + key_offset:04d}"
         value = f"V{rng.randrange(100000, 999999)}"
         distractors = [f"D{rng.randrange(100000, 999999)}" for _ in range(8)]
         facts = [f"{key}={value}", *(f"noise{n}={v}" for n, v in enumerate(distractors))]
@@ -156,6 +158,29 @@ def delayed_retrieval(seed: int, count: int, split: str) -> list[TaskExample]:
         result.append(_example("delayed_retrieval", split, prompt, value, key=key))
     return result
 
+
+
+def delayed_retrieval_v2(seed: int, count: int, split: str) -> list[TaskExample]:
+    """Matched-distribution delayed retrieval with compact prompts that fit 128-byte contexts."""
+    if split not in {"train", "ood"}:
+        raise ValueError("split must be train or ood")
+    if count < 1 or count > 4000:
+        raise ValueError("count must be in [1, 4000]")
+    base_seed = seed - 1000 if split == "ood" else seed
+    key_pool = random.Random(base_seed + 99173).sample(range(10000), count * 2)
+    value_pool = random.Random(base_seed + 44221).sample(range(100000, 999999), count * 2)
+    offset = count if split == "ood" else 0
+    rng = random.Random(seed)
+    result = []
+    for index in range(count):
+        key = f"K{key_pool[offset + index]:04d}"
+        value = f"V{value_pool[offset + index]:06d}"
+        distractors = [f"D{n}={rng.randrange(100000, 999999):06d}" for n in range(8)]
+        facts = [f"{key}={value}", *distractors]
+        rng.shuffle(facts)
+        prompt = "<F>" + ";".join(facts) + f";Q={key} <ANSWER>"
+        result.append(_example("delayed_retrieval", split, prompt, value, key=key))
+    return result
 
 def compositional_rules(seed: int, count: int, split: str) -> list[TaskExample]:
     """Evaluate Boolean rule composition; OOD holds out XOR-containing expressions."""
@@ -257,6 +282,28 @@ def build_suite(seed: int = 0, examples_per_task: int = 128) -> tuple[list[TaskE
         ood.extend(generator(seed + 1000 + offset, examples_per_task, "ood"))
     return train, ood
 
+
+
+def build_suite_v2(seed: int = 0, examples_per_task: int = 128) -> tuple[list[TaskExample], list[TaskExample]]:
+    """Build benchmark v0.2 with matched-distribution, context-safe delayed retrieval."""
+    if examples_per_task < 1:
+        raise ValueError("examples_per_task must be positive")
+    generators = (
+        delayed_retrieval_v2,
+        compositional_rules,
+        causal_intervention,
+        grid_planning,
+        selective_unknown,
+    )
+    train: list[TaskExample] = []
+    ood: list[TaskExample] = []
+    for offset, generator in enumerate(generators):
+        train.extend(generator(seed + offset, examples_per_task, "train"))
+        ood.extend(generator(seed + 1000 + offset, examples_per_task, "ood"))
+    for examples in (train, ood):
+        if any(not item.prompt.endswith("<ANSWER>") or not item.target for item in examples):
+            raise ValueError("benchmark v0.2 generated a malformed example")
+    return train, ood
 
 def validate_suite(examples: Iterable[TaskExample]) -> None:
     """Reject malformed or duplicate prompt/target records."""

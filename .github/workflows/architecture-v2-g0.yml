@@ -1,0 +1,55 @@
+name: Architecture V2 G0 instantiation audit
+# Revalidate latest V2 generator, manifest parity and lint
+on:
+  push:
+    branches: [research/architecture-search-v2-100]
+    paths:
+      - "scripts/generate_architecture_candidates.py"
+      - "scripts/generate_architecture_candidates_v2.py"
+      - "scripts/compile_architecture_candidates.py"
+      - "scripts/audit_architecture_instantiation.py"
+      - "src/agi_ai/architecture_modules.py"
+      - "tests/test_architecture_v2_catalog.py"
+      - "experiments/architecture-search/v2-candidates-100.json"
+      - ".github/workflows/architecture-v2-g0.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  g0-v2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project dependencies
+        run: python -m pip install -e ".[dev,data]"
+      - name: Run generator and compiler tests
+        run: python -m pytest -q tests/test_architecture_candidate_generator.py tests/test_architecture_compiler.py tests/test_architecture_v2_catalog.py
+      - name: Ruff checks for V2 implementation
+        run: ruff check scripts/generate_architecture_candidates.py scripts/generate_architecture_candidates_v2.py scripts/run_g1_candidate.py scripts/audit_architecture_instantiation.py tests/test_architecture_v2_catalog.py
+      - name: Regenerate V2 manifest and verify committed manifest is exact
+        run: |
+          python scripts/generate_architecture_candidates_v2.py --output /tmp/v2-candidates-100.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          committed = json.loads(Path("experiments/architecture-search/v2-candidates-100.json").read_text())
+          generated = json.loads(Path("/tmp/v2-candidates-100.json").read_text())
+          assert committed == generated, "committed V2 manifest differs from deterministic generator output"
+          assert generated["factor_uniqueness"]["unique_runtime_signatures"] == 100
+          assert generated["factor_uniqueness"]["overlap_with_v1"] == 0
+          PY
+      - name: Audit all 100 V2 candidates
+        run: python scripts/audit_architecture_instantiation.py --catalog v2 --output reports/v2-g0-instantiation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: architecture-v2-g0-instantiation-audit
+          path: reports/v2-g0-instantiation.json
+          if-no-files-found: error
+          retention-days: 90

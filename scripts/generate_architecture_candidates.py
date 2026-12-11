@@ -142,7 +142,16 @@ def generate_candidates(seed: int = 20261210, count: int = 100) -> list[dict[str
 
 def validate_candidates(candidates: list[dict[str, Any]]) -> None:
     """Reject count, identity, family-allocation, and compatibility errors."""
-    expected = {family: n for family, n, _ in FAMILIES}
+    versions = {item.get("catalog_version") for item in candidates}
+    if len(versions) != 1:
+        raise ValueError("candidate portfolio must contain exactly one catalog version")
+    version = next(iter(versions))
+    if version == "arch-search-v2":
+        expected = {family: 10 for family, _, _ in FAMILIES}
+    elif version == CATALOG_VERSION:
+        expected = {family: n for family, n, _ in FAMILIES}
+    else:
+        raise ValueError(f"unsupported catalog version: {version}")
     if len(candidates) != 100:
         raise ValueError("candidate portfolio must contain exactly 100 entries")
     ids = [item["candidate_id"] for item in candidates]

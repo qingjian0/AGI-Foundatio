@@ -1,0 +1,45 @@
+name: Retrieval route-loss weight sweep
+on:
+  push:
+    branches: [research/architecture-search-v2-100]
+    paths:
+      - "scripts/run_retrieval_ablation.py"
+      - "tests/test_retrieval_ablation.py"
+      - ".github/workflows/retrieval-route-weight-sweep.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        route_weight: [0.05, 0.25, 0.5, 1.0]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project dependencies
+        run: python -m pip install -e ".[dev,data]"
+      - name: Run retrieval mechanism contract tests
+        run: python -m pytest tests/test_retrieval_diagnostic.py tests/test_retrieval_ablation.py
+      - name: Run B3 route-loss weight experiment
+        run: |
+          mkdir -p reports
+          python -m scripts.run_retrieval_ablation \
+            --arm B3 --seed 17 --steps 1000 --batch-size 8 \
+            --examples-per-condition 32 --route-weight "${{ matrix.route_weight }}" \
+            --report "reports/B3-route-weight-${{ matrix.route_weight }}-seed-17.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-route-weight-${{ matrix.route_weight }}-seed-17
+          path: reports/
+          if-no-files-found: error
+          retention-days: 30

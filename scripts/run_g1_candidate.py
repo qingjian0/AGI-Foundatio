@@ -21,9 +21,11 @@ from agi_ai.benchmark import TaskExample, build_symbol_copy_suite
 try:
     from scripts.compile_architecture_candidates import compile_portfolio
     from scripts.generate_architecture_candidates import generate_candidates
+    from scripts.generate_architecture_candidates_v2 import generate_candidates_v2
 except ModuleNotFoundError:  # Direct script execution places scripts/ on sys.path.
     from compile_architecture_candidates import compile_portfolio
     from generate_architecture_candidates import generate_candidates
+    from generate_architecture_candidates_v2 import generate_candidates_v2
 
 
 def encode(text: str, device: torch.device) -> Tensor:
@@ -215,14 +217,16 @@ def _peak_memory_bytes() -> int:
     return int(value if __import__("sys").platform == "darwin" else value * 1024)
 
 
-def run_candidate(candidate_id: str, seed: int = 17, steps: int = 50, batch_size: int = 8, train_limit: int = 72, ood_limit: int = 24, learning_rate: float = 1e-3, max_new_bytes: int = 6, device_name: str = "cpu", profile_flops: bool = True) -> dict[str, object]:
+def run_candidate(candidate_id: str, seed: int = 17, steps: int = 50, batch_size: int = 8, train_limit: int = 72, ood_limit: int = 24, learning_rate: float = 1e-3, max_new_bytes: int = 6, device_name: str = "cpu", profile_flops: bool = True, catalog: str = "v1") -> dict[str, object]:
     if min(steps, batch_size, train_limit, ood_limit, max_new_bytes) < 1:
         raise ValueError("steps, batch size, data limits, and generation limit must be positive")
     random.seed(seed)
     torch.manual_seed(seed)
     torch.set_num_threads(1)
     device = torch.device(device_name)
-    candidates = generate_candidates()
+    if catalog not in {"v1", "v2"}:
+        raise ValueError(f"unsupported catalog: {catalog}")
+    candidates = generate_candidates_v2() if catalog == "v2" else generate_candidates()
     compiled = compile_portfolio(candidates)
     item = next((row for row in compiled if row["candidate_id"] == candidate_id), None)
     if item is None:
@@ -268,6 +272,7 @@ def run_candidate(candidate_id: str, seed: int = 17, steps: int = 50, batch_size
     total_parameters = model.trainable_parameter_count()
     return {
         "schema_version": "g1-screen-v1",
+        "catalog": catalog,
         "candidate_id": candidate_id,
         "family": item["family"],
         "factors": item["factors"],
@@ -323,6 +328,7 @@ def run_candidate(candidate_id: str, seed: int = 17, steps: int = 50, batch_size
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate-id", required=True)
+    parser.add_argument("--catalog", choices=("v1", "v2"), default="v1")
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--steps", type=int, default=50)
     parser.add_argument("--batch-size", type=int, default=8)
@@ -337,7 +343,7 @@ def main() -> None:
     report = run_candidate(
         args.candidate_id, args.seed, args.steps, args.batch_size, args.train_limit,
         args.ood_limit, args.learning_rate, args.max_new_bytes, args.device,
-        not args.skip_flops_profile,
+        not args.skip_flops_profile, args.catalog,
     )
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

@@ -1,0 +1,10 @@
+name: Legacy retrieval auxiliary-only pilot (manual archive)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archived:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Archived M0-M3 auxiliary-only pilot. Use retrieval-ablation-inference-v2.yml for B0-B3."

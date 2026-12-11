@@ -8,13 +8,23 @@ from pathlib import Path
 import torch
 
 from agi_ai.architecture_modules import instantiate_candidate
-from scripts.compile_architecture_candidates import compile_portfolio
-from scripts.generate_architecture_candidates import generate_candidates
+
+try:
+    from scripts.compile_architecture_candidates import compile_portfolio
+    from scripts.generate_architecture_candidates import generate_candidates
+    from scripts.generate_architecture_candidates_v2 import generate_candidates_v2
+except ModuleNotFoundError:  # Direct script execution places scripts/ on sys.path.
+    from compile_architecture_candidates import compile_portfolio
+    from generate_architecture_candidates import generate_candidates
+    from generate_architecture_candidates_v2 import generate_candidates_v2
 
 
-def run_audit() -> dict:
+def run_audit(catalog: str = "v1") -> dict:
     torch.set_num_threads(1)
-    compiled = compile_portfolio(generate_candidates())
+    if catalog not in {"v1", "v2"}:
+        raise ValueError(f"unsupported catalog: {catalog}")
+    candidates = generate_candidates_v2() if catalog == "v2" else generate_candidates()
+    compiled = compile_portfolio(candidates)
     rows = []
     family_counts: Counter[str] = Counter()
     for index, item in enumerate(compiled):
@@ -53,6 +63,7 @@ def run_audit() -> dict:
     deltas = [row["parameter_delta"] for row in rows]
     return {
         "schema_version": "g0-instantiation-audit-v1",
+        "catalog": catalog,
         "candidate_count": len(rows),
         "family_counts": dict(sorted(family_counts.items())),
         "exact_parameter_matches": sum(delta == 0 for delta in deltas),
@@ -65,9 +76,10 @@ def run_audit() -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--catalog", choices=("v1", "v2"), default="v1")
     parser.add_argument("--output", type=Path, default=Path("artifacts/architecture_search/instantiation-audit.json"))
     args = parser.parse_args()
-    report = run_audit()
+    report = run_audit(args.catalog)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k:v for k,v in report.items() if k != "models"}, indent=2))
