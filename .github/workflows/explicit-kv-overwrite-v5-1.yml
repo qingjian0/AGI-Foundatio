@@ -1,0 +1,94 @@
+name: Candidate C v5.1 randomized schedule validation
+
+on:
+  push:
+    branches: [research/candidate-c-v5-1-implementation]
+    paths:
+      - "src/agi_ai/explicit_kv_memory.py"
+      - "src/agi_ai/explicit_kv_memory_overwrite.py"
+      - "src/agi_ai/explicit_kv_overwrite_v5_1_retrieval.py"
+      - "scripts/run_explicit_kv_overwrite_v5_1.py"
+      - "tests/test_explicit_kv_overwrite_v5_1.py"
+      - ".github/workflows/explicit-kv-overwrite-v5-1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install test and lint dependencies
+        run: python -m pip install pytest ruff pyyaml numpy
+      - name: Run Candidate C memory contracts
+        run: |
+          PYTHONPATH=src:. python -m pytest -q \
+            tests/test_explicit_kv_memory.py \
+            tests/test_explicit_kv_memory_overwrite.py \
+            tests/test_explicit_kv_overwrite_v5_retrieval.py \
+            tests/test_explicit_kv_overwrite_v5_1.py
+      - name: Run Ruff
+        run: ruff check src/agi_ai/explicit_kv_memory.py src/agi_ai/explicit_kv_memory_overwrite.py src/agi_ai/explicit_kv_overwrite_v5_1_retrieval.py scripts/run_explicit_kv_overwrite_v5_1.py tests/test_explicit_kv_overwrite_v5_1.py
+      - name: Run one-seed smoke and checkpoint round-trip
+        run: |
+          PYTHONPATH=src:. python scripts/run_explicit_kv_overwrite_v5_1.py \
+            --seeds 17 \
+            --steps 5 \
+            --dataset-seed 20261215 \
+            --train-maps-per-cell 4 \
+            --ood-maps-per-cell 4 \
+            --schedule-pool-size 2 \
+            --output-dir artifacts/v5-1-smoke
+          python - <<'PY'
+          import torch
+          from pathlib import Path
+          checkpoint = Path("artifacts/v5-1-smoke/learned-seed-17.pt")
+          payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+          assert payload["model"]
+          assert sum(t.numel() for t in payload["model"].values()) == 129600
+          PY
+
+  dataset-replica-pilot:
+    needs: contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        dataset_seed: ["20261215", "20261216", "20261217"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install runtime dependencies
+        run: python -m pip install pyyaml numpy
+      - name: Run three-seed dataset-replica pilot
+        run: |
+          mkdir -p artifacts
+          PYTHONPATH=src:. python scripts/run_explicit_kv_overwrite_v5_1.py \
+            --seeds 17 29 43 \
+            --steps 1200 \
+            --dataset-seed "${{ matrix.dataset_seed }}" \
+            --train-maps-per-cell 16 \
+            --ood-maps-per-cell 8 \
+            --schedule-pool-size 4 \
+            --output-dir "artifacts/v5-1-dataset-${{ matrix.dataset_seed }}"
+      - name: Upload dataset-replica reports and checkpoints
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-c-v5-1-dataset-${{ matrix.dataset_seed }}
+          path: artifacts/v5-1-dataset-${{ matrix.dataset_seed }}
+          if-no-files-found: error
+          retention-days: 14
