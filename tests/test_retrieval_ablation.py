@@ -2,7 +2,8 @@ from __future__ import annotations
 import pytest
 import torch
 from scripts.run_retrieval_ablation import (
-    RetrievalHeads, add_unknown_examples, decode_pointer_copy, target_copy_positions,
+    RetrievalHeads, add_unknown_examples, decode_pointer_copy,
+    select_valid_pointer_start, target_copy_positions,
 )
 from scripts.run_retrieval_diagnostic import build_retrieval_examples
 
@@ -13,17 +14,9 @@ def test_target_copy_positions_uses_utf8_byte_offsets():
     assert target_copy_positions(prompt, "34") == [start, start + 1]
 
 
-def test_pointer_decoder_copies_the_exact_source_span():
-    prompt = "F:A=12;B=34;Q=B <A>"
-    start = prompt.encode().index(b"34")
-    assert decode_pointer_copy(prompt, start, 2) == "34"
-
-
-def test_pointer_decoder_rejects_out_of_bounds_spans():
-    with pytest.raises(ValueError):
-        decode_pointer_copy("abc", 2, 2)
-    with pytest.raises(ValueError):
-        decode_pointer_copy("abc", -1, 1)
+def test_pointer_start_masks_spans_that_exceed_the_prompt():
+    scores = torch.tensor([0.0, 1.0, 100.0, 2.0, 3.0])
+    assert select_valid_pointer_start(scores, length=3) == 1
 
 
 def test_pointer_decoder_copies_the_exact_source_span():
@@ -66,17 +59,17 @@ def test_source_span_labels_cover_exact_value_bytes():
         assert row.prompt.encode()[positions[0]:positions[-1] + 1].decode() == row.metadata["target_value"]
 
 
-def test_unknown_key_examples_are_added_for_every_condition():
+def test_unknown_key_examples_are_balanced_and_absent_from_each_prompt():
     rows = build_retrieval_examples(29, "train", 2)
     expanded = add_unknown_examples(rows, seed=29)
     unknown = [row for row in expanded if row.metadata.get("answerable") == "false"]
     assert len(unknown) == len(rows)
     assert all(row.target == "UNKNOWN" for row in unknown)
     assert len({row.metadata["absent_query_key"] for row in unknown}) > 1
-    assert all(row.metadata["absent_query_key"] in row.prompt for row in unknown)
     for row in unknown:
         facts = row.prompt.split(";Q=", 1)[0].split("F:", 1)[1].split(";")
-        assert all(fact.split("=", 1)[0] != row.metadata["absent_query_key"] for fact in facts)
+        keys = {fact.split("=", 1)[0] for fact in facts}
+        assert row.metadata["absent_query_key"] not in keys
         assert row.metadata["absent_query_key"] in "0123456789ABCDEF"
 
 

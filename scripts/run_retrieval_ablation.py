@@ -62,6 +62,13 @@ def add_unknown_examples(rows, seed=0):
         unknown.append(TaskExample(row.task, row.split, prompt, "UNKNOWN", metadata))
     return list(rows) + unknown
 
+def select_valid_pointer_start(pointer_logits: torch.Tensor, length: int) -> int:
+    if pointer_logits.ndim != 1 or length < 1 or length > pointer_logits.numel():
+        raise ValueError("invalid pointer score vector or copy length")
+    scores = pointer_logits.clone()
+    scores[pointer_logits.numel() - length + 1:] = float("-inf")
+    return int(scores.argmax().item())
+
 
 def decode_pointer_copy(prompt: str, start: int, length: int) -> str:
     source = prompt.encode("utf-8")
@@ -156,8 +163,8 @@ def predict(model, heads, prompt, arm, device, max_new_bytes=12):
         return f"P{position:X}V{value}", "locator+autoregressive"
     route = int(route_logits[0].argmax().item()) if arm == "B3" else 1
     if route == 1:
-        start = int(pointer_logits[0].argmax().item())
         length = int(length_logits[0].argmax().item()) + 1
+        start = select_valid_pointer_start(pointer_logits[0], length)
         copied = decode_pointer_copy(prompt, start, length)
         return f"P{position:X}V{copied}", "pointer-copy"
     generated = generate(model, prompt, device, max_new_bytes)[0]
