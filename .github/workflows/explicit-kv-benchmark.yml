@@ -1,0 +1,29 @@
+name: Explicit key-value retrieval benchmark
+on:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/explicit-kv-benchmark.yml"
+      - "src/agi_ai/explicit_kv_retrieval.py"
+      - "src/agi_ai/symbolic_oracle.py"
+      - "tests/test_explicit_kv_retrieval.py"
+      - "src/agi_ai/benchmark.py"
+permissions:
+  contents: read
+jobs:
+  explicit-kv-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run oracle and benchmark contract tests
+        run: python -m pytest tests/test_explicit_kv_retrieval.py -q
+      - name: Lint benchmark and tests
+        run: ruff check src/agi_ai/explicit_kv_retrieval.py src/agi_ai/symbolic_oracle.py tests/test_explicit_kv_retrieval.py
