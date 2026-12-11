@@ -160,6 +160,7 @@ jobs:
         run: |
           python - <<'PY'
           import hashlib, json, statistics
+          from collections import Counter
           from pathlib import Path
           import sentencepiece as spm
           root = Path("/tmp/agi-mixture")
@@ -190,11 +191,21 @@ jobs:
             rows = [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
             counts = [len(tokenizer.encode(row["text"], out_type=int)) + 1 for row in rows]
             actual_tokens = sum(counts)
+            language_counts = Counter()
+            for row in rows:
+              tags = row.get("source_languages") or ([row.get("source_language")] if row.get("source_language") else [])
+              language_counts.update(str(tag) for tag in tags if tag)
             report["categories"][category] = {
               "file_exists": True, "present": bool(rows), "target_weight": weight,
               "documents": len(rows), "actual_tokens_with_eos": actual_tokens,
               "document_id_coverage": sum(bool(row.get("document_id")) for row in rows),
               "content_hash_coverage": sum(bool(row.get("content_sha256")) for row in rows),
+              "text_bytes": sum(row.get("text_bytes", len(row["text"].encode("utf-8"))) for row in rows),
+              "text_characters": sum(row.get("text_characters", len(row["text"])) for row in rows),
+              "multilingual_document_count": sum(
+                len(row.get("source_languages") or []) > 1 for row in rows
+              ),
+              "language_tag_document_counts": dict(sorted(language_counts.items())),
               "median_tokens_per_document": statistics.median(counts) if counts else 0,
               "license_review_statuses": sorted({row["source"]["license_review_status"] for row in rows}),
               "sha256": hashlib.sha256(path.read_bytes()).hexdigest()
