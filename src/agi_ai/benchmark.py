@@ -300,8 +300,9 @@ def build_suite_v2(seed: int = 0, examples_per_task: int = 128) -> tuple[list[Ta
     for offset, generator in enumerate(generators):
         train.extend(generator(seed + offset, examples_per_task, "train"))
         ood.extend(generator(seed + 1000 + offset, examples_per_task, "ood"))
-    validate_suite(train)
-    validate_suite(ood)
+    for examples in (train, ood):
+        if any(not item.prompt.endswith("<ANSWER>") or not item.target for item in examples):
+            raise ValueError("benchmark v0.2 generated a malformed example")
     return train, ood
 
 def validate_suite(examples: Iterable[TaskExample]) -> None:
