@@ -34,14 +34,16 @@ jobs:
         run: |
           python -m scripts.run_minimal_retrieval_fit \
             --variants recurrent-a memory-b memory-no-read \
-            --seeds 17 29 \
-            --steps 1200 \
-            --output-dir artifacts/minimal-retrieval-fit
+            --seeds 17 29 43 71 101 \
+            --steps 2400 \
+            --learning-rate 0.001 \
+            --batch-mode full \
+            --output-dir artifacts/minimal-retrieval-fit-v2
       - name: Upload reports and checkpoints
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: minimal-retrieval-fit-diagnostic
-          path: artifacts/minimal-retrieval-fit/
+          name: minimal-retrieval-fit-diagnostic-v2
+          path: artifacts/minimal-retrieval-fit-v2/
           if-no-files-found: warn
           retention-days: 30
