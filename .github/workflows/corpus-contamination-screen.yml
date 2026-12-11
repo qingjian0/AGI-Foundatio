@@ -53,28 +53,51 @@ jobs:
           import json
           from pathlib import Path
           from agi_ai.benchmark import build_suite, validate_suite
-          output = Path("/tmp/agi-benchmarks.jsonl")
-          rows = []
+
+          # Several task families have a finite prompt space (e.g. four
+          # binary causal states). Collapse repeated prompts before validation
+          # and before counting the contamination benchmark.
+          unique_rows = {}
           for seed in (17, 29, 43):
               train, ood = build_suite(seed=seed, examples_per_task=256)
-              validate_suite(train)
-              validate_suite(ood)
-              rows.extend((seed, item) for item in train)
-              rows.extend((seed, item) for item in ood)
+              for split, examples in (("train", train), ("ood", ood)):
+                  per_seed = {}
+                  for item in examples:
+                      key = (item.task, item.prompt)
+                      previous = per_seed.get(key)
+                      if previous is not None and previous.target != item.target:
+                          raise ValueError(f"conflicting targets for {item.task} prompt")
+                      per_seed[key] = item
+                  validate_suite(per_seed.values())
+                  for item in per_seed.values():
+                      key = (item.task, item.split, item.prompt)
+                      row = unique_rows.setdefault(key, {
+                          "task": item.task,
+                          "split": item.split,
+                          "question": item.prompt,
+                          "target": item.target,
+                          "seeds": [],
+                      })
+                      if row["target"] != item.target:
+                          raise ValueError(f"conflicting targets across seeds for {item.task}")
+                      row["seeds"].append(seed)
+
+          output = Path("/tmp/agi-benchmarks.jsonl")
           with output.open("w", encoding="utf-8") as handle:
-              for seed, item in rows:
-                  handle.write(json.dumps({
-                      "seed": seed, "task": item.task, "split": item.split,
-                      "question": item.prompt, "target": item.target
-                  }, ensure_ascii=False) + "\n")
-          print(json.dumps({"seed_count": 3, "benchmark_records": len(rows)}))
+              for row in unique_rows.values():
+                  handle.write(json.dumps(row, ensure_ascii=False) + "\\n")
+          print(json.dumps({
+              "seed_count": 3,
+              "benchmark_records": len(unique_rows),
+              "deduplication": "unique task/split/prompt; conflicting targets rejected",
+          }))
           PY
       - name: Scan full training split for exact normalized benchmark matches
         run: |
-          python scripts/check_benchmark_contamination.py \
-            --corpus "$CORPUS_DIR/train.jsonl" \
-            --benchmarks /tmp/agi-benchmarks.jsonl \
-            --output /tmp/contamination-report.json \
+          python scripts/check_benchmark_contamination.py \\
+            --corpus "$CORPUS_DIR/train.jsonl" \\
+            --benchmarks /tmp/agi-benchmarks.jsonl \\
+            --output /tmp/contamination-report.json \\
             --exact-only
       - name: Record scan provenance
         run: |
@@ -95,9 +118,10 @@ jobs:
               "examples_per_task_per_split_per_seed":256,
               "benchmark_sha256":sha("/tmp/agi-benchmarks.jsonl"),
               "scan_mode":"exact-only",
+              "deduplication":"unique task/split/prompt; conflicting targets rejected",
               "scope_note":"This screens the project's deterministic synthetic benchmark prompts; it is not a scan against external public benchmark suites and cannot rule out paraphrase/semantic contamination."
           }
-          Path("/tmp/scan-context.json").write_text(json.dumps(context,indent=2)+"\n")
+          Path("/tmp/scan-context.json").write_text(json.dumps(context,indent=2)+"\\n")
           print(json.dumps(context))
           PY
       - name: Upload contamination report
