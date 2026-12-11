@@ -1,3 +1,4 @@
+# v5.1 CI includes randomized schedule and writer-invariant validation.
 name: Candidate C v5.1 randomized schedule validation
 
 on:
