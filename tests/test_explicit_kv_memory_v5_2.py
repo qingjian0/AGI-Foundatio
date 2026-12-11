@@ -3,7 +3,7 @@ from __future__ import annotations
 import torch
 
 from agi_ai.explicit_kv_memory_v5_2 import ExplicitKVMemorySequenceModel
-from scripts.run_explicit_kv_memory_v5_2 import build_maps
+from scripts.run_explicit_kv_memory_v5_2 import batch_memory, build_maps
 
 
 def test_exact_parameter_budget():
@@ -43,3 +43,16 @@ def test_variable_utf8_dataset_and_disjoint_hashes():
     assert all(len(x["pairs"]) == 5 for x in train)
     assert any(not x["target"].isascii() for x in train + ood)
     assert all(2 <= len(x["target"].encode("utf-8")) <= 16 for x in train + ood)
+
+
+
+def test_no_write_control_uses_empty_memory():
+    rows = build_maps(71, "ood", (4,), 2)
+    model = ExplicitKVMemorySequenceModel()
+    memory, query, _, _, _ = batch_memory(
+        model, rows, torch.device("cpu"), write_enabled=False
+    )
+    assert memory.shape[1] == 0
+    logits, weights = model.retrieve(memory, query)
+    assert logits.shape == (2, 216)
+    assert weights.shape == (2, 0)
