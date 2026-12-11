@@ -56,7 +56,6 @@ def run_cell(
     seed: int,
     steps: int,
     learning_rate: float,
-    batch_mode: str,
     output_dir: Path,
 ) -> dict:
     torch.manual_seed(seed)
@@ -69,9 +68,7 @@ def run_cell(
     started = time.perf_counter()
     model.train()
     for step in range(steps):
-        batch = examples if batch_mode == "full" else [
-            examples[(step * 4 + offset + seed) % len(examples)] for offset in range(4)
-        ]
+        batch = examples
         components = [example_loss_components(model, item, device) for item in batch]
         answer_loss = torch.stack([item[0] for item in components]).mean()
         stop_loss = torch.stack([item[1] for item in components]).mean()
@@ -104,7 +101,6 @@ def run_cell(
         "seed": seed,
         "steps": steps,
         "learning_rate": learning_rate,
-        "batch_mode": batch_mode,
         "train_examples": len(examples),
         "unique_maps": 1,
         "unique_queries": 2,
@@ -136,7 +132,6 @@ def main() -> None:
     parser.add_argument("--seeds", nargs="+", type=int, default=[17, 29, 43, 71, 101])
     parser.add_argument("--steps", type=int, default=2400)
     parser.add_argument("--learning-rate", type=float, default=0.001)
-    parser.add_argument("--batch-mode", choices=("full", "cycled"), default="full")
     parser.add_argument(
         "--output-dir", type=Path, default=Path("artifacts/minimal-retrieval-fit-v2")
     )
@@ -145,14 +140,13 @@ def main() -> None:
         raise SystemExit("steps, learning rate, seeds, and variants must be positive and non-empty")
     reports = [
         run_cell(
-            variant, seed, args.steps, args.learning_rate, args.batch_mode, args.output_dir
+            variant, seed, args.steps, args.learning_rate, args.output_dir
         )
         for variant in args.variants
         for seed in args.seeds
     ]
     summary = {
         "protocol": "minimal-fixed-map-two-fact-fit-v2",
-        "batch_mode": args.batch_mode,
         "steps": args.steps,
         "learning_rate": args.learning_rate,
         "cell_count": len(reports),
