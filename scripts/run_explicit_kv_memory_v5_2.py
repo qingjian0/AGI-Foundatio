@@ -93,10 +93,10 @@ def batch_memory(model, maps, device):
             dtype=torch.long, device=device,
         )
         raw_values = [list(item[1].encode("utf-8")) for item in events]
-        max_value_bytes = max(map(len, raw_values))
-        values = torch.zeros(
-            (batch, max_value_bytes), dtype=torch.long, device=device
-        )
+        if any(len(raw) > 16 for raw in raw_values):
+            raise ValueError("value exceeds the 16-byte payload limit")
+        # Fixed-width padding makes each value representation batch-invariant.
+        values = torch.zeros((batch, 16), dtype=torch.long, device=device)
         for row_index, raw in enumerate(raw_values):
             values[row_index, :len(raw)] = torch.tensor(
                 raw, dtype=torch.long, device=device
