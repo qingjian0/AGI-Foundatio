@@ -14,8 +14,8 @@ import torch
 from torch.nn import functional as F
 
 from agi_ai.explicit_kv_memory_overwrite import ExplicitKVOverwriteMemoryModel
-from agi_ai.explicit_kv_overwrite_v5_retrieval import (
-    build_explicit_kv_overwrite_v5_splits,
+from agi_ai.explicit_kv_overwrite_v5_1_retrieval import (
+    build_explicit_kv_overwrite_v5_1_splits,
 )
 from agi_ai.explicit_kv_retrieval import KEYS, VALUES
 
@@ -25,8 +25,9 @@ CONTROL_MODES = (
     "learned",
     "shuffled_values",
     "disabled",
-    "random_read",
+    "query_code_mod_slot",
     "position_only",
+    "latest_slot",
     "no_write",
 )
 
@@ -35,7 +36,7 @@ def parse_example(example):
     facts = FACT_RE.findall(example.prompt)
     query = QUERY_RE.search(example.prompt)
     if query is None or not facts:
-        raise ValueError("malformed Candidate C v5 example")
+        raise ValueError("malformed Candidate C v5.1 example")
     metadata = example.metadata
     return (
         facts,
@@ -50,6 +51,7 @@ def parse_example(example):
         int(metadata["distinct_updated_key_count"]),
         metadata["query_type"],
         metadata["history_hash"],
+        metadata["schedule_signature"],
     )
 
 
@@ -103,7 +105,8 @@ def evaluate(model, examples, device, read_mode="learned"):
     by_query_type = defaultdict(lambda: [0, 0])
     by_profile = defaultdict(lambda: [0, 0])
     by_update_count = defaultdict(lambda: [0, 0])
-    by_updated_key_count = defaultdict(lambda: [0, 0])\n    by_schedule_signature = defaultdict(lambda: [0, 0])
+    by_updated_key_count = defaultdict(lambda: [0, 0])
+    by_schedule_signature = defaultdict(lambda: [0, 0])
     with torch.no_grad():
         for rows in grouped_rows(examples):
             _, predictions, targets, _ = run_group(
@@ -124,7 +127,9 @@ def evaluate(model, examples, device, read_mode="learned"):
                 by_update_count[row[8]][0] += ok
                 by_update_count[row[8]][1] += 1
                 by_updated_key_count[row[9]][0] += ok
-                by_updated_key_count[row[9]][1] += 1\n                by_schedule_signature[row[12]][0] += ok\n                by_schedule_signature[row[12]][1] += 1
+                by_updated_key_count[row[9]][1] += 1
+                by_schedule_signature[row[12]][0] += ok
+                by_schedule_signature[row[12]][1] += 1
                 by_query_type[row[10]][0] += ok
                 by_query_type[row[10]][1] += 1
 
@@ -149,7 +154,8 @@ def evaluate(model, examples, device, read_mode="learned"):
         "by_fact_count": serialize(by_count),
         "by_update_profile": serialize(by_profile),
         "by_update_event_count": serialize(by_update_count),
-        "by_distinct_updated_key_count": serialize(by_updated_key_count),\n        "by_schedule_signature": serialize(by_schedule_signature),
+        "by_distinct_updated_key_count": serialize(by_updated_key_count),
+        "by_schedule_signature": serialize(by_schedule_signature),
         "per_map": serialize(by_map),
     }
 
@@ -213,8 +219,14 @@ def run_seed(
         "train_write_patterns": sorted(
             {x.metadata["write_pattern"] for x in train}
         ),
+        "train_schedule_signatures": sorted(
+            {x.metadata["schedule_signature"] for x in train}
+        ),
         "ood_write_patterns": sorted(
             {x.metadata["write_pattern"] for x in ood}
+        ),
+        "ood_schedule_signatures": sorted(
+            {x.metadata["schedule_signature"] for x in ood}
         ),
         "train_fact_counts": sorted(
             {int(x.metadata["unique_fact_count"]) for x in train}
@@ -283,12 +295,14 @@ def main():
 
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
-    parser.add_argument("--schedule-pool-size", type=int, default=4)\n    train, ood = build_explicit_kv_overwrite_v5_1_splits(
+    parser.add_argument("--schedule-pool-size", type=int, default=4)
+    train, ood = build_explicit_kv_overwrite_v5_1_splits(
         args.dataset_seed,
         train_fact_counts=(2, 4, 8),
         ood_fact_counts=tuple(args.ood_fact_counts),
         train_maps_per_cell=args.train_maps_per_cell,
         ood_maps_per_cell=args.ood_maps_per_cell,
+        schedule_pool_size=args.schedule_pool_size,
     )
     reports = [
         run_seed(
@@ -304,7 +318,7 @@ def main():
     ]
     modes = CONTROL_MODES
     summary = {
-        "protocol": "explicit-kv-overwrite-v5",
+        "protocol": "explicit-kv-overwrite-v5.1",
         "dataset_seed": args.dataset_seed,
         "cell_count": len(reports),
         "fit_gate_passed_cells": sum(
