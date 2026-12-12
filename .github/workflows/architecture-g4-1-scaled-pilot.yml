@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/architecture-g4-1-scaled-pilot.yml"
       - "scripts/run_retrieval_stress_ablation_v03.py"
+      - "scripts/retrieval_pointer_v03.py"
+      - "scripts/architecture_retrieval_stress_v03.py"
   pull_request:
     paths:
       - ".github/workflows/architecture-g4-1-scaled-pilot.yml"
