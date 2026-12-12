@@ -149,7 +149,7 @@ def predict(model, heads, row: Example, arm: str, device) -> tuple[str, str]:
     scores[scores.numel() - length + 1:] = float("-inf")
     span_start = int(scores.argmax().item())
     raw = row.prompt.encode("utf-8")
-    copied = raw[span_start:span_start + length].decode("utf-8", errors="strict")
+    copied = raw[span_start:span_start + length].decode("utf-8", errors="replace")
     return format_prediction(position, copied), "pointer-copy"
 
 
