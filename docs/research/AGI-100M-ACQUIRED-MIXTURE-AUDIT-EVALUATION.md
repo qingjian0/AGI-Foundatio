@@ -25,8 +25,8 @@ workflow 上传的 Artifact 名称为 `agi-100m-acquired-mixture-human-audit-v1`
 ## 评分命令
 
 ```bash
-python scripts/evaluate_acquired_mixture_audit.py \\
-  --input data/audit/human-audit-sample.jsonl \\
+python scripts/evaluate_acquired_mixture_audit.py \
+  --input data/audit/human-audit-sample.jsonl \
   --output data/audit/human-audit-metrics.json
 ```
 
