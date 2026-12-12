@@ -33,11 +33,19 @@ def validate_row(row: dict[str, Any], index: int) -> None:
         if not isinstance(audited, str) or audited.strip() not in CATEGORY_LABELS | {"uncertain"}:
             raise ValueError(f"row {index} has invalid audited_category: {audited!r}")
 
+    has_uncertain = audited == "uncertain"
     for field, allowed in ANNOTATION_LABELS.items():
         value = row.get(field)
         if value is not None and str(value).strip():
             if not isinstance(value, str) or value.strip() not in allowed:
                 raise ValueError(f"row {index} has invalid {field}: {value!r}")
+            has_uncertain = has_uncertain or value.strip() == "uncertain"
+
+    notes = row.get("audit_notes", "")
+    if not isinstance(notes, str):
+        raise ValueError(f"row {index} has invalid audit_notes: expected a string")
+    if has_uncertain and not notes.strip():
+        raise ValueError(f"row {index} uses uncertain without audit_notes")
 
 
 
