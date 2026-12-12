@@ -48,7 +48,7 @@ def iter_text_documents(
                     source_id = source.get("source_id")
                     content_sha256 = record.get("content_sha256")
                     if not isinstance(content_sha256, str) or not content_sha256:
-                        content_sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                        content_sha256 = hashlib.sha256(text.strip().encode("utf-8")).hexdigest()
                     metadata = {
                         "record_id": record.get("id", record.get(
                             "document_id", f"{path.name}:{line_number}"
