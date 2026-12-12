@@ -107,3 +107,26 @@ def test_uncertain_requires_audit_notes() -> None:
         assert "audit_notes" in str(exc)
     else:
         raise AssertionError("uncertain annotation without notes should fail")
+
+
+def test_boolean_and_non_numeric_weights_fail() -> None:
+    for weight in (True, "2", None):
+        try:
+            evaluate_rows([{
+                "primary_category": "code",
+                "audited_category": "code",
+                "audit_sampling_weight": weight,
+            }])
+        except ValueError as exc:
+            assert "audit_sampling_weight" in str(exc)
+        else:
+            raise AssertionError(f"invalid weight accepted: {weight!r}")
+
+
+def test_non_object_rows_fail() -> None:
+    try:
+        evaluate_rows([["not", "an", "object"]])
+    except TypeError as exc:
+        assert "JSON object" in str(exc)
+    else:
+        raise AssertionError("non-object row should fail")
