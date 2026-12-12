@@ -5,7 +5,7 @@ import pytest
 from scripts.run_retrieval_stress_ablation_v03 import (
     RetrievalHeads, add_unknown, run,
 )
-from scripts.architecture_retrieval_stress_v03 import build_suite
+from scripts.architecture_retrieval_stress_v03 import build_suite, parse_prompt
 
 
 def test_unknown_augmentation_uses_multichar_absent_keys():
@@ -14,8 +14,12 @@ def test_unknown_augmentation_uses_multichar_absent_keys():
     unknown = expanded[len(rows):]
     assert len(unknown) == len(rows)
     assert all(row.target == "UNKNOWN" for row in unknown)
-    assert all(row.prompt.endswith("QUERY[M9999] <A>") or ";Q=M9999 <A>" in row.prompt
-               for row in unknown)
+    absent_keys = [parse_prompt(row.prompt)[1] for row in unknown]
+    assert all(key.startswith("ABS") for key in absent_keys)
+    assert len(absent_keys) == len(set(absent_keys))
+    assert all(row.metadata["target_key"] == key for row, key in zip(unknown, absent_keys))
+    assert all(key not in {fact_key for fact_key, _ in parse_prompt(row.prompt)[0]}
+               for row, key in zip(unknown, absent_keys))
 
 
 def test_locator_head_has_32_positions_and_utf8_copy_capacity():
@@ -38,3 +42,8 @@ def test_one_step_overfit_smoke_runs_full_context(arm):
     assert set(result["evaluation"]) == {
         "assignment_ood", "key_ood", "format_ood", "unknown_ood"
     }
+    assert set(result["cross_controls"]) == set(result["evaluation"])
+    for split in result["cross_controls"].values():
+        assert split["C0_oracle_locator_oracle_copy"]["joint_exact_match"] == 1.0
+        assert split["C0_oracle_locator_oracle_copy"]["locator_accuracy"] == 1.0
+        assert split["C0_oracle_locator_oracle_copy"]["copy_exact_match"] == 1.0
