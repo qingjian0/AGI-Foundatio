@@ -27,7 +27,21 @@ def test_jsonl_reader_extracts_text_and_provenance_only(tmp_path: Path) -> None:
 
     assert documents == [(
         "Actual document body.",
-        {"record_id": "doc-001", "split": "train", "source_id": "wiki-en"},
+        {
+            "record_id": "doc-001",
+            "split": "train",
+            "source_id": "wiki-en",
+            "content_sha256": __import__("hashlib").sha256(
+                "  Actual document body.  ".encode("utf-8")
+            ).hexdigest(),
+            "document_url": None,
+            "primary_category": None,
+            "config": None,
+            "dataset_revision": None,
+            "source_url": None,
+            "declared_license": None,
+            "license_review_status": None,
+        },
     )]
     assert "quality" not in documents[0][0]
     assert "wiki-en" not in documents[0][0]
