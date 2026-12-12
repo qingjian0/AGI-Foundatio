@@ -27,7 +27,8 @@ def test_uncertain_and_unlabeled_annotations_are_reported() -> None:
         {"primary_category": "zh-general", "audited_category": "zh-general",
          "audited_language": "zh", "audit_sampling_weight": 3},
         {"primary_category": "code", "audited_category": "uncertain",
-         "audited_language": "uncertain", "audit_sampling_weight": 5},
+         "audited_language": "uncertain", "audit_notes": "ambiguous sample",
+         "audit_sampling_weight": 5},
         {"primary_category": "math", "audited_category": None,
          "audited_language": None, "audit_sampling_weight": 2},
     ]
