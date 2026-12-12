@@ -29,7 +29,7 @@ def test_uncertain_and_unlabeled_annotations_are_reported() -> None:
         {"primary_category": "code", "audited_category": "uncertain",
          "audited_language": "uncertain", "audit_notes": "ambiguous sample",
          "audit_sampling_weight": 5},
-        {"primary_category": "math", "audited_category": None,
+        {"primary_category": "math-logic", "audited_category": None,
          "audited_language": None, "audit_sampling_weight": 2},
     ]
     report = evaluate_rows(rows)
@@ -69,7 +69,6 @@ def test_cli_writes_source_and_annotation_summaries(tmp_path: Path) -> None:
     quality = report["annotation_summaries"]["audited_quality"]
     assert quality["population_weighted_counts"] == {"high": 2.0}
     assert report["sources"]["src-a"]["license_review_status_sample_counts"] == {"pending": 1}
-
 
 
 def test_invalid_annotation_enums_fail_fast() -> None:
