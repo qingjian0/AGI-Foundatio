@@ -79,6 +79,16 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
         unknown_shape_by_split[split] = all(shape)
         unknown_metadata_matches_by_split[split] = all(metadata_matches)
 
+    # Cross-split leakage: a model must not see the same absent query key in
+    # training and then receive credit for recognizing it as unknown at test.
+    unknown_key_sets = {name: set(keys) for name, keys in unknown_keys_by_split.items()}
+    cross_split_overlaps = {}
+    split_names = list(unknown_key_sets)
+    for left_index, left in enumerate(split_names):
+        for right in split_names[left_index + 1:]:
+            overlap = sorted(unknown_key_sets[left] & unknown_key_sets[right])
+            cross_split_overlaps[f"{left}__{right}"] = overlap
+
     findings: list[dict[str, str]] = []
     def finding(code: str, severity: str, detail: str) -> None:
         findings.append({"code": code, "severity": severity, "detail": detail})
@@ -95,6 +105,11 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
     if train_keys & key_ood_keys:
         finding("KEY_OOD_NAMESPACE_OVERLAP", "blocker",
                 f"{len(train_keys & key_ood_keys)} overlapping keys")
+
+    for pair, overlap in cross_split_overlaps.items():
+        if overlap:
+            finding("UNKNOWN_KEY_CROSS_SPLIT_OVERLAP", "warning",
+                    f"{pair}: {len(overlap)} shared absent query keys; sample={overlap[:8]}")
 
     for split, keys in unknown_keys_by_split.items():
         if len(set(keys)) != len(keys):
@@ -113,7 +128,7 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
 
 
     return {
-        "schema_version": "retrieval-stress-audit-v04",
+        "schema_version": "retrieval-stress-audit-v05",
         "seed": seed,
         "examples_per_fact_count": examples_per_fact_count,
         "split_counts": {name: len(rows) for name, rows in suite.items()},
@@ -123,6 +138,10 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
         "unknown_keys_absent_from_facts": unknown_absent_by_split,
         "unknown_key_shape_matches": unknown_shape_by_split,
         "unknown_metadata_matches": unknown_metadata_matches_by_split,
+        "unknown_key_cross_split_overlap_counts": {
+            pair: len(keys) for pair, keys in cross_split_overlaps.items()
+        },
+        "unknown_key_cross_split_overlaps": cross_split_overlaps,
         "train_assignment_overlap_count": len(train_assignments & assignment_assignments),
         "train_key_vocab_size": len(train_keys),
         "assignment_ood_key_vocab_size": len(assignment_keys),
