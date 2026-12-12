@@ -26,14 +26,16 @@ def validate_row(row: dict[str, Any], index: int) -> None:
     if not isinstance(row, dict):
         raise TypeError(f"row {index} must be a JSON object")
     predicted = row.get("primary_category")
-    if predicted is not None and str(predicted).strip():
-        if not isinstance(predicted, str) or predicted.strip() not in CATEGORY_LABELS:
-            raise ValueError(f"row {index} has invalid primary_category: {predicted!r}")
+    if predicted is not None and str(predicted).strip() and (
+        not isinstance(predicted, str) or predicted.strip() not in CATEGORY_LABELS
+    ):
+        raise ValueError(f"row {index} has invalid primary_category: {predicted!r}")
 
     audited = row.get("audited_category")
-    if audited is not None and str(audited).strip():
-        if not isinstance(audited, str) or audited.strip() not in CATEGORY_LABELS | {"uncertain"}:
-            raise ValueError(f"row {index} has invalid audited_category: {audited!r}")
+    if audited is not None and str(audited).strip() and (
+        not isinstance(audited, str) or audited.strip() not in CATEGORY_LABELS | {"uncertain"}
+    ):
+        raise ValueError(f"row {index} has invalid audited_category: {audited!r}")
 
     has_uncertain = audited == "uncertain"
     for field, allowed in ANNOTATION_LABELS.items():
@@ -45,7 +47,7 @@ def validate_row(row: dict[str, Any], index: int) -> None:
 
     notes = row.get("audit_notes", "")
     if not isinstance(notes, str):
-        raise ValueError(f"row {index} has invalid audit_notes: expected a string")
+        raise TypeError(f"row {index} has invalid audit_notes: expected a string")
     if has_uncertain and not notes.strip():
         raise ValueError(f"row {index} uses uncertain without audit_notes")
 
@@ -54,7 +56,7 @@ def validate_row(row: dict[str, Any], index: int) -> None:
 def _weight(row: dict[str, Any], index: int) -> float:
     raw_value = row.get("audit_sampling_weight", 1.0)
     if isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
-        raise ValueError(f"row {index} has invalid audit_sampling_weight")
+        raise TypeError(f"row {index} has invalid audit_sampling_weight")
     value = float(raw_value)
     if not math.isfinite(value) or value <= 0:
         raise ValueError(f"row {index} has invalid audit_sampling_weight")
