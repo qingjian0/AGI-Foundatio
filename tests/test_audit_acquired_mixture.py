@@ -60,6 +60,6 @@ def test_acquired_mixture_sampler_rejects_invalid_rows(tmp_path: Path) -> None:
     result = subprocess.run([
         sys.executable, str(script), "--input", str(source),
         "--output", str(tmp_path / "sample.jsonl"), "--report", str(tmp_path / "report.json"),
-    ], capture_output=True, text=True)
+    ], check=False, capture_output=True, text=True)
     assert result.returncode != 0
     assert "must be an object with string text" in result.stderr
