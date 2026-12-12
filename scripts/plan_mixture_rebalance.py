@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,7 @@ def allocate_integer_quotas(weights: dict[str, float], total_tokens: int) -> dic
         if isinstance(raw, bool) or not isinstance(raw, (int, float)):
             raise TypeError(f"weight for {name!r} must be numeric")
         value = float(raw)
-        if value < 0 or not __import__("math").isfinite(value):
+        if value < 0 or not math.isfinite(value):
             raise ValueError(f"weight for {name!r} must be finite and non-negative")
         normalized[name] = value
     weight_sum = sum(normalized.values())
@@ -76,7 +77,7 @@ def build_report(audit: dict[str, Any], training_budget: int | None = None) -> d
     if budget is not None:
         if isinstance(budget, bool) or not isinstance(budget, int) or budget <= 0:
             raise ValueError("target_training_tokens must be a positive integer")
-    if explicit_targets and len(explicit_targets) == len(actuals) and budget is None:
+    if explicit_targets and len(explicit_targets) == len(actuals):
         targets = explicit_targets
         budget = sum(targets.values())
     elif budget is not None:
