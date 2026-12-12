@@ -5,6 +5,7 @@ This utility performs arithmetic only. It does not approve, filter, or rewrite c
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -135,15 +136,122 @@ def build_report(audit: dict[str, Any], training_budget: int | None = None) -> d
     }
 
 
+
+def select_documents(
+    index_path: Path, quotas: dict[str, int], seed: int, audit_sha256: str = ""
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Select whole train documents by stable hash priority without exceeding category quotas."""
+    input_digest = hashlib.sha256(index_path.read_bytes()).hexdigest()
+    candidates: dict[str, list[tuple[str, dict[str, Any], int]]] = {
+        category: [] for category in quotas
+    }
+    with index_path.open("r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if not isinstance(row, dict):
+                raise TypeError(f"{index_path}:{line_number} must be a JSON object")
+            if row.get("split") != "train":
+                raise ValueError(f"{index_path}:{line_number} is not split=train")
+            category = row.get("primary_category")
+            if category not in quotas:
+                raise ValueError(f"{index_path}:{line_number} has missing or unknown primary_category")
+            start, end = row.get("token_start"), row.get("token_end_exclusive")
+            if (isinstance(start, bool) or not isinstance(start, int)
+                or isinstance(end, bool) or not isinstance(end, int)
+                or start < 0 or end <= start):
+                raise ValueError(f"{index_path}:{line_number} has invalid token span")
+            token_count = end - start
+            identity = str(row.get("content_sha256") or row.get("record_id") or row.get("document_index"))
+            priority = hashlib.sha256(
+                f"{seed}:{category}:{identity}".encode("utf-8")
+            ).hexdigest()
+            candidates[category].append((priority, row, token_count))
+
+    selected: list[dict[str, Any]] = []
+    category_report: dict[str, dict[str, int]] = {}
+    for category in sorted(quotas):
+        used = count = 0
+        for priority, row, token_count in sorted(
+            candidates[category], key=lambda item: (item[0], str(item[1].get("record_id", "")))
+        ):
+            if used + token_count > quotas[category]:
+                continue
+            selected.append({
+                **row,
+                "selection_seed": seed,
+                "selection_priority_sha256": priority,
+                "selected_token_count": token_count,
+            })
+            used += token_count
+            count += 1
+        category_report[category] = {
+            "quota_tokens": quotas[category],
+            "selected_documents": count,
+            "selected_tokens": used,
+            "unfilled_tokens": quotas[category] - used,
+        }
+
+    selected.sort(key=lambda row: (
+        str(row.get("primary_category", "")),
+        str(row.get("selection_priority_sha256", "")),
+        str(row.get("record_id", "")),
+    ))
+    total_quota = sum(quotas.values())
+    total_selected = sum(item["selected_tokens"] for item in category_report.values())
+    return selected, {
+        "schema_version": "agi100m-document-selection-v1",
+        "status": "document_selection_manifest_only_not_training_approval",
+        "input_document_index": str(index_path),
+        "input_document_index_sha256": input_digest,
+        "audit_sha256": audit_sha256 or None,
+        "seed": seed,
+        "target_training_tokens": total_quota,
+        "selected_documents": len(selected),
+        "selected_tokens": total_selected,
+        "overall_budget_coverage": round(total_selected / total_quota, 8) if total_quota else 0.0,
+        "categories": category_report,
+        "limitations": [
+            "Selects whole documents only; no document is truncated to fit a quota.",
+            "Requires audited primary_category labels and a train-only document index.",
+            "Does not validate source rights, privacy, semantic quality, or benchmark contamination.",
+            "Does not materialize token tensors or modify source shards.",
+        ],
+    }
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--training-budget", type=int)
+    parser.add_argument("--document-index", type=Path)
+    parser.add_argument("--selection-output", type=Path)
+    parser.add_argument("--selection-report", type=Path)
+    parser.add_argument("--seed", type=int, default=20261212)
     args = parser.parse_args()
     audit = json.loads(args.input.read_text(encoding="utf-8"))
     report = build_report(audit, args.training_budget)
-    rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    if args.document_index:
+        if not args.selection_output or not args.selection_report:
+            parser.error("--document-index requires --selection-output and --selection-report")
+        selected, selection_report = select_documents(
+            args.document_index,
+            {name: item["target_tokens"] for name, item in report["categories"].items()},
+            args.seed,
+            hashlib.sha256(args.input.read_bytes()).hexdigest(),
+        )
+        args.selection_output.parent.mkdir(parents=True, exist_ok=True)
+        with args.selection_output.open("w", encoding="utf-8") as handle:
+            for row in selected:
+                handle.write(json.dumps(row, ensure_ascii=False) + "\\n")
+        args.selection_report.parent.mkdir(parents=True, exist_ok=True)
+        args.selection_report.write_text(
+            json.dumps(selection_report, ensure_ascii=False, indent=2) + "\\n",
+            encoding="utf-8",
+        )
+        report["document_selection"] = selection_report
+    rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(rendered, encoding="utf-8")
