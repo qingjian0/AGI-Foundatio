@@ -36,11 +36,14 @@ def encode(text: str, device: torch.device) -> torch.Tensor:
     return torch.tensor(list(text.encode("utf-8")), dtype=torch.long, device=device)
 
 
-def add_unknown(rows: list[Example]) -> list[Example]:
+def add_unknown(rows: list[Example], reserved_keys: set[str] | None = None) -> list[Example]:
     result = list(rows)
+    used_keys = set() if reserved_keys is None else reserved_keys
     for row in rows:
         metadata = dict(row.metadata)
-        unknown_prompt = append_unknown_query(row.prompt)
+        unknown_prompt = append_unknown_query(row.prompt, reserved_keys=used_keys)
+        _, generated_key = parse_prompt(unknown_prompt)
+        used_keys.add(generated_key)
         _, absent_key = parse_prompt(unknown_prompt)
         metadata.update({"target_index": "-1", "target_key": absent_key,
                          "target_value": "", "answerable": "false"})
