@@ -104,17 +104,20 @@ def _unknown_rows(rows: list[Example]) -> list[Example]:
     result = []
     for row in rows:
         metadata = dict(row.metadata)
+        absent_key = "ABS" + hashlib.sha256(
+            f"{row.sample_id}:{row.prompt}".encode("utf-8")
+        ).hexdigest()[:12].upper()
         metadata.update({
             "target_index": "-1",
-            "target_key": "M9999",
+            "target_key": absent_key,
             "target_value": "",
             "answerable": "false",
             "assignment_hashes": row.metadata["assignment_hashes"],
         })
         if metadata["format"] == "alternate":
-            prompt = row.prompt.rsplit(" QUERY[", 1)[0] + " QUERY[M9999] <A>"
+            prompt = row.prompt.rsplit(" QUERY[", 1)[0] + f" QUERY[{absent_key}] <A>"
         else:
-            prompt = row.prompt.rsplit(";Q=", 1)[0] + ";Q=M9999 <A>"
+            prompt = row.prompt.rsplit(";Q=", 1)[0] + f";Q={absent_key} <A>"
         result.append(Example(
             sample_id=row.sample_id + "-unknown",
             split=row.split + "-unknown",

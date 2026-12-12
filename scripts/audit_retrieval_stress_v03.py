@@ -33,6 +33,10 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
         for name, rows in suite.items()
     }
     findings = []
+    unknown_keys_absent = all(
+        query not in {key for key, _ in parse_prompt(row.prompt)[0]}
+        for row, query in zip(unknown_rows, unknown_queries)
+    )
     if len(unknown_unique) != len(unknown_queries):
         findings.append({
             "code": "UNKNOWN_QUERY_COLLAPSE",
@@ -47,6 +51,12 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
             "code": "TRAINING_SET_TOO_SMALL_FOR_GENERALIZATION",
             "severity": "warning",
             "detail": f"{len(train_rows)} answerable training examples before unknown augmentation",
+        })
+    if not unknown_keys_absent:
+        findings.append({
+            "code": "UNKNOWN_KEY_PRESENT_IN_FACTS",
+            "severity": "blocker",
+            "detail": "at least one unknown query key is present in its fact list",
         })
     if train_assignments & assignment_assignments:
         findings.append({
@@ -75,6 +85,7 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
         "unknown_ood_examples": len(unknown_rows),
         "unknown_ood_unique_query_keys": len(unknown_unique),
         "unknown_ood_query_keys": unknown_unique,
+        "unknown_keys_absent_from_facts": unknown_keys_absent,
         "train_assignment_overlap_count": len(train_assignments & assignment_assignments),
         "train_key_vocab_size": len(train_keys),
         "assignment_ood_key_vocab_size": len(assignment_keys),

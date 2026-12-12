@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 
 
 @dataclass(frozen=True)
@@ -66,9 +67,11 @@ def target_source_span(prompt: str, target_key: str, target_index: int | None = 
     return fact.value_start_byte, fact.value_end_byte - fact.value_start_byte
 
 
-def append_unknown_query(prompt: str, absent_key: str = "M9999") -> str:
+def append_unknown_query(prompt: str, absent_key: str | None = None) -> str:
     """Replace the query with a multi-character key guaranteed absent from the facts."""
     facts, _, fmt = parse_facts_and_query(prompt)
+    if absent_key is None:
+        absent_key = "ABS" + hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:12].upper()
     if absent_key in {fact.key for fact in facts}:
         raise ValueError("unknown query key must be absent")
     if fmt == "canonical":

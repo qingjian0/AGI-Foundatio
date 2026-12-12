@@ -186,6 +186,47 @@ def evaluate(model, heads, rows, arm, device):
     }
 
 
+
+@torch.no_grad()
+def evaluate_cross_controls(model, heads, rows, device):
+    """C0-C3 controls: independently oracle/learned locator and value copy."""
+    answerable_rows = [row for row in rows if row.metadata["answerable"] == "true"]
+    results = {}
+    for name, oracle_locator, oracle_copy in (
+        ("C0_oracle_locator_oracle_copy", True, True),
+        ("C1_oracle_locator_learned_copy", True, False),
+        ("C2_learned_locator_oracle_copy", False, True),
+        ("C3_learned_locator_learned_copy", False, False),
+    ):
+        exact = located = copied = 0
+        for row in answerable_rows:
+            prompt_ids = encode(row.prompt, device).unsqueeze(0)
+            hidden, _ = forward_with_hidden(model, prompt_ids)
+            pos_logits, pointer_logits, length_logits, _ = heads(hidden, prompt_ids.shape[1])
+            gold_position = int(row.metadata["target_index"])
+            position = gold_position if oracle_locator else int(pos_logits[0].argmax().item())
+            if oracle_copy:
+                value = row.metadata["target_value"]
+            else:
+                length = int(length_logits[0].argmax().item()) + 1
+                scores = pointer_logits[0].clone()
+                scores[scores.numel() - length + 1:] = float("-inf")
+                span_start = int(scores.argmax().item())
+                raw = row.prompt.encode("utf-8")
+                value = raw[span_start:span_start + length].decode("utf-8", errors="replace")
+            gold_value = row.metadata["target_value"]
+            located += int(position == gold_position)
+            copied += int(value == gold_value)
+            exact += int(position == gold_position and value == gold_value)
+        count = len(answerable_rows)
+        results[name] = {
+            "examples": count,
+            "joint_exact_match": exact / max(1, count),
+            "locator_accuracy": located / max(1, count),
+            "copy_exact_match": copied / max(1, count),
+        }
+    return results
+
 def run(arm: str, seed: int, steps: int = 100, batch_size: int = 4,
         examples_per_fact_count: int = 4, device_name: str = "cpu") -> dict:
     if arm not in ARMS or seed not in SEEDS or min(steps, batch_size, examples_per_fact_count) < 1:
@@ -232,6 +273,10 @@ def run(arm: str, seed: int, steps: int = 100, batch_size: int = 4,
     train_metrics = evaluate(model, heads, train, arm, device)
     eval_metrics = {name: evaluate(model, heads, rows, arm, device)
                     for name, rows in eval_splits.items()}
+    cross_controls = {
+        name: evaluate_cross_controls(model, heads, rows, device)
+        for name, rows in eval_splits.items()
+    }
     return {
         "schema_version": "retrieval-stress-ablation-v03",
         "candidate_id": "EPI-005", "arm": arm, "seed": seed,
@@ -248,7 +293,7 @@ def run(arm: str, seed: int, steps: int = 100, batch_size: int = 4,
         },
         "base_parameters": model.trainable_parameter_count(),
         "auxiliary_parameters": sum(p.numel() for p in heads.parameters()) if arm != "B0" else 0,
-        "train": train_metrics, "evaluation": eval_metrics,
+        "train": train_metrics, "evaluation": eval_metrics, "cross_controls": cross_controls,
         "optimization": {"seconds": elapsed, "first_loss": losses[0],
                          "final_loss": losses[-1], "mean_last_10_loss": sum(losses[-10:]) / min(10, len(losses))},
         "warning": "Synthetic mechanism ablation; no general language or AGI capability claim.",

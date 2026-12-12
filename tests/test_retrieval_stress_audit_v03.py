@@ -4,9 +4,10 @@ from scripts.audit_retrieval_stress_v03 import audit_suite
 def test_audit_detects_fixed_unknown_query_shortcut():
     result = audit_suite(seed=17, examples_per_fact_count=1)
     assert result["unknown_ood_examples"] == 6
-    assert result["unknown_ood_unique_query_keys"] == 1
-    assert result["status"] == "BLOCKED"
-    assert any(item["code"] == "UNKNOWN_QUERY_COLLAPSE" for item in result["findings"])
+    assert result["unknown_ood_unique_query_keys"] == 6
+    assert result["status"] == "PASS"
+    assert not any(item["code"] == "UNKNOWN_QUERY_COLLAPSE" for item in result["findings"])
+    assert result["unknown_keys_absent_from_facts"] is True
 
 
 def test_audit_confirms_assignment_and_key_ood_contracts():
