@@ -12,21 +12,29 @@
 
 旧版 `evaluate_corpus_labels.py` 面向 `audit_corpus.py` 的 `predicted_language/domain` 与 `audited_language/domain` 字段，不能直接评分采集混合物审核包。两种审核包的字段契约不同，不能把旧版评估器直接套在新审核包上。
 
+## 生成审核包
+
+合并本 PR 后，在 GitHub Actions 中运行 `AGI-100M acquired mixture human-audit sampling`，参数：
+
+- `source_run_id`: `48792598391`
+- `per_stratum`: `50`
+- `seed`: `20261212`
+
+workflow 上传的 Artifact 名称为 `agi-100m-acquired-mixture-human-audit-v1`，其中审核文件名为 `human-audit-sample.jsonl`，报告文件名为 `human-audit-report.json`。下载 Artifact 后，将审核 JSONL 放到仓库工作目录的 `data/audit/human-audit-sample.jsonl`，完成人工标注后再评分。
+
 ## 评分命令
 
-完成采集混合物人工标注后运行：
-
 ```bash
-python scripts/evaluate_acquired_mixture_audit.py \
-  --input data/audit/acquired-human-audit-sample.jsonl \
-  --output data/audit/acquired-human-audit-metrics.json
+python scripts/evaluate_acquired_mixture_audit.py \\
+  --input data/audit/human-audit-sample.jsonl \\
+  --output data/audit/human-audit-metrics.json
 ```
 
 ## 输出内容
 
 1. `audited_category` 对 `primary_category` 的抽样权重校正混淆矩阵。
 2. Accuracy、逐类 Precision/Recall/F1、Macro-F1 和加权覆盖率。
-3. 来源相关性、人工语言、人工质量标签的未加权与加权分布。
+3. 来源相关性、人工语言、人工质量标签的未加权与权重校正分布。
 4. 按来源汇总样本数、代表总体权重和许可证审核状态。
 5. 空白、`uncertain`、缺少预测标签的独立排除统计。
 
