@@ -102,3 +102,20 @@ def test_document_selection_rejects_held_out_and_missing_categories(tmp_path) ->
     index.write_text(json.dumps(row) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="primary_category"):
         select_documents(index, {"code": 10}, 1)
+
+
+def test_document_selection_rejects_invalid_quotas_and_missing_identity(tmp_path) -> None:
+    import json
+
+    from scripts.plan_mixture_rebalance import select_documents
+
+    index = tmp_path / "identity.jsonl"
+    row = {"primary_category": "code", "split": "train",
+           "token_start": 0, "token_end_exclusive": 5}
+    index.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="stable document identity"):
+        select_documents(index, {"code": 10}, 1)
+    row["record_id"] = "doc-1"
+    index.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="non-negative integer"):
+        select_documents(index, {"code": True}, 1)
