@@ -22,6 +22,29 @@
 
 workflow 上传的 Artifact 名称为 `agi-100m-acquired-mixture-human-audit-v1`，其中审核文件名为 `human-audit-sample.jsonl`，报告文件名为 `human-audit-report.json`。下载 Artifact 后，将审核 JSONL 放到仓库工作目录的 `data/audit/human-audit-sample.jsonl`，完成人工标注后再评分。
 
+## 标注口径
+
+`audited_category` 必须使用以下八个机器可读值之一，保持大小写和连字符一致：
+
+- `zh-general`：以中文为主的一般知识、说明文和通用文本。
+- `en-general`：以英文为主的一般知识、说明文和通用文本。
+- `math-logic`：数学题、证明、推导、逻辑题及其解答。
+- `code`：以可执行代码、程序片段或编程技术内容为主体。
+- `science-tech`：科学研究、工程技术、论文及专业技术内容。
+- `books-encyclopedia`：百科条目、书籍正文和参考性长篇内容。
+- `education-tutorials`：课程、教学材料、教程和学习指导。
+- `other-languages`：主体语言不属于中文或英文的内容。
+
+其余字段采用统一标签，避免同义词导致统计碎片化：
+
+| 字段 | 允许值 | 判定口径 |
+|---|---|---|
+| `audited_source_relevance` | `relevant`, `partially_relevant`, `irrelevant`, `uncertain` | 内容是否符合该来源/配置预期主题 |
+| `audited_language` | `zh`, `en`, `mixed`, `other`, `uncertain` | 按正文主要语言判断；多语言实质混合记 mixed |
+| `audited_quality` | `high`, `medium`, `low`, `unusable`, `uncertain` | 综合可读性、完整性、信息密度和噪声程度 |
+
+标注时以正文为主，不以来源名称、文件路径或预测类别代替内容判断。短文本、残缺文本、语言无法判定或类别边界不清时使用 `uncertain`，并在 `audit_notes` 写明原因。对混合主题内容，按主要信息目的归类；不能确定主要目的时标记 `uncertain`。每条记录独立标注，不从同一分层的其他样本推断。
+
 ## 评分命令
 
 ```bash
