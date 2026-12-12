@@ -43,11 +43,27 @@ def iter_text_documents(
                             f"JSONL record requires a string 'text' field at {path}:{line_number}"
                         )
                     source = record.get("source")
-                    source_id = source.get("source_id") if isinstance(source, dict) else None
+                    source = source if isinstance(source, dict) else {}
+                    source_id = source.get("source_id")
+                    content_sha256 = record.get("content_sha256")
+                    if not isinstance(content_sha256, str) or not content_sha256:
+                        import hashlib
+
+                        content_sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()
                     metadata = {
-                        "record_id": record.get("id", f"{path.name}:{line_number}"),
+                        "record_id": record.get("id", record.get(
+                            "document_id", f"{path.name}:{line_number}"
+                        )),
                         "split": record.get("split"),
                         "source_id": source_id,
+                        "content_sha256": content_sha256,
+                        "document_url": record.get("document_url"),
+                        "primary_category": record.get("primary_category"),
+                        "config": source.get("config"),
+                        "dataset_revision": source.get("dataset_revision"),
+                        "source_url": source.get("source_url"),
+                        "declared_license": source.get("declared_license", source.get("license")),
+                        "license_review_status": source.get("license_review_status"),
                     }
                 text = text.strip()
                 if text:
