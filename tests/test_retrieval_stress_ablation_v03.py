@@ -67,3 +67,36 @@ def test_one_step_overfit_smoke_runs_full_context(arm):
         assert "answerable_exact_match" in metrics
         assert "false_unknown_rate" in metrics
         assert "unknown_false_accept_rate" in metrics
+
+
+def test_training_unknown_keys_are_disjoint_from_heldout_unknown_keys():
+    suite = build_suite(seed=17, examples_per_fact_count=4)
+    heldout = {
+        row.metadata["target_key"] for row in suite["unknown_ood"]
+    }
+    expanded = add_unknown(suite["train"], reserved_keys=set(heldout))
+    train_unknown = {
+        row.metadata["target_key"] for row in expanded[len(suite["train"]):]
+    }
+    assert len(heldout) == 24
+    assert len(train_unknown) == 24
+    assert train_unknown.isdisjoint(heldout)
+
+
+def test_assignment_and_format_views_reuse_same_heldout_unknown_keys():
+    suite = build_suite(seed=29, examples_per_fact_count=4)
+    by_serial = {
+        row.sample_id.removesuffix("-unknown").rsplit("-", 1)[-1]: row.metadata["target_key"]
+        for row in suite["unknown_ood"]
+    }
+    assignment = add_unknown(suite["assignment_ood"], absent_keys_by_serial=by_serial)
+    formatted = add_unknown(suite["format_ood"], absent_keys_by_serial=by_serial)
+    assignment_keys = {
+        row.sample_id.rsplit("-", 1)[-1]: row.metadata["target_key"]
+        for row in assignment[len(suite["assignment_ood"]):]
+    }
+    format_keys = {
+        row.sample_id.rsplit("-", 1)[-1]: row.metadata["target_key"]
+        for row in formatted[len(suite["format_ood"]):]
+    }
+    assert assignment_keys == format_keys == by_serial
