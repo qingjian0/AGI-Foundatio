@@ -153,6 +153,13 @@ def select_documents(
         for chunk in iter(lambda: digest_handle.read(1024 * 1024), b""):
             digest.update(chunk)
     input_digest = digest.hexdigest()
+    if not quotas:
+        raise ValueError("quotas must be a non-empty mapping")
+    for category, quota in quotas.items():
+        if not isinstance(category, str) or not category:
+            raise ValueError("quota category names must be non-empty strings")
+        if isinstance(quota, bool) or not isinstance(quota, int) or quota < 0:
+            raise ValueError(f"quota for {category!r} must be a non-negative integer")
     candidates: dict[str, list[tuple[str, dict[str, Any], int]]] = {
         category: [] for category in quotas
     }
@@ -174,7 +181,12 @@ def select_documents(
                 or start < 0 or end <= start):
                 raise ValueError(f"{index_path}:{line_number} has invalid token span")
             token_count = end - start
-            identity = str(row.get("content_sha256") or row.get("record_id") or row.get("document_index"))
+            identity_value = (
+                row.get("content_sha256") or row.get("record_id") or row.get("document_index")
+            )
+            if not isinstance(identity_value, (str, int)) or not str(identity_value):
+                raise ValueError(f"{index_path}:{line_number} requires a stable document identity")
+            identity = str(identity_value)
             priority = hashlib.sha256(
                 f"{seed}:{category}:{identity}".encode("utf-8")
             ).hexdigest()
@@ -225,7 +237,7 @@ def select_documents(
         "categories": category_report,
         "limitations": [
             "Selects whole documents only; no document is truncated to fit a quota.",
-            "Requires audited primary_category labels and a train-only document index.",
+            "Requires stable primary_category labels and a train-only document index; human-audit classifier quality separately.",
             "Does not validate source rights, privacy, semantic quality, or benchmark contamination.",
             "Does not materialize token tensors or modify source shards.",
         ],
