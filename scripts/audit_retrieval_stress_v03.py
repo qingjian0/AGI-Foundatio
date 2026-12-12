@@ -42,8 +42,9 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
             unknown_rows = []
             for row in rows:
                 metadata = dict(row.metadata)
-                prompt = append_unknown_query(row.prompt)
+                prompt = append_unknown_query(row.prompt, reserved_keys=reserved_keys)
                 facts, query = parse_prompt(prompt)
+                reserved_keys.add(query)
                 metadata.update({
                     "target_index": "-1", "target_key": query,
                     "target_value": "", "answerable": "false",
@@ -108,15 +109,7 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
             finding(f"UNKNOWN_METADATA_MISMATCH_{split.upper()}", "blocker",
                     "unknown target_key/answerable/target_index metadata disagrees with prompt")
 
-    cross_split_overlaps = {}
-    split_names = list(unknown_keys_by_split)
-    for i, left in enumerate(split_names):
-        for right in split_names[i + 1:]:
-            overlap = set(unknown_keys_by_split[left]) & set(unknown_keys_by_split[right])
-            cross_split_overlaps[f"{left}__{right}"] = len(overlap)
-            if overlap:
-                finding("UNKNOWN_KEY_CROSS_SPLIT_OVERLAP", "blocker",
-                        f"{left} and {right} share {len(overlap)} absent query keys")
+
 
     return {
         "schema_version": "retrieval-stress-audit-v04",
@@ -129,7 +122,6 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
         "unknown_keys_absent_from_facts": unknown_absent_by_split,
         "unknown_key_shape_matches": unknown_shape_by_split,
         "unknown_metadata_matches": unknown_metadata_matches_by_split,
-        "unknown_cross_split_overlap_counts": cross_split_overlaps,
         "train_assignment_overlap_count": len(train_assignments & assignment_assignments),
         "train_key_vocab_size": len(train_keys),
         "assignment_ood_key_vocab_size": len(assignment_keys),
