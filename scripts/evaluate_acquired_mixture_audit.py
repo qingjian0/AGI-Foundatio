@@ -23,6 +23,8 @@ ANNOTATION_LABELS = {
 
 
 def validate_row(row: dict[str, Any], index: int) -> None:
+    if not isinstance(row, dict):
+        raise TypeError(f"row {index} must be a JSON object")
     predicted = row.get("primary_category")
     if predicted is not None and str(predicted).strip():
         if not isinstance(predicted, str) or predicted.strip() not in CATEGORY_LABELS:
@@ -50,10 +52,10 @@ def validate_row(row: dict[str, Any], index: int) -> None:
 
 
 def _weight(row: dict[str, Any], index: int) -> float:
-    try:
-        value = float(row.get("audit_sampling_weight", 1.0))
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"row {index} has invalid audit_sampling_weight") from exc
+    raw_value = row.get("audit_sampling_weight", 1.0)
+    if isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
+        raise ValueError(f"row {index} has invalid audit_sampling_weight")
+    value = float(raw_value)
     if not math.isfinite(value) or value <= 0:
         raise ValueError(f"row {index} has invalid audit_sampling_weight")
     return value
