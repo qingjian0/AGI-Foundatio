@@ -20,7 +20,7 @@ def build_report(audit: dict[str, Any]) -> dict[str, Any]:
     categories: dict[str, dict[str, int]] = {}
     for name, raw in sorted(raw_categories.items()):
         if not isinstance(raw, dict):
-            raise ValueError(f"category {name!r} must be an object")
+            raise TypeError(f"category {name!r} must be an object")
         try:
             target = int(raw["target_tokens"])
             actual = int(raw["actual_tokens"])
