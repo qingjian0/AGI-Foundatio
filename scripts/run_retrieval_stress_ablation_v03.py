@@ -36,15 +36,22 @@ def encode(text: str, device: torch.device) -> torch.Tensor:
     return torch.tensor(list(text.encode("utf-8")), dtype=torch.long, device=device)
 
 
-def add_unknown(rows: list[Example], reserved_keys: set[str] | None = None) -> list[Example]:
+def add_unknown(
+    rows: list[Example],
+    reserved_keys: set[str] | None = None,
+    absent_keys_by_serial: dict[str, str] | None = None,
+) -> list[Example]:
     result = list(rows)
     used_keys = set() if reserved_keys is None else reserved_keys
     for row in rows:
         metadata = dict(row.metadata)
-        unknown_prompt = append_unknown_query(row.prompt, reserved_keys=used_keys)
-        _, generated_key = parse_prompt(unknown_prompt)
-        used_keys.add(generated_key)
+        serial = row.sample_id.rsplit("-", 1)[-1]
+        explicit_key = (absent_keys_by_serial or {}).get(serial)
+        unknown_prompt = append_unknown_query(
+            row.prompt, absent_key=explicit_key, reserved_keys=used_keys
+        )
         _, absent_key = parse_prompt(unknown_prompt)
+        used_keys.add(absent_key)
         metadata.update({"target_index": "-1", "target_key": absent_key,
                          "target_value": "", "answerable": "false"})
         result.append(Example(
@@ -255,9 +262,26 @@ def run(arm: str, seed: int, steps: int = 100, batch_size: int = 4,
     torch.set_num_threads(1)
     device = torch.device(device_name)
     suite = build_suite(seed, examples_per_fact_count)
-    train = add_unknown(suite["train"])
-    eval_splits = {name: add_unknown(rows) if name != "unknown_ood" else rows
-                   for name, rows in suite.items() if name != "train"}
+    # The unknown_ood rows are the canonical held-out absent-key set for the
+    # assignment OOD examples. Reuse those keys for the alternate-format view
+    # of the same underlying examples, and reserve them before training
+    # augmentation so the model never sees an OOD unknown query key in train.
+    eval_unknown_by_serial = {
+        row.sample_id.removesuffix("-unknown").rsplit("-", 1)[-1]: row.metadata["target_key"]
+        for row in suite["unknown_ood"]
+    }
+    heldout_unknown_keys = set(eval_unknown_by_serial.values())
+    train = add_unknown(suite["train"], reserved_keys=set(heldout_unknown_keys))
+    eval_splits = {}
+    for name, rows in suite.items():
+        if name == "train":
+            continue
+        if name == "unknown_ood":
+            eval_splits[name] = rows
+        elif name in {"assignment_ood", "format_ood"}:
+            eval_splits[name] = add_unknown(rows, absent_keys_by_serial=eval_unknown_by_serial)
+        else:
+            eval_splits[name] = add_unknown(rows)
     item = next(row for row in compile_portfolio(generate_candidates())
                 if row["candidate_id"] == "EPI-005")
     model = instantiate_candidate(item).to(device)
