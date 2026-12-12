@@ -97,3 +97,13 @@ def test_all_documented_annotation_enums_are_accepted() -> None:
     }
     report = evaluate_rows([row])
     assert report["category_classification"]["accuracy"] == 0.0
+
+
+def test_uncertain_requires_audit_notes() -> None:
+    row = {"primary_category": "zh-general", "audited_category": "uncertain"}
+    try:
+        evaluate_rows([row])
+    except ValueError as exc:
+        assert "audit_notes" in str(exc)
+    else:
+        raise AssertionError("uncertain annotation without notes should fail")
