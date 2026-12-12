@@ -130,7 +130,7 @@ def build_report(audit: dict[str, Any], training_budget: int | None = None) -> d
         "limitations": [
             "Arithmetic only; does not validate semantic category labels.",
             "Does not verify source rights, privacy, quality, or benchmark contamination.",
-            "Does not select documents or alter source artifacts.",
+            "Does not alter source artifacts or materialize training tensors.",
             "Quota outputs are planning manifests, not training approval.",
         ],
     }
@@ -141,7 +141,11 @@ def select_documents(
     index_path: Path, quotas: dict[str, int], seed: int, audit_sha256: str = ""
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Select whole train documents by stable hash priority without exceeding category quotas."""
-    input_digest = hashlib.sha256(index_path.read_bytes()).hexdigest()
+    digest = hashlib.sha256()
+    with index_path.open("rb") as digest_handle:
+        for chunk in iter(lambda: digest_handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    input_digest = digest.hexdigest()
     candidates: dict[str, list[tuple[str, dict[str, Any], int]]] = {
         category: [] for category in quotas
     }
