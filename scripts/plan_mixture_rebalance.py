@@ -113,7 +113,12 @@ def build_report(audit: dict[str, Any], training_budget: int | None = None) -> d
         }
 
     declared_actual = audit.get("actual_tokens")
-    declared_matches = None if declared_actual is None else int(declared_actual) == current_total
+    if declared_actual is None:
+        declared_matches = None
+    elif isinstance(declared_actual, bool) or not isinstance(declared_actual, int):
+        raise TypeError("audit actual_tokens must be an integer")
+    else:
+        declared_matches = declared_actual == current_total
     return {
         "schema_version": "agi100m-mixture-rebalance-plan-v2",
         "status": "planning_only_not_training_approval",
