@@ -24,4 +24,10 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install pytest
       - run: python -m pytest -q tests/test_retrieval_stress_audit_v03.py
-      - run: python scripts/audit_retrieval_stress_v03.py --seed 17 --examples-per-fact-count 1
+      - run: python scripts/audit_retrieval_stress_v03.py --seed 17 --examples-per-fact-count 4 --output artifacts/retrieval-audit-v04.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-audit-v04
+          path: artifacts/retrieval-audit-v04.json
+          if-no-files-found: error
+          retention-days: 90
