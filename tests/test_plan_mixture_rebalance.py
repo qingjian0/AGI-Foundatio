@@ -57,3 +57,48 @@ def test_integer_quota_allocator_rejects_invalid_inputs() -> None:
         allocate_integer_quotas({"code": 1.0}, 0)
     with pytest.raises(ValueError):
         allocate_integer_quotas({"code": 0.0}, 10)
+
+
+def test_document_selection_is_deterministic_train_only_and_within_quotas(tmp_path) -> None:
+    import json
+
+    from scripts.plan_mixture_rebalance import select_documents
+
+    index = tmp_path / "docs.jsonl"
+    rows = [
+        {"record_id": "a", "primary_category": "code", "split": "train",
+         "token_start": 0, "token_end_exclusive": 6, "content_sha256": "a"},
+        {"record_id": "b", "primary_category": "code", "split": "train",
+         "token_start": 6, "token_end_exclusive": 14, "content_sha256": "b"},
+        {"record_id": "c", "primary_category": "math-logic", "split": "train",
+         "token_start": 14, "token_end_exclusive": 20, "content_sha256": "c"},
+    ]
+    index.write_text("".join(json.dumps(row) + "\\n" for row in rows), encoding="utf-8")
+    quotas = {"code": 10, "math-logic": 8}
+    first, report = select_documents(index, quotas, 17, "audit-hash")
+    second, _ = select_documents(index, quotas, 17, "audit-hash")
+    assert first == second
+    assert report["status"] == "document_selection_manifest_only_not_training_approval"
+    assert report["input_document_index_sha256"]
+    assert report["audit_sha256"] == "audit-hash"
+    assert report["categories"]["code"]["selected_tokens"] <= 10
+    assert report["categories"]["math-logic"]["selected_tokens"] <= 8
+    assert all(row["split"] == "train" for row in first)
+
+
+def test_document_selection_rejects_held_out_and_missing_categories(tmp_path) -> None:
+    import json
+
+    from scripts.plan_mixture_rebalance import select_documents
+
+    index = tmp_path / "bad-index.jsonl"
+    row = {"record_id": "v", "primary_category": "code", "split": "validation",
+           "token_start": 0, "token_end_exclusive": 5}
+    index.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="split=train"):
+        select_documents(index, {"code": 10}, 1)
+    row["split"] = "train"
+    row.pop("primary_category")
+    index.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="primary_category"):
+        select_documents(index, {"code": 10}, 1)
