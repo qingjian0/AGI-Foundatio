@@ -1,5 +1,14 @@
 name: Architecture G4.1 B0-B3 overfit pilot
 on:
+  push:
+    branches: [research/architecture-g4-retrieval-stress-v03]
+    paths:
+      - ".github/workflows/architecture-g4-1-ablation-overfit-pilot.yml"
+      - "scripts/run_retrieval_stress_ablation_v03.py"
+  pull_request:
+    paths:
+      - ".github/workflows/architecture-g4-1-ablation-overfit-pilot.yml"
+      - "scripts/run_retrieval_stress_ablation_v03.py"
   workflow_dispatch:
 permissions:
   contents: read
