@@ -117,7 +117,7 @@ def test_boolean_and_non_numeric_weights_fail() -> None:
                 "audited_category": "code",
                 "audit_sampling_weight": weight,
             }])
-        except ValueError as exc:
+        except TypeError as exc:
             assert "audit_sampling_weight" in str(exc)
         else:
             raise AssertionError(f"invalid weight accepted: {weight!r}")
