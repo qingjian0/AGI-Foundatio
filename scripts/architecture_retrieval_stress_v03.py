@@ -61,12 +61,16 @@ def _build_rows(
     rng = random.Random(seed)
     rows = []
     serial = 0
+    key_order = sorted(bank)
+    key_cursor = 0
     for fact_count in FACT_COUNTS:
         for _ in range(examples_per_fact_count):
-            available_keys = [key for key, values in bank.items() if values]
-            if len(available_keys) < fact_count:
-                raise ValueError("assignment bank exhausted for requested fact count")
-            keys = rng.sample(available_keys, fact_count)
+            keys = []
+            while len(keys) < fact_count:
+                key = key_order[key_cursor % len(key_order)]
+                key_cursor += 1
+                if bank[key] and key not in keys:
+                    keys.append(key)
             facts = [(key, rng.choice(bank[key])) for key in keys]
             for key, value in facts:
                 bank[key].remove(value)
