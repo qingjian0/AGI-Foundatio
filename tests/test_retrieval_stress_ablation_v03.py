@@ -42,14 +42,23 @@ def test_one_step_overfit_smoke_runs_full_context(arm):
     assert set(result["evaluation"]) == {
         "assignment_ood", "key_ood", "format_ood", "unknown_ood"
     }
-    assert set(result["cross_controls"]) == set(result["evaluation"])
-    for split in result["cross_controls"].values():
-        c0 = split["C0_oracle_locator_oracle_copy"]
-        if c0["examples"] == 0:
-            assert c0["joint_exact_match"] is None
-            assert c0["locator_accuracy"] is None
-            assert c0["copy_exact_match"] is None
-        else:
-            assert c0["joint_exact_match"] == 1.0
-            assert c0["locator_accuracy"] == 1.0
-            assert c0["copy_exact_match"] == 1.0
+    if arm in {"B2", "B3"}:
+        assert set(result["cross_controls"]) == set(result["evaluation"])
+        assert result["cross_controls_status"] == "valid_both_learned_heads_trained"
+        for split in result["cross_controls"].values():
+            c0 = split["C0_oracle_locator_oracle_copy"]
+            if c0["examples"] == 0:
+                assert c0["joint_exact_match"] is None
+                assert c0["locator_accuracy"] is None
+                assert c0["copy_exact_match"] is None
+            else:
+                assert c0["joint_exact_match"] == 1.0
+                assert c0["locator_accuracy"] == 1.0
+                assert c0["copy_exact_match"] == 1.0
+    else:
+        assert result["cross_controls"] is None
+        assert result["cross_controls_status"] == "not_applicable_untrained_pointer_copy_head"
+    for metrics in result["evaluation"].values():
+        assert "answerable_exact_match" in metrics
+        assert "false_unknown_rate" in metrics
+        assert "unknown_false_accept_rate" in metrics

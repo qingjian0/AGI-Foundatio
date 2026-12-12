@@ -135,7 +135,10 @@ def predict(model, heads, row: Example, arm: str, device) -> tuple[str, str]:
     prompt_ids = encode(row.prompt, device).unsqueeze(0)
     hidden, _ = forward_with_hidden(model, prompt_ids)
     pos_logits, pointer_logits, length_logits, route_logits = heads(hidden, prompt_ids.shape[1])
-    position = int(pos_logits[0].argmax().item())
+    valid_positions = int(row.metadata["fact_count"])
+    constrained_position_logits = pos_logits[0].clone()
+    constrained_position_logits[valid_positions:] = float("-inf")
+    position = int(constrained_position_logits.argmax().item())
     if arm == "B1":
         generated = autoregressive(model, row.prompt, device)
         if generated == "UNKNOWN":
@@ -159,6 +162,7 @@ def predict(model, heads, row: Example, arm: str, device) -> tuple[str, str]:
 @torch.no_grad()
 def evaluate(model, heads, rows, arm, device):
     total = correct = answerable = located = copied = unknown = unknown_correct = 0
+    answerable_correct = false_unknown = unknown_false_accept = 0
     routes = defaultdict(int)
     by_fact = defaultdict(lambda: [0, 0])
     for row in rows:
@@ -168,17 +172,23 @@ def evaluate(model, heads, rows, arm, device):
         correct += int(prediction == row.target)
         if row.metadata["answerable"] == "true":
             answerable += 1
+            answerable_correct += int(prediction == row.target)
+            false_unknown += int(prediction == "UNKNOWN")
             position, value = parse_prediction_v03(prediction)
             located += int(position == int(row.metadata["target_index"]))
             copied += int(value == row.metadata["target_value"])
         else:
             unknown += 1
             unknown_correct += int(prediction == "UNKNOWN")
+            unknown_false_accept += int(prediction != "UNKNOWN")
         key = row.metadata["fact_count"]
         by_fact[key][0] += int(prediction == row.target)
         by_fact[key][1] += 1
     return {
         "examples": total, "correct": correct, "joint_exact_match": correct / max(1, total),
+        "answerable_exact_match": answerable_correct / max(1, answerable),
+        "false_unknown_rate": false_unknown / max(1, answerable),
+        "unknown_false_accept_rate": unknown_false_accept / max(1, unknown),
         "key_localization_accuracy": located / max(1, answerable),
         "value_copy_exact_match": copied / max(1, answerable),
         "unknown_accuracy": unknown_correct / max(1, unknown),
@@ -207,7 +217,10 @@ def evaluate_cross_controls(model, heads, rows, device):
             hidden, _ = forward_with_hidden(model, prompt_ids)
             pos_logits, pointer_logits, length_logits, _ = heads(hidden, prompt_ids.shape[1])
             gold_position = int(row.metadata["target_index"])
-            position = gold_position if oracle_locator else int(pos_logits[0].argmax().item())
+            valid_positions = int(row.metadata["fact_count"])
+            constrained_position_logits = pos_logits[0].clone()
+            constrained_position_logits[valid_positions:] = float("-inf")
+            position = gold_position if oracle_locator else int(constrained_position_logits.argmax().item())
             if oracle_copy:
                 value = row.metadata["target_value"]
             else:
@@ -276,10 +289,10 @@ def run(arm: str, seed: int, steps: int = 100, batch_size: int = 4,
     train_metrics = evaluate(model, heads, train, arm, device)
     eval_metrics = {name: evaluate(model, heads, rows, arm, device)
                     for name, rows in eval_splits.items()}
-    cross_controls = {
+    cross_controls = ({
         name: evaluate_cross_controls(model, heads, rows, device)
         for name, rows in eval_splits.items()
-    }
+    } if arm in {"B2", "B3"} else None)
     return {
         "schema_version": "retrieval-stress-ablation-v03",
         "candidate_id": "EPI-005", "arm": arm, "seed": seed,
@@ -297,6 +310,8 @@ def run(arm: str, seed: int, steps: int = 100, batch_size: int = 4,
         "base_parameters": model.trainable_parameter_count(),
         "auxiliary_parameters": sum(p.numel() for p in heads.parameters()) if arm != "B0" else 0,
         "train": train_metrics, "evaluation": eval_metrics, "cross_controls": cross_controls,
+        "cross_controls_status": ("valid_both_learned_heads_trained" if arm in {"B2", "B3"}
+                                  else "not_applicable_untrained_pointer_copy_head"),
         "optimization": {"seconds": elapsed, "first_loss": losses[0],
                          "final_loss": losses[-1], "mean_last_10_loss": sum(losses[-10:]) / min(10, len(losses))},
         "warning": "Synthetic mechanism ablation; no general language or AGI capability claim.",
