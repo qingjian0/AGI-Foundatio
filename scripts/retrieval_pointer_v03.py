@@ -67,7 +67,7 @@ def target_source_span(prompt: str, target_key: str, target_index: int | None = 
     return fact.value_start_byte, fact.value_end_byte - fact.value_start_byte
 
 
-def absent_key_for_prompt(prompt: str) -> str:
+def absent_key_for_prompt(prompt: str, reserved_keys: set[str] | None = None) -> str:
     """Create an absent key matching the facts namespace and three-digit format."""
     facts, _, _ = parse_facts_and_query(prompt)
     keys = [fact.key for fact in facts]
@@ -83,17 +83,17 @@ def absent_key_for_prompt(prompt: str) -> str:
     start = int.from_bytes(digest[:4], "big") % 64
     for offset in range(64):
         candidate = f"{prefix}{(start + offset) % 64:03d}"
-        if candidate not in used:
+        if candidate not in used and candidate not in (reserved_keys or set()):
             return candidate
     raise ValueError("no absent key available in namespace")
 
 
-def append_unknown_query(prompt: str, absent_key: str | None = None) -> str:
+def append_unknown_query(prompt: str, absent_key: str | None = None, reserved_keys: set[str] | None = None) -> str:
     """Replace the query with a same-namespace key guaranteed absent from the facts."""
     facts, _, fmt = parse_facts_and_query(prompt)
     if absent_key is None:
-        absent_key = absent_key_for_prompt(prompt)
-    if absent_key in {fact.key for fact in facts}:
+        absent_key = absent_key_for_prompt(prompt, reserved_keys=reserved_keys)
+    if absent_key in {fact.key for fact in facts} or absent_key in (reserved_keys or set()):
         raise ValueError("unknown query key must be absent")
     if fmt == "canonical":
         return prompt.rsplit(";Q=", 1)[0] + f";Q={absent_key} <A>"
