@@ -47,9 +47,12 @@ def test_unknown_ood_is_absent_key_and_symbolic_baseline_abstains():
     suite = build_suite(seed=71, examples_per_fact_count=1)
     for row in suite["unknown_ood"]:
         _, query = parse_prompt(row.prompt)
-        assert query == "M9999"
+        assert query.startswith("ABS")
+        assert query not in {key for key, _ in parse_prompt(row.prompt)[0]}
         assert symbolic_lookup(row) == "UNKNOWN"
         assert row.target == "UNKNOWN"
+    unknown_keys = [parse_prompt(row.prompt)[1] for row in suite["unknown_ood"]]
+    assert len(unknown_keys) == len(set(unknown_keys))
 
 
 def test_utf8_values_copy_exactly_and_controls_score_perfect():
