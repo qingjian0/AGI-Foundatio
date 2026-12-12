@@ -68,3 +68,32 @@ def test_cli_writes_source_and_annotation_summaries(tmp_path: Path) -> None:
     quality = report["annotation_summaries"]["audited_quality"]
     assert quality["population_weighted_counts"] == {"high": 2.0}
     assert report["sources"]["src-a"]["license_review_status_sample_counts"] == {"pending": 1}
+
+
+
+def test_invalid_annotation_enums_fail_fast() -> None:
+    invalid_rows = [
+        {"primary_category": "zh-general", "audited_category": "zh_general"},
+        {"primary_category": "zh-general", "audited_language": "Chinese"},
+        {"primary_category": "zh-general", "audited_quality": "great"},
+        {"primary_category": "unknown-domain", "audited_category": "zh-general"},
+    ]
+    for row in invalid_rows:
+        try:
+            evaluate_rows([row])
+        except ValueError as exc:
+            assert "invalid" in str(exc)
+        else:
+            raise AssertionError(f"invalid label was accepted: {row}")
+
+
+def test_all_documented_annotation_enums_are_accepted() -> None:
+    row = {
+        "primary_category": "other-languages",
+        "audited_category": "education-tutorials",
+        "audited_source_relevance": "partially_relevant",
+        "audited_language": "mixed",
+        "audited_quality": "unusable",
+    }
+    report = evaluate_rows([row])
+    assert report["category_classification"]["accuracy"] == 0.0
