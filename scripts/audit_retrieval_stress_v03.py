@@ -29,21 +29,30 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
         for name, rows in suite.items()
     }
 
-    # Mirror the exact augmentation used by the training runner. Audit unknowns
-    # in every split, not just unknown_ood, before accepting the dataset contract.
+    # Mirror the runner's disjoint train/held-out unknown-key construction.
+    canonical_eval_unknown = {
+        row.sample_id.removesuffix("-unknown").rsplit("-", 1)[-1]: row.metadata["target_key"]
+        for row in suite["unknown_ood"]
+    }
+    heldout_unknown_keys = set(canonical_eval_unknown.values())
     unknown_keys_by_split: dict[str, list[str]] = {}
     unknown_absent_by_split: dict[str, bool] = {}
     unknown_shape_by_split: dict[str, bool] = {}
     unknown_metadata_matches_by_split: dict[str, bool] = {}
+
     for split, rows in suite.items():
         if split == "unknown_ood":
-            unknown_rows = rows
+            unknown_rows = [(row.prompt, row.metadata) for row in rows]
         else:
             unknown_rows = []
-            reserved_keys: set[str] = set()
+            reserved_keys = set(heldout_unknown_keys) if split == "train" else set()
             for row in rows:
                 metadata = dict(row.metadata)
-                prompt = append_unknown_query(row.prompt, reserved_keys=reserved_keys)
+                serial = row.sample_id.rsplit("-", 1)[-1]
+                explicit_key = canonical_eval_unknown.get(serial) if split in {"assignment_ood", "format_ood"} else None
+                prompt = append_unknown_query(
+                    row.prompt, absent_key=explicit_key, reserved_keys=reserved_keys
+                )
                 facts, query = parse_prompt(prompt)
                 reserved_keys.add(query)
                 metadata.update({
@@ -55,11 +64,7 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
         absent = []
         shape = []
         metadata_matches = []
-        for item in unknown_rows:
-            if split == "unknown_ood":
-                prompt, metadata = item.prompt, item.metadata
-            else:
-                prompt, metadata = item
+        for prompt, metadata in unknown_rows:
             facts, query = parse_prompt(prompt)
             keys.append(query)
             absent.append(query not in {key for key, _ in facts})
@@ -107,8 +112,11 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
                 f"{len(train_keys & key_ood_keys)} overlapping keys")
 
     for pair, overlap in cross_split_overlaps.items():
-        if overlap:
-            finding("UNKNOWN_KEY_CROSS_SPLIT_OVERLAP", "warning",
+        left, right = pair.split("__")
+        # Assignment, alternate-format, and unknown_ood are paired views of
+        # the same held-out examples; their shared keys are intentional.
+        if overlap and "train" in {left, right}:
+            finding("UNKNOWN_KEY_TRAIN_TEST_OVERLAP", "blocker",
                     f"{pair}: {len(overlap)} shared absent query keys; sample={overlap[:8]}")
 
     for split, keys in unknown_keys_by_split.items():
@@ -128,7 +136,7 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
 
 
     return {
-        "schema_version": "retrieval-stress-audit-v05",
+        "schema_version": "retrieval-stress-audit-v06",
         "seed": seed,
         "examples_per_fact_count": examples_per_fact_count,
         "split_counts": {name: len(rows) for name, rows in suite.items()},
