@@ -25,6 +25,7 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
         query[:-3] == parse_prompt(row.prompt)[0][0][0][:-3]
         and len(query) == len(parse_prompt(row.prompt)[0][0][0])
         and query[-3:].isdigit()
+        and int(query[-3:]) < 64
         for row, query in zip(unknown_rows, unknown_queries)
     )
     train_rows = suite["train"]

@@ -53,6 +53,7 @@ def test_unknown_key_preserves_namespace_and_key_shape():
         absent = absent_key_for_prompt(prompt)
         assert absent.startswith(prefix)
         assert len(absent) == 4 and absent[1:].isdigit()
+        assert int(absent[1:]) < 64
         facts, _, _ = parse_facts_and_query(prompt)
         assert absent not in {fact.key for fact in facts}
 

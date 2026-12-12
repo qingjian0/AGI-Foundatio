@@ -79,9 +79,10 @@ def absent_key_for_prompt(prompt: str) -> str:
     prefix = next(iter(prefixes))
     used = set(keys)
     digest = hashlib.sha256(prompt.encode("utf-8")).digest()
-    start = int.from_bytes(digest[:4], "big") % 1000
-    for offset in range(1000):
-        candidate = f"{prefix}{(start + offset) % 1000:03d}"
+    # Match the existing 64-key vocabulary so absence cannot be inferred from an unseen suffix range.
+    start = int.from_bytes(digest[:4], "big") % 64
+    for offset in range(64):
+        candidate = f"{prefix}{(start + offset) % 64:03d}"
         if candidate not in used:
             return candidate
     raise ValueError("no absent key available in namespace")

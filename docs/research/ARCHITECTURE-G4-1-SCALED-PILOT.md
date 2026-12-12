@@ -9,6 +9,7 @@ The seed-17 micro-pilot used one answerable training row per fact-count bucket (
 - Report answerable-only exact match separately from joint exact match.
 - Report false-unknown rate on answerable examples.
 - Report unknown false-accept rate on unknown examples.
+- Generate absent query keys from the same 64-key namespace and suffix range as answerable keys; the missing key must not be inferable from a special prefix or unseen suffix range.
 - Constrain predicted position indices to [0, fact_count); this is a structural output constraint, not target-position leakage.
 - Run C0-C3 only for B2/B3, where both locator and pointer-copy heads receive training. B0/B1 pointer-copy controls are inapplicable because those heads are untrained.
 
