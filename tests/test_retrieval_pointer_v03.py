@@ -46,6 +46,18 @@ def test_unknown_query_supports_both_prompt_formats_and_is_absent():
         assert query not in {fact.key for fact in facts}
 
 
+def test_generated_unknown_keys_can_be_reserved_unique_within_a_split():
+    prompts = ["F:K000=1;K001=2;Q=K001 <A>" for _ in range(8)]
+    reserved = set()
+    generated = []
+    for prompt in prompts:
+        unknown = append_unknown_query(prompt, reserved_keys=reserved)
+        _, query, _ = parse_facts_and_query(unknown)
+        reserved.add(query)
+        generated.append(query)
+    assert len(generated) == len(set(generated))
+
+
 def test_unknown_key_preserves_namespace_and_key_shape():
     canonical = "F:K000=1;K001=2;Q=K001 <A>"
     alternate = "FACTS[U000=1;U001=2] QUERY[U001] <A>"
