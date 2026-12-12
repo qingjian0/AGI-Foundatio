@@ -8,6 +8,38 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+CATEGORY_LABELS = {
+    "zh-general", "en-general", "math-logic", "code",
+    "science-tech", "books-encyclopedia", "education-tutorials",
+    "other-languages",
+}
+ANNOTATION_LABELS = {
+    "audited_source_relevance": {
+        "relevant", "partially_relevant", "irrelevant", "uncertain",
+    },
+    "audited_language": {"zh", "en", "mixed", "other", "uncertain"},
+    "audited_quality": {"high", "medium", "low", "unusable", "uncertain"},
+}
+
+
+def validate_row(row: dict[str, Any], index: int) -> None:
+    predicted = row.get("primary_category")
+    if predicted is not None and str(predicted).strip():
+        if not isinstance(predicted, str) or predicted.strip() not in CATEGORY_LABELS:
+            raise ValueError(f"row {index} has invalid primary_category: {predicted!r}")
+
+    audited = row.get("audited_category")
+    if audited is not None and str(audited).strip():
+        if not isinstance(audited, str) or audited.strip() not in CATEGORY_LABELS | {"uncertain"}:
+            raise ValueError(f"row {index} has invalid audited_category: {audited!r}")
+
+    for field, allowed in ANNOTATION_LABELS.items():
+        value = row.get(field)
+        if value is not None and str(value).strip():
+            if not isinstance(value, str) or value.strip() not in allowed:
+                raise ValueError(f"row {index} has invalid {field}: {value!r}")
+
+
 
 def _weight(row: dict[str, Any], index: int) -> float:
     try:
@@ -158,6 +190,8 @@ def summarize_sources(rows: list[dict[str, Any]]) -> dict[str, Any]:
 def evaluate_rows(rows: list[dict[str, Any]], input_path: str = "") -> dict[str, Any]:
     if not rows:
         raise ValueError("audit input contains no records")
+    for index, row in enumerate(rows, 1):
+        validate_row(row, index)
     return {
         "schema_version": "agi-100m-acquired-mixture-audit-evaluation-v1",
         "method": "human-annotations-vs-acquisition-category-and-weighted-annotation-summary",
