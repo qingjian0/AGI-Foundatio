@@ -40,6 +40,7 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
             unknown_rows = rows
         else:
             unknown_rows = []
+            reserved_keys: set[str] = set()
             for row in rows:
                 metadata = dict(row.metadata)
                 prompt = append_unknown_query(row.prompt, reserved_keys=reserved_keys)
