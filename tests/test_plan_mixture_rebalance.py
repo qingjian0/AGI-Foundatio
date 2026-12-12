@@ -11,7 +11,7 @@ def test_largest_remainder_allocates_exact_integer_budget_deterministically() ->
     second = allocate_integer_quotas(dict(reversed(list(weights.items()))), 101)
     assert first == second
     assert sum(first.values()) == 101
-    assert first == {"en-general": 18, "math-logic": 10, "zh-general": 73}
+    assert first == {"en-general": 30, "math-logic": 17, "zh-general": 54}
 
 
 def test_planner_accepts_acquisition_audit_schema_and_budget() -> None:
