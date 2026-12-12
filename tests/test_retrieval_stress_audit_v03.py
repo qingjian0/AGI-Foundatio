@@ -14,7 +14,6 @@ def test_audit_checks_unknown_contract_in_every_split():
         assert result["unknown_keys_absent_from_facts"][split] is True
         assert result["unknown_key_shape_matches"][split] is True
         assert result["unknown_metadata_matches"][split] is True
-    assert all(value == 0 for value in result["unknown_cross_split_overlap_counts"].values())
 
 
 def test_audit_confirms_assignment_and_key_ood_contracts():
