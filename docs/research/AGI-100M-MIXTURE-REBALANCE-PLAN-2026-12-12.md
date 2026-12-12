@@ -82,3 +82,33 @@
 ## 决策
 
 当前阶段的主任务从“继续堆数据”切换为“来源审核、类别审计和 token 配额再平衡”。1.212B Token 是采集规模指标，不是训练集验收结果。正式 97.632M 参数预训练和 10M Token GPU pilot 继续等待冻结语料门禁。
+
+
+## 2026-12-12 工程接口升级
+
+配比规划器已扩展为 v2：
+
+- 同时兼容旧版每类 `target_tokens` 和采集审计中的 `target_weight` / `actual_tokens_with_eos`。
+- 支持按总预算使用最大余数法生成整数配额；旧版显式类别配额仍保留，并单独报告类别配额与总预算是否一致。
+- 编码文档索引新增 `primary_category`、`content_sha256`、source/config/revision、来源许可状态和文档 URL。
+- 文档选择器按类别配额执行确定性哈希排序，只读取 `split=train`，只选择完整文档，并严格保证每类选中 Token 不超过配额。
+- 选择报告记录输入索引 SHA-256、审计报告 SHA-256、Seed、各类文档数、选中 Token、未填满预算和总体覆盖率。
+
+选择器输出状态固定为 `document_selection_manifest_only_not_training_approval`。它不会改写源 shards，也不会物化训练张量。
+
+示例：
+
+    python scripts/plan_mixture_rebalance.py \
+      --input expansion-audit.json \
+      --document-index train.docs.jsonl \
+      --training-budget 2000000000 \
+      --selection-output selected-documents.jsonl \
+      --selection-report document-selection-report.json \
+      --seed 20261212
+
+### 仍需完成的验证
+
+1. 最新 Foundation CI 必须覆盖旧版配额兼容、最大余数法、文档选择确定性、train-only、预算不超限和索引元数据测试。
+2. 真实全量 train 文档索引尚未生成，因此目前没有真实 2B 文档选择清单。
+3. 当前类别标签仍需独立人工抽样审计；稳定标签不等于已经验证的语义分类。
+4. 来源许可、隐私、质量和 benchmark contamination 门禁仍独立于配额规划器。
