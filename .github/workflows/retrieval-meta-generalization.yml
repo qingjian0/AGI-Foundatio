@@ -1,0 +1,54 @@
+name: Multi-map retrieval meta-generalization
+concurrency:
+  group: retrieval-meta-generalization-${{ github.ref }}
+  cancel-in-progress: true
+on:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/retrieval-meta-generalization.yml"
+      - "scripts/run_retrieval_meta_generalization.py"
+      - "tests/test_retrieval_meta_generalization.py"
+      - "src/agi_ai/foundation.py"
+      - "src/agi_ai/foundation_memory.py"
+      - "scripts/train_task_model.py"
+permissions:
+  contents: read
+jobs:
+  retrieval-meta-generalization:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Test split construction and lint
+        run: |
+          python -m pytest tests/test_retrieval_meta_generalization.py
+          ruff check scripts/run_retrieval_meta_generalization.py tests/test_retrieval_meta_generalization.py
+      - name: Train and evaluate held-out maps
+        run: |
+          python -m scripts.run_retrieval_meta_generalization \
+            --variants recurrent-a memory-b memory-no-read \
+            --seeds 17 29 43 71 101 \
+            --train-maps 64 \
+            --ood-maps 16 \
+            --steps 2400 \
+            --batch-size 4 \
+            --learning-rate 0.001 \
+            --output-dir artifacts/retrieval-meta-generalization
+      - name: Upload reports and checkpoints
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-meta-generalization-v1
+          path: artifacts/retrieval-meta-generalization/
+          if-no-files-found: warn
+          retention-days: 30

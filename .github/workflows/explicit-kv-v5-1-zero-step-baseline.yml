@@ -1,0 +1,77 @@
+name: Candidate C v5.1 zero-step initialization baseline
+
+on:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/explicit-kv-v5-1-zero-step-baseline.yml"
+      - "scripts/evaluate_explicit_kv_v5_1_init_baseline.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        model_seed: [17, 29, 43, 71, 101]
+        dataset_seed: [20261214, 20261215]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and CPU training dependencies
+        run: python -m pip install -e ".[dev,train]"
+      - name: Evaluate random initialization without optimizer updates
+        run: |
+          python scripts/evaluate_explicit_kv_v5_1_init_baseline.py \
+            --model-seed ${{ matrix.model_seed }} \
+            --dataset-seed ${{ matrix.dataset_seed }} \
+            --fact-counts 4 8 16 32 \
+            --signatures-per-cell 8 \
+            --replicas-per-signature 1 \
+            --output-dir artifacts/v5-1-zero-step/model-${{ matrix.model_seed }}-data-${{ matrix.dataset_seed }}
+      - name: Verify zero-step report and checkpoint
+        run: |
+          python - <<'PY'
+          import json
+          import torch
+          from pathlib import Path
+          from agi_ai.explicit_kv_memory_overwrite import ExplicitKVOverwriteMemoryModel
+
+          root = Path("artifacts/v5-1-zero-step")
+          reports = list(root.glob("model-*/summary.json"))
+          assert len(reports) == 1
+          summary = json.loads(reports[0].read_text())
+          assert summary["run_count"] == 1
+          report = summary["reports"][0]
+          assert report["steps"] == 0
+          assert report["trainable_parameters"] == 129600
+          assert report["schedule_signature_intersection_count"] == 0
+          assert set(report["train_map_hashes"]).isdisjoint(report["ood_map_hashes"])
+          assert set(report["train_history_hashes"]).isdisjoint(report["ood_history_hashes"])
+          assert report["ood_controls"]["learned"]["total"] == report["ood_examples"]
+          checkpoint = next(reports[0].parent.glob("model-*.pt"))
+          payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+          assert payload["optimizer_updates"] == 0
+          model = ExplicitKVOverwriteMemoryModel(read_mode="learned")
+          model.load_state_dict(payload["model"], strict=True)
+          assert model.count_parameters() == 129600
+          assert sum(t.numel() for t in payload["model"].values()) == 129600
+          assert all(torch.isfinite(t).all().item() for t in payload["model"].values())
+          PY
+      - name: Upload baseline report and checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explicit-kv-v5-1-zero-step-model-${{ matrix.model_seed }}-data-${{ matrix.dataset_seed }}
+          path: artifacts/v5-1-zero-step/model-${{ matrix.model_seed }}-data-${{ matrix.dataset_seed }}/
+          if-no-files-found: warn

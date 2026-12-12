@@ -1,0 +1,29 @@
+name: Explicit KV overwrite retrieval contract
+on:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/explicit-kv-overwrite-retrieval.yml"
+      - "src/agi_ai/explicit_kv_overwrite_retrieval.py"
+      - "src/agi_ai/explicit_kv_memory_overwrite.py"
+      - "tests/test_explicit_kv_overwrite_retrieval.py"
+      - "tests/test_explicit_kv_memory_overwrite.py"
+permissions:
+  contents: read
+jobs:
+  overwrite-retrieval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev,train]"
+      - name: Test overwrite maps and oracle
+        run: python -m pytest tests/test_explicit_kv_memory_overwrite.py tests/test_explicit_kv_overwrite_retrieval.py -q
+      - name: Lint overwrite modules and tests
+        run: ruff check src/agi_ai/explicit_kv_memory_overwrite.py src/agi_ai/explicit_kv_overwrite_retrieval.py tests/test_explicit_kv_memory_overwrite.py tests/test_explicit_kv_overwrite_retrieval.py

@@ -1,0 +1,122 @@
+name: AGI-100M targeted corpus top-up
+
+on:
+  push:
+    branches: [research/agi-100m-from-scratch-v1]
+    paths:
+      - ".github/workflows/mixture-topup.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agi-100m-mixture-topup
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - shard: zh-general-topup
+            dataset: wikimedia/wikipedia
+            config: "20231101.zh"
+            revision: b04c8d1ceb2f5cd4588862100d08de323dccfbaa
+            category: zh-general
+            language: zh
+            license: "CC-BY-SA-3.0 AND GFDL"
+            records: 700000
+            max_bytes: 1500000000
+          - shard: en-general-topup
+            dataset: allenai/dolma3.5_pool
+            config: cc_all_dressed
+            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            category: en-general
+            language: en
+            license: ODC-BY
+            records: 250000
+            max_bytes: 1500000000
+          - shard: code-topup
+            dataset: allenai/dolma3.5_pool
+            config: swallow-code
+            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            category: code
+            language: en
+            license: ODC-BY
+            records: 40000
+            max_bytes: 1000000000
+          - shard: science-arxiv-topup
+            dataset: csv
+            config: ""
+            revision: c878972daa0a5ec5f0d684354b6c8018f27d1316
+            category: science-tech
+            language: en
+            license: AFL-3.0
+            source_id: CShorten/ML-ArXiv-Papers
+            data_files: https://huggingface.co/datasets/CShorten/ML-ArXiv-Papers/resolve/c878972daa0a5ec5f0d684354b6c8018f27d1316/ML-Arxiv-Papers.csv
+            text_fields: title abstract
+            records: 180000
+            max_bytes: 1500000000
+          - shard: books-topup
+            dataset: wikimedia/wikipedia
+            config: "20231101.en"
+            revision: b04c8d1ceb2f5cd4588862100d08de323dccfbaa
+            category: books-encyclopedia
+            language: en
+            license: "CC-BY-SA-3.0 AND GFDL"
+            records: 90000
+            max_bytes: 800000000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install streaming dependencies
+        run: python -m pip install -e '.[data]'
+      - name: Collect additional pinned records
+        env:
+          DATASET: ${{ matrix.dataset }}
+          CONFIG: ${{ matrix.config }}
+          REVISION: ${{ matrix.revision }}
+          CATEGORY: ${{ matrix.category }}
+          SHARD: ${{ matrix.shard }}
+          SOURCE_LANGUAGE: ${{ matrix.language }}
+          DECLARED_LICENSE: ${{ matrix.license }}
+          SOURCE_ID: ${{ matrix.source_id }}
+          DATA_FILES: ${{ matrix.data_files }}
+          TEXT_FIELDS: ${{ matrix.text_fields }}
+          MAX_RECORDS: ${{ matrix.records }}
+          MAX_BYTES: ${{ matrix.max_bytes }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          config_args=()
+          if [ -n "$CONFIG" ]; then config_args+=(--config "$CONFIG"); fi
+          source_args=()
+          if [ -n "$SOURCE_ID" ]; then source_args+=(--source-id "$SOURCE_ID"); fi
+          if [ -n "$DATA_FILES" ]; then source_args+=(--data-files "$DATA_FILES"); fi
+          text_args=()
+          if [ -n "$TEXT_FIELDS" ]; then
+            read -r -a text_fields <<< "$TEXT_FIELDS"
+            text_args=(--text-fields "${text_fields[@]}")
+          fi
+          python scripts/collect_hf_corpus.py \
+            --dataset "$DATASET" "${config_args[@]}" "${source_args[@]}" "${text_args[@]}" --split train \
+            --revision "$REVISION" --category "$CATEGORY" \
+            --source-language "$SOURCE_LANGUAGE" --declared-license "$DECLARED_LICENSE" \
+            --max-records "$MAX_RECORDS" --max-bytes "$MAX_BYTES" --seed 31 \
+            --output "out/$SHARD.jsonl"
+      - name: Upload top-up shard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mixture-topup-${{ matrix.shard }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 14

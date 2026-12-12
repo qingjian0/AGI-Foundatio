@@ -1,0 +1,140 @@
+name: AGI-100M acquired mixture human-audit sampling
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "GitHub Actions run ID that produced agi-100m-mixture-expansion-v1"
+        required: true
+        type: string
+      per_stratum:
+        description: "Maximum documents sampled per category × source × config"
+        required: true
+        default: "50"
+        type: string
+      seed:
+        description: "Deterministic sampling seed"
+        required: true
+        default: "20261212"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify acquisition run and exact source artifact
+        id: source
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "source_run_id must be a numeric GitHub Actions run ID" >&2
+            exit 1
+          fi
+          run_json="$(curl --fail --silent --show-error \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID")"
+          jq -e --arg repo "$GITHUB_REPOSITORY" \
+            '.repository.full_name == $repo
+             and .path == ".github/workflows/mixture-acquisition.yml"
+             and .status == "completed"
+             and .conclusion == "success"
+             and .head_branch == "research/agi-100m-from-scratch-v1"
+             and (.head_sha | test("^[0-9a-f]{40}$"))' <<< "$run_json" >/dev/null
+          artifacts_json="$(curl --fail --silent --show-error \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts?per_page=100")"
+          artifact="$(jq -ce '[.artifacts[] |
+            select(.name == "agi-100m-mixture-expansion-v1" and .expired == false)][0]' \
+            <<< "$artifacts_json")"
+          digest="$(jq -r '.digest // empty' <<< "$artifact")"
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Source artifact is missing a valid SHA-256 digest" >&2
+            exit 1
+          fi
+          echo "source_head_sha=$(jq -r '.head_sha' <<< "$run_json")" >> "$GITHUB_OUTPUT"
+          echo "artifact_id=$(jq -r '.id' <<< "$artifact")" >> "$GITHUB_OUTPUT"
+          echo "artifact_digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Verified source run $SOURCE_RUN_ID and artifact $(jq -r '.id' <<< "$artifact") ($digest)"
+      - name: Download expansion artifact from selected acquisition run
+        uses: actions/download-artifact@v4
+        with:
+          name: agi-100m-mixture-expansion-v1
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+          path: /tmp/agi-mixture
+      - name: Locate expansion JSONL shards
+        id: inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' files < <(find /tmp/agi-mixture/expansion -type f -name '*.jsonl' -print0 | sort -z)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No expansion JSONL shards found under /tmp/agi-mixture/expansion" >&2
+            find /tmp/agi-mixture -maxdepth 4 -type f -print >&2
+            exit 1
+          fi
+          printf '%s\n' "${files[@]}" > /tmp/agi-mixture/input-files.txt
+          printf 'count=%s\n' "${#files[@]}" >> "$GITHUB_OUTPUT"
+      - name: Create reproducible provenance-aware human audit sample
+        env:
+          PER_STRATUM: ${{ inputs.per_stratum }}
+          SEED: ${{ inputs.seed }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < /tmp/agi-mixture/input-files.txt
+          python scripts/audit_acquired_mixture.py \
+            --input "${files[@]}" \
+            --output /tmp/agi-mixture-audit/human-audit-sample.jsonl \
+            --report /tmp/agi-mixture-audit/human-audit-report.json \
+            --per-stratum "$PER_STRATUM" --seed "$SEED"
+      - name: Bind audit report to verified source run and artifact
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_HEAD_SHA: ${{ steps.source.outputs.source_head_sha }}
+          SOURCE_ARTIFACT_ID: ${{ steps.source.outputs.artifact_id }}
+          SOURCE_ARTIFACT_DIGEST: ${{ steps.source.outputs.artifact_digest }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report_path = Path("/tmp/agi-mixture-audit/human-audit-report.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          report["source_provenance"] = {
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "workflow_run_id": int(os.environ["SOURCE_RUN_ID"]),
+              "workflow_head_sha": os.environ["SOURCE_HEAD_SHA"],
+              "artifact_id": int(os.environ["SOURCE_ARTIFACT_ID"]),
+              "artifact_name": "agi-100m-mixture-expansion-v1",
+              "artifact_digest": os.environ["SOURCE_ARTIFACT_DIGEST"],
+          }
+          report_path.write_text(
+              json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+      - name: Upload human audit pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi-100m-acquired-mixture-human-audit-v1
+          path: /tmp/agi-mixture-audit/
+          if-no-files-found: error
+          retention-days: 30

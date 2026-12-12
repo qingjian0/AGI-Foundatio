@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "name": "agi-100m-mixture-v1",
+  "status": "candidate_baseline",
+  "model_parameters": 100000000,
+  "training_token_budget": 2000000000,
+  "category_semantics": "Every token is assigned to exactly one mutually exclusive primary category. Language is an orthogonal metadata dimension.",
+  "categories": [
+    {"id": "zh_general", "weight": 0.32, "target_tokens": 640000000, "language_scope": ["zh"], "source": "wikimedia/wikipedia", "config": "20231101.zh", "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa"},
+    {"id": "en_general", "weight": 0.18, "target_tokens": 360000000, "language_scope": ["en"], "source": "allenai/dolma3.5_pool", "config": "cc_all_dressed", "revision": "d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279"},
+    {"id": "math_logic", "weight": 0.10, "target_tokens": 200000000, "language_scope": ["en", "zh"], "source": "microsoft/orca-math-word-problems-200k", "config": null, "revision": "29255d1770cc4eac66e5e7fa378cba542c026350", "text_fields": ["question", "answer"]},
+    {"id": "code", "weight": 0.12, "target_tokens": 240000000, "language_scope": ["multilingual_code"], "source": "allenai/dolma3.5_pool", "config": "swallow-code", "revision": "d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279"},
+    {"id": "science_technology", "weight": 0.10, "target_tokens": 200000000, "language_scope": ["en"], "source": "allenai/dolma3.5_pool", "config": "dolma4pdfs", "revision": "d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279"},
+    {"id": "books_encyclopedia", "weight": 0.08, "target_tokens": 160000000, "language_scope": ["en"], "source": "allenai/dolma3.5_pool", "config": "common_pile_wiki", "revision": "d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279"},
+    {"id": "education_tutorials", "weight": 0.05, "target_tokens": 100000000, "language_scope": ["en"], "source": "allenai/dolma3.5_pool", "config": "common_pile_textbook", "revision": "d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279"},
+    {"id": "other_languages", "weight": 0.05, "target_tokens": 100000000, "language_scope": ["non_zh_en"], "source": "allenai/dolma3.5_pool", "config": "hplt", "revision": "d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279"}
+  ],
+  "dynamic_schedule": [
+    {"token_range": [0, 500000000], "policy": "balanced warm start; enforce minimum representation for each category"},
+    {"token_range": [500000000, 1500000000], "policy": "adjust category weights using held-out domain losses and quality constraints"},
+    {"token_range": [1500000000, 2000000000], "policy": "target weak domains with bounded repeat caps and stable general-text coverage"}
+  ],
+  "optimization": {
+    "candidate_generation": "RegMix-inspired mixture candidates",
+    "evaluation": "small-scale matched-token runs with held-out domain validation",
+    "selection_metric": "pre-registered weighted aggregate across Chinese, English, math, code, science and general reasoning",
+    "avoid_loss_only_upsampling": true
+  },
+  "data_quality_gates": {
+    "source_rights_review": "required",
+    "attribution_and_provenance": "required",
+    "privacy_sensitive_data_scan": "required",
+    "benchmark_contamination_scan": "required",
+    "exact_and_near_deduplication": "required",
+    "train_validation_test_split": "per-category and deterministic",
+    "token_counting": "actual tokenizer pieces plus EOS; token targets, not document counts"
+  },
+  "notes": [
+    "The weights are an experimental starting point, not a proven optimum for a 100M model.",
+    "All acquired samples remain pending source and record-level review until explicitly approved.",
+    "Some selected sources contain synthetic or transformed content; source type and generation provenance must be preserved.",
+    "The category labels are exclusive; language labels are orthogonal and must not be used to double-count tokens."
+  ]
+}
