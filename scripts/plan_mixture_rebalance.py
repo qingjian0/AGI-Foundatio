@@ -249,14 +249,14 @@ def main() -> None:
         args.selection_output.parent.mkdir(parents=True, exist_ok=True)
         with args.selection_output.open("w", encoding="utf-8") as handle:
             for row in selected:
-                handle.write(json.dumps(row, ensure_ascii=False) + "\\n")
+                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
         args.selection_report.parent.mkdir(parents=True, exist_ok=True)
         args.selection_report.write_text(
-            json.dumps(selection_report, ensure_ascii=False, indent=2) + "\\n",
+            json.dumps(selection_report, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
         report["document_selection"] = selection_report
-    rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\\n"
+    rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(rendered, encoding="utf-8")
