@@ -1,4 +1,4 @@
-"""Audit retrieval stress v0.3 for split balance and shortcut leakage."""
+"""Audit every split's absent-key distribution and shortcut leakage."""
 from __future__ import annotations
 
 import argparse
@@ -11,23 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.architecture_retrieval_stress_v03 import (
-    _assignments, build_suite, parse_prompt,
-)
+from scripts.architecture_retrieval_stress_v03 import _assignments, build_suite, parse_prompt
+from scripts.retrieval_pointer_v03 import append_unknown_query
 
 
 def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, Any]:
     suite = build_suite(seed, examples_per_fact_count)
-    unknown_rows = suite["unknown_ood"]
-    unknown_queries = [parse_prompt(row.prompt)[1] for row in unknown_rows]
-    unknown_unique = sorted(set(unknown_queries))
-    unknown_namespace_matches = all(
-        query[:-3] == parse_prompt(row.prompt)[0][0][0][:-3]
-        and len(query) == len(parse_prompt(row.prompt)[0][0][0])
-        and query[-3:].isdigit()
-        and int(query[-3:]) < 64
-        for row, query in zip(unknown_rows, unknown_queries)
-    )
     train_rows = suite["train"]
     assignment_rows = suite["assignment_ood"]
     train_assignments = _assignments(train_rows)
@@ -39,67 +28,108 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
         name: sorted({len(parse_prompt(row.prompt)[0]) for row in rows})
         for name, rows in suite.items()
     }
-    findings = []
-    unknown_keys_absent = all(
-        query not in {key for key, _ in parse_prompt(row.prompt)[0]}
-        for row, query in zip(unknown_rows, unknown_queries)
-    )
-    if len(unknown_unique) != len(unknown_queries):
-        findings.append({
-            "code": "UNKNOWN_QUERY_COLLAPSE",
-            "severity": "blocker",
-            "detail": (
-                f"{len(unknown_unique)} unique absent query keys for "
-                f"{len(unknown_queries)} unknown_ood examples"
-            ),
-        })
+
+    # Mirror the exact augmentation used by the training runner. Audit unknowns
+    # in every split, not just unknown_ood, before accepting the dataset contract.
+    unknown_keys_by_split: dict[str, list[str]] = {}
+    unknown_absent_by_split: dict[str, bool] = {}
+    unknown_shape_by_split: dict[str, bool] = {}
+    unknown_metadata_matches_by_split: dict[str, bool] = {}
+    for split, rows in suite.items():
+        if split == "unknown_ood":
+            unknown_rows = rows
+        else:
+            unknown_rows = []
+            for row in rows:
+                metadata = dict(row.metadata)
+                prompt = append_unknown_query(row.prompt)
+                facts, query = parse_prompt(prompt)
+                metadata.update({
+                    "target_index": "-1", "target_key": query,
+                    "target_value": "", "answerable": "false",
+                })
+                unknown_rows.append((prompt, metadata))
+        keys = []
+        absent = []
+        shape = []
+        metadata_matches = []
+        for item in unknown_rows:
+            if split == "unknown_ood":
+                prompt, metadata = item.prompt, item.metadata
+            else:
+                prompt, metadata = item
+            facts, query = parse_prompt(prompt)
+            keys.append(query)
+            absent.append(query not in {key for key, _ in facts})
+            shape.append(
+                len(query) == len(facts[0][0])
+                and query[:-3] == facts[0][0][:-3]
+                and query[-3:].isdigit()
+                and int(query[-3:]) < 64
+            )
+            metadata_matches.append(
+                metadata.get("target_key") == query
+                and metadata.get("answerable") == "false"
+                and metadata.get("target_index") == "-1"
+            )
+        unknown_keys_by_split[split] = keys
+        unknown_absent_by_split[split] = all(absent)
+        unknown_shape_by_split[split] = all(shape)
+        unknown_metadata_matches_by_split[split] = all(metadata_matches)
+
+    findings: list[dict[str, str]] = []
+    def finding(code: str, severity: str, detail: str) -> None:
+        findings.append({"code": code, "severity": severity, "detail": detail})
+
     if len(train_rows) < 48:
-        findings.append({
-            "code": "TRAINING_SET_TOO_SMALL_FOR_GENERALIZATION",
-            "severity": "warning",
-            "detail": f"{len(train_rows)} answerable training examples before unknown augmentation",
-        })
-    if not unknown_namespace_matches:
-        findings.append({
-            "code": "UNKNOWN_KEY_NAMESPACE_SHORTCUT",
-            "severity": "blocker",
-            "detail": "unknown query keys must match the facts namespace and key shape",
-        })
-    if not unknown_keys_absent:
-        findings.append({
-            "code": "UNKNOWN_KEY_PRESENT_IN_FACTS",
-            "severity": "blocker",
-            "detail": "at least one unknown query key is present in its fact list",
-        })
+        finding("TRAINING_SET_TOO_SMALL_FOR_GENERALIZATION", "warning",
+                f"{len(train_rows)} answerable training examples before unknown augmentation")
     if train_assignments & assignment_assignments:
-        findings.append({
-            "code": "ASSIGNMENT_OVERLAP",
-            "severity": "blocker",
-            "detail": f"{len(train_assignments & assignment_assignments)} overlapping key-value assignments",
-        })
+        finding("ASSIGNMENT_OVERLAP", "blocker",
+                f"{len(train_assignments & assignment_assignments)} overlapping key-value assignments")
     if train_keys != assignment_keys:
-        findings.append({
-            "code": "ASSIGNMENT_KEY_VOCAB_MISMATCH",
-            "severity": "blocker",
-            "detail": "assignment OOD does not reuse the training key vocabulary",
-        })
+        finding("ASSIGNMENT_KEY_VOCAB_MISMATCH", "blocker",
+                "assignment OOD does not reuse the training key vocabulary")
     if train_keys & key_ood_keys:
-        findings.append({
-            "code": "KEY_OOD_NAMESPACE_OVERLAP",
-            "severity": "blocker",
-            "detail": f"{len(train_keys & key_ood_keys)} overlapping keys",
-        })
+        finding("KEY_OOD_NAMESPACE_OVERLAP", "blocker",
+                f"{len(train_keys & key_ood_keys)} overlapping keys")
+
+    for split, keys in unknown_keys_by_split.items():
+        if len(set(keys)) != len(keys):
+            finding(f"UNKNOWN_QUERY_COLLAPSE_{split.upper()}", "blocker",
+                    f"{len(set(keys))} unique absent keys for {len(keys)} examples")
+        if not unknown_absent_by_split[split]:
+            finding(f"UNKNOWN_KEY_PRESENT_{split.upper()}", "blocker",
+                    "an unknown query key exists in its fact list")
+        if not unknown_shape_by_split[split]:
+            finding(f"UNKNOWN_KEY_SHAPE_MISMATCH_{split.upper()}", "blocker",
+                    "unknown key differs from the split's namespace or 000-063 suffix distribution")
+        if not unknown_metadata_matches_by_split[split]:
+            finding(f"UNKNOWN_METADATA_MISMATCH_{split.upper()}", "blocker",
+                    "unknown target_key/answerable/target_index metadata disagrees with prompt")
+
+    cross_split_overlaps = {}
+    split_names = list(unknown_keys_by_split)
+    for i, left in enumerate(split_names):
+        for right in split_names[i + 1:]:
+            overlap = set(unknown_keys_by_split[left]) & set(unknown_keys_by_split[right])
+            cross_split_overlaps[f"{left}__{right}"] = len(overlap)
+            if overlap:
+                finding("UNKNOWN_KEY_CROSS_SPLIT_OVERLAP", "blocker",
+                        f"{left} and {right} share {len(overlap)} absent query keys")
+
     return {
-        "schema_version": "retrieval-stress-audit-v03",
+        "schema_version": "retrieval-stress-audit-v04",
         "seed": seed,
         "examples_per_fact_count": examples_per_fact_count,
         "split_counts": {name: len(rows) for name, rows in suite.items()},
         "fact_count_coverage": fact_counts,
-        "unknown_ood_examples": len(unknown_rows),
-        "unknown_ood_unique_query_keys": len(unknown_unique),
-        "unknown_ood_query_keys": unknown_unique,
-        "unknown_keys_absent_from_facts": unknown_keys_absent,
-        "unknown_key_namespace_matches": unknown_namespace_matches,
+        "unknown_query_counts": {name: len(keys) for name, keys in unknown_keys_by_split.items()},
+        "unknown_query_unique_counts": {name: len(set(keys)) for name, keys in unknown_keys_by_split.items()},
+        "unknown_keys_absent_from_facts": unknown_absent_by_split,
+        "unknown_key_shape_matches": unknown_shape_by_split,
+        "unknown_metadata_matches": unknown_metadata_matches_by_split,
+        "unknown_cross_split_overlap_counts": cross_split_overlaps,
         "train_assignment_overlap_count": len(train_assignments & assignment_assignments),
         "train_key_vocab_size": len(train_keys),
         "assignment_ood_key_vocab_size": len(assignment_keys),
