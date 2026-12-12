@@ -103,6 +103,34 @@ jobs:
             --output /tmp/agi-mixture-audit/human-audit-sample.jsonl \
             --report /tmp/agi-mixture-audit/human-audit-report.json \
             --per-stratum "$PER_STRATUM" --seed "$SEED"
+      - name: Bind audit report to verified source run and artifact
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_HEAD_SHA: ${{ steps.source.outputs.source_head_sha }}
+          SOURCE_ARTIFACT_ID: ${{ steps.source.outputs.artifact_id }}
+          SOURCE_ARTIFACT_DIGEST: ${{ steps.source.outputs.artifact_digest }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report_path = Path("/tmp/agi-mixture-audit/human-audit-report.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          report["source_provenance"] = {
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "workflow_run_id": int(os.environ["SOURCE_RUN_ID"]),
+              "workflow_head_sha": os.environ["SOURCE_HEAD_SHA"],
+              "artifact_id": int(os.environ["SOURCE_ARTIFACT_ID"]),
+              "artifact_name": "agi-100m-mixture-expansion-v1",
+              "artifact_digest": os.environ["SOURCE_ARTIFACT_DIGEST"],
+          }
+          report_path.write_text(
+              json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+              encoding="utf-8",
+          )
+          PY
       - name: Upload human audit pack
         uses: actions/upload-artifact@v4
         with:
