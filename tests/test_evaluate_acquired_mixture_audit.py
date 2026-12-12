@@ -19,7 +19,7 @@ def test_category_metrics_use_stratum_expansion_weights() -> None:
     assert metrics["evaluated_records"] == 3
     assert metrics["total_population_weight"] == 21
     assert metrics["accuracy"] == 11 / 21
-    assert metrics["confusion_matrix"]["weighted_counts"]["science"]["code"] == 10
+    assert metrics["confusion_matrix"]["weighted_counts"]["science-tech"]["code"] == 10
 
 
 def test_uncertain_and_unlabeled_annotations_are_reported() -> None:
