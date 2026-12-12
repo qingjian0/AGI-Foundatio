@@ -44,6 +44,12 @@ def test_one_step_overfit_smoke_runs_full_context(arm):
     }
     assert set(result["cross_controls"]) == set(result["evaluation"])
     for split in result["cross_controls"].values():
-        assert split["C0_oracle_locator_oracle_copy"]["joint_exact_match"] == 1.0
-        assert split["C0_oracle_locator_oracle_copy"]["locator_accuracy"] == 1.0
-        assert split["C0_oracle_locator_oracle_copy"]["copy_exact_match"] == 1.0
+        c0 = split["C0_oracle_locator_oracle_copy"]
+        if c0["examples"] == 0:
+            assert c0["joint_exact_match"] is None
+            assert c0["locator_accuracy"] is None
+            assert c0["copy_exact_match"] is None
+        else:
+            assert c0["joint_exact_match"] == 1.0
+            assert c0["locator_accuracy"] == 1.0
+            assert c0["copy_exact_match"] == 1.0

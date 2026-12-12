@@ -21,7 +21,7 @@ from torch import nn
 from agi_ai.architecture_modules import instantiate_candidate
 from scripts.compile_architecture_candidates import compile_portfolio
 from scripts.generate_architecture_candidates import generate_candidates
-from scripts.architecture_retrieval_stress_v03 import build_suite, Example
+from scripts.architecture_retrieval_stress_v03 import build_suite, Example, parse_prompt
 from scripts.retrieval_pointer_v03 import (
     append_unknown_query, format_prediction, parse_prediction_v03, target_source_span,
 )
@@ -40,10 +40,13 @@ def add_unknown(rows: list[Example]) -> list[Example]:
     result = list(rows)
     for row in rows:
         metadata = dict(row.metadata)
-        metadata.update({"target_index": "-1", "target_value": "", "answerable": "false"})
+        unknown_prompt = append_unknown_query(row.prompt)
+        _, absent_key = parse_prompt(unknown_prompt)
+        metadata.update({"target_index": "-1", "target_key": absent_key,
+                         "target_value": "", "answerable": "false"})
         result.append(Example(
             sample_id=row.sample_id + "-unknown", split=row.split + "-unknown",
-            prompt=append_unknown_query(row.prompt), target="UNKNOWN", metadata=metadata,
+            prompt=unknown_prompt, target="UNKNOWN", metadata=metadata,
         ))
     return result
 
@@ -221,9 +224,9 @@ def evaluate_cross_controls(model, heads, rows, device):
         count = len(answerable_rows)
         results[name] = {
             "examples": count,
-            "joint_exact_match": exact / max(1, count),
-            "locator_accuracy": located / max(1, count),
-            "copy_exact_match": copied / max(1, count),
+            "joint_exact_match": exact / count if count else None,
+            "locator_accuracy": located / count if count else None,
+            "copy_exact_match": copied / count if count else None,
         }
     return results
 
