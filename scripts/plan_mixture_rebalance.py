@@ -79,7 +79,8 @@ def build_report(audit: dict[str, Any], training_budget: int | None = None) -> d
             raise ValueError("target_training_tokens must be a positive integer")
     if explicit_targets and len(explicit_targets) == len(actuals):
         targets = explicit_targets
-        budget = sum(targets.values())
+        if budget is None:
+            budget = sum(targets.values())
     elif budget is not None:
         if not weights:
             raise ValueError("target_weight is required for every category when a training budget is set")
