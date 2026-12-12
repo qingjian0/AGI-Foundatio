@@ -8,6 +8,8 @@ def test_audit_detects_fixed_unknown_query_shortcut():
     assert result["status"] == "PASS"
     assert not any(item["code"] == "UNKNOWN_QUERY_COLLAPSE" for item in result["findings"])
     assert result["unknown_keys_absent_from_facts"] is True
+    assert result["unknown_key_namespace_matches"] is True
+    assert not any(item["code"] == "UNKNOWN_KEY_NAMESPACE_SHORTCUT" for item in result["findings"])
 
 
 def test_audit_confirms_assignment_and_key_ood_contracts():

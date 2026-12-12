@@ -67,11 +67,31 @@ def target_source_span(prompt: str, target_key: str, target_index: int | None = 
     return fact.value_start_byte, fact.value_end_byte - fact.value_start_byte
 
 
+def absent_key_for_prompt(prompt: str) -> str:
+    """Create an absent key matching the facts namespace and three-digit format."""
+    facts, _, _ = parse_facts_and_query(prompt)
+    keys = [fact.key for fact in facts]
+    if not all(len(key) >= 4 and key[-3:].isdigit() for key in keys):
+        raise ValueError("facts must use a shared prefix plus three-digit numeric suffix")
+    prefixes = {key[:-3] for key in keys}
+    if len(prefixes) != 1:
+        raise ValueError("facts must share one key namespace prefix")
+    prefix = next(iter(prefixes))
+    used = set(keys)
+    digest = hashlib.sha256(prompt.encode("utf-8")).digest()
+    start = int.from_bytes(digest[:4], "big") % 1000
+    for offset in range(1000):
+        candidate = f"{prefix}{(start + offset) % 1000:03d}"
+        if candidate not in used:
+            return candidate
+    raise ValueError("no absent key available in namespace")
+
+
 def append_unknown_query(prompt: str, absent_key: str | None = None) -> str:
-    """Replace the query with a multi-character key guaranteed absent from the facts."""
+    """Replace the query with a same-namespace key guaranteed absent from the facts."""
     facts, _, fmt = parse_facts_and_query(prompt)
     if absent_key is None:
-        absent_key = "ABS" + hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:12].upper()
+        absent_key = absent_key_for_prompt(prompt)
     if absent_key in {fact.key for fact in facts}:
         raise ValueError("unknown query key must be absent")
     if fmt == "canonical":

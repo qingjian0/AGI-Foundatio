@@ -4,6 +4,7 @@ import pytest
 
 from scripts.retrieval_pointer_v03 import (
     append_unknown_query,
+    absent_key_for_prompt,
     format_prediction,
     parse_facts_and_query,
     parse_prediction_v03,
@@ -43,6 +44,17 @@ def test_unknown_query_supports_both_prompt_formats_and_is_absent():
         facts, query, _ = parse_facts_and_query(unknown)
         assert query == "M9999"
         assert query not in {fact.key for fact in facts}
+
+
+def test_unknown_key_preserves_namespace_and_key_shape():
+    canonical = "F:K000=1;K001=2;Q=K001 <A>"
+    alternate = "FACTS[U000=1;U001=2] QUERY[U001] <A>"
+    for prompt, prefix in ((canonical, "K"), (alternate, "U")):
+        absent = absent_key_for_prompt(prompt)
+        assert absent.startswith(prefix)
+        assert len(absent) == 4 and absent[1:].isdigit()
+        facts, _, _ = parse_facts_and_query(prompt)
+        assert absent not in {fact.key for fact in facts}
 
 
 def test_prediction_format_covers_0_to_31_and_unknown():

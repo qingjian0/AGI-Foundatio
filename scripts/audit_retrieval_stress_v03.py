@@ -21,6 +21,12 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
     unknown_rows = suite["unknown_ood"]
     unknown_queries = [parse_prompt(row.prompt)[1] for row in unknown_rows]
     unknown_unique = sorted(set(unknown_queries))
+    unknown_namespace_matches = all(
+        query[:-3] == parse_prompt(row.prompt)[0][0][0][:-3]
+        and len(query) == len(parse_prompt(row.prompt)[0][0][0])
+        and query[-3:].isdigit()
+        for row, query in zip(unknown_rows, unknown_queries)
+    )
     train_rows = suite["train"]
     assignment_rows = suite["assignment_ood"]
     train_assignments = _assignments(train_rows)
@@ -51,6 +57,12 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
             "code": "TRAINING_SET_TOO_SMALL_FOR_GENERALIZATION",
             "severity": "warning",
             "detail": f"{len(train_rows)} answerable training examples before unknown augmentation",
+        })
+    if not unknown_namespace_matches:
+        findings.append({
+            "code": "UNKNOWN_KEY_NAMESPACE_SHORTCUT",
+            "severity": "blocker",
+            "detail": "unknown query keys must match the facts namespace and key shape",
         })
     if not unknown_keys_absent:
         findings.append({
@@ -86,6 +98,7 @@ def audit_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, A
         "unknown_ood_unique_query_keys": len(unknown_unique),
         "unknown_ood_query_keys": unknown_unique,
         "unknown_keys_absent_from_facts": unknown_keys_absent,
+        "unknown_key_namespace_matches": unknown_namespace_matches,
         "train_assignment_overlap_count": len(train_assignments & assignment_assignments),
         "train_key_vocab_size": len(train_keys),
         "assignment_ood_key_vocab_size": len(assignment_keys),

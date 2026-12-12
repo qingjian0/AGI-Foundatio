@@ -13,6 +13,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from scripts.retrieval_pointer_v03 import absent_key_for_prompt
+
 FACT_COUNTS = (4, 8, 12, 16, 24, 32)
 VALUE_POOL = (
     "0001", "123456", "A7", "B_2", "東京", "猫42", "Ω9", "naïve",
@@ -104,9 +106,7 @@ def _unknown_rows(rows: list[Example]) -> list[Example]:
     result = []
     for row in rows:
         metadata = dict(row.metadata)
-        absent_key = "ABS" + hashlib.sha256(
-            f"{row.sample_id}:{row.prompt}".encode("utf-8")
-        ).hexdigest()[:12].upper()
+        absent_key = absent_key_for_prompt(row.prompt)
         metadata.update({
             "target_index": "-1",
             "target_key": absent_key,

@@ -15,7 +15,12 @@ def test_unknown_augmentation_uses_multichar_absent_keys():
     assert len(unknown) == len(rows)
     assert all(row.target == "UNKNOWN" for row in unknown)
     absent_keys = [parse_prompt(row.prompt)[1] for row in unknown]
-    assert all(key.startswith("ABS") for key in absent_keys)
+    for row, key in zip(unknown, absent_keys):
+        facts, _ = parse_prompt(row.prompt)
+        prefix = facts[0][0][:-3]
+        assert key.startswith(prefix)
+        assert len(key) == len(facts[0][0])
+        assert key[-3:].isdigit()
     assert len(absent_keys) == len(set(absent_keys))
     assert all(row.metadata["target_key"] == key for row, key in zip(unknown, absent_keys))
     assert all(key not in {fact_key for fact_key, _ in parse_prompt(row.prompt)[0]}
