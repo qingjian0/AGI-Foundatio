@@ -10,9 +10,9 @@ from scripts.evaluate_acquired_mixture_audit import evaluate_rows
 
 def test_category_metrics_use_stratum_expansion_weights() -> None:
     rows = [
-        {"primary_category": "code", "audited_category": "science", "audit_sampling_weight": 10},
+        {"primary_category": "code", "audited_category": "science-tech", "audit_sampling_weight": 10},
         {"primary_category": "code", "audited_category": "code", "audit_sampling_weight": 10},
-        {"primary_category": "math", "audited_category": "math", "audit_sampling_weight": 1},
+        {"primary_category": "math-logic", "audited_category": "math-logic", "audit_sampling_weight": 1},
     ]
     report = evaluate_rows(rows)
     metrics = report["category_classification"]
