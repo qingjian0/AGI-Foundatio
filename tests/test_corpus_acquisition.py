@@ -60,7 +60,8 @@ def test_collector_handles_missing_optional_provenance() -> None:
         language_filter="all", language_field="language", source_language=None,
         collected_at="2026-12-10T00:00:00+00:00",
     )
-    assert record["document_id"] is None
+    assert record["document_id"] == record["content_sha256"]
+    assert record["source_record_id"] is None
     assert record["document_url"] is None
     assert record["title"] is None
     assert record["source_language"] == "en"
