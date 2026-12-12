@@ -1,0 +1,73 @@
+name: AGI-100M acquired mixture human-audit sampling
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "GitHub Actions run ID that produced agi-100m-mixture-expansion-v1"
+        required: true
+        type: string
+      per_stratum:
+        description: "Maximum documents sampled per category × source × config"
+        required: true
+        default: "50"
+        type: string
+      seed:
+        description: "Deterministic sampling seed"
+        required: true
+        default: "20261212"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download expansion artifact from selected acquisition run
+        uses: actions/download-artifact@v4
+        with:
+          name: agi-100m-mixture-expansion-v1
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+          path: /tmp/agi-mixture
+      - name: Locate expansion JSONL shards
+        id: inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' files < <(find /tmp/agi-mixture/expansion -type f -name '*.jsonl' -print0 | sort -z)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No expansion JSONL shards found under /tmp/agi-mixture/expansion" >&2
+            find /tmp/agi-mixture -maxdepth 4 -type f -print >&2
+            exit 1
+          fi
+          printf '%s\n' "${files[@]}" > /tmp/agi-mixture/input-files.txt
+          printf 'count=%s\n' "${#files[@]}" >> "$GITHUB_OUTPUT"
+      - name: Create reproducible provenance-aware human audit sample
+        env:
+          PER_STRATUM: ${{ inputs.per_stratum }}
+          SEED: ${{ inputs.seed }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < /tmp/agi-mixture/input-files.txt
+          python scripts/audit_acquired_mixture.py \
+            --input "${files[@]}" \
+            --output /tmp/agi-mixture-audit/human-audit-sample.jsonl \
+            --report /tmp/agi-mixture-audit/human-audit-report.json \
+            --per-stratum "$PER_STRATUM" --seed "$SEED"
+      - name: Upload human audit pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi-100m-acquired-mixture-human-audit-v1
+          path: /tmp/agi-mixture-audit/
+          if-no-files-found: error
+          retention-days: 30
