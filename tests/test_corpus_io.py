@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -31,7 +32,7 @@ def test_jsonl_reader_extracts_text_and_provenance_only(tmp_path: Path) -> None:
             "record_id": "doc-001",
             "split": "train",
             "source_id": "wiki-en",
-            "content_sha256": __import__("hashlib").sha256(
+            "content_sha256": hashlib.sha256(
                 "  Actual document body.  ".encode("utf-8")
             ).hexdigest(),
             "document_url": None,
