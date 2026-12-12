@@ -47,8 +47,11 @@ def test_unknown_ood_is_absent_key_and_symbolic_baseline_abstains():
     suite = build_suite(seed=71, examples_per_fact_count=1)
     for row in suite["unknown_ood"]:
         _, query = parse_prompt(row.prompt)
-        assert query.startswith("ABS")
-        assert query not in {key for key, _ in parse_prompt(row.prompt)[0]}
+        facts, _ = parse_prompt(row.prompt)
+        assert query[:-3] == facts[0][0][:-3]
+        assert len(query) == len(facts[0][0])
+        assert query[-3:].isdigit() and int(query[-3:]) < 64
+        assert query not in {key for key, _ in facts}
         assert symbolic_lookup(row) == "UNKNOWN"
         assert row.target == "UNKNOWN"
     unknown_keys = [parse_prompt(row.prompt)[1] for row in suite["unknown_ood"]]
