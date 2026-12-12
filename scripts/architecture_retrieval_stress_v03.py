@@ -104,9 +104,11 @@ def _build_rows(
 
 def _unknown_rows(rows: list[Example]) -> list[Example]:
     result = []
+    reserved_keys: set[str] = set()
     for row in rows:
         metadata = dict(row.metadata)
-        absent_key = absent_key_for_prompt(row.prompt)
+        absent_key = absent_key_for_prompt(row.prompt, reserved_keys=reserved_keys)
+        reserved_keys.add(absent_key)
         metadata.update({
             "target_index": "-1",
             "target_key": absent_key,
