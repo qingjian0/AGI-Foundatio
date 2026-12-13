@@ -33,7 +33,7 @@ def test_jsonl_reader_extracts_text_and_provenance_only(tmp_path: Path) -> None:
             "split": "train",
             "source_id": "wiki-en",
             "content_sha256": hashlib.sha256(
-                "Actual document body.".encode("utf-8")
+                b"Actual document body."
             ).hexdigest(),
             "document_url": None,
             "primary_category": None,

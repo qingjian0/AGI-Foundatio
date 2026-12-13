@@ -44,7 +44,7 @@ def allocate_integer_quotas(weights: dict[str, float], total_tokens: int) -> dic
 def _category_actual(raw: dict[str, Any], name: str) -> int:
     value = raw.get("actual_tokens", raw.get("actual_tokens_with_eos"))
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"category {name!r} requires integer actual_tokens or actual_tokens_with_eos")
+        raise TypeError(f"category {name!r} requires integer actual_tokens or actual_tokens_with_eos")
     if value < 0:
         raise ValueError(f"category {name!r} has negative actual token count")
     return value
@@ -77,9 +77,10 @@ def build_report(audit: dict[str, Any], training_budget: int | None = None) -> d
             weights[name] = float(weight)
 
     budget = training_budget if training_budget is not None else audit.get("target_training_tokens")
-    if budget is not None:
-        if isinstance(budget, bool) or not isinstance(budget, int) or budget <= 0:
-            raise ValueError("target_training_tokens must be a positive integer")
+    if budget is not None and (
+        isinstance(budget, bool) or not isinstance(budget, int) or budget <= 0
+    ):
+        raise ValueError("target_training_tokens must be a positive integer")
     if explicit_targets and len(explicit_targets) == len(actuals):
         targets = explicit_targets
         if budget is None:
@@ -152,7 +153,7 @@ def _validate_selection_quotas(quotas: dict[str, int], seed: int) -> None:
     if not quotas:
         raise ValueError("quotas must be a non-empty mapping")
     if isinstance(seed, bool) or not isinstance(seed, int):
-        raise ValueError("seed must be an integer")
+        raise TypeError("seed must be an integer")
     for category, quota in quotas.items():
         if not isinstance(category, str) or not category:
             raise ValueError("quota category names must be non-empty strings")
@@ -260,7 +261,7 @@ def select_documents_to_files(
                         )
                     identity = str(identity_value)
                     priority = hashlib.sha256(
-                        f"{seed}:{category}:{identity}".encode("utf-8")
+                        f"{seed}:{category}:{identity}".encode()
                     ).hexdigest()
                     record_key = str(row.get("record_id", ""))
                     batch.append(

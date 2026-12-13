@@ -316,3 +316,32 @@ PR #30 remains open and draft; it has not been merged.
 ### Scale boundary
 
 The raw-int32 path removes corpus-sized Python `list[int]` construction from encoding and uses a file-backed CPU tensor for training. It has only been exercised on the small CI fixture; there is no measured 1.2B-token encoding runtime, disk throughput, RSS, page-cache profile or multi-epoch training benchmark. The current random-window sampler maps the corpus but may page-fault heavily under random access; a block-local/shuffled-window sampler and I/O benchmark are the next performance work. The 848,835-document acquisition artifact has not yet been converted into a reviewed train split or real token file.
+
+
+## 2026-12-13 并行推进结果总更
+
+### 1. Foundation CI 当前失败范围已收敛
+
+- 最新已完成 Foundation run: [49058008497](https://github.com/qingjian0/AGI-Foundatio/actions/runs/49058008497)，失败发生在最后的 `ruff check .` 阶段。
+- pytest 阶段已完成，后续 smoke 步骤全部执行：旧 torch tensor 训练与 resume、SentencePiece 编码、raw-int32 编码、raw 文件与旧 `.pt` token 逐项相等、raw mmap train、raw mmap validation loss。
+- 唯一阻塞是 6 条 Ruff 规则：audit sampler 的 PIE810、planner 的 TRY004×2 / SIM102 / UP012、corpus hash fixture 的 UP012。该提交将逐项修正并增加实际类型错误断言；修复后 CI 结果待下一 head 运行确认。
+
+### 2. 600 条人工抽审包已产生
+
+- Human-audit workflow [49058005068](https://github.com/qingjian0/AGI-Foundatio/actions/runs/49058005068) 成功；Artifact ID `16651764467`，SHA-256 `263a81486537ac4af9c3796aa849b43461f79700c8bc7eef30caf10128d5858a`。
+- 848,835 篇去重库存、10,463 个精确重复删除、0 个跨类别重复，与 acquisition audit 完全一致。
+- 600 条样本 / 12 个 strata / 每层 50 条。人工标签仍为空白；五个来源许可证状态仍均为 pending。可进入标注环节，但不能由抽样成功推导为人工审核完成。
+
+### 3. Candidate C v5.1 预算敏感性完整结果
+
+- 70-cell matrix [48830116914](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48830116914)：70/70 success。
+- Zero-step baseline [48831040231](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48831040231)：10/10 success。
+- 在 100 updates，0/10 通过 train fit；OOD learned exact 均值 6.23%。
+- 在 200、400、600、800、1,200、2,400 updates，每档均 10/10 train fit、10/10 OOD learned exact=100%。zero-step OOD learned exact 平均仅 0.3125%。
+- 在抽查的 200-update matched cell 中，learned 480/480，latest-slot/first-slot 各 32/480，permuted-values 38/480，query-modulo-slot 34/480，disabled/no-write 各 11/480；各 fact-count 和 updated/untouched query subgroup 均为 100%。
+- 200 是当前 discovery matrix 观察到的最小成功预算，不是最终确认后的默认值。要用未见模型/数据种子对照 1,200-update baseline 后再定版。
+- 实验仅支持 v5.1 合成 byte-symbol 记忆协议，不支持自然语言能力或 AGI 声称。
+
+### 4. 语料实际库存和训练状态
+
+848,835 篇、1,211,916,495 Token 仍是 acquisition snapshot。全量 train split 尚未完成人工类别/质量审查、许可证核验与数据冻结；本轮生成的是 600 条抽审包，不是全量 train document index 或最终选择清单。raw-int32 编码和 mmap 训练入口已经实现并进入 CI，但尚未在 1.2B Token 文件上实测 RSS、I/O 吞吐或多轮训练性能。正式预训练与正式 checkpoint 均未建立。

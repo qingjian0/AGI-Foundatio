@@ -90,3 +90,16 @@ python scripts/evaluate_acquired_mixture_audit.py \
 - 源 Artifact 当前仍未过期，过期时间为 2026-12-25 13:42:51 UTC。
 
 **执行状态：** 抽审工作流和数据口径校验已写入研究分支，但本轮尚未取得新的 Actions run 或审核 Artifact；因此尚未生成可供人工填写的样本包，所有人工标签仍为空。PR #30 未合并；工作流的 `workflow_dispatch` 在进入默认分支前不能从默认 Actions 页面启动。
+
+
+## 2026-12-13 实际抽审包已生成
+
+- Acquisition source workflow: [48792598391](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48792598391)
+- Human audit workflow: [49058005068](https://github.com/qingjian0/AGI-Foundatio/actions/runs/49058005068)，结论 success。
+- Artifact: `agi-100m-acquired-mixture-human-audit-v1`，ID `16651764467`，大小 2,409,227 bytes。
+- Artifact SHA-256: `263a81486537ac4af9c3796aa849b43461f79700c8bc7eef30caf10128d5858a`。
+- 抽审报告与采集端汇总严格一致：总体 848,835 篇；精确重复删除 10,463；跨类别重复 0；范围外记录排除 0。
+- 样本 600 条，12 个 `category × source × config` 分层，每层 50 条。类别样本数：zh-general 50、en-general 50、math-logic 200、code 50、science-tech 100、books-encyclopedia 50、education-tutorials 50、other-languages 50。
+- 五个来源均在样本中出现；所有来源的 `license_review_status` 仍是 `pending`。
+- 600 条 `audited_category`、`audited_source_relevance`、`audited_language`、`audited_quality` 标签均未填写。此 Artifact 是已经生成的人工标注包，不是人工审核完成报告。
+- 报告 provenance 绑定到源 run `48792598391`、源 artifact ID `16527101645` 和其 SHA-256，便于后续复核与回传。

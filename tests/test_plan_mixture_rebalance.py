@@ -80,6 +80,11 @@ def test_planner_rejects_missing_or_invalid_weights() -> None:
         }}, training_budget=10)
 
 
+
+def test_planner_rejects_non_integer_actual_token_counts_with_type_error() -> None:
+    with pytest.raises(TypeError, match="integer actual_tokens"):
+        build_report({"categories": {"code": {"actual_tokens": 1.5, "target_tokens": 10}}})
+
 def test_integer_quota_allocator_rejects_invalid_inputs() -> None:
     with pytest.raises(ValueError):
         allocate_integer_quotas({"code": 1.0}, 0)

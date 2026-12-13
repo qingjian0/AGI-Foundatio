@@ -46,7 +46,7 @@ def _acquisition_path_order(path: Path) -> tuple[int, str, int, str]:
     stem = path.stem
     rank = len(CATEGORY_PRIORITY)
     for index, category in enumerate(CATEGORY_PRIORITY):
-        if stem.startswith(category.split("-")[0]) or stem.startswith(category):
+        if stem.startswith((category.split("-")[0], category)):
             rank = index
             break
     prior_rank = 0 if "prior" in path.parts else 1
