@@ -29,7 +29,7 @@ def parse_hplt_map(map_text: str, language: str) -> list[dict]:
     if not re.fullmatch(r"[a-z]{3}_[A-Z][a-z]{3}", language):
         raise ValueError(f"invalid HPLT language-script code: {language!r}")
     expected_prefix = f"/three/sorted/{language}/"
-    shard_pattern = re.compile(r"^(?P<wds>10|[5-9])_(?P<part>[1-9][0-9]*)\\.jsonl\\.zst$")
+    shard_pattern = re.compile(r"^(?P<wds>10|[5-9])_(?P<part>[1-9][0-9]*)\.jsonl\.zst$")
     records = []
     seen = set()
     for raw_line in map_text.splitlines():
@@ -156,7 +156,7 @@ def main() -> int:
     except (OSError, ValueError, RuntimeError) as exc:
         parser.error(str(exc))
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    args.output.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
         "output": str(args.output),
         "language": args.language,
