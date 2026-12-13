@@ -42,6 +42,8 @@ These are proposed mixture weights, not measured achieved proportions.
 
 The latest workflow run lookup for the acquisition commit returned a Foundation validation run, not a successful eight-category acquisition run. Therefore the eight-category matrix has been committed, but its completed output has not been verified in this audit.
 
+**Artifact-expiry dependency:** the assembly job downloads the pilot tokenizer from fixed workflow run `48503844139`. The referenced pilot artifact currently expires at `2026-12-17T08:22:56Z`. The workflow therefore has a near-term reproducibility deadline. Move the tokenizer into a durable versioned repository release/artifact or rebuild and publish it as a separately versioned, non-expiring corpus asset before that deadline; do not rely indefinitely on the current run ID.
+
 ## Pipeline implementation findings
 
 The collector `scripts/collect_hf_corpus.py` already provides:
@@ -62,6 +64,7 @@ However, the eight-category workflow currently does not pass quality, language-s
 2. Validate all eight shards exist and are non-empty before assembly succeeds.
 3. Record actual tokens, documents, bytes, source revision, tokenizer SHA256, data SHA256, seed, and filter configuration per shard.
 4. Fail the release gate when any category is missing, tokenization fails, or required provenance fields are absent.
+5. Remove the fixed dependency on the expiring pilot artifact before 2026-12-17.
 
 ### P0 — Quality and deduplication
 1. Add normalized exact deduplication across all shards.
