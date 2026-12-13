@@ -100,3 +100,11 @@ def test_invalid_generation_size_is_rejected() -> None:
 
     with pytest.raises(ValueError, match="positive"):
         build_suite(seed=17, examples_per_fact_count=0)
+
+
+def test_all_prompts_fit_the_common_512_byte_context() -> None:
+    suite = build_suite(seed=71, examples_per_fact_count=4)
+    max_bytes = max(
+        len(row.prompt.encode("utf-8")) for rows in suite.values() for row in rows
+    )
+    assert max_bytes <= 512
