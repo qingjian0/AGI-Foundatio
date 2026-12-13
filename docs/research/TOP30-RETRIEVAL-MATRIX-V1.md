@@ -63,7 +63,7 @@ The runner does not use the deterministic oracle to generate model predictions. 
 
 Workflow: `.github/workflows/top30-retrieval-mechanism-matrix.yml`
 
-The workflow first validates the registry, data contract, deterministic manifests, symbolic controls, and a one-step HIE-005 training smoke. Only then does it launch the 30-candidate matrix. The maximum parallel job count is 10. Each candidate job runs all three paired seeds and uploads one JSON report.
+The workflow first validates the registry, data contract, deterministic manifests, symbolic controls, and a one-step HIE-005 training smoke. Only then does it launch the 30-candidate matrix. The maximum parallel job count is 10. Each candidate job runs all three paired seeds and uploads one JSON report. A final aggregation job downloads all 30 reports, rejects missing candidates or inconsistent per-seed manifest hashes, verifies parameter inventories, and computes per-task means, population standard deviations, and multi-objective Pareto fronts. It uploads JSON and Markdown aggregate reports.
 
 Artifacts are named `top30-retrieval-{candidate_id}`. The workflow is considered complete only when all 30 matrix reports exist and all expected seed/manifests are present.
 
@@ -80,5 +80,6 @@ Artifacts are named `top30-retrieval-{candidate_id}`. The workflow is considered
 
 - Top-30 registry validator: previously passed.
 - Top-30 implementation census: passed for all 30; 30/30 instantiated, 30/30 CPU forward shapes correct, and 30/30 compiler parameter counts exactly matched actual trainable parameter counts.
-- Retrieval data generator, runner, regression tests, and 30-way workflow are now committed.
+- Retrieval data generator, runner, regression tests, 30-way workflow, and paired-seed aggregation stage are committed.
+- The workflow shares one branch concurrency group across push and pull_request events; newer commits cancel stale queued matrices rather than duplicate CPU work.
 - Current mechanism-matrix CI status must be read from the live Actions run; queued or in-progress jobs are not experiment results.
