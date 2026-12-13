@@ -7,6 +7,7 @@ This is an engineering smoke runner, not a production distributed trainer.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import random
 from pathlib import Path
 
@@ -14,11 +15,15 @@ import torch
 from torch.nn.utils import clip_grad_norm_
 
 from agi_ai.lm100m.model import AGI100MLM, LMConfig
+from agi_ai.token_storage import load_token_tensor
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--tokens", type=Path, required=True)
+    parser.add_argument("--tokens-format", choices=("auto", "torch", "raw-int32"), default="auto")
+    parser.add_argument("--token-manifest", type=Path)
+    parser.add_argument("--verify-token-sha256", action="store_true")
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--steps", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=2)
@@ -27,6 +32,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--total-steps", type=int, default=1000)
     parser.add_argument("--warmup-ratio", type=float, default=0.03)
     parser.add_argument("--validation-tokens", type=Path)
+    parser.add_argument("--validation-tokens-format", choices=("auto", "torch", "raw-int32"), default="auto")
+    parser.add_argument("--validation-token-manifest", type=Path)
     parser.add_argument("--eval-interval", type=int, default=0)
     parser.add_argument("--eval-batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=17)
@@ -83,10 +90,30 @@ def main() -> None:
     if device.type == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA requested but unavailable")
 
-    # Token IDs are stored as a CPU tensor; weights_only avoids arbitrary pickle loading.
-    tokens = torch.load(args.tokens, map_location="cpu", weights_only=True)
-    if not isinstance(tokens, torch.Tensor) or tokens.ndim != 1:
-        raise ValueError("--tokens must contain a 1-D torch.Tensor")
+    tokens, token_metadata = load_token_tensor(
+        args.tokens,
+        storage_format=args.tokens_format,
+        manifest_path=args.token_manifest,
+        verify_sha256=args.verify_token_sha256,
+    )
+    if tokens.numel() == 0:
+        raise ValueError("token corpus must not be empty")
+    if tokens.dtype not in (torch.int16, torch.int32, torch.int64, torch.uint16):
+        raise ValueError("token tensor must use an integer dtype")
+
+    validation_tokens = None
+    validation_metadata = None
+    if args.validation_tokens:
+        validation_tokens, validation_metadata = load_token_tensor(
+            args.validation_tokens,
+            storage_format=args.validation_tokens_format,
+            manifest_path=args.validation_token_manifest,
+            verify_sha256=args.verify_token_sha256,
+        )
+        if validation_tokens.numel() == 0:
+            raise ValueError("validation token corpus must not be empty")
+        if validation_tokens.dtype not in (torch.int16, torch.int32, torch.int64, torch.uint16):
+            raise ValueError("validation token tensor must use an integer dtype")
     if tokens.dtype not in (torch.int16, torch.int32, torch.int64, torch.uint16):
         raise ValueError("token tensor must use an integer dtype")
 
@@ -98,8 +125,32 @@ def main() -> None:
         config = LMConfig(max_seq_len=max(args.sequence_length, 2048))
     if args.sequence_length > config.max_seq_len:
         raise ValueError("sequence-length exceeds model max_seq_len")
-    if int(tokens.min()) < 0 or int(tokens.max()) >= config.vocab_size:
+    if tokens.numel() < args.sequence_length:
+        raise ValueError("token corpus must contain at least sequence-length tokens")
+    train_min = (
+        int(token_metadata["token_id_min"])
+        if token_metadata is not None else int(tokens.min())
+    )
+    train_max = (
+        int(token_metadata["token_id_max"])
+        if token_metadata is not None else int(tokens.max())
+    )
+    if train_min < 0 or train_max >= config.vocab_size:
         raise ValueError("token IDs fall outside configured vocabulary")
+
+    if validation_tokens is not None:
+        if validation_tokens.numel() < args.sequence_length:
+            raise ValueError("validation corpus is shorter than sequence-length")
+        val_min = (
+            int(validation_metadata["token_id_min"])
+            if validation_metadata is not None else int(validation_tokens.min())
+        )
+        val_max = (
+            int(validation_metadata["token_id_max"])
+            if validation_metadata is not None else int(validation_tokens.max())
+        )
+        if val_min < 0 or val_max >= config.vocab_size:
+            raise ValueError("validation token IDs fall outside configured vocabulary")
 
     model = AGI100MLM(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate,
@@ -161,14 +212,7 @@ def main() -> None:
         tokens_seen += args.batch_size * (args.sequence_length - 1)
         lr = optimizer.param_groups[0]["lr"]
         print(f"step={step + 1} loss={loss.item():.6f} grad_norm={float(grad_norm):.4f} lr={lr:.8g} tokens_seen={tokens_seen}")
-        if args.validation_tokens and args.eval_interval and (step + 1) % args.eval_interval == 0:
-            validation_tokens = torch.load(args.validation_tokens, map_location="cpu", weights_only=True)
-            if not isinstance(validation_tokens, torch.Tensor) or validation_tokens.ndim != 1:
-                raise ValueError("--validation-tokens must contain a 1-D torch.Tensor")
-            if validation_tokens.numel() < args.sequence_length:
-                raise ValueError("validation corpus is shorter than sequence-length")
-            if int(validation_tokens.min()) < 0 or int(validation_tokens.max()) >= config.vocab_size:
-                raise ValueError("validation token IDs fall outside configured vocabulary")
+        if validation_tokens is not None and args.eval_interval and (step + 1) % args.eval_interval == 0:
             val_loss = evaluate(model, validation_tokens, args.batch_size,
                                 args.sequence_length, device, args.eval_batches,
                                 args.seed + 1)
@@ -184,6 +228,13 @@ def main() -> None:
         "scheduler": scheduler.state_dict(),
         "config": config.__dict__,
         "seed": args.seed,
+        "training_token_storage_format": (
+            token_metadata.get("storage_format") if token_metadata is not None else "torch"
+        ),
+        "training_token_manifest_sha256": (
+            hashlib.sha256(args.token_manifest.read_bytes()).hexdigest()
+            if token_metadata is not None and args.token_manifest else None
+        ),
         "torch_rng_state": torch.get_rng_state(),
         "batch_rng_state": generator.get_state(),
     }

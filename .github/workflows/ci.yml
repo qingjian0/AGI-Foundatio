@@ -110,6 +110,21 @@ jobs:
           echo "$long_run" | grep -Eq 'documents=1 chunks=12'
           echo "$long_run" | grep -Eq 'preprocessed 12 sentences'
           python scripts/encode_corpus.py --input /tmp/agi100m-tokenizer-input.jsonl --input-format jsonl --tokenizer /tmp/agi100m-smoke-tokenizer.model --output /tmp/agi100m-jsonl-tokens.pt --manifest /tmp/agi100m-jsonl-manifest.json
+          python scripts/encode_corpus.py --input /tmp/agi100m-tokenizer-input.jsonl --input-format jsonl --tokenizer /tmp/agi100m-smoke-tokenizer.model --storage-format raw-int32 --output /tmp/agi100m-jsonl-tokens.i32 --manifest /tmp/agi100m-jsonl-raw-manifest.json
+          python - <<'PY'
+          from pathlib import Path
+          import torch
+          from agi_ai.token_storage import load_token_tensor
+          legacy = torch.load("/tmp/agi100m-jsonl-tokens.pt", weights_only=True)
+          mapped, metadata = load_token_tensor(
+              Path("/tmp/agi100m-jsonl-tokens.i32"),
+              "raw-int32",
+              Path("/tmp/agi100m-jsonl-raw-manifest.json"),
+              verify_sha256=True,
+          )
+          assert torch.equal(legacy, mapped)
+          assert metadata["storage_format"] == "raw-int32-le"
+          PY
           python - <<'PY'
           import json
           from pathlib import Path
@@ -155,5 +170,6 @@ jobs:
           assert state["total_steps"] == 1000
           assert "scheduler" in state
           PY
+          python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-jsonl-tokens.i32 --tokens-format raw-int32 --token-manifest /tmp/agi100m-jsonl-raw-manifest.json --checkpoint /tmp/agi100m-raw-smoke.pt --steps 1 --batch-size 1 --sequence-length 8 --small-model --device cpu
       - name: Lint
         run: ruff check .
