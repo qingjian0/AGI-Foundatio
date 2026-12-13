@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import random
+import unicodedata
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -27,18 +28,45 @@ def _stratum(row: dict[str, Any]) -> tuple[str, str, str]:
     )
 
 
+
+CATEGORY_PRIORITY = (
+    "zh-general",
+    "en-general",
+    "math-logic",
+    "code",
+    "science-tech",
+    "books-encyclopedia",
+    "education-tutorials",
+    "other-languages",
+)
+
+
+def _acquisition_path_order(path: Path) -> tuple[int, str, int, str]:
+    """Match the deterministic shard order used by mixture-acquisition.yml."""
+    stem = path.stem
+    rank = len(CATEGORY_PRIORITY)
+    for index, category in enumerate(CATEGORY_PRIORITY):
+        if stem.startswith(category.split("-")[0]) or stem.startswith(category):
+            rank = index
+            break
+    prior_rank = 0 if "prior" in path.parts else 1
+    return rank, path.name, prior_rank, str(path)
+
+
 def stratified_sample(
-    paths: list[Path], per_stratum: int, seed: int
-) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], int]:
-    """Reservoir-sample each category × dataset × config stratum."""
+    paths: list[Path], per_stratum: int, seed: int, dedupe_exact: bool = False
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], int, dict[str, int]]:
+    """Reservoir-sample category × source × config after optional acquisition-equivalent dedup."""
     if per_stratum < 1:
         raise ValueError("per-stratum sample size must be positive")
     reservoirs: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
     populations: dict[tuple[str, str, str], int] = defaultdict(int)
     rngs: dict[tuple[str, str, str], random.Random] = {}
+    seen_documents: dict[str, str] = {}
+    dedupe_stats = {"duplicate_documents_removed": 0, "cross_category_duplicates_removed": 0}
     total = 0
 
-    for path in sorted(paths, key=lambda item: str(item)):
+    for path in sorted(paths, key=_acquisition_path_order):
         with path.open("r", encoding="utf-8") as handle:
             for line_number, line in enumerate(handle, 1):
                 if not line.strip():
@@ -48,6 +76,17 @@ def stratified_sample(
                     raise TypeError(f"{path}:{line_number} must be an object with string text")
                 source = row.get("source") if isinstance(row.get("source"), dict) else {}
                 key = _stratum(row)
+
+                if dedupe_exact:
+                    normalized = " ".join(unicodedata.normalize("NFKC", row["text"]).split())
+                    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+                    if digest in seen_documents:
+                        dedupe_stats["duplicate_documents_removed"] += 1
+                        if seen_documents[digest] != key[0]:
+                            dedupe_stats["cross_category_duplicates_removed"] += 1
+                        continue
+                    seen_documents[digest] = key[0]
+
                 populations[key] += 1
                 total += 1
                 if key not in rngs:
@@ -105,8 +144,7 @@ def stratified_sample(
             "sampling_weight": weight,
         }
         selected.extend(rows)
-    return selected, report, total
-
+    return selected, report, total, dedupe_stats
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -115,12 +153,13 @@ def main() -> None:
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--per-stratum", type=int, default=50)
     parser.add_argument("--seed", type=int, default=20261212)
+    parser.add_argument("--dedupe-exact", action="store_true", help="Apply acquisition-equivalent NFKC/whitespace exact deduplication before sampling")
     args = parser.parse_args()
     missing = [str(path) for path in args.input if not path.is_file()]
     if missing:
         raise FileNotFoundError(f"input files not found: {missing}")
 
-    selected, strata, population = stratified_sample(args.input, args.per_stratum, args.seed)
+    selected, strata, population, dedupe_stats = stratified_sample(\n        args.input, args.per_stratum, args.seed, dedupe_exact=args.dedupe_exact\n    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as handle:
         for row in selected:
@@ -139,7 +178,7 @@ def main() -> None:
     report = {
         "schema_version": "agi-100m-acquired-mixture-human-audit-v1",
         "status": "sample_manifest_only_pending_human_review",
-        "method": "deterministic-reservoir-sampling-by-category-source-config",
+        "method": ("nfkc-whitespace-dedupe-then-deterministic-reservoir-by-category-source-config"\n                    if args.dedupe_exact else "deterministic-reservoir-sampling-by-category-source-config"),\n        "deduplication": {\n            "enabled": args.dedupe_exact,\n            "normalization": "NFKC plus collapsed Unicode whitespace" if args.dedupe_exact else None,\n            **dedupe_stats,\n        },
         "seed": args.seed,
         "per_stratum_cap": args.per_stratum,
         "population_documents": population,
