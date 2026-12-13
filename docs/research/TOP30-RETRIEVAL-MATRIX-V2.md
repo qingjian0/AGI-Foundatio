@@ -22,7 +22,7 @@ For each split, six fact-count strata are generated: 4, 8, 12, 16, 24, and 32 fa
 | Key-ID OOD | Unseen numeric IDs | K064–K127, same K prefix | Same 16 values | Canonical |
 | Key-prefix OOD | Unseen prefix | X000–X063 | Same 16 values | Canonical |
 | Unseen-value OOD | Unseen value tokens | K000–K063 | Disjoint NEWVALUE vocabulary | Canonical |
-| Format OOD | Serialization only | K000–K063 | Same held-out pair assignments | Alternate |
+| Format OOD | Serialization only | Exact paired copy of Assignment OOD | Exact paired copy of Assignment OOD | Alternate |
 
 Assignment OOD uses a per-key parity partition: every key's train and held-out value sets are disjoint, while every value remains represented somewhere in both train and test. This prevents the V1 defect where assignment OOD also introduced a new global value vocabulary.
 
