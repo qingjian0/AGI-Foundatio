@@ -122,3 +122,15 @@ def test_format_ood_changes_only_serialization() -> None:
         assert canonical.metadata["target_index"] == alternate.metadata["target_index"]
         assert canonical.prompt.startswith("F:")
         assert alternate.prompt.startswith("FACTS[")
+
+
+def test_unknown_queries_are_sampled_from_both_numeric_parities() -> None:
+    for seed in (17, 29, 43):
+        suite = build_suite(seed=seed, examples_per_fact_count=4)
+        for split, rows in suite.items():
+            unknown_queries = [
+                row.metadata["target_key"]
+                for row in rows if row.metadata["answerable"] == "false"
+            ]
+            parity = {int(key[1:]) % 2 for key in unknown_queries}
+            assert parity == {0, 1}, (seed, split, unknown_queries)
