@@ -95,8 +95,8 @@ def audit_fusion_budgets() -> dict[str, Any]:
         "variant_results": results,
         "implementation_status": {
             "F0": "HIE-005 baseline instantiated",
-            "F1": "Joint forward path integrated; retrieved context injected before causal core; joint loss/gradient tests and autoregressive generation API implemented; end-to-end training pending",
-            "F2": "F1 joint path plus deterministic selected-source-byte pointer-copy generation and indexed output protocol; end-to-end training pending",
+            "F1": "joint forward path integrated; retrieved context injected before causal core; joint loss/gradient tests and autoregressive generation API implemented; end-to-end training pending",
+            "F2": "joint forward path plus deterministic selected-source-byte pointer-copy generation and indexed output protocol; end-to-end training pending",
         },
         "claim_boundary": (
             "Actual parameter inventory and integration-status evidence only. No retrieval accuracy, "
