@@ -191,6 +191,15 @@ jobs:
           assert state["total_steps"] == 1000
           assert "scheduler" in state
           PY
-          python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.i32 --tokens-format raw-int32 --token-manifest /tmp/agi100m-tokens-manifest.json --verify-token-sha256 --checkpoint /tmp/agi100m-raw-smoke.pt --steps 1 --batch-size 1 --sequence-length 8 --small-model --device cpu
+          python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.i32 --tokens-format raw-int32 --token-manifest /tmp/agi100m-tokens-manifest.json --verify-token-sha256 --validation-tokens /tmp/agi100m-tokens.i32 --validation-tokens-format raw-int32 --validation-token-manifest /tmp/agi100m-tokens-manifest.json --eval-interval 1 --eval-batches 1 --checkpoint /tmp/agi100m-raw-smoke.pt --steps 1 --batch-size 1 --sequence-length 8 --small-model --device cpu
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          import torch
+          state = torch.load("/tmp/agi100m-raw-smoke.pt", map_location="cpu", weights_only=False)
+          assert state["training_token_storage_format"] == "raw-int32-le"
+          expected = hashlib.sha256(Path("/tmp/agi100m-tokens-manifest.json").read_bytes()).hexdigest()
+          assert state["training_token_manifest_sha256"] == expected
+          PY
       - name: Lint
         run: ruff check .
