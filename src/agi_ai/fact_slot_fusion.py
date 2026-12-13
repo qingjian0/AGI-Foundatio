@@ -48,6 +48,9 @@ def parse_canonical_retrieval_prompt(
     if not query_bytes:
         raise ValueError("query key must not be empty")
 
+    if query_separator > 0 and source[query_separator - 1 : query_separator] == b";":
+        raise ValueError("fact slots must not be empty")
+
     fact_keys: list[str] = []
     value_spans: list[tuple[int, int]] = []
     value_token_ids: list[tuple[int, ...]] = []
