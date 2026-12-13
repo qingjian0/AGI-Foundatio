@@ -177,6 +177,69 @@ def build_record(
     }
 
 
+def validate_column_projection(
+    columns: list[str] | None,
+    *,
+    text_fields: list[str],
+    language: str,
+    language_field: str | None,
+    min_language_score: float | None,
+    min_quality_score: float | None,
+    min_score: float | None,
+    max_toxicity_score: float | None,
+) -> None:
+    """Validate an explicit Parquet column projection against collector field dependencies."""
+    if columns is None:
+        return
+    if not columns or any(not isinstance(column, str) or not column.strip() for column in columns):
+        raise ValueError("column projection must contain non-empty column names")
+    if len(columns) != len(set(columns)):
+        raise ValueError("column projection must not contain duplicate names")
+
+    selected = set(columns)
+    required = set(text_fields)
+    if language != "all" and language_field:
+        required.add(language_field)
+    if min_language_score is not None:
+        required.add("language_score")
+    if min_quality_score is not None:
+        required.add("quality_score")
+    if min_score is not None:
+        required.add("score")
+    if max_toxicity_score is not None:
+        if "toxicity" not in selected and "toxicity_score" not in selected:
+            required.add("toxicity")
+
+    missing = sorted(required - selected)
+    if missing:
+        raise ValueError(
+            "column projection is missing required collector fields: " + ", ".join(missing)
+        )
+
+
+def load_source_stream(
+    load_dataset,
+    *,
+    dataset: str,
+    config: str | None,
+    data_files: str | None,
+    split: str,
+    revision: str,
+    columns: list[str] | None,
+):
+    """Load a pinned streaming dataset with optional Parquet column projection."""
+    kwargs = {
+        "name": config,
+        "data_files": data_files,
+        "split": split,
+        "revision": revision,
+        "streaming": True,
+    }
+    if columns is not None:
+        kwargs["columns"] = columns
+    return load_dataset(dataset, **kwargs)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True)
@@ -187,6 +250,11 @@ def main() -> None:
     parser.add_argument("--revision", required=True)
     parser.add_argument("--text-field", default="text")
     parser.add_argument("--text-fields", nargs="+")
+    parser.add_argument(
+        "--columns",
+        nargs="+",
+        help="Explicit source columns to read; for Parquet this avoids downloading unused columns",
+    )
     parser.add_argument("--category", default="unspecified")
     parser.add_argument("--language-field")
     parser.add_argument("--source-language", choices=("zh", "en", "und"))
@@ -213,6 +281,19 @@ def main() -> None:
             parser.error(f"--{name.replace('_', '-')} must be finite")
     if args.max_toxicity_score is not None and args.max_toxicity_score < 0:
         parser.error("--max-toxicity-score must be non-negative")
+    try:
+        validate_column_projection(
+            args.columns,
+            text_fields=args.text_fields or [args.text_field],
+            language=args.language,
+            language_field=args.language_field,
+            min_language_score=args.min_language_score,
+            min_quality_score=args.min_quality_score,
+            min_score=args.min_score,
+            max_toxicity_score=args.max_toxicity_score,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
 
     filter_config = {
         "language": args.language,
@@ -234,6 +315,7 @@ def main() -> None:
             "filters": filter_config,
             "max_records": args.max_records,
             "max_bytes": args.max_bytes,
+            "columns": args.columns,
         }, ensure_ascii=False))
         return
 
@@ -242,13 +324,14 @@ def main() -> None:
     except ImportError as exc:
         raise SystemExit("Install optional data dependencies: pip install -e '.[data]'") from exc
 
-    stream = load_dataset(
-        args.dataset,
-        name=args.config,
+    stream = load_source_stream(
+        load_dataset,
+        dataset=args.dataset,
+        config=args.config,
         data_files=args.data_files,
         split=args.split,
         revision=args.revision,
-        streaming=True,
+        columns=args.columns,
     )
     source_id = args.source_id or args.dataset
     if hasattr(stream, "shuffle"):
@@ -319,6 +402,7 @@ def main() -> None:
         "skipped_empty": skipped_empty,
         "skipped_by_filter": skipped_by_filter,
         "filters": filter_config,
+        "columns": args.columns,
         "output": str(args.output),
         "output_sha256": sha256_file(args.output),
         "collected_at": datetime.now(UTC).isoformat(),

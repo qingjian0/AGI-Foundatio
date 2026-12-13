@@ -142,3 +142,97 @@ def test_collector_uses_paper_id_and_preserves_paper_metadata() -> None:
     assert record["source_record_metadata"]["doi"] == "10.1234/example"
     assert record["source_record_metadata"]["authors"] == "Author A; Author B"
     assert record["source_record_metadata"]["text_length"] == 12345
+
+
+
+def test_column_projection_excludes_large_embeddings_and_preserves_quality_metadata() -> None:
+    from scripts.collect_hf_corpus import load_source_stream, validate_column_projection
+
+    columns = [
+        "text",
+        "id",
+        "date",
+        "dump",
+        "file_path",
+        "language",
+        "language_score",
+        "language_script",
+        "minhash_cluster_size",
+        "top_langs",
+        "url",
+        "quality_score",
+    ]
+    validate_column_projection(
+        columns,
+        text_fields=["text"],
+        language="zh",
+        language_field="language",
+        min_language_score=0.9,
+        min_quality_score=0.01,
+        min_score=None,
+        max_toxicity_score=None,
+    )
+
+    calls = []
+
+    def fake_load_dataset(dataset, **kwargs):
+        calls.append((dataset, kwargs))
+        return "stream"
+
+    stream = load_source_stream(
+        fake_load_dataset,
+        dataset="epfml/FineWeb2-HQ",
+        config="cmn_Hani",
+        data_files=None,
+        split="train",
+        revision="pinned-hf-commit",
+        columns=columns,
+    )
+
+    assert stream == "stream"
+    assert calls[0][0] == "epfml/FineWeb2-HQ"
+    assert calls[0][1]["columns"] == columns
+    assert "embeddings" not in calls[0][1]["columns"]
+    assert calls[0][1]["streaming"] is True
+
+
+def test_column_projection_rejects_missing_text_and_filter_fields() -> None:
+    import pytest
+
+    from scripts.collect_hf_corpus import validate_column_projection
+
+    with pytest.raises(ValueError, match="text"):
+        validate_column_projection(
+            ["id", "quality_score"],
+            text_fields=["text"],
+            language="all",
+            language_field=None,
+            min_language_score=None,
+            min_quality_score=None,
+            min_score=None,
+            max_toxicity_score=None,
+        )
+
+    with pytest.raises(ValueError, match="quality_score"):
+        validate_column_projection(
+            ["text", "id"],
+            text_fields=["text"],
+            language="all",
+            language_field=None,
+            min_language_score=None,
+            min_quality_score=0.9,
+            min_score=None,
+            max_toxicity_score=None,
+        )
+
+    with pytest.raises(ValueError, match="duplicate"):
+        validate_column_projection(
+            ["text", "text"],
+            text_fields=["text"],
+            language="all",
+            language_field=None,
+            min_language_score=None,
+            min_quality_score=None,
+            min_score=None,
+            max_toxicity_score=None,
+        )
