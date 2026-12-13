@@ -32,6 +32,10 @@ on:
       - "scripts/generate_architecture_candidates_v2.py"
       - ".github/workflows/top30-implementation-census.yml"
 
+concurrency:
+  group: top30-implementation-census-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
