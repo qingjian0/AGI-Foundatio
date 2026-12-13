@@ -191,3 +191,38 @@ README声明项目仓库采用Apache-2.0，同时明确提醒该数据集由多�
 本轮采集器新增保留 `source` 行级字段；中文来源试采矩阵新增该数据集，按 `content score source` 三列读取最多10,000条，并在汇总包记录每个组件来源的样本数。所有行仍按pending来源处理。
 
 数据卡：[OpenBMB Ultra-FineWeb](https://huggingface.co/datasets/openbmb/Ultra-FineWeb)；技术报告：[Ultra-FineWeb: Efficient Data Filtering and Verification for High-Quality LLM Training Data](https://arxiv.org/abs/2505.05427)。
+
+## 11. HPLT 3.0：超大规模中文候选（独立外部采集通道）
+
+固定HF数据卡revision：`3394d6ba8dae4da834e3b11771daf95028a960b1`。HPLT Monolingual Datasets 3.0于2025年7月发布，覆盖198种语言，来源为Internet Archive与Common Crawl（原始抓取跨度2012–2024）。项目采用Trafilatura 2.0提取正文、OpenLID 2.0做语言识别，并提供WDS文档质量分箱、文档与段落级PII标注及抓取来源信息。
+
+| 配置 | 文档数 | 发布方token口径 | 数据体积 |
+|---|---:|---:|---:|
+| `cmn_Hans` 简体中文 | 2,213,650,000 | 2,972,080,000,000 | 约5.40TB |
+| `cmn_Hant` 繁体中文 | 113,442,000 | 147,202,000,000 | 约245.6GB |
+
+上表token数使用Gemma 3词表，不能作为AGI-100M的SentencePiece token统计。HPLT把每种语言按Web Docs Scorer（WDS）质量区间分箱，分数覆盖10至5，可先只取高分bin做小样本。README还说明中文、英文和俄文未进行全局去重；因此2.97T是数据卡口径总量，不等于新增可用token，必须与当前中文维基、ChineseWebText、FineWeb、Ultra-FineWeb、SkyPile等来源做项目级去重。
+
+### 下载与审计入口
+
+- 简体中文分片清单：[cmn_Hans.map](https://data.hplt-project.org/three/sorted/cmn_Hans.map)
+- 繁体中文分片清单：[cmn_Hant.map](https://data.hplt-project.org/three/sorted/cmn_Hant.map)
+- 全语言元数据：[manifest.json](https://data.hplt-project.org/three/sorted/manifest.json)
+- 数据卡：[HPLT 3.0](https://huggingface.co/datasets/HPLT/HPLT3.0)
+- 项目说明：[HPLT Monolingual Datasets 3.0](https://hplt-project.org/datasets/v3.0)
+
+下载文件是Zstandard压缩JSONL，一行一份文档，包含正文及元数据。分片提供MD5校验文件；应同时保存WDS、来源URL、抓取时间、PII字段、语言和来源记录。HPLT数据不直接托管在Hugging Face，而由Sigma2 NIRD数据湖提供，所以当前HF采集器不能直接将它视为HF dataset读取。
+
+### 许可边界
+
+HPLT说明其**不拥有抓取到的正文文本**，CC0仅许可数据的打包/组织形式；使用者仍负责确保正文使用符合适用版权及数据保护规则。项目提供通知/删除流程。故HPLT虽有极大规模和细粒度元数据，仍须列入pending，不能把CC0标记成 underlying text 的统一授权。
+
+### 本项目处理顺序
+
+1. 单独试采 `cmn_Hans` 的WDS 10、9分箱；先不拉全量5.4TB。
+2. 保存每个分片的MD5、下载清单、抓取来源、WDS、语言及PII标注。
+3. 对PII注释命中的文档建立隔离/脱敏队列，再做人工抽审。
+4. 用项目SentencePiece实际计数；与全部现有中文候选做精确和近似去重。
+5. 简体和繁体分别报告质量、重复率、净新增token和来源分布，之后再决定配额。
+
+目前HPLT已加入候选台账，但尚未下载、未计入语料snapshot、也未通过来源许可审核。外部数据卡证据：[HPLT HF card](https://huggingface.co/datasets/HPLT/HPLT3.0)、[HPLT官方发布页](https://hplt-project.org/datasets/v3.0)。

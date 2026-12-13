@@ -290,6 +290,62 @@
         "BAAI/CCI3-Data"
       ],
       "notes": "Hugging Face Dataset Viewer reports split zh with 131,006,462 rows, 324,321,485,291 Parquet bytes and columns content, score, source. Its partial 1,535,227-row statistics show source distribution: Tele724,363; CCI3 259,036; ChineseWebText194,501; SkyPile104,115; IndustryCorpus100,262; WanJuan87,270; WuDao49,314; MiChao16,366. README claims about 120B Chinese tokens but project-specific SentencePiece count has not been performed. The dataset is a composite; source-level licenses remain unverified."
+    },
+    {
+      "source_id": "HPLT/HPLT3.0",
+      "revision": "3394d6ba8dae4da834e3b11771daf95028a960b1",
+      "role": "very-large multilingual web pretraining candidate; Chinese simplified and traditional as separately downloadable high-WDS subsets",
+      "declared_license_metadata": "cc0-1.0",
+      "license_card_note": "The project states it does not own the extracted text and CC0 applies to the packaging. The README explicitly leaves compliance with applicable copyright and data-protection laws to the user. Do not treat packaging CC0 as blanket permission for underlying webpage works.",
+      "scale_claims": {
+        "cmn_Hans": {
+          "documents": 2213650000,
+          "gemma3_vocabulary_tokens": 2972080000000,
+          "bytes": 5402590000000,
+          "segments": 60285100000,
+          "characters": 4138050000000
+        },
+        "cmn_Hant": {
+          "documents": 113442000,
+          "gemma3_vocabulary_tokens": 147202000000,
+          "bytes": 245606000000,
+          "segments": 2370190000,
+          "characters": 195323000000
+        },
+        "release_total": {
+          "languages": 198,
+          "compressed_bytes_approx": 50000000000000
+        },
+        "token_count_note": "Token counts use Gemma 3 vocabulary; AGI-100M tokenizer token counts must be measured independently."
+      },
+      "processing_claims": {
+        "release": "HPLT Monolingual Datasets 3.0 (July 2025)",
+        "sources": [
+          "Internet Archive",
+          "Common Crawl"
+        ],
+        "raw_crawl_period": "2012-2024",
+        "extraction": "Trafilatura 2.0",
+        "language_identification": "OpenLID 2.0",
+        "quality": "Web Docs Scorer (WDS), documents sorted/sharded into score bins 10 to 5",
+        "privacy": "document and segment PII annotations",
+        "provenance": "underlying crawl provenance fields",
+        "duplicate_removal": "global deduplication excludes Chinese, English and Russian; Chinese still requires project-wide exact and near-dedup"
+      },
+      "acquisition": {
+        "hosting": "HPLT Sigma2 NIRD data lake; not hosted on Hugging Face",
+        "cmn_Hans_map": "https://data.hplt-project.org/three/sorted/cmn_Hans.map",
+        "cmn_Hant_map": "https://data.hplt-project.org/three/sorted/cmn_Hant.map",
+        "manifest": "https://data.hplt-project.org/three/sorted/manifest.json",
+        "checksums": "MD5 files available for individual shards and language maps",
+        "recommended_pilot": "download only selected high-WDS bins from cmn_Hans first; keep cmn_Hant separate; validate shard checksums and retain WDS, PII, URL, crawl and provenance fields"
+      },
+      "recommended_slice": "Pilot a few top WDS bins of cmn_Hans, then cmn_Hant separately. Apply PII annotations as a structured quarantine input, project-language token recount, exact and near dedup against existing corpus and all other Chinese candidates. Do not acquire full 5.4TB before the pilot and rights/provenance review.",
+      "sample_audit_findings": "A small set of HPLT sample documents across WDS bins was mentioned in the release card but was not sampled in this pass. Quality ranking and metadata are documented; project-specific quality spot-check remains outstanding.",
+      "status": "candidate_priority_pending_rights_pii_sample_and_dedup_audit",
+      "source_url": "https://huggingface.co/datasets/HPLT/HPLT3.0",
+      "upstream_source_id": "Internet Archive + Common Crawl",
+      "notes": "HF dataset card reports cmn_Hans 2.21365B docs / 2.97208T Gemma 3 vocabulary tokens, cmn_Hant 113.442M docs / 147.202B Gemma 3 vocabulary tokens. The language-specific maps and data shards are served from HPLT's NIRD data lake rather than HF. CC0 is explicitly limited to packaging; HPLT does not own the underlying extracted texts."
     }
   ],
   "decision_rules": [
@@ -305,7 +361,11 @@
     "For epfml/FineWeb2-HQ, treat its 54.2M cmn_Hani training docs as a top-10%-selected subset of FineWeb2, never sum it with the full FineWeb2 parent, and do not interpret its classifier quality_score as human truth.",
     "When evaluating FineWeb2-HQ, use Parquet column projection to exclude the 768-dimensional embeddings column; validate actual byte transfer and preserve quality_score, language_score, source URL, dump and minhash_cluster_size.",
     "For openbmb/Ultra-FineWeb, preserve the row-level source component column and produce a per-component quality and rights audit; the repository Apache-2.0 license does not replace the individual upstream dataset licenses.",
-    "Do not count Ultra-FineWeb and its underlying source datasets as additive corpus volumes; resolve overlap at document level first."
+    "Do not count Ultra-FineWeb and its underlying source datasets as additive corpus volumes; resolve overlap at document level first.",
+    "For HPLT 3.0, keep cmn_Hans and cmn_Hant as separate language/script candidates; its reported token counts use Gemma 3 vocabulary, not the AGI-100M SentencePiece tokenizer.",
+    "For HPLT 3.0, CC0 only applies to packaging, not a blanket grant to extracted webpage content; retain underlying source and takedown provenance, and audit rights and PII before selection.",
+    "HPLT Chinese is not globally deduplicated in release 3.0; run project-wide exact and near dedup against every existing and candidate Chinese source.",
+    "Download HPLT via its NIRD language maps and checksum files, selecting high-WDS bins for pilots; do not assume HF datasets streaming can load it directly."
   ],
   "research_update": {
     "as_of": "2026-12-13",
