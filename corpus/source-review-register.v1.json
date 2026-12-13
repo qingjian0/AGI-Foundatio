@@ -10,8 +10,26 @@
     "license_review_status": "pending",
     "reviewed_by": null,
     "dataset_revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
-    "configs": ["20231101.en", "20231101.zh"],
-    "notes": "Declared metadata was CC-BY-SA-3.0 AND GFDL. Review dump-level provenance, article-level attribution, share-alike obligations, and whether all included records are covered."
+    "configs": [
+      "20231101.en",
+      "20231101.zh"
+    ],
+    "notes": "Declared metadata was CC-BY-SA-3.0 AND GFDL. Review dump-level provenance, article-level attribution, share-alike obligations, and whether all included records are covered.",
+    "upstream_rights_notes": {
+      "dataset_card_declared_license": [
+        "CC-BY-SA-3.0",
+        "GFDL"
+      ],
+      "selected_configs": [
+        "20231101.en",
+        "20231101.zh"
+      ],
+      "content_rights_review": [
+        "Verify the applicable license and attribution for each selected dump/article population.",
+        "Determine the obligations for distributing a derived corpus versus training weights; do not treat repository-level metadata as article-level proof."
+      ],
+      "evidence_url": "https://huggingface.co/datasets/wikimedia/wikipedia"
+    }
   },
   "allenai/dolma3.5_pool": {
     "source_id": "allenai/dolma3.5_pool",
@@ -24,8 +42,40 @@
     "license_review_status": "pending",
     "reviewed_by": null,
     "dataset_revision": "d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279",
-    "configs": ["swallow-code", "common_pile_textbook", "cc_all_dressed", "finemath", "proofpile2", "swallow-math", "hplt"],
-    "notes": "The aggregate ODC-BY label is not sufficient evidence that every underlying document has compatible rights. Require upstream component inventory and per-component license/provenance review; inspect config-specific terms and source exclusions."
+    "configs": [
+      "swallow-code",
+      "common_pile_textbook",
+      "cc_all_dressed",
+      "finemath",
+      "proofpile2",
+      "swallow-math",
+      "hplt"
+    ],
+    "notes": "The aggregate ODC-BY label is not sufficient evidence that every underlying document has compatible rights. Require upstream component inventory and per-component license/provenance review; inspect config-specific terms and source exclusions.",
+    "upstream_rights_notes": {
+      "dataset_card_declared_license": "ODC-BY-1.0",
+      "selected_configs": [
+        "swallow-code",
+        "common_pile_textbook",
+        "cc_all_dressed",
+        "finemath",
+        "proofpile2",
+        "swallow-math",
+        "hplt"
+      ],
+      "known_component_details": [
+        "swallow-code: card describes a Python subset derived from The Stack v2, rewritten using Qwen3-235B-A22B-Instruct; card says the subset is Apache-2.0 licensed.",
+        "Common Pile Code Text: card describes GitHub Archive, Stack Exchange and Ubuntu IRC subsets as license-compatible filtered, decontaminated and n-gram filtered; this is not the same as a per-document grant.",
+        "Dolma 3.5 is described as intended for research and educational use under Ai2 Responsible Use Guidelines."
+      ],
+      "content_rights_review": [
+        "Obtain exact file-to-config mapping for each collected record.",
+        "Resolve upstream component rights and attribution for all seven selected configs.",
+        "For cc_all_dressed, finemath, proofpile2, swallow-math and hplt, retain upstream source/license evidence at record or source-batch level.",
+        "Do not infer that the database license automatically licenses all individual contents."
+      ],
+      "evidence_url": "https://huggingface.co/datasets/allenai/dolma3.5_pool"
+    }
   },
   "microsoft/orca-math-word-problems-200k": {
     "source_id": "microsoft/orca-math-word-problems-200k",
@@ -38,8 +88,29 @@
     "license_review_status": "pending",
     "reviewed_by": null,
     "dataset_revision": "29255d1770cc4eac66e5e7fa378cba542c026350",
-    "configs": ["default-config"],
-    "notes": "The dataset metadata declares MIT. Verify that the exact revision and all included examples are covered by that declaration and that upstream sources do not carry separate restrictions."
+    "configs": [
+      "default-config"
+    ],
+    "notes": "The dataset metadata declares MIT. Verify that the exact revision and all included examples are covered by that declaration and that upstream sources do not carry separate restrictions.",
+    "upstream_rights_notes": {
+      "dataset_card_declared_license": "MIT",
+      "rows": 200035,
+      "fields": [
+        "question",
+        "answer"
+      ],
+      "answer_origin": "Dataset card says answers were generated using Azure GPT-4 Turbo.",
+      "seed_sources": [
+        "allenai/lila",
+        "DMath (arXiv:2106.15772)"
+      ],
+      "content_rights_review": [
+        "Preserve provenance distinction between seed questions and generated answers.",
+        "Check the exact license and terms for the source Lila/DMath seed material used in the construction.",
+        "The card's MIT label is repository metadata; retain the exact revision and card snapshot used for the local copy."
+      ],
+      "evidence_url": "https://huggingface.co/datasets/microsoft/orca-math-word-problems-200k"
+    }
   },
   "CShorten/ML-ArXiv-Papers": {
     "source_id": "CShorten/ML-ArXiv-Papers",
@@ -52,8 +123,25 @@
     "license_review_status": "pending",
     "reviewed_by": null,
     "dataset_revision": "c878972daa0a5ec5f0d684354b6c8018f27d1316",
-    "configs": ["default-config"],
-    "notes": "A dataset repository license declaration does not by itself establish rights in all paper contents. Record paper-level license metadata and exclude documents without compatible evidence."
+    "configs": [
+      "default-config"
+    ],
+    "notes": "A dataset repository license declaration does not by itself establish rights in all paper contents. Record paper-level license metadata and exclude documents without compatible evidence.",
+    "upstream_rights_notes": {
+      "dataset_card_declared_license": "AFL-3.0",
+      "rows": 117592,
+      "fields": [
+        "title",
+        "abstract"
+      ],
+      "origin": "Filtered subset of the Cornell arXiv Kaggle snapshot, cs.LG category; card says it is maintained using the arXiv API.",
+      "content_rights_review": [
+        "Dataset card exposes an AFL-3.0 repository license but the CSV iteration described by the card contains paper titles and abstracts.",
+        "The repository README says the source arXiv dataset has a license field among features that may be integrated in future; this current iteration does not expose that field.",
+        "Do not use the repository-level AFL-3.0 declaration as proof that every included paper abstract is individually licensed under AFL-3.0; obtain arXiv license metadata per paper or exclude unresolved records."
+      ],
+      "evidence_url": "https://huggingface.co/datasets/CShorten/ML-ArXiv-Papers"
+    }
   },
   "RimshaAIWizard/armanc_scientific_papers_arxiv_dataset": {
     "source_id": "RimshaAIWizard/armanc_scientific_papers_arxiv_dataset",
@@ -66,7 +154,28 @@
     "license_review_status": "pending",
     "reviewed_by": null,
     "dataset_revision": "77c09cb7d24d02ef959ce8065490568a95c4e966",
-    "configs": ["default-config"],
-    "notes": "Hard review blocker. Preserve in inventory for traceability, quarantine from any training selection until license and underlying paper rights are verified."
+    "configs": [
+      "default-config"
+    ],
+    "notes": "Hard review blocker. Preserve in inventory for traceability, quarantine from any training selection until license and underlying paper rights are verified.",
+    "upstream_rights_notes": {
+      "dataset_card_declared_license": null,
+      "row_counts": {
+        "train": 8790,
+        "validation": 412,
+        "test": 415
+      },
+      "fields": [
+        "article",
+        "abstract",
+        "section_names"
+      ],
+      "content_rights_review": [
+        "Dataset README has no license field in its visible metadata/card.",
+        "Underlying article and abstract texts have no per-paper license evidence in the dataset card.",
+        "Keep all records quarantined from training selection until a declared dataset license and per-paper rights/provenance are obtained."
+      ],
+      "evidence_url": "https://huggingface.co/datasets/RimshaAIWizard/armanc_scientific_papers_arxiv_dataset"
+    }
   }
 }
