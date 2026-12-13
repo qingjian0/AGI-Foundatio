@@ -10,6 +10,10 @@
 
 | 优先级 | 候选 | 主要价值 | 关键问题 | 处理结论 |
 |---|---|---|---|---|
+| A | Morton-Li ChineseWebText2.0-HQ | 155.5M条；质量分≥0.9、毒性分≤0.01；带领域/毒性元数据 | 由CASIA-LM数据派生；声明未去重；抽样仍见广告尾巴/跨主题拼接 | 新增中文高质量优先试审候选 |
+| B | HuggingFaceFW FineWeb2 `cmn_Hani` | 636.1M训练文档；数据卡约543.5B words；全局语言内去重 | ODC-BY；无质量分字段；抽样见SEO/广告/低质拼接；words不是tokens | 作为规模补采源，不按高质量源计 |
+| C（受限） | BAAI CCI3-HQ | 数据卡称约500GB中文高质量语料 | gated自动门控；当前账号无访问；需接受使用协议；未见SPDX许可元数据 | 协议与许可核验前不纳入采集 |
+| 样本镜像 | agentlans FineWeb2 Chinese | 100万条区域分类样本，便于小规模测试 | 来自FineWeb2 `cmn_Hani`，不是独立新源 | 仅用作抽样镜像，不重复计数 |
 | A | OpenCSG Fineweb-Edu Chinese V2.1 | 中文教育预训练；按质量分层；公开报告声称4–5分约46亿Token | OpenCSG Community License；商业用途要求取得许可 | 优先联系授权并做4–5分样本试审 |
 | B | WuDaoCorpora2.0 Refined Edition | 约60GB、约1200万长文本；声称做过广告清理和质量过滤 | 上游悟道2.0与Scidb权利链需核验 | 小规模抽样试审，逐批登记 |
 | B | SkyPile-150B | 中文网页预训练规模大，约150B Token | Skywork Community License；仍可能残留邮箱、电话、IP | 先处理许可和隐私，再抽样 |
@@ -95,3 +99,43 @@ COIG 是中文指令数据，而不是2B基座预训练语料。数据卡指出 
 候选清单已结构化写入 `corpus/chinese-candidate-sources.v1.json`。每项包含固定 revision、数据用途、数据卡声明许可、许可疑点、建议使用切片和审核状态。
 
 状态全部是 research candidate / pending；未被并入当前训练快照，未被计入当前 1.2119B Token 统计。
+
+## 7. 新增候选的实证核验（2026-12-13）
+
+### Morton-Li ChineseWebText2.0-HighQuality：当前优先中文试审源
+
+Hugging Face Dataset Viewer 当前显示一个 `train` split，共 **155,493,566 条**、Parquet约 **279.15GB**，字段为 `text`、`domain`、`toxicity`、`quality_score`。仓库固定revision为 `8007a3ed1f6b9351f82afb2643f8bb6ff094b029`。数据卡声明筛选条件为 `quality_score >= 0.9` 和 `toxicity.score <= 0.01`，并明确写明这个派生子集没有执行去重、改写或翻译；其许可声明继承上游 `CASIA-LM/ChineseWebText2.0` 的 Apache-2.0，仍需保留上游署名并核验派生分发链。
+
+Dataset Viewer 的统计只覆盖 **2,800,000 条样本**，不是全量统计：质量分均值0.96372、中位数0.9751；文本字符数均值681.08、中位数506。Offset 0、1,000,000、10,000,000 的少量样本检查可见新闻、招聘公告、金融推广尾巴和跨主题拼接。它是当前值得优先试审的中文源，但不应把质量分阈值视为免审证明。
+
+数据卡：[ChineseWebText2.0-HighQuality](https://huggingface.co/datasets/Morton-Li/ChineseWebText2.0-HighQuality)；上游：[CASIA-LM/ChineseWebText2.0](https://huggingface.co/datasets/CASIA-LM/ChineseWebText2.0)。
+
+### HuggingFaceFW FineWeb2：超大规模中文补采源
+
+固定revision：`af9c13333eb981300149d5ca60a8e9d659b276b9`；配置：`cmn_Hani`。Dataset Viewer 显示训练集 **636,058,984 条**，另有33,296条测试集；测试集不得进入训练。数据卡报告中文子集约 **543,543,038,750 words**、约2.42TB UTF-8文本、约1.48TB存储。数据卡特意说明不报告token数，因为结果高度依赖目标tokenizer；因此543.5B是词数，不是AGI-100M训练token数。
+
+FineWeb2使用语言识别、按语言全局去重、为各语言调整过滤阈值，并记录 `minhash_cluster_size`；README称邮件和IP地址已匿名化。它没有项目可直接使用的 `quality_score` 字段。五条样本抽查中出现广告、SEO/博彩页面、低信息新闻和跨页拼接，说明它更适合作为规模补采源，必须再经过本项目的中文质量、主题、隐私和近重复筛查。
+
+数据卡：[FineWeb2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2)。
+
+### BAAI CCI3-HQ：受门控的高质量候选
+
+数据卡称 CCI 3.0 HQ 约500GB、以中文可信来源网页为主，但仓库设置 `gated=auto`，当前访问账号未获授权，Dataset Viewer 无法查看配置和样本。仓库元数据也没有显示明确的 SPDX license。其门控提示要求接受“不用该数据集开展会伤害人类受试者的实验”的条件，并链接一份独立使用协议。协议全文尚未核验，所以暂时只保留候选，不纳入采集矩阵。
+
+数据卡：[BAAI CCI3-HQ](https://huggingface.co/datasets/BAAI/CCI3-HQ)。
+
+### agentlans FineWeb2 Chinese：只作为抽样镜像
+
+该仓库有100万条区域分组记录，约3GB Parquet；卡片说明它直接来自 FineWeb2 的 `cmn_Hani`。抽样可快速测试区域分类和语言过滤，但它是父数据的派生镜像，不能作为FineWeb2之外的净新增数据重复计数。
+
+数据卡：[FineWeb2 Chinese mirror](https://huggingface.co/datasets/agentlans/fineweb2-chinese)。
+
+## 8. 本轮优先级调整
+
+1. Morton-Li ChineseWebText2.0-HQ：先进行固定revision小样本分层审计、精确/近似去重和真实SentencePiece token计数。
+2. FineWeb2 `cmn_Hani`：用作第二阶段规模补采，先按语言分数、MinHash簇大小、主题和广告噪声分层；不要直接导入全量。
+3. OpenCSG Fineweb-Edu Chinese V2.1：继续保留高质量教育向候选，但先解决OpenCSG Community License的许可问题。
+4. CCI3-HQ：访问门控与使用协议核验完成之前保持排除。
+5. SkyPile/WuDao/MNBVC：按既有权利和样本审计路线继续；agentlans镜像不重复计数。
+
+所有新增候选都没有进入当前语料快照。公开行数、word数、Parquet体积不替代真实token计数；每个来源仍需通过项目级来源登记、人工审计和配额重算。

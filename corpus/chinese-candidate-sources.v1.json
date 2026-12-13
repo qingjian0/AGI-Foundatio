@@ -92,6 +92,101 @@
       "status": "candidate_posttraining_pending_component_rights_and_quality_audit",
       "source_url": "https://huggingface.co/datasets/BAAI/COIG",
       "notes": "Card describes translated instructions, exam instructions, human-value alignment, counterfactual correction chat and LeetCode instructions. Different sub-corpora have different provenance and purposes."
+    },
+    {
+      "source_id": "Morton-Li/ChineseWebText2.0-HighQuality",
+      "revision": "8007a3ed1f6b9351f82afb2643f8bb6ff094b029",
+      "role": "priority zh-general and general-domain pretraining candidate; filtered Chinese web text",
+      "declared_license_metadata": "apache-2.0",
+      "license_card_note": "Dataset card claims Apache-2.0 inherited from CASIA-LM/ChineseWebText2.0; preserve the upstream CASIA attribution and independently verify that the derived distribution is covered by the upstream grant.",
+      "scale_claims": {
+        "train_documents": 155493566,
+        "parquet_bytes": 279149487345,
+        "viewer_statistics_sample_documents": 2800000,
+        "quality_score_mean_sample": 0.96372,
+        "quality_score_median_sample": 0.9751,
+        "text_characters_mean_sample": 681.07609,
+        "text_characters_median_sample": 506
+      },
+      "construction_claims": {
+        "quality_score_min": 0.9,
+        "toxicity_score_max": 0.01,
+        "deduplication_applied": false,
+        "text_rewriting_applied": false
+      },
+      "sample_audit_findings": "Small spot samples at offsets 0, 1,000,000 and 10,000,000 include news, recruitment notices, financial promotion tails and cross-topic concatenation. Scores are high, but domain and editorial-noise screening is still required; this is not a measured corpus-wide error rate.",
+      "recommended_slice": "Pilot this dataset first among the new Chinese candidates; run exact and near dedup against the current 2B-corpus snapshots, sample by domain and score band, then retokenize with the project SentencePiece model. Do not count source-reported documents as net-new tokens.",
+      "status": "candidate_priority_pending_upstream_rights_sample_audit_and_dedup",
+      "source_url": "https://huggingface.co/datasets/Morton-Li/ChineseWebText2.0-HighQuality",
+      "upstream_source_id": "CASIA-LM/ChineseWebText2.0",
+      "upstream_revision": "9b647306646e5ddd85cc239870fc39bfb60e9531",
+      "notes": "HF Dataset Viewer confirms one train split with 155,493,566 rows and four fields: text, domain, toxicity, quality_score. Viewer statistics covered 2.8M examples and were partial, not full-corpus statistics. The derived dataset card says no deduplication or rewriting has been applied."
+    },
+    {
+      "source_id": "HuggingFaceFW/fineweb-2",
+      "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+      "config": "cmn_Hani",
+      "role": "large-scale Mandarin web pretraining candidate; scale source, not pre-labelled premium quality",
+      "declared_license_metadata": "odc-by",
+      "license_card_note": "Repository metadata and dataset card declare ODC-By 1.0. Preserve attribution and verify database-license obligations and underlying source provenance before production acquisition.",
+      "scale_claims": {
+        "train_documents": 636058984,
+        "test_documents": 33296,
+        "words_approx": 543543038750,
+        "utf8_bytes_approx": 2420000000000,
+        "disk_size_approx": 1480000000000,
+        "viewer_parquet_bytes_train": 1621984299196
+      },
+      "processing_claims": {
+        "language_script": "cmn_Hani",
+        "global_deduplication_per_language": true,
+        "minhash_cluster_size_metadata": true,
+        "email_ip_anonymization": true,
+        "quality_score_field_present": false
+      },
+      "sample_audit_findings": "Five early training rows included mixed-quality news, SEO/gambling pages, advertisements and long scraped-page concatenations. These observations are only a spot sample; they demonstrate that language filtering and general web cleaning do not guarantee high topical quality.",
+      "recommended_slice": "Treat as a scale backfill only after project-specific sample audit, quality/domain filtering, privacy screening and cross-source dedup. Keep the test split out of training. Use minhash_cluster_size only as an auditable rehydration signal after ablation; do not automatically upsample duplicates.",
+      "status": "candidate_pending_rights_and_project_quality_audit",
+      "source_url": "https://huggingface.co/datasets/HuggingFaceFW/fineweb-2",
+      "notes": "The dataset card explicitly reports words, documents, UTF-8 bytes and disk size rather than model tokens because token counts depend on tokenizer. Dataset Viewer confirms the cmn_Hani train and test split sizes and 11 columns including language_score, language_script and minhash_cluster_size."
+    },
+    {
+      "source_id": "BAAI/CCI3-HQ",
+      "revision": "d6f3aa30cebfef497e822ff968ed68a18bf90b8f",
+      "role": "high-quality Chinese web pretraining candidate; gated research candidate",
+      "declared_license_metadata": null,
+      "license_card_note": "No SPDX license was exposed in repository metadata inspected in this audit. Dataset card requires acceptance of a usage agreement; its gated prompt states that users agree not to conduct experiments that cause harm to human subjects. The linked agreement has not yet been independently reviewed.",
+      "scale_claims": {
+        "data_size_bytes_approx": 500000000000
+      },
+      "access_status": "gated_auto_access_not_granted_to_current_huggingface_account",
+      "recommended_slice": "Keep outside acquisition until access is granted, the full usage agreement is reviewed and source rights are recorded. If approved, use as a separate Chinese HQ pilot with its own audit and split.",
+      "status": "gated_pending_access_usage_agreement_and_license_review",
+      "source_url": "https://huggingface.co/datasets/BAAI/CCI3-HQ",
+      "notes": "The dataset card describes CCI 3.0 HQ as stricter-filtered trusted-source Chinese web data and reports about 500GB. Dataset structure could not be accessed because the repository is gated."
+    },
+    {
+      "source_id": "agentlans/fineweb2-chinese",
+      "revision": "8b70b546fad1fedda19ffc809918482cff28beeb",
+      "role": "small convenience mirror for rapid FineWeb2 Chinese sampling only",
+      "declared_license_metadata": "odc-by",
+      "license_card_note": "Derivative of HuggingFaceFW/fineweb-2 cmn_Hani; do not count as an independent source or add its documents to FineWeb2 totals.",
+      "scale_claims": {
+        "documents": 1000000,
+        "parquet_bytes": 3007487160,
+        "region_mainland_china": 834356,
+        "region_taiwan": 83875,
+        "region_hong_kong": 10411,
+        "region_ambiguous_traditional_tw_hk": 67700,
+        "region_other": 3658
+      },
+      "sample_audit_findings": "Sample included copied site material, SEO/spam text and cross-topic concatenation; use only to accelerate test fixture sampling, not as an additional acquisition source.",
+      "recommended_slice": "Use as a low-cost sample mirror to test region labels and language filtering. When acquiring actual data, use the pinned parent FineWeb2 source and count overlapping documents only once.",
+      "status": "derived_preview_only_not_an_independent_corpus_source",
+      "source_url": "https://huggingface.co/datasets/agentlans/fineweb2-chinese",
+      "upstream_source_id": "HuggingFaceFW/fineweb-2",
+      "upstream_config": "cmn_Hani",
+      "notes": "Dataset Viewer confirms five region configs and 1,000,000 total rows. It is derived from the upstream cmn_Hani subset and should not be summed with that source."
     }
   ],
   "decision_rules": [
@@ -99,6 +194,15 @@
     "Do not mark a candidate verified from repository-level license metadata alone.",
     "Keep base-pretraining corpora separate from SFT and preference datasets.",
     "Run exact and near-duplicate checks against existing corpus before calculating net new tokens.",
-    "Only promote a source/config/subset to acquisition after pinned revision, upstream provenance, rights evidence, privacy review and sample audit are recorded."
-  ]
+    "Only promote a source/config/subset to acquisition after pinned revision, upstream provenance, rights evidence, privacy review and sample audit are recorded.",
+    "For HuggingFaceFW/fineweb-2 cmn_Hani, treat 543.5B as dataset-card word count, never as model tokens; keep its 33,296-row test split out of training.",
+    "For Morton-Li/ChineseWebText2.0-HighQuality, quality/toxicity thresholds and Dataset Viewer statistics are dataset-card/partial-sample evidence; run project-specific domain, noise, deduplication and rights audits before selection.",
+    "Do not use or count gated BAAI/CCI3-HQ until dataset access and the complete usage agreement and license have been reviewed.",
+    "Do not count agentlans/fineweb2-chinese as net-new corpus on top of HuggingFaceFW/fineweb-2; it is a one-million-row derivative sample."
+  ],
+  "research_update": {
+    "as_of": "2026-12-13",
+    "verified_by": "Hugging Face repository metadata, Dataset Viewer structures, row samples and dataset cards",
+    "note": "All new entries remain research candidates only. Public row counts and word counts are not model-token counts; none are included in existing corpus snapshots or source-rights verified status."
+  }
 }
