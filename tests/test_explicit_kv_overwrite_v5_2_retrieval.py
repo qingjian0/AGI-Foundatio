@@ -7,6 +7,7 @@ import pytest
 
 from agi_ai.explicit_kv_overwrite_v5_2_retrieval import (
     KEY_COMPONENTS,
+    _coverage_key_pairs,
     _key_pair_partition,
     build_explicit_kv_overwrite_v5_2_splits,
     decode_key_hex,
@@ -68,6 +69,21 @@ def test_v5_2_full_pair_partition_is_seeded_random_and_marginally_complete():
             assert {pair[position] for pair in pairs} == set(KEY_COMPONENTS)
 
 
+def test_v5_2_coverage_map_uses_only_its_partition_pairs():
+    train_pool, ood_pool = _key_pair_partition(20261221)
+    train_coverage = _coverage_key_pairs(train_pool, 20261222)
+    ood_coverage = _coverage_key_pairs(ood_pool, 20261223)
+    assert len(train_coverage) == len(KEY_COMPONENTS)
+    assert len(ood_coverage) == len(KEY_COMPONENTS)
+    assert set(train_coverage).issubset(set(train_pool))
+    assert set(ood_coverage).issubset(set(ood_pool))
+    assert set(train_coverage).isdisjoint(set(ood_pool))
+    assert set(ood_coverage).isdisjoint(set(train_pool))
+    for pairs in (train_coverage, ood_coverage):
+        for position in (0, 1):
+            assert {pair[position] for pair in pairs} == set(KEY_COMPONENTS)
+
+
 def test_v5_2_pair_split_has_seen_components_but_zero_pair_overlap():
     train, ood = build_explicit_kv_overwrite_v5_2_splits(
         20261221,
@@ -115,7 +131,7 @@ def test_v5_2_supports_64_fact_maps_and_last_write_wins():
     for row in train + ood:
         assert _oracle(row) == row.target
         writes, query = parse_v5_2_prompt(row.prompt)
-        assert len(writes) in (65, 66, 68)
+        assert len(writes) in (64, 65, 66, 68)
         assert query in {key for key, _ in writes}
 
 

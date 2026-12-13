@@ -78,6 +78,45 @@ def _key_pair_partition(seed: int) -> tuple[list[tuple[int, int]], list[tuple[in
     raise RuntimeError("could not create a pair-disjoint split with full byte coverage")
 
 
+def _coverage_key_pairs(
+    train_pool: list[tuple[int, int]], seed: int
+) -> list[tuple[int, int]]:
+    """Find a deterministic perfect matching using training pairs only."""
+    rng = random.Random(seed)
+    adjacency = {
+        first: [second for left, second in train_pool if left == first]
+        for first in KEY_COMPONENTS
+    }
+    for neighbors in adjacency.values():
+        rng.shuffle(neighbors)
+    first_order = list(KEY_COMPONENTS)
+    rng.shuffle(first_order)
+    matched_first_by_second: dict[int, int] = {}
+
+    def augment(first: int, visited: set[int]) -> bool:
+        for second in adjacency[first]:
+            if second in visited:
+                continue
+            visited.add(second)
+            previous = matched_first_by_second.get(second)
+            if previous is None or augment(previous, visited):
+                matched_first_by_second[second] = first
+                return True
+        return False
+
+    for first in first_order:
+        if not augment(first, set()):
+            raise RuntimeError("training key-pair graph has no 64-component perfect matching")
+    pairs = sorted(
+        (first, second) for second, first in matched_first_by_second.items()
+    )
+    if len(pairs) != len(KEY_COMPONENTS):
+        raise RuntimeError("training key-pair matching does not cover all 64 components")
+    if not set(pairs).issubset(set(train_pool)):
+        raise RuntimeError("coverage key pair escaped the training partition")
+    return pairs
+
+
 def _random_schedule(
     rng: random.Random,
     fact_count: int,
@@ -335,16 +374,11 @@ def build_explicit_kv_overwrite_v5_2_splits(
         for position in (0, 1)
     ]
     if any(values != set(KEY_COMPONENTS) for values in current_train_components_by_position):
-        coverage_offset = next(
-            offset for offset in range(4)
-            if (3 * offset + seed) % 4 != 0
+        coverage_pairs = _coverage_key_pairs(
+            train_pool, seed + 900_001
         )
-        coverage_pairs = [
-            (KEY_COMPONENTS[index], KEY_COMPONENTS[(index + coverage_offset) % 64])
-            for index in range(64)
-        ]
         coverage_signature = (
-            f"facts=64;updates=0;component-coverage;offset={coverage_offset}"
+            f"facts=64;updates=0;component-coverage;split=train;seed={seed + 900_001}"
         )
         coverage_events = [("A", index, None) for index in range(64)]
         coverage_examples = _make_examples(
@@ -362,6 +396,34 @@ def build_explicit_kv_overwrite_v5_2_splits(
         train_maps.add(coverage_meta["map_hash"])
         train_histories.add(coverage_meta["history_hash"])
         used_train_pairs.update(coverage_pairs)
+
+    current_ood_components_by_position = [
+        {pair[position] for pair in used_ood_pairs}
+        for position in (0, 1)
+    ]
+    if any(values != set(KEY_COMPONENTS) for values in current_ood_components_by_position):
+        coverage_pairs = _coverage_key_pairs(
+            ood_pool, seed + 900_002
+        )
+        coverage_signature = (
+            f"facts=64;updates=0;component-coverage;split=ood;seed={seed + 900_002}"
+        )
+        coverage_events = [("A", index, None) for index in range(64)]
+        coverage_examples = _make_examples(
+            seed + 900_002,
+            "ood",
+            64,
+            coverage_events,
+            coverage_signature,
+            0,
+            coverage_pairs,
+        )
+        coverage_meta = coverage_examples[0].metadata
+        ood.extend(coverage_examples)
+        ood_signatures.add(coverage_signature)
+        ood_maps.add(coverage_meta["map_hash"])
+        ood_histories.add(coverage_meta["history_hash"])
+        used_ood_pairs.update(coverage_pairs)
 
     expected_components = set(KEY_COMPONENTS)
     train_components_by_position = [

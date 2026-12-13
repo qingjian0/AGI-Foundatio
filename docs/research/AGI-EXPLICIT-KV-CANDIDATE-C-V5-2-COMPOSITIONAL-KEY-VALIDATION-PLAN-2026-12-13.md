@@ -119,3 +119,8 @@ The query-perturbation strata are diagnostic in the first v5.2 pass. They should
 ## 8. Explicit interpretation boundary
 
 V5.1 and the planned v5.2 experiment are synthetic byte-level associative-memory tasks. Even a successful compositional-key result would demonstrate only generalization on this controlled task family. It would not establish natural-language memory, open-domain retrieval, planning, general reasoning or AGI. A later language-model integration must be evaluated separately, with natural-language corpus splits, held-out retrieval tasks and matched non-memory baselines.
+
+
+## 3.2 Coverage-only map integrity
+
+When sampled maps do not expose all 64 byte values in both positions, add one deterministic 64-fact coverage map for that partition. Construct its keys by a deterministic bipartite perfect matching over that partition's own pair pool. The train coverage map may only use train pairs; the OOD coverage map may only use held-out OOD pairs. CI asserts both coverage maps cover all 64 values at each position and that their complete pairs remain inside their respective disjoint partitions. Coverage maps use zero updates and are separately identifiable in their schedule signatures.
