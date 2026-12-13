@@ -345,3 +345,12 @@ The raw-int32 path removes corpus-sized Python `list[int]` construction from enc
 ### 4. 语料实际库存和训练状态
 
 848,835 篇、1,211,916,495 Token 仍是 acquisition snapshot。全量 train split 尚未完成人工类别/质量审查、许可证核验与数据冻结；本轮生成的是 600 条抽审包，不是全量 train document index 或最终选择清单。raw-int32 编码和 mmap 训练入口已经实现并进入 CI，但尚未在 1.2B Token 文件上实测 RSS、I/O 吞吐或多轮训练性能。正式预训练与正式 checkpoint 均未建立。
+
+
+## 2026-12-13 v5.1 confirmation and v5.2 next-stage design
+
+- The v5.1 unseen-seed confirmation workflow was added at .github/workflows/explicit-kv-v5-1-confirmation.yml and triggered as run [49058720572](https://github.com/qingjian0/AGI-Foundatio/actions/runs/49058720572).
+- It contains 30 paired jobs: 5 previously unused model seeds (131/157/181/211/239) × 3 previously unused data seeds (20261216/20261217/20261218) × 200/1,200 optimizer updates. At the last check, 1 job was in progress and 29 were queued; no confirmation result is claimed.
+- The aggregate gate is fixed in advance: 200 must fit train, remain within 2 percentage points of 1,200 on paired OOD exact match, keep every fact-count and query-type subgroup at least 98%, beat latest-slot, and preserve disjoint schedule/map/history hashes.
+- Architecture audit clarified that v5.1's read path is learned query/key similarity attention, while overwrite-slot identification currently uses exact equality of encoded key vectors in the writer. The v5.2 plan therefore moves beyond one-byte symbols to two-byte composite keys, unseen full key combinations, 64-fact maps, distractor writes and controlled key perturbation.
+- Detailed v5.2 protocol: AGI-EXPLICIT-KV-CANDIDATE-C-V5-2-COMPOSITIONAL-KEY-VALIDATION-PLAN-2026-12-13.md. This is a design document; no v5.2 implementation or run exists yet.
