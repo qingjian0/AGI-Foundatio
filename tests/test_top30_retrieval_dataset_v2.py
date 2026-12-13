@@ -124,13 +124,23 @@ def test_format_ood_changes_only_serialization() -> None:
         assert alternate.prompt.startswith("FACTS[")
 
 
-def test_unknown_queries_are_sampled_from_both_numeric_parities() -> None:
+def test_train_and_heldout_unknown_query_pools_are_disjoint_and_balanced() -> None:
     for seed in (17, 29, 43):
         suite = build_suite(seed=seed, examples_per_fact_count=4)
-        for split, rows in suite.items():
-            unknown_queries = [
-                row.metadata["target_key"]
-                for row in rows if row.metadata["answerable"] == "false"
-            ]
-            parity = {int(key[1:]) % 2 for key in unknown_queries}
-            assert parity == {0, 1}, (seed, split, unknown_queries)
+        train_unknown = [
+            row for row in suite["train"] if row.metadata["answerable"] == "false"
+        ]
+        heldout_unknown = [
+            row for split in ("validation", "assignment_ood", "unseen_value_ood", "format_ood")
+            for row in suite[split] if row.metadata["answerable"] == "false"
+        ]
+        train_pool = set(train_unknown[0].metadata["unknown_query_pool_vocab"].split(","))
+        heldout_pool = set(heldout_unknown[0].metadata["unknown_query_pool_vocab"].split(","))
+        assert train_pool.isdisjoint(heldout_pool)
+        assert train_pool | heldout_pool == {
+            f"K{index:03d}" for index in range(64)
+        }
+        assert {int(key[1:]) % 2 for key in train_pool} == {0, 1}
+        assert {int(key[1:]) % 2 for key in heldout_pool} == {0, 1}
+        assert {row.metadata["target_key"] for row in train_unknown}.issubset(train_pool)
+        assert {row.metadata["target_key"] for row in heldout_unknown}.issubset(heldout_pool)
