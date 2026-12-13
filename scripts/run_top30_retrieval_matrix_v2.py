@@ -371,10 +371,10 @@ def run_candidate(
         actual_parameters = model.trainable_parameter_count()
         native_context = int(model.context_length)
         model.context_length = COMMON_CONTEXT_LENGTH
+        _set_training_retrieval_index(model, item, train, device)
         untrained_baseline = _untrained_random_baseline(
             model, suite, device, max_new_bytes
         )
-        _set_training_retrieval_index(model, item, train, device)
         optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
         losses: list[float] = []
         processed_tokens = 0
