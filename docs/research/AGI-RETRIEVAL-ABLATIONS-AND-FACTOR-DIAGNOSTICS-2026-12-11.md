@@ -79,3 +79,31 @@ Both candidates fail the training fit gate across all five seeds. These results 
 6. Require the training fit gate to pass before interpreting held-out map performance.
 
 These are small synthetic byte-level experiments. They do not establish natural-language retrieval, long-context memory, or general reasoning.
+
+
+## 2026-12-13 复现实验：Candidate B memory ablations
+
+- Workflow: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48965301858
+- Artifact: 16613114411, candidate-b-memory-ablations-v1；大小 50,362,187 bytes；SHA-256 `e14338335104ffae61f8c6d4b858217234731257ddc68ee695c52ec3090a2bf8`。
+- 105 cells = 7 variants × 5 initialization seeds (17/29/43/71/101) × 3 permutation seeds (101/202/303)；每个 cell 8 train + 8 OOD、500 steps、batch 4、learning rate 0.001、129,600 trainable parameters、2-byte decode cap。
+- 每个 variant 汇总 15 cells，即 120 train queries 和 120 OOD queries；全部 7 variants 的 train exact match 均为 120/120，符号 Oracle 的 train/OOD exact match 均为 100%。
+
+| Variant | OOD exact match | OOD correct/120 | Mean seconds/cell |
+|---|---:|---:|---:|
+| learned-cap1 | 90.83% | 109/120 | 3.696 |
+| shuffled-values-cap256 | 89.17% | 107/120 | 3.921 |
+| learned-cap256 | 88.33% | 106/120 | 3.843 |
+| learned-cap2 | 88.33% | 106/120 | 3.884 |
+| learned-cap3 | 88.33% | 106/120 | 3.836 |
+| learned-cap8 | 88.33% | 106/120 | 3.812 |
+| no-read-cap256 | 59.17% | 71/120 | 2.033 |
+
+### 配对复核
+
+- no-read 相对 learned-cap256 少 35/120 个正确 OOD 答案（-29.17 个百分点）；15 个相同 seed × permutation cell 中，14 个更差、1 个更好。
+- shuffled-values 相对 learned-cap256 多 1/120 个正确答案（+0.83 个百分点）；15 个配对 cell 中 1 个更好、14 个持平。
+- learned-cap1 相对 learned-cap256 多 3/120 个正确答案（+2.50 个百分点）；15 个配对 cell 中 2 个更好、13 个持平，没有 cell 变差。容量 2/3/8 与 256 的总数完全相同。
+
+### 决策
+
+本次结果复现了 read-enabled 与 no-read 在简单任务上的差距，但 shuffled-values 仍与正常读取几乎相同，说明正确的 key/value 对齐不是获得高分的必要条件。该任务依然是提示符号复制/泛化控制，不是独立事实表上的 key-conditioned lookup。cap1 的 +3 个答案不足以宣布最优容量；不选出 Memory B 架构赢家，不把结果外推为关联检索或 AGI 能力。
