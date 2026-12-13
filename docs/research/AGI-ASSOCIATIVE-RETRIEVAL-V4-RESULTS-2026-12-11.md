@@ -69,3 +69,24 @@ Memory B-256 与 Memory B-Shuffled 在两种 OOD 长度上的总 Exact Match 完
 - Memory 机制的主张必须由正常读取显著优于 shuffled 与 no-read 的配对结果支持。
 
 **状态：v4 实验数据已完整审计；没有候选通过 G1；OOD 结果接近随机基线；不发布模型排名，不宣称关联记忆能力已验证。**
+
+
+## 2026-12-13 同协议复跑
+
+- Workflow: https://github.com/qingjian0/AGI-Foundatio/actions/runs/48965301920
+- Commit: `371186cacc878d1c417c4df0f10e03ce86f6ef57`
+- Artifact: `associative-retrieval-shared-map-v4`，ID `16615295741`，大小 14,616,170 bytes，SHA-256 `eef96f11daf1b49189655041831ee4eb48a75613257c8dff61dd49aaae00236e`。
+- 协议：5 个变体 × 3 个初始化 seeds（17/29/43）× 2 个 permutation seeds（101/202）= 30 cells；每 cell 1,200 steps、batch 4、learning rate 0.001、24 条 train query；每种 OOD map 长度 64 张表、每表 1 条 query；全部模型均为 129,600 trainable parameters。
+- 30/30 cells 的 train exact match 均未达到 100% 拟合门槛，所有变体 train-fit gate passed cells = 0。
+
+| Variant | Train exact | OOD 16 facts | OOD 24 facts |
+|---|---:|---:|---:|
+| Recurrent A | 14/144 = 9.72% | 12/384 = 3.13% | 15/384 = 3.91% |
+| Memory B-64 | 16/144 = 11.11% | 8/384 = 2.08% | 4/384 = 1.04% |
+| Memory B-256 | 12/144 = 8.33% | 8/384 = 2.08% | 14/384 = 3.65% |
+| Memory B-No-Read | 22/144 = 15.28% | 5/384 = 1.30% | 14/384 = 3.65% |
+| Memory B-Shuffled | 13/144 = 9.03% | 8/384 = 2.08% | 14/384 = 3.65% |
+
+32 个候选值下的均匀猜测基线为 3.125%。本次 OOD 结果整体仍在随机基线附近；Recurrent A 的 OOD-16 为 3.125%，其余各模型结果约为 1.04%–3.91%。由于 G1 train-fit gate 全部失败，不进行架构排序，也不将不同 seed/permutation 下的少量百分比差距解读为有效泛化。
+
+**复跑决策：** 当前 1,200-step 训练配方仍无法拟合这组 24-query shared-map 训练任务。下一步应停在 G1，先拆分优化预算、训练集地图数量和每张地图查询覆盖率，做训练拟合曲线；只有通过 G1 后才评估 OOD 映射泛化。不要继续横向扩展同配方候选架构。
