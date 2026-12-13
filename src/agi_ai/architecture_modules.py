@@ -919,10 +919,28 @@ class CompiledCandidateModel(nn.Module):
         zero_anchor = zero_anchor + sum(parameter.sum() * 0.0 for parameter in gate.parameters())
         return x + zero_anchor
 
-    def forward_hidden(self, input_ids: Tensor) -> Tensor:
+    def forward_hidden(
+        self,
+        input_ids: Tensor,
+        *,
+        input_embedding_additions: Tensor | None = None,
+    ) -> Tensor:
         if input_ids.shape[1] > self.context_length:
             input_ids = input_ids[:, -self.context_length :]
-        x = self.input_norm(self.embedding(input_ids))
+            if input_embedding_additions is not None:
+                input_embedding_additions = input_embedding_additions[
+                    :, -self.context_length :
+                ]
+        embedded = self.embedding(input_ids)
+        if input_embedding_additions is not None:
+            if input_embedding_additions.shape != embedded.shape:
+                raise ValueError(
+                    "input_embedding_additions must match embedded input dimensions"
+                )
+            embedded = embedded + input_embedding_additions.to(
+                device=embedded.device, dtype=embedded.dtype
+            )
+        x = self.input_norm(embedded)
         if self.family == "recurrent":
             result = self.core(x)
             x = result[0] if isinstance(result, tuple) else result

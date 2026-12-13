@@ -298,3 +298,51 @@ def test_generate_returns_unknown_bytes_when_route_abstains(
         unknown_bytes=b"UNKNOWN",
     )
     assert answer == [b"UNKNOWN"]
+
+
+
+def test_retrieved_context_is_injected_before_the_causal_core() -> None:
+    batch = build_fusion_batch(["F:k1=alpha;k2=beta;Q=k2 <A>"])
+    model = _build_model("F1")
+    input_ids = batch["input_ids"]
+    answer_position = batch["answer_positions"][0]
+    baseline = model.language_model.forward_hidden(input_ids)
+    additions = torch.zeros_like(model.language_model.embedding(input_ids))
+    additions[0, answer_position + 2] = 1.0
+    conditioned = model.language_model.forward_hidden(
+        input_ids, input_embedding_additions=additions
+    )
+    assert not torch.allclose(baseline[:, -1], conditioned[:, -1])
+
+
+def test_joint_forward_injects_at_the_final_answer_marker_byte(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    batch = build_fusion_batch(["F:k1=alpha;k2=beta;Q=k2 <A>"])
+    model = _build_model("F1")
+    captured: dict[str, torch.Tensor] = {}
+    original_forward_hidden = model.language_model.forward_hidden
+
+    def capture_forward_hidden(
+        input_ids: torch.Tensor,
+        *,
+        input_embedding_additions: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        assert input_embedding_additions is not None
+        captured["additions"] = input_embedding_additions.detach().clone()
+        return original_forward_hidden(
+            input_ids, input_embedding_additions=input_embedding_additions
+        )
+
+    monkeypatch.setattr(
+        model.language_model, "forward_hidden", capture_forward_hidden
+    )
+    model(
+        batch["input_ids"],
+        query_keys=batch["query_keys"],
+        fact_keys=batch["fact_keys"],
+        value_token_ids=batch["value_token_ids"],
+        answer_positions=batch["answer_positions"],
+    )
+    active = captured["additions"].abs().sum(dim=-1)[0].nonzero().flatten().tolist()
+    assert active == [batch["answer_positions"][0] + 2]

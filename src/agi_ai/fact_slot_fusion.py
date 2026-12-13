@@ -212,20 +212,25 @@ class FactSlotFusionModel(nn.Module):
             if parsed.value_token_ids != supplied_values:
                 raise ValueError("value_token_ids do not match the canonical input prompt")
 
-        hidden = self.language_model.forward_hidden(input_ids)
         slot_logits, route_logits, raw_scores = self.retriever(
-            list(query_keys), [list(keys) for keys in fact_keys], device=hidden.device
+            list(query_keys), [list(keys) for keys in fact_keys], device=input_ids.device
         )
-        value_vectors = self._encode_value_slots(value_token_ids, hidden.device)
+        value_vectors = self._encode_value_slots(value_token_ids, input_ids.device)
         if value_vectors.shape[:2] != slot_logits.shape:
             raise AssertionError("encoded value slots do not align with retriever slot logits")
 
         slot_weights = torch.softmax(slot_logits, dim=-1)
         retrieved_value = torch.sum(value_vectors * slot_weights.unsqueeze(-1), dim=1)
-        marker_mask = F.one_hot(positions, num_classes=sequence_length).to(hidden.dtype)
-        fused_hidden = hidden + marker_mask.unsqueeze(-1) * retrieved_value.unsqueeze(1)
+        injection_positions = positions + 2
+        marker_mask = F.one_hot(
+            injection_positions, num_classes=sequence_length
+        ).to(retrieved_value.dtype)
+        input_additions = marker_mask.unsqueeze(-1) * retrieved_value.unsqueeze(1)
+        hidden = self.language_model.forward_hidden(
+            input_ids, input_embedding_additions=input_additions
+        )
         logits = self.language_model.output_projection(
-            self.language_model.output_norm(fused_hidden)
+            self.language_model.output_norm(hidden)
         )
         return {
             "logits": logits,
