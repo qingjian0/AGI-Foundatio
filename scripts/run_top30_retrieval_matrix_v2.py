@@ -279,6 +279,57 @@ def _evaluate_split(
     }
 
 
+
+@torch.no_grad()
+def _untrained_random_baseline(
+    model: nn.Module,
+    suite: dict[str, list[RetrievalExample]],
+    device: torch.device,
+    max_new_bytes: int,
+) -> dict[str, Any]:
+    """Measure the randomly initialized model before any optimizer updates.
+
+    Threshold zero is a descriptive reference only; it is not calibrated on
+    validation data and must not be compared as if it were the trained gate.
+    """
+    model.eval()
+    baseline: dict[str, Any] = {}
+    for split in EVAL_SPLITS:
+        labels: list[int] = []
+        scores: list[float] = []
+        exact = 0
+        unknown_correct = 0
+        answerable_correct = 0
+        for example in suite[split]:
+            prediction, margin, _ = _generate_and_score(
+                model, example.prompt, device, max_new_bytes
+            )
+            label = int(example.metadata["answerable"] == "true")
+            labels.append(label)
+            scores.append(margin)
+            exact += int(prediction == example.target)
+            if not label:
+                unknown_correct += int(prediction == "UNKNOWN")
+            else:
+                answerable_correct += int(prediction == example.target)
+        baseline[split] = {
+            "raw_exact_match": exact / len(suite[split]),
+            "answerable_exact_match": (
+                answerable_correct / sum(labels) if sum(labels) else 0.0
+            ),
+            "unknown_exact_match": (
+                unknown_correct / (len(labels) - sum(labels))
+                if len(labels) > sum(labels) else 0.0
+            ),
+            "untrained_margin_metrics_at_zero": _classification_metrics(
+                labels, scores, 0.0
+            ),
+            "examples": len(suite[split]),
+            "threshold_source": "fixed_zero_untrained_reference_not_calibrated",
+        }
+    return baseline
+
+
 def run_candidate(
     candidate_id: str,
     catalog: str = "v1",
@@ -320,6 +371,9 @@ def run_candidate(
         actual_parameters = model.trainable_parameter_count()
         native_context = int(model.context_length)
         model.context_length = COMMON_CONTEXT_LENGTH
+        untrained_baseline = _untrained_random_baseline(
+            model, suite, device, max_new_bytes
+        )
         _set_training_retrieval_index(model, item, train, device)
         optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
         losses: list[float] = []
@@ -366,6 +420,7 @@ def run_candidate(
             "seed": seed,
             "manifest_sha256": dataset_sha,
             "dataset_contract": contract,
+            "untrained_random_model_baseline": untrained_baseline,
             "threshold_selection": {
                 **selected,
                 "threshold_source": "mixed_validation_only",
