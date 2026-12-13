@@ -17,7 +17,7 @@ The Top 30 were not screened individually after the fact. They are the leading 3
 
 **What is not complete:** per-candidate mechanism deep dives, cross-family fusion instantiation, fusion training, and independently authored Chinese/English/code/math validation. No fused Top-30 model has earned a result yet.
 
-The G4.1/G4.2 retrieval experiments centered on EPI-005 are a separate mechanism workstream. They must feed findings back into the Top-30 matrix, not replace it.
+The Top-30 registry is checked by `scripts/validate_top30_registry.py`, with regression tests in `tests/test_top30_registry.py` and a dedicated Actions workflow for this research branch. The G4.1/G4.2 retrieval experiments centered on EPI-005 are a separate mechanism workstream. They must feed findings back into the Top-30 matrix, not replace it.
 
 ## 2. Top-30 composition and results
 
@@ -138,6 +138,7 @@ No merge is performed by this research branch. PR #45 remains a separate Open Dr
 - [x] G3 scope and exact five-seed/five-task protocol recorded.
 - [x] Completed screening distinguished from pending deep experiments and fusion.
 - [x] Current memory implementation boundary documented.
+- [x] Registry validator, regression tests, and research-branch workflow added.
 - [ ] 30-candidate mechanism census executed with shared manifests.
 - [ ] F0/F1/F2 graph compiler and instantiation tests pass.
 - [ ] Paired fusion training completed and aggregated.
