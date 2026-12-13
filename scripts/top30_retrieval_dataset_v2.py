@@ -190,6 +190,7 @@ def _add_unknowns(
             "target_key": query,
             "target_value": "",
             "unknown_query_pool": query_pool_name,
+            "unknown_query_pool_vocab": ",".join(candidates),
         })
         unknowns.append(RetrievalExample(
             sample_id=f"{split}-unknown-{index:05d}",
@@ -303,11 +304,21 @@ def validate_suite(suite: dict[str, list[RetrievalExample]]) -> dict[str, Any]:
         raise AssertionError("train unknown examples must use the train-known query pool")
     if any(row.metadata.get("unknown_query_pool") != "heldout_known" for row in heldout_unknown_rows):
         raise AssertionError("held-out known-key unknown examples must use the held-out query pool")
-    if not train_unknown_keys or not heldout_unknown_keys:
+    if not train_unknown_rows or not heldout_unknown_rows:
         raise AssertionError("train and held-out unknown query pools must be non-empty")
-    for name, keys in (("train", train_unknown_keys), ("heldout", heldout_unknown_keys)):
+    train_pool_vocab = set(train_unknown_rows[0].metadata["unknown_query_pool_vocab"].split(","))
+    heldout_pool_vocab = set(heldout_unknown_rows[0].metadata["unknown_query_pool_vocab"].split(","))
+    if train_pool_vocab & heldout_pool_vocab:
+        raise AssertionError("train and held-out query-pool vocabularies must be disjoint")
+    if train_pool_vocab | heldout_pool_vocab != train_keys:
+        raise AssertionError("train and held-out query pools must partition the full known fact vocabulary")
+    for name, keys in (("train", train_pool_vocab), ("heldout", heldout_pool_vocab)):
         if {_key_number(key) % 2 for key in keys} != {0, 1}:
-            raise AssertionError(f"{name} unknown query keys must cover both numeric parities")
+            raise AssertionError(f"{name} query pool must be balanced across numeric parities")
+    if not train_unknown_keys.issubset(train_pool_vocab):
+        raise AssertionError("sampled train unknown query escaped its query pool")
+    if not heldout_unknown_keys.issubset(heldout_pool_vocab):
+        raise AssertionError("sampled held-out unknown query escaped its query pool")
 
     if any(row.metadata["format"] != "alternate" for row in suite["format_ood"]):
         raise AssertionError("format OOD must use alternate serialization")
