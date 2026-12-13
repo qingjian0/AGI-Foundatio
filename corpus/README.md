@@ -24,7 +24,11 @@ A frozen release must pass `scripts/validate_corpus_release.py`. Generate a mani
 
 ## Source registry
 
-Start from `corpus/source-metadata.example.json`, replace every placeholder with verified dataset-specific values, and keep the registry outside production until the source has been reviewed. Validate registry structure and input matching before filtering:
+Start from `corpus/source-metadata.example.json` for shard/path-level metadata. This file is keyed by input path, basename, or `*`; it is a different format from `corpus/source-review-register.v1.json`, which is keyed by stable `source_id`.
+
+Pass the ID-keyed human review register to filtering with `--source-review-register corpus/source-review-register.v1.json`. The filter joins each row by exact `source_id` and checks its source URL, declared license, pinned dataset revision, and config against the register. A status of `verified` is carried forward only when every field matches and a reviewer is recorded. Missing entries or mismatches remain `pending`. Do not pass the ID-keyed review register to `--source-metadata`.
+
+Validate path-level metadata structure and input matching before filtering:
 
 ```bash
 python scripts/validate_source_registry.py \\

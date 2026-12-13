@@ -258,15 +258,51 @@ def source_record(path: Path, metadata: dict) -> dict:
     }
 
 
-def merge_record_source(record_source: object, provenance: dict) -> dict:
-    """Preserve row-level provenance; shard metadata may describe only its first row."""
+def load_source_review_register(path: Path | None) -> dict[str, dict]:
+    """Load human-reviewed source rights keyed by the exact stable source_id."""
+    if path is None:
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not data:
+        raise TypeError("source review register must be a non-empty JSON object keyed by source_id")
+    allowed_statuses = {"pending", "verified", "rejected", "unverified"}
+    for source_id, entry in data.items():
+        if not isinstance(source_id, str) or not source_id.strip() or not isinstance(entry, dict):
+            raise TypeError("source review register entries must be objects keyed by non-empty source_id")
+        if entry.get("source_id") != source_id:
+            raise ValueError(f"{source_id}: entry source_id must match its registry key")
+        for field in ("source_url", "license", "license_url", "dataset_revision", "collected_at"):
+            value = entry.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{source_id}: missing required source review field {field}")
+        configs = entry.get("configs")
+        if not isinstance(configs, list) or not configs or any(
+            not isinstance(config, str) or not config for config in configs
+        ):
+            raise ValueError(f"{source_id}: configs must be a non-empty list of strings")
+        status = entry.get("license_review_status", "unverified")
+        if status not in allowed_statuses:
+            raise ValueError(f"{source_id}: invalid license_review_status {status!r}")
+        reviewer = entry.get("reviewed_by")
+        if status == "verified" and (not isinstance(reviewer, str) or not reviewer.strip()):
+            raise ValueError(f"{source_id}: reviewed_by is required for verified status")
+    return data
+
+
+def merge_record_source(
+    record_source: object,
+    provenance: dict,
+    source_review_register: dict[str, dict] | None = None,
+) -> dict:
+    """Merge shard provenance and optionally apply an ID-keyed human review register."""
     row = record_source if isinstance(record_source, dict) else {}
     merged = {key: value for key, value in provenance.items() if key not in ("path", "sha256")}
     merged.update({key: value for key, value in row.items() if value is not None})
     source_id = row.get("source_id") or provenance.get("source_id", "unregistered")
     merged["source_id"] = source_id
-    merged["license"] = row.get("declared_license") or row.get("license") or provenance.get("license", "unknown")
     row_license = row.get("declared_license") or row.get("license")
+    merged["license"] = row_license or provenance.get("license", "unknown")
+
     mismatched_metadata = source_id != provenance.get("source_id") or any(
         row.get(field) is not None
         and provenance.get(reference) is not None
@@ -280,6 +316,47 @@ def merge_record_source(record_source: object, provenance: dict) -> dict:
         row_license is not None
         and provenance.get("license") not in (None, "unknown", row_license)
     )
+
+    if source_review_register is not None:
+        review = source_review_register.get(source_id)
+        if review is None:
+            merged["license_review_status"] = "pending"
+            merged["reviewed_by"] = None
+            merged["notes"] = (
+                f"No source review register entry exists for source_id {source_id!r}; "
+                "training selection remains blocked."
+            )
+            return merged
+
+        row_revision = row.get("dataset_revision")
+        row_config = row.get("config")
+        effective_config = row_config if isinstance(row_config, str) and row_config else "default-config"
+        reviewed_configs = review["configs"]
+        metadata_matches = (
+            review.get("source_id") == source_id
+            and row_revision == review.get("dataset_revision")
+            and effective_config in reviewed_configs
+            and row_license == review.get("license")
+            and row.get("source_url") == review.get("source_url")
+        )
+        for field in ("source_url", "license", "license_url", "terms_url", "attribution"):
+            value = review.get(field)
+            if value is not None:
+                merged[field] = value
+        if metadata_matches:
+            status = review.get("license_review_status", "unverified")
+            merged["license_review_status"] = status
+            merged["reviewed_by"] = review.get("reviewed_by") if status == "verified" else None
+            merged["notes"] = review.get("notes")
+        else:
+            merged["license_review_status"] = "pending"
+            merged["reviewed_by"] = None
+            merged["notes"] = (
+                "Source review register did not match the row's source URL, declared license, "
+                "dataset revision, or config; source remains pending."
+            )
+        return merged
+
     if mismatched_metadata:
         merged["license_review_status"] = "pending"
         merged["reviewed_by"] = None
@@ -305,6 +382,8 @@ def main() -> None:
     parser.add_argument("--dataset-version", default=None, help="Immutable corpus release version")
     parser.add_argument("--source-metadata", type=Path, default=None,
                         help="JSON mapping input path, basename, or * to source/license metadata")
+    parser.add_argument("--source-review-register", type=Path, default=None,
+                        help="Human-reviewed JSON registry keyed by exact source_id")
     parser.add_argument("--near-duplicate-distance", type=int, default=3,
                         help="SimHash Hamming threshold (0-7); use 0 to disable practical near matching.")
     parser.add_argument("--progress-interval", type=int, default=10_000,
@@ -335,6 +414,7 @@ def main() -> None:
     domain_counts: Counter[str] = Counter()
     content_flag_counts: Counter[str] = Counter()
     source_metadata = load_source_metadata(args.source_metadata)
+    source_review_register = load_source_review_register(args.source_review_register)
     source_records = []
     source_registry: dict[str, dict] = {}
     started_at = time.monotonic()
@@ -403,7 +483,9 @@ def main() -> None:
                     language_counts[record["classification"]["language"]] += 1
                     domain_counts[record["classification"]["domain"]] += 1
                     content_flag_counts.update(record["classification"].get("content_flags", []))
-                    row_source = merge_record_source(record.get("source"), provenance)
+                    row_source = merge_record_source(
+                        record.get("source"), provenance, source_review_register
+                    )
                     record["source"] = row_source
                     source_id = row_source["source_id"]
                     registry_entry = source_registry.setdefault(source_id, {
@@ -460,6 +542,9 @@ def main() -> None:
         "inputs": source_records,
         "provenance": {
             "metadata_file": str(args.source_metadata) if args.source_metadata else None,
+            "source_review_register_file": (
+                str(args.source_review_register) if args.source_review_register else None
+            ),
             "registered_sources": sum(1 for source_id in source_registry if source_id != "unregistered"),
             "declared_verified_license_sources": sum(1 for item in source_registry.values() if item["license_review_status"] == "verified"),
             "unverified_or_unknown_license_sources": sum(1 for item in source_registry.values() if item["license_review_status"] != "verified"),

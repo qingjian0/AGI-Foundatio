@@ -131,11 +131,40 @@ def test_filter_preserves_row_level_source_identity_in_mixed_shard(tmp_path: Pat
             "reviewed_by": "fixture-reviewer",
         }
     }), encoding="utf-8")
+    review_register = tmp_path / "source-review-register.json"
+    review_register.write_text(json.dumps({
+        "source-alpha": {
+            "source_id": "source-alpha",
+            "source_url": "https://alpha.invalid/data",
+            "license": "MIT",
+            "license_url": "https://opensource.org/license/mit/",
+            "terms_url": "https://alpha.invalid/terms",
+            "attribution": "Alpha attribution",
+            "collected_at": "2026-12-10",
+            "license_review_status": "verified",
+            "reviewed_by": "fixture-reviewer",
+            "dataset_revision": "alpha-r1",
+            "configs": ["alpha"],
+        },
+        "source-beta": {
+            "source_id": "source-beta",
+            "source_url": "https://beta.invalid/data",
+            "license": "CC-BY-4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "terms_url": "https://beta.invalid/terms",
+            "collected_at": "2026-12-10",
+            "license_review_status": "pending",
+            "reviewed_by": None,
+            "dataset_revision": "beta-r2",
+            "configs": ["beta"],
+        },
+    }), encoding="utf-8")
 
     script = Path(__file__).resolve().parents[1] / "scripts" / "filter_split_corpus.py"
     subprocess.run(
         [sys.executable, str(script), "--input", str(source), "--output-dir", str(output),
-         "--source-metadata", str(metadata), "--min-chars", "10", "--near-duplicate-distance", "0"],
+         "--source-metadata", str(metadata), "--source-review-register", str(review_register),
+         "--min-chars", "10", "--near-duplicate-distance", "0"],
         check=True,
     )
     manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
@@ -306,3 +335,52 @@ def test_domain_classifier_uses_high_precision_code_markers_and_content_flags() 
     assert maps["domain"] == "general"
     assert "adult_industry" in adult["content_flags"]
     assert code["domain"] == "code"
+
+
+def test_filter_keeps_source_pending_when_review_register_revision_or_config_mismatches(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "review-mismatch.jsonl"
+    output = tmp_path / "review-mismatch-out"
+    review_register = tmp_path / "source-review-register.json"
+    row = {
+        "text": "A sufficiently long, unique document describing astronomy and observational science.",
+        "source": {
+            "source_id": "source-gamma",
+            "source_url": "https://gamma.invalid/data",
+            "declared_license": "MIT",
+            "dataset_revision": "wrong-revision",
+            "config": "wrong-config",
+        },
+    }
+    source.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    review_register.write_text(json.dumps({
+        "source-gamma": {
+            "source_id": "source-gamma",
+            "source_url": "https://gamma.invalid/data",
+            "license": "MIT",
+            "license_url": "https://opensource.org/license/mit/",
+            "terms_url": "https://gamma.invalid/terms",
+            "collected_at": "2026-12-10",
+            "license_review_status": "verified",
+            "reviewed_by": "fixture-reviewer",
+            "dataset_revision": "expected-revision",
+            "configs": ["expected-config"],
+        }
+    }), encoding="utf-8")
+    script = Path(__file__).resolve().parents[1] / "scripts" / "filter_split_corpus.py"
+    subprocess.run(
+        [sys.executable, str(script), "--input", str(source), "--output-dir", str(output),
+         "--source-review-register", str(review_register), "--min-chars", "10",
+         "--near-duplicate-distance", "0"],
+        check=True,
+    )
+    emitted = []
+    for split in ("train", "validation", "test"):
+        emitted.extend(
+            json.loads(line)
+            for line in (output / f"{split}.jsonl").read_text(encoding="utf-8").splitlines()
+        )
+    assert len(emitted) == 1
+    assert emitted[0]["source"]["license_review_status"] == "pending"
+    assert emitted[0]["source"]["reviewed_by"] is None
