@@ -187,6 +187,7 @@ def _make_examples(
         target for kind, _, target in events
         if kind == "U" and target is not None
     }
+    same_key = update_count > len(updated_indices)
     update_event_positions = [
         position for position, (kind, _, _) in enumerate(events)
         if kind == "U"
