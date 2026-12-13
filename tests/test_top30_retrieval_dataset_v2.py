@@ -108,3 +108,17 @@ def test_all_prompts_fit_the_common_512_byte_context() -> None:
         len(row.prompt.encode("utf-8")) for rows in suite.values() for row in rows
     )
     assert max_bytes <= 512
+
+
+def test_format_ood_changes_only_serialization() -> None:
+    suite = build_suite(seed=59, examples_per_fact_count=4)
+    assignment = suite["assignment_ood"]
+    formatted = suite["format_ood"]
+    assert len(assignment) == len(formatted)
+    for canonical, alternate in zip(assignment, formatted, strict=True):
+        assert parse_prompt(canonical.prompt) == parse_prompt(alternate.prompt)
+        assert canonical.target == alternate.target
+        assert canonical.metadata["answerable"] == alternate.metadata["answerable"]
+        assert canonical.metadata["target_index"] == alternate.metadata["target_index"]
+        assert canonical.prompt.startswith("F:")
+        assert alternate.prompt.startswith("FACTS[")
