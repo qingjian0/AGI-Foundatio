@@ -125,11 +125,11 @@ def test_document_selection_is_deterministic_train_only_and_within_quotas(tmp_pa
 
     index = tmp_path / "docs.jsonl"
     rows = [
-        {"record_id": "a", "primary_category": "code", "split": "train",
+        {"record_id": "a", "primary_category": "code", "split": "train", "source_id": "fixture-code", "license_review_status": "verified",
          "token_start": 0, "token_end_exclusive": 6, "content_sha256": "a"},
-        {"record_id": "b", "primary_category": "code", "split": "train",
+        {"record_id": "b", "primary_category": "code", "split": "train", "source_id": "fixture-code", "license_review_status": "verified",
          "token_start": 6, "token_end_exclusive": 14, "content_sha256": "b"},
-        {"record_id": "c", "primary_category": "math-logic", "split": "train",
+        {"record_id": "c", "primary_category": "math-logic", "split": "train", "source_id": "fixture-math", "license_review_status": "verified",
          "token_start": 14, "token_end_exclusive": 20, "content_sha256": "c"},
     ]
     index.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
@@ -157,6 +157,7 @@ def test_streaming_document_selection_uses_sqlite_and_matches_compatibility_api(
     index = tmp_path / "streaming-index.jsonl"
     rows = [
         {"record_id": f"doc-{index}", "primary_category": "code", "split": "train",
+         "source_id": "fixture-code", "license_review_status": "verified",
          "token_start": index * 10, "token_end_exclusive": index * 10 + 7,
          "content_sha256": f"hash-{index}"}
         for index in range(1050)
@@ -219,3 +220,44 @@ def test_document_selection_rejects_invalid_quotas_and_missing_identity(tmp_path
     index.write_text(json.dumps(row) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="non-negative integer"):
         select_documents(index, {"code": True}, 1)
+
+
+def test_document_selection_rejects_unverified_source_rights(tmp_path) -> None:
+    import json
+
+    from scripts.plan_mixture_rebalance import select_documents
+
+    index = tmp_path / "pending-rights.jsonl"
+    row = {
+        "record_id": "doc-pending",
+        "source_id": "source-pending",
+        "license_review_status": "pending",
+        "primary_category": "code",
+        "split": "train",
+        "token_start": 0,
+        "token_end_exclusive": 5,
+        "content_sha256": "pending-hash",
+    }
+    index.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="only verified sources"):
+        select_documents(index, {"code": 10}, 17)
+
+
+def test_document_selection_rejects_missing_source_identity(tmp_path) -> None:
+    import json
+
+    from scripts.plan_mixture_rebalance import select_documents
+
+    index = tmp_path / "missing-source.jsonl"
+    row = {
+        "record_id": "doc-no-source",
+        "license_review_status": "verified",
+        "primary_category": "code",
+        "split": "train",
+        "token_start": 0,
+        "token_end_exclusive": 5,
+        "content_sha256": "no-source-hash",
+    }
+    index.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="traceable source_id"):
+        select_documents(index, {"code": 10}, 17)
