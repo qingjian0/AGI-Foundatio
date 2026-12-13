@@ -142,7 +142,7 @@ def _select_threshold(labels: list[int], scores: list[float]) -> dict[str, float
 
 def _generate_and_score(
     model: nn.Module, prompt: str, device: torch.device, max_new_bytes: int
-) -> tuple[str, float]:
+) -> tuple[str, float, list[int]]:
     input_ids = encode(prompt, device).unsqueeze(0)
     logits = model(input_ids)[0, -1]
     margin = float((logits[POSITIVE_BYTE] - logits[NEGATIVE_BYTE]).detach().cpu())
@@ -159,7 +159,7 @@ def _generate_and_score(
         if input_ids.shape[1] >= COMMON_CONTEXT_LENGTH:
             break
         logits = model(input_ids)[0, -1]
-    return bytes(output).decode("utf-8", errors="replace"), margin
+    return bytes(output).decode("utf-8", errors="replace"), margin, output
 
 
 def _target_nll(model: nn.Module, example: RetrievalExample, device: torch.device) -> float:
@@ -200,7 +200,7 @@ def _summarize(rows: list[dict[str, Any]], threshold: float) -> dict[str, Any]:
     byte_correct = byte_total = 0
     for row in rows:
         target = str(row["target"]).encode("utf-8")
-        prediction = str(row["raw_prediction"]).encode("utf-8")
+        prediction = bytes(row["raw_prediction_bytes"])
         byte_correct += sum(a == b for a, b in zip(target, prediction))
         byte_total += max(len(target), len(prediction))
     return {
@@ -226,7 +226,7 @@ def _evaluate_split(
     controls = _controls(examples, seed)
     records: list[dict[str, Any]] = []
     for index, example in enumerate(examples):
-        prediction, margin = _generate_and_score(
+        prediction, margin, prediction_bytes = _generate_and_score(
             model, example.prompt, device, max_new_bytes
         )
         answerable = example.metadata["answerable"] == "true"
@@ -242,6 +242,7 @@ def _evaluate_split(
             "answerable": int(answerable),
             "target": example.target,
             "raw_prediction": prediction,
+            "raw_prediction_bytes": prediction_bytes,
             "gated_prediction": prediction if margin >= threshold else "UNKNOWN",
             "answerability_margin": margin,
             "target_nll_nats": _target_nll(model, example, device),
