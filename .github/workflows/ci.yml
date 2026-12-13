@@ -157,8 +157,29 @@ jobs:
       - name: Smoke-test AGI-100M pretraining and resume
         run: |
           python - <<'PY'
+          import array
+          import hashlib
+          import json
+          from pathlib import Path
           import torch
-          torch.save(torch.randint(0, 256, (512,), dtype=torch.int32), "/tmp/agi100m-tokens.pt")
+          tokens = torch.randint(0, 256, (512,), dtype=torch.int32)
+          torch.save(tokens, "/tmp/agi100m-tokens.pt")
+          raw_path = Path("/tmp/agi100m-tokens.i32")
+          with raw_path.open("wb") as handle:
+              array.array("i", tokens.tolist()).tofile(handle)
+          manifest = {
+              "storage_format": "raw-int32-le",
+              "dtype": "int32",
+              "byte_order": "little",
+              "tokens": tokens.numel(),
+              "token_file_bytes": raw_path.stat().st_size,
+              "token_id_min": int(tokens.min()),
+              "token_id_max": int(tokens.max()),
+              "output_sha256": hashlib.sha256(raw_path.read_bytes()).hexdigest(),
+          }
+          Path("/tmp/agi100m-tokens-manifest.json").write_text(
+              json.dumps(manifest), encoding="utf-8"
+          )
           PY
           python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.pt --checkpoint /tmp/agi100m-smoke.pt --steps 1 --batch-size 2 --sequence-length 16 --small-model --device cpu
           python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.pt --checkpoint /tmp/agi100m-smoke.pt --steps 1 --batch-size 2 --sequence-length 16 --small-model --device cpu --resume
@@ -170,6 +191,6 @@ jobs:
           assert state["total_steps"] == 1000
           assert "scheduler" in state
           PY
-          python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-jsonl-tokens.i32 --tokens-format raw-int32 --token-manifest /tmp/agi100m-jsonl-raw-manifest.json --checkpoint /tmp/agi100m-raw-smoke.pt --steps 1 --batch-size 1 --sequence-length 8 --small-model --device cpu
+          python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.i32 --tokens-format raw-int32 --token-manifest /tmp/agi100m-tokens-manifest.json --verify-token-sha256 --checkpoint /tmp/agi100m-raw-smoke.pt --steps 1 --batch-size 1 --sequence-length 8 --small-model --device cpu
       - name: Lint
         run: ruff check .
