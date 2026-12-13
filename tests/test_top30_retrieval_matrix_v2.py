@@ -58,6 +58,10 @@ def test_hie005_one_step_candidate_smoke() -> None:
         "unseen_value_ood", "format_ood",
     }
     run = result["runs"][0]
+    assert set(run["untrained_random_model_baseline"]) == {
+        "assignment_ood", "key_id_ood", "key_prefix_ood",
+        "unseen_value_ood", "format_ood",
+    }
     assert run["threshold_selection"]["threshold_source"] == "mixed_validation_only"
     for split in result["aggregate"]:
         metrics = run["evaluation"][split]["metrics"]
