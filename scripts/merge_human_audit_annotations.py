@@ -104,7 +104,7 @@ def merge_annotations(
             any(result.get(field) == "uncertain" for field in ("audited_category", *FIELD_LABELS))
             and not result.get("audit_notes", "").strip()
         ):
-                raise ValueError(f"{row['document_id']}: uncertain label requires audit_notes")
+            raise ValueError(f"{row['document_id']}: uncertain label requires audit_notes")
         if all(result.get(field) for field in ("audited_category", *FIELD_LABELS)):
             fully_labeled += 1
         merged.append(result)
