@@ -133,11 +133,36 @@ def _build_answerable(
     return rows
 
 
+def _partition_unknown_query_keys(
+    keys: list[str], seed: int
+) -> tuple[list[str], list[str]]:
+    """Split unknown-query IDs into disjoint pools balanced across numeric parity."""
+    groups = {
+        parity: [key for key in keys if _key_number(key) % 2 == parity]
+        for parity in (0, 1)
+    }
+    for parity, group in groups.items():
+        random.Random(seed + parity).shuffle(group)
+    train_pool: list[str] = []
+    heldout_pool: list[str] = []
+    for group in groups.values():
+        midpoint = len(group) // 2
+        train_pool.extend(group[:midpoint])
+        heldout_pool.extend(group[midpoint:])
+    if set(train_pool) & set(heldout_pool):
+        raise AssertionError("train and held-out unknown query pools must be disjoint")
+    if any({_key_number(key) % 2 for key in pool} != {0, 1}
+           for pool in (train_pool, heldout_pool)):
+        raise AssertionError("both unknown query pools must contain both numeric parities")
+    return sorted(train_pool), sorted(heldout_pool)
+
+
 def _add_unknowns(
     rows: list[RetrievalExample],
     split: str,
     seed: int,
     candidate_keys: list[str],
+    query_pool_name: str,
 ) -> list[RetrievalExample]:
     rng = random.Random(seed)
     seen_as_facts = {key for row in rows for key, _ in parse_prompt(row.prompt)[0]}
@@ -164,6 +189,7 @@ def _add_unknowns(
             "target_index": "-1",
             "target_key": query,
             "target_value": "",
+            "unknown_query_pool": query_pool_name,
         })
         unknowns.append(RetrievalExample(
             sample_id=f"{split}-unknown-{index:05d}",
@@ -262,6 +288,27 @@ def validate_suite(suite: dict[str, list[RetrievalExample]]) -> dict[str, Any]:
             "unknown_query_vocab_size": len(unknown_queries),
         }
 
+    train_unknown_rows = [
+        row for row in suite["train"] if row.metadata["answerable"] == "false"
+    ]
+    heldout_unknown_rows = [
+        row for split in ("validation", "assignment_ood", "unseen_value_ood", "format_ood")
+        for row in suite[split] if row.metadata["answerable"] == "false"
+    ]
+    train_unknown_keys = {row.metadata["target_key"] for row in train_unknown_rows}
+    heldout_unknown_keys = {row.metadata["target_key"] for row in heldout_unknown_rows}
+    if train_unknown_keys & heldout_unknown_keys:
+        raise AssertionError("train and held-out unknown query keys must be disjoint")
+    if any(row.metadata.get("unknown_query_pool") != "train_known" for row in train_unknown_rows):
+        raise AssertionError("train unknown examples must use the train-known query pool")
+    if any(row.metadata.get("unknown_query_pool") != "heldout_known" for row in heldout_unknown_rows):
+        raise AssertionError("held-out known-key unknown examples must use the held-out query pool")
+    if not train_unknown_keys or not heldout_unknown_keys:
+        raise AssertionError("train and held-out unknown query pools must be non-empty")
+    for name, keys in (("train", train_unknown_keys), ("heldout", heldout_unknown_keys)):
+        if {_key_number(key) % 2 for key in keys} != {0, 1}:
+            raise AssertionError(f"{name} unknown query keys must cover both numeric parities")
+
     if any(row.metadata["format"] != "alternate" for row in suite["format_ood"]):
         raise AssertionError("format OOD must use alternate serialization")
     assignment_rows = suite["assignment_ood"]
@@ -299,6 +346,9 @@ def validate_suite(suite: dict[str, list[RetrievalExample]]) -> dict[str, Any]:
         "assignment_value_vocab_match": train_values == assignment_values,
         "unseen_value_overlap": len(unseen_values & train_values),
         "format_semantics_match": True,
+        "train_unknown_query_vocab_size": len(train_unknown_keys),
+        "heldout_unknown_query_vocab_size": len(heldout_unknown_keys),
+        "train_heldout_unknown_query_overlap": len(train_unknown_keys & heldout_unknown_keys),
         "oracle_exact_match": {split: 1.0 for split in suite},
     }
 
@@ -309,6 +359,9 @@ def build_suite(seed: int = 17, examples_per_fact_count: int = 24) -> dict[str, 
     known_keys = [f"K{index:03d}" for index in range(64)]
     unseen_id_keys = [f"K{index:03d}" for index in range(64, 128)]
     unseen_prefix_keys = [f"X{index:03d}" for index in range(64)]
+    train_unknown_keys, heldout_unknown_keys = _partition_unknown_query_keys(
+        known_keys, seed
+    )
 
     train_answerable = _build_answerable(
         "train", known_keys, seed, examples_per_fact_count,
@@ -333,7 +386,7 @@ def build_suite(seed: int = 17, examples_per_fact_count: int = 24) -> dict[str, 
         values=UNSEEN_VALUES,
     )
     assignment_rows = _add_unknowns(
-        assignment, "assignment_ood", seed + 103, known_keys
+        assignment, "assignment_ood", seed + 103, heldout_unknown_keys, "heldout_known"
     )
     # Format OOD is a strict paired serialization transform: facts, query,
     # answerability, and target bytes are copied exactly from Assignment OOD.
@@ -352,19 +405,19 @@ def build_suite(seed: int = 17, examples_per_fact_count: int = 24) -> dict[str, 
         ))
 
     suite = {
-        "train": _add_unknowns(train_answerable, "train", seed + 101, known_keys),
+        "train": _add_unknowns(train_answerable, "train", seed + 101, train_unknown_keys, "train_known"),
         "validation": _add_unknowns(
-            validation_answerable, "validation", seed + 102, known_keys
+            validation_answerable, "validation", seed + 102, heldout_unknown_keys, "heldout_known"
         ),
         "assignment_ood": assignment_rows,
         "key_id_ood": _add_unknowns(
-            key_id, "key_id_ood", seed + 104, unseen_id_keys
+            key_id, "key_id_ood", seed + 104, unseen_id_keys, "key_id_ood"
         ),
         "key_prefix_ood": _add_unknowns(
-            key_prefix, "key_prefix_ood", seed + 105, unseen_prefix_keys
+            key_prefix, "key_prefix_ood", seed + 105, unseen_prefix_keys, "key_prefix_ood"
         ),
         "unseen_value_ood": _add_unknowns(
-            unseen_value, "unseen_value_ood", seed + 106, known_keys
+            unseen_value, "unseen_value_ood", seed + 106, heldout_unknown_keys, "heldout_known"
         ),
         "format_ood": format_rows,
     }
