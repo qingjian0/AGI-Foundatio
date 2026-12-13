@@ -10,7 +10,8 @@
 
 | 优先级 | 候选 | 主要价值 | 关键问题 | 处理结论 |
 |---|---|---|---|---|
-| A | Morton-Li ChineseWebText2.0-HQ | 155.5M条；质量分≥0.9、毒性分≤0.01；带领域/毒性元数据 | 由CASIA-LM数据派生；声明未去重；抽样仍见广告尾巴/跨主题拼接 | 新增中文高质量优先试审候选 |
+| A1 | epfml FineWeb2-HQ `cmn_Hani` | 54.2M条；FineWeb2按语言模型选取前10%；有quality_score与MinHash元数据 | ODC-BY+CommonCrawl；含768维embeddings导致841GB Parquet；仍需PII/来源抽审 | 质量筛选证据最强的中文试采候选；优先列投影读取 |
+| A2 | Morton-Li ChineseWebText2.0-HQ | 155.5M条；质量分≥0.9、毒性分≤0.01；带领域/毒性元数据 | 由CASIA-LM数据派生；声明未去重；抽样仍见广告尾巴/跨主题拼接 | 并行试审候选 |
 | B | HuggingFaceFW FineWeb2 `cmn_Hani` | 636.1M训练文档；数据卡约543.5B words；全局语言内去重 | ODC-BY；无质量分字段；抽样见SEO/广告/低质拼接；words不是tokens | 作为规模补采源，不按高质量源计 |
 | C（受限） | BAAI CCI3-HQ | 数据卡称约500GB中文高质量语料 | gated自动门控；当前账号无访问；需接受使用协议；未见SPDX许可元数据 | 协议与许可核验前不纳入采集 |
 | 样本镜像 | agentlans FineWeb2 Chinese | 100万条区域分类样本，便于小规模测试 | 来自FineWeb2 `cmn_Hani`，不是独立新源 | 仅用作抽样镜像，不重复计数 |
@@ -132,10 +133,47 @@ FineWeb2使用语言识别、按语言全局去重、为各语言调整过滤阈
 
 ## 8. 本轮优先级调整
 
-1. Morton-Li ChineseWebText2.0-HQ：先进行固定revision小样本分层审计、精确/近似去重和真实SentencePiece token计数。
-2. FineWeb2 `cmn_Hani`：用作第二阶段规模补采，先按语言分数、MinHash簇大小、主题和广告噪声分层；不要直接导入全量。
+1. FineWeb2-HQ `cmn_Hani`：先验证列投影确实排除embeddings，再做固定revision样本审计、精确/近似去重和真实SentencePiece token计数。
+2. Morton-Li ChineseWebText2.0-HQ：并行做固定revision分层审计、去重与真实SentencePiece token计数。
+3. FineWeb2 `cmn_Hani`：用作第二阶段规模补采，先按语言分数、MinHash簇大小、主题和广告噪声分层；不要直接导入全量。
 3. OpenCSG Fineweb-Edu Chinese V2.1：继续保留高质量教育向候选，但先解决OpenCSG Community License的许可问题。
 4. CCI3-HQ：访问门控与使用协议核验完成之前保持排除。
 5. SkyPile/WuDao/MNBVC：按既有权利和样本审计路线继续；agentlans镜像不重复计数。
 
 所有新增候选都没有进入当前语料快照。公开行数、word数、Parquet体积不替代真实token计数；每个来源仍需通过项目级来源登记、人工审计和配额重算。
+
+## 9. FineWeb2-HQ 中文高质量子集：新增优先候选
+
+Hugging Face 固定revision为 `c0c06e94fd3a44ae9e802b2b0fc533817601eb5e`。配置 `cmn_Hani` 在 Dataset Viewer 中显示 **54,211,986 条训练记录**，Parquet约 **841.3GB**，13列包括正文、来源、语言识别分数、MinHash簇大小、质量分，以及一个非常大的 `embeddings` 列。该子集是FineWeb2的派生数据，数据卡称按语言选择模型质量分数最高的10%，不能再与完整FineWeb2重复相加。
+
+数据卡声明使用XLM-RoBERTa embeddings和模型分类器选择结构化、知识密集型网页；附带论文在中文CMMLU、C-Eval等任务上的对比显示，模型筛选后的FineWeb2-HQ相较于未筛选数据有提升。论文的实验使用约1B参数模型，属于筛选方法有效性的外部证据，不意味着本项目100M模型能获得相同增益。<https://arxiv.org/abs/2502.10361>
+
+### 列投影与体积问题
+
+`embeddings` 是每512个token文本块对应的768维向量数组。若直接按完整schema流式读取，项目会处理大量训练无关向量。本次新增 `collect_hf_corpus.py --columns`：显式限定 Parquet 读取字段，并对正文、语言、质量过滤字段做依赖校验；建议配置为：
+
+```bash
+python scripts/collect_hf_corpus.py \
+  --dataset epfml/FineWeb2-HQ \
+  --source-id epfml/FineWeb2-HQ \
+  --config cmn_Hani \
+  --split train \
+  --revision c0c06e94fd3a44ae9e802b2b0fc533817601eb5e \
+  --text-field text \
+  --language zh \
+  --language-field language \
+  --min-language-score 0.90 \
+  --min-quality-score 0.01 \
+  --columns text id date dump file_path language language_score language_script minhash_cluster_size top_langs url quality_score \
+  --max-records 100000 \
+  --max-bytes 536870912 \
+  --output /tmp/fineweb2-hq-zh-pilot.jsonl
+```
+
+此命令是100k文档的试采配置，不是完整下载任务。实际工程验证应确认下载/读取链仅访问指定列、输出保留质量分和来源元数据，并记录真实字节数。质量分阈值示例 `0.01` 不代表人类质量门槛；该数据集核心方法是按语言选取前10%，阈值必须在本项目分层样本中重新校准。
+
+Dataset Viewer提供的395,421条统计为部分样本：quality_score均值0.08839、中位数0.01515；语言识别分数均值0.97944、中位数0.99053；文本字符数均值1311.28、中位数588。模型score的绝对值不能直接解释为质量概率，需保留原始分并按分位数审核。前5条样本含翻译网页模板、站点条款、旧活动内容和政府活动信息；这里只是小样本观察，不估算总体噪声率。
+
+数据卡声明ODC-BY 1.0，并受CommonCrawl条款约束；也提醒FineWeb2可能存在残余PII并要求训练前进一步过滤。因此来源仍列为pending。若选用该子集，应将其视为FineWeb2的替代/精选子集，不再额外纳入相同父集的全量数据。
+
+数据卡：[FineWeb2-HQ](https://huggingface.co/datasets/epfml/FineWeb2-HQ)；论文：[Enhancing Multilingual LLM Pretraining with Model-Based Data Selection](https://arxiv.org/abs/2502.10361)。

@@ -187,6 +187,43 @@
       "upstream_source_id": "HuggingFaceFW/fineweb-2",
       "upstream_config": "cmn_Hani",
       "notes": "Dataset Viewer confirms five region configs and 1,000,000 total rows. It is derived from the upstream cmn_Hani subset and should not be summed with that source."
+    },
+    {
+      "source_id": "epfml/FineWeb2-HQ",
+      "revision": "c0c06e94fd3a44ae9e802b2b0fc533817601eb5e",
+      "config": "cmn_Hani",
+      "role": "priority zh-general model-filtered web pretraining candidate; derived high-quality subset of FineWeb2",
+      "declared_license_metadata": "odc-by",
+      "license_card_note": "Dataset card declares ODC-By 1.0 and states it is subject to CommonCrawl terms. Card warns PII may remain and recommends additional project-specific filtering. Review ODC attribution and upstream website provenance.",
+      "scale_claims": {
+        "train_documents": 54211986,
+        "parquet_bytes": 841317541508,
+        "total_languages": 20,
+        "retained_fraction_claim": 0.1,
+        "viewer_statistics_sample_documents": 395421,
+        "sample_quality_score_mean": 0.08839,
+        "sample_quality_score_median": 0.01515,
+        "sample_language_score_mean": 0.97944,
+        "sample_language_score_median": 0.99053,
+        "sample_text_characters_mean": 1311.28,
+        "sample_text_characters_median": 588
+      },
+      "construction_claims": {
+        "quality_selection": "top 10% of FineWeb2 documents per language, selected by a model-based classifier",
+        "classifier": "XLM-RoBERTa embedding-based MLP MKC+ described in the associated paper",
+        "embeddings_dimension": 768,
+        "embedding_chunk_size_tokens": 512,
+        "embedding_column_present": true,
+        "minhash_cluster_size_present": true
+      },
+      "sample_audit_findings": "Viewer statistics cover only 395,421 rows and are partial. First five visible records include translated webpage boilerplate, site terms, archived event text and governmental event copy. These small samples do not estimate corpus-wide noise. The quality_score distribution is not directly interpretable as calibrated human quality; the dataset card's key method is within-language top-10% selection.",
+      "recommended_slice": "Prefer this over raw FineWeb2 as the first FineWeb2-family Chinese pilot. Use the new collector --columns projection to retain text, id, date, dump, file_path, language, language_score, language_script, minhash_cluster_size, top_langs, url and quality_score, excluding the 768-dimensional embeddings column. Before acquisition, verify actual Parquet projected-read behavior, sample quality by domain/date/score, re-run privacy screening, and deduplicate against current corpus.",
+      "status": "candidate_priority_pending_rights_and_project_sample_audit",
+      "source_url": "https://huggingface.co/datasets/epfml/FineWeb2-HQ",
+      "upstream_source_id": "HuggingFaceFW/fineweb-2",
+      "upstream_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+      "upstream_config": "cmn_Hani",
+      "notes": "HF dataset structure confirms 54,211,986 training rows and 841,317,541,508 bytes Parquet for cmn_Hani. Its 13-column schema includes embeddings (list of lists of float64) and quality_score. It is a subset of FineWeb2, so it must not be counted additively with the parent. The associated paper reports Chinese CMMLU/C-Eval benchmark gains from the selection method; benchmark results do not substitute for this project's sample audit."
     }
   ],
   "decision_rules": [
@@ -198,11 +235,13 @@
     "For HuggingFaceFW/fineweb-2 cmn_Hani, treat 543.5B as dataset-card word count, never as model tokens; keep its 33,296-row test split out of training.",
     "For Morton-Li/ChineseWebText2.0-HighQuality, quality/toxicity thresholds and Dataset Viewer statistics are dataset-card/partial-sample evidence; run project-specific domain, noise, deduplication and rights audits before selection.",
     "Do not use or count gated BAAI/CCI3-HQ until dataset access and the complete usage agreement and license have been reviewed.",
-    "Do not count agentlans/fineweb2-chinese as net-new corpus on top of HuggingFaceFW/fineweb-2; it is a one-million-row derivative sample."
+    "Do not count agentlans/fineweb2-chinese as net-new corpus on top of HuggingFaceFW/fineweb-2; it is a one-million-row derivative sample.",
+    "For epfml/FineWeb2-HQ, treat its 54.2M cmn_Hani training docs as a top-10%-selected subset of FineWeb2, never sum it with the full FineWeb2 parent, and do not interpret its classifier quality_score as human truth.",
+    "When evaluating FineWeb2-HQ, use Parquet column projection to exclude the 768-dimensional embeddings column; validate actual byte transfer and preserve quality_score, language_score, source URL, dump and minhash_cluster_size."
   ],
   "research_update": {
     "as_of": "2026-12-13",
     "verified_by": "Hugging Face repository metadata, Dataset Viewer structures, row samples and dataset cards",
-    "note": "All new entries remain research candidates only. Public row counts and word counts are not model-token counts; none are included in existing corpus snapshots or source-rights verified status."
+    "note": "All new entries remain research candidates only. Public row counts and word counts are not model-token counts; none are included in existing corpus snapshots or source-rights verified status. Added epfml/FineWeb2-HQ as a priority model-filtered Chinese subset candidate; it remains pending and is a child of FineWeb2, not an independent additive source."
   }
 }
