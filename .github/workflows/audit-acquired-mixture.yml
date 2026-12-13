@@ -6,6 +6,13 @@ on:
       - research/agi-100m-from-scratch-v1
     paths:
       - ".github/workflows/audit-acquired-mixture.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/audit-acquired-mixture.yml"
+      - "scripts/audit_acquired_mixture.py"
+      - "tests/test_audit_acquired_mixture.py"
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -39,7 +46,7 @@ jobs:
       - name: Verify acquisition run and exact source artifact
         id: source
         env:
-          SOURCE_RUN_ID: ${{ inputs.source_run_id || '48792598391' }}
+          SOURCE_RUN_ID: ${{ github.event.inputs.source_run_id || '48792598391' }}
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
@@ -80,7 +87,7 @@ jobs:
         with:
           name: agi-100m-mixture-expansion-v1
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.source_run_id || '48792598391' }}
+          run-id: ${{ github.event.inputs.source_run_id || '48792598391' }}
           github-token: ${{ github.token }}
           path: /tmp/agi-mixture
       - name: Locate expansion JSONL shards
@@ -98,8 +105,8 @@ jobs:
           printf 'count=%s\n' "${#files[@]}" >> "$GITHUB_OUTPUT"
       - name: Create reproducible provenance-aware human audit sample
         env:
-          PER_STRATUM: ${{ inputs.per_stratum || '50' }}
-          SEED: ${{ inputs.seed || '20261212' }}
+          PER_STRATUM: ${{ github.event.inputs.per_stratum || '50' }}
+          SEED: ${{ github.event.inputs.seed || '20261212' }}
         run: |
           set -euo pipefail
           mapfile -t files < /tmp/agi-mixture/input-files.txt
@@ -141,7 +148,7 @@ jobs:
           PY
       - name: Bind audit report to verified source run and artifact
         env:
-          SOURCE_RUN_ID: ${{ inputs.source_run_id || '48792598391' }}
+          SOURCE_RUN_ID: ${{ github.event.inputs.source_run_id || '48792598391' }}
           SOURCE_HEAD_SHA: ${{ steps.source.outputs.source_head_sha }}
           SOURCE_ARTIFACT_ID: ${{ steps.source.outputs.artifact_id }}
           SOURCE_ARTIFACT_DIGEST: ${{ steps.source.outputs.artifact_digest }}
