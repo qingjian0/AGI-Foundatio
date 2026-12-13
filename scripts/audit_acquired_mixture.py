@@ -63,7 +63,7 @@ def stratified_sample(
     populations: dict[tuple[str, str, str], int] = defaultdict(int)
     rngs: dict[tuple[str, str, str], random.Random] = {}
     seen_documents: dict[str, str] = {}
-    dedupe_stats = {"duplicate_documents_removed": 0, "cross_category_duplicates_removed": 0}
+    dedupe_stats = {\n        "duplicate_documents_removed": 0,\n        "cross_category_duplicates_removed": 0,\n        "out_of_scope_rows_excluded": 0,\n    }
     total = 0
 
     for path in sorted(paths, key=_acquisition_path_order):
@@ -76,6 +76,10 @@ def stratified_sample(
                     raise TypeError(f"{path}:{line_number} must be an object with string text")
                 source = row.get("source") if isinstance(row.get("source"), dict) else {}
                 key = _stratum(row)
+
+                if dedupe_exact and key[0] not in CATEGORY_PRIORITY:
+                    dedupe_stats["out_of_scope_rows_excluded"] += 1
+                    continue
 
                 if dedupe_exact:
                     normalized = " ".join(unicodedata.normalize("NFKC", row["text"]).split())
