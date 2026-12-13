@@ -354,3 +354,15 @@ The raw-int32 path removes corpus-sized Python `list[int]` construction from enc
 - The aggregate gate is fixed in advance: 200 must fit train, remain within 2 percentage points of 1,200 on paired OOD exact match, keep every fact-count and query-type subgroup at least 98%, beat latest-slot, and preserve disjoint schedule/map/history hashes.
 - Architecture audit clarified that v5.1's read path is learned query/key similarity attention, while overwrite-slot identification currently uses exact equality of encoded key vectors in the writer. The v5.2 plan therefore moves beyond one-byte symbols to two-byte composite keys, unseen full key combinations, 64-fact maps, distractor writes and controlled key perturbation.
 - Detailed v5.2 protocol: AGI-EXPLICIT-KV-CANDIDATE-C-V5-2-COMPOSITIONAL-KEY-VALIDATION-PLAN-2026-12-13.md. This is a design document; no v5.2 implementation or run exists yet.
+
+## 2026-12-13 2B 语料缺口按类别重新核算
+
+当前 1,211,916,495 Token 的库存全局净缺口为 788,083,505 Token；但目标权重按类别封顶后，可直接计入的库存只有 872,320,179 Token。数学逻辑和教育教程当前合计超配 339,596,316 Token，因此六个不足类别真正需要定向补采的量为 1,127,679,821 Token：
+- 中文通用 560,186,865
+- 英文通用 251,455,663
+- 科学技术 150,856,270
+- 代码 85,322,905
+- 书籍百科 69,767,563
+- 其他语言 10,090,555
+
+数学逻辑超配 334,713,359，教育教程超配 4,882,957。该差额说明只按全局 Token 总量规划会低估类别采集工作量。当前数值来自预测 primary_category，600 条人工抽审标签仍为空，所有来源许可证审核仍 pending；人工纠错和质量筛除后必须重跑配额。
