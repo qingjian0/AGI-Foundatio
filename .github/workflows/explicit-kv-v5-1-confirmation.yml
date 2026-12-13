@@ -1,0 +1,228 @@
+name: Candidate C v5.1 unseen-seed budget confirmation
+
+on:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/explicit-kv-v5-1-confirmation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  confirmation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        model_seed: [131, 157, 181, 211, 239]
+        dataset_seed: [20261216, 20261217, 20261218]
+        steps: [200, 1200]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and CPU training dependencies
+        run: python -m pip install -e ".[dev,train]"
+      - name: Train one previously unseen paired cell
+        run: |
+          python scripts/run_explicit_kv_overwrite_v5_1.py \
+            --seeds \${{ matrix.model_seed }} \
+            --dataset-seeds \${{ matrix.dataset_seed }} \
+            --steps \${{ matrix.steps }} \
+            --fact-counts 4 8 16 32 \
+            --signatures-per-cell 8 \
+            --replicas-per-signature 1 \
+            --output-dir artifacts/v5-1-confirmation/steps-\${{ matrix.steps }}/model-\${{ matrix.model_seed }}-data-\${{ matrix.dataset_seed }}
+      - name: Validate this cell and checkpoint
+        run: |
+          python - <<'PY'
+          import json
+          import math
+          from pathlib import Path
+          import torch
+          from agi_ai.explicit_kv_memory_overwrite import ExplicitKVOverwriteMemoryModel
+
+          root = Path("artifacts/v5-1-confirmation")
+          summaries = list(root.glob("steps-*/model-*/summary.json"))
+          assert len(summaries) == 1, summaries
+          summary = json.loads(summaries[0].read_text(encoding="utf-8"))
+          assert summary["run_count"] == 1
+          report = summary["reports"][0]
+          assert report["steps"] == \${{ matrix.steps }}
+          assert report["model_seed"] == \${{ matrix.model_seed }}
+          assert report["dataset_seed"] == \${{ matrix.dataset_seed }}
+          assert report["trainable_parameters"] == 129600
+          assert report["schedule_signature_intersection_count"] == 0
+          assert set(report["train_map_hashes"]).isdisjoint(report["ood_map_hashes"])
+          assert set(report["train_history_hashes"]).isdisjoint(report["ood_history_hashes"])
+          assert report["ood_controls"]["learned"]["total"] == report["ood_examples"]
+          assert report["ood_controls"]["latest_slot"]["total"] == report["ood_examples"]
+
+          for section in [report["train"], *report["ood_controls"].values()]:
+              for metric in ("loss", "exact_match", "map_macro_exact"):
+                  assert math.isfinite(section[metric]), (metric, section[metric])
+
+          checkpoints = list(summaries[0].parent.glob("model-*.pt"))
+          assert len(checkpoints) == 1
+          payload = torch.load(checkpoints[0], map_location="cpu", weights_only=True)
+          model = ExplicitKVOverwriteMemoryModel(read_mode="learned")
+          model.load_state_dict(payload["model"], strict=True)
+          assert model.count_parameters() == 129600
+          assert sum(t.numel() for t in payload["model"].values()) == 129600
+          assert all(torch.isfinite(t).all().item() for t in payload["model"].values())
+
+          learned = report["ood_controls"]["learned"]
+          assert set(learned["by_fact_count"]) == {"4", "8", "16", "32"}
+          assert set(learned["by_query_type"]) == {"updated_key", "untouched_key"}
+          print(json.dumps({
+              "steps": report["steps"],
+              "model_seed": report["model_seed"],
+              "dataset_seed": report["dataset_seed"],
+              "train_exact": report["train"]["exact_match"],
+              "ood_learned_exact": learned["exact_match"],
+              "ood_latest_slot_exact": report["ood_controls"]["latest_slot"]["exact_match"],
+              "checkpoint_parameters": model.count_parameters(),
+          }))
+          PY
+      - name: Upload cell report and checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explicit-kv-v5-1-confirm-steps-\${{ matrix.steps }}-model-\${{ matrix.model_seed }}-data-\${{ matrix.dataset_seed }}
+          path: artifacts/v5-1-confirmation/steps-\${{ matrix.steps }}/model-\${{ matrix.model_seed }}-data-\${{ matrix.dataset_seed }}/
+          if-no-files-found: warn
+          retention-days: 30
+
+  aggregate:
+    if: always()
+    needs: confirmation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all paired confirmation cells
+        uses: actions/download-artifact@v4
+        with:
+          pattern: explicit-kv-v5-1-confirm-*
+          path: artifacts/v5-1-confirmation
+          merge-multiple: false
+      - name: Aggregate paired unseen-seed results and enforce confirmation gates
+        run: |
+          python - <<'PY'
+          import json
+          import math
+          from pathlib import Path
+
+          root = Path("artifacts/v5-1-confirmation")
+          summaries = sorted(root.glob("**/summary.json"))
+          expected_models = {131, 157, 181, 211, 239}
+          expected_datasets = {20261216, 20261217, 20261218}
+          expected_steps = {200, 1200}
+          expected = {
+              (model, dataset, step)
+              for model in expected_models
+              for dataset in expected_datasets
+              for step in expected_steps
+          }
+          cells = {}
+          for path in summaries:
+              data = json.loads(path.read_text(encoding="utf-8"))
+              assert data["run_count"] == 1
+              report = data["reports"][0]
+              key = (report["model_seed"], report["dataset_seed"], report["steps"])
+              assert key not in cells, f"duplicate confirmation cell: {key}"
+              cells[key] = report
+          assert set(cells) == expected, {
+              "missing": sorted(expected - set(cells)),
+              "unexpected": sorted(set(cells) - expected),
+          }
+
+          pairs = []
+          gates = {
+              "all_train_fit": True,
+              "ood_noninferiority_2pp": True,
+              "all_fact_count_subgroups_ge_98pct": True,
+              "all_query_type_subgroups_ge_98pct": True,
+              "learned_beats_latest_slot": True,
+              "all_hash_splits_disjoint": True,
+              "parameter_budget_exact": True,
+          }
+          for model in sorted(expected_models):
+              for dataset in sorted(expected_datasets):
+                  short = cells[(model, dataset, 200)]
+                  reference = cells[(model, dataset, 1200)]
+                  for report in (short, reference):
+                      gates["parameter_budget_exact"] &= report["trainable_parameters"] == 129600
+                      gates["all_hash_splits_disjoint"] &= (
+                          report["schedule_signature_intersection_count"] == 0
+                          and set(report["train_map_hashes"]).isdisjoint(report["ood_map_hashes"])
+                          and set(report["train_history_hashes"]).isdisjoint(report["ood_history_hashes"])
+                      )
+                  for report in (short, reference):
+                      learned = report["ood_controls"]["learned"]
+                      gates["all_train_fit"] &= report["train"]["exact_match"] == 1.0
+                      gates["all_train_fit"] &= report["train_fit_gate_passed"] is True
+                      gates["learned_beats_latest_slot"] &= (
+                          learned["exact_match"] > report["ood_controls"]["latest_slot"]["exact_match"]
+                      )
+                      gates["all_fact_count_subgroups_ge_98pct"] &= all(
+                          item["exact_match"] >= 0.98
+                          for item in learned["by_fact_count"].values()
+                      )
+                      gates["all_query_type_subgroups_ge_98pct"] &= all(
+                          item["exact_match"] >= 0.98
+                          for item in learned["by_query_type"].values()
+                      )
+                  short_score = short["ood_controls"]["learned"]["exact_match"]
+                  reference_score = reference["ood_controls"]["learned"]["exact_match"]
+                  gates["ood_noninferiority_2pp"] &= short_score >= reference_score - 0.02
+                  pairs.append({
+                      "model_seed": model,
+                      "dataset_seed": dataset,
+                      "updates_200_train_exact": short["train"]["exact_match"],
+                      "updates_200_ood_exact": short_score,
+                      "updates_1200_train_exact": reference["train"]["exact_match"],
+                      "updates_1200_ood_exact": reference_score,
+                      "paired_ood_delta_200_minus_1200": short_score - reference_score,
+                      "updates_200_latest_slot_exact": short["ood_controls"]["latest_slot"]["exact_match"],
+                  })
+
+          report = {
+              "schema_version": "agi100m-v5-1-unseen-seed-confirmation-v1",
+              "status": "passed" if all(gates.values()) else "failed",
+              "cell_count": len(cells),
+              "model_seeds": sorted(expected_models),
+              "dataset_seeds": sorted(expected_datasets),
+              "optimizer_updates": sorted(expected_steps),
+              "gates": gates,
+              "paired_cells": pairs,
+              "mean_ood_200": sum(x["updates_200_ood_exact"] for x in pairs) / len(pairs),
+              "mean_ood_1200": sum(x["updates_1200_ood_exact"] for x in pairs) / len(pairs),
+              "mean_paired_delta": sum(x["paired_ood_delta_200_minus_1200"] for x in pairs) / len(pairs),
+              "decision_rule": (
+                  "200-update budget is confirmed only if all 15 paired cells meet train fit, "
+                  "200 is within 2 percentage points of 1200, every fact-count/query-type subgroup "
+                  "is at least 98%, and learned retrieval beats latest-slot."
+              ),
+          }
+          Path("artifacts/v5-1-confirmation").mkdir(parents=True, exist_ok=True)
+          Path("artifacts/v5-1-confirmation/confirmation-summary.json").write_text(
+              json.dumps(report, indent=2) + "\n", encoding="utf-8"
+          )
+          print(json.dumps(report, indent=2))
+          if not all(gates.values()):
+              raise SystemExit(1)
+          PY
+      - name: Upload paired confirmation summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explicit-kv-v5-1-unseen-seed-confirmation-summary
+          path: artifacts/v5-1-confirmation/confirmation-summary.json
+          if-no-files-found: warn
+          retention-days: 30
