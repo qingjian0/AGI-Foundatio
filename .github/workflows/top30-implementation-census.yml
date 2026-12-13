@@ -1,0 +1,53 @@
+name: Top-30 implementation census
+
+on:
+  push:
+    branches: [research/top30-unified-research-v01]
+    paths:
+      - "experiments/architecture-search/top30-unified-registry-v1.json"
+      - "scripts/run_top30_implementation_census.py"
+      - "tests/test_top30_implementation_census.py"
+      - "src/agi_ai/architecture_modules.py"
+      - "scripts/compile_architecture_candidates.py"
+      - "scripts/generate_architecture_candidates.py"
+      - "scripts/generate_architecture_candidates_v2.py"
+      - ".github/workflows/top30-implementation-census.yml"
+  pull_request:
+    branches: [research/architecture-search-v2-100]
+    paths:
+      - "experiments/architecture-search/top30-unified-registry-v1.json"
+      - "scripts/run_top30_implementation_census.py"
+      - "tests/test_top30_implementation_census.py"
+      - "src/agi_ai/architecture_modules.py"
+      - "scripts/compile_architecture_candidates.py"
+      - "scripts/generate_architecture_candidates.py"
+      - "scripts/generate_architecture_candidates_v2.py"
+      - ".github/workflows/top30-implementation-census.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  instantiate-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU training and test dependencies
+        run: python -m pip install -e ".[train,dev]"
+      - name: Run registry integrity checks
+        run: python scripts/validate_top30_registry.py
+      - name: Instantiate all 30 candidates and run forward smoke
+        run: python scripts/run_top30_implementation_census.py --output artifacts/top30/implementation-census-v1.json
+      - name: Run census regression tests
+        run: python -m pytest tests/test_top30_implementation_census.py -q
+      - name: Upload implementation census
+        uses: actions/upload-artifact@v4
+        with:
+          name: top30-implementation-census
+          path: artifacts/top30/implementation-census-v1.json
+          if-no-files-found: error
