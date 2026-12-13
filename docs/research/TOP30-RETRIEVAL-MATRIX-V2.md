@@ -28,7 +28,7 @@ Assignment OOD uses a per-key parity partition: every key's train and held-out v
 
 Key-ID OOD and key-prefix OOD are separate. The first preserves the K prefix and changes only numeric identifier range; the second changes the prefix. Unseen-value OOD is separate again.
 
-Unknown examples are mixed 1:1 with answerable examples in validation and every OOD split. Each unknown query is drawn uniformly from the complete split-specific key vocabulary, restricted only to keys absent from its own prompt. Training and evaluation do not use disjoint query-key parity subsets; tests require both numeric parities to appear among unknown queries. This removes OOV, prefix, and forced parity shortcuts.
+Unknown examples are mixed 1:1 with answerable examples in validation and every OOD split. Each unknown query is drawn uniformly from the complete split-specific key vocabulary, restricted only to keys absent from its own prompt. Training and held-out unknown queries use disjoint, deterministic halves of the same in-distribution key vocabulary; each half contains both numeric parities, preventing parity from acting as a shortcut while retaining disjoint unknown-query IDs. This removes OOV, prefix, and forced parity shortcuts.
 
 ## Output and metrics contract
 
