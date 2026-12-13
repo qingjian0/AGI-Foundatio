@@ -16,10 +16,8 @@ on:
       - "tests/test_top30_fusion_budget.py"
       - "scripts/top30_retrieval_dataset_v2.py"
       - "tests/test_top30_retrieval_dataset_v2.py"
-      - "tests/test_top30_retrieval_matrix_v2.py"
       - "scripts/run_top30_retrieval_matrix_v2.py"
-      - "scripts/top30_retrieval_dataset_v2.py"
-      - "tests/test_top30_retrieval_dataset_v2.py"
+      - "tests/test_top30_retrieval_matrix_v2.py"
       - "scripts/compile_architecture_candidates.py"
       - "scripts/generate_architecture_candidates.py"
       - "scripts/generate_architecture_candidates_v2.py"
@@ -39,6 +37,8 @@ on:
       - "tests/test_top30_fusion_budget.py"
       - "scripts/top30_retrieval_dataset_v2.py"
       - "tests/test_top30_retrieval_dataset_v2.py"
+      - "scripts/run_top30_retrieval_matrix_v2.py"
+      - "tests/test_top30_retrieval_matrix_v2.py"
       - "scripts/compile_architecture_candidates.py"
       - "scripts/generate_architecture_candidates.py"
       - "scripts/generate_architecture_candidates_v2.py"
@@ -66,15 +66,16 @@ jobs:
       - name: Install project test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Verify CPU-only PyTorch runtime
-        run: python -c "import torch; assert not torch.cuda.is_available(); print(f'PyTorch {torch.__version__}; CUDA available: {torch.cuda.is_available()}')"
+        run: |
+          python -c 'import torch; assert not torch.cuda.is_available(); print("PyTorch", torch.__version__, "CUDA available:", torch.cuda.is_available())'
       - name: Run registry integrity checks
         run: python scripts/validate_top30_registry.py
       - name: Instantiate all 30 candidates and run forward smoke
         run: python scripts/run_top30_implementation_census.py --output artifacts/top30/implementation-census-v1.json
       - name: Audit F0/F1/F2 parameter-matched components
         run: python scripts/audit_top30_fusion_budgets.py --output artifacts/top30/fusion-budget-audit-v1.json
-      - name: Run implementation, fact-slot, and fusion-budget tests
-        run: python -m pytest tests/test_top30_implementation_census.py tests/test_fact_slot_retriever.py tests/test_top30_fusion_budget.py tests/test_fact_slot_fusion.py tests/test_top30_retrieval_dataset_v2.py -q
+      - name: Run implementation, fact-slot, and retrieval v2 tests
+        run: python -m pytest tests/test_top30_implementation_census.py tests/test_fact_slot_retriever.py tests/test_top30_fusion_budget.py tests/test_fact_slot_fusion.py tests/test_top30_retrieval_dataset_v2.py tests/test_top30_retrieval_matrix_v2.py -q
       - name: Upload implementation census
         uses: actions/upload-artifact@v4
         with:
