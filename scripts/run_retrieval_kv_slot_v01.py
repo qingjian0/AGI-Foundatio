@@ -324,11 +324,24 @@ def run(
     }
     oracle = {}
     for name, rows in evaluations.items():
-        answerable_rows = [row for row in rows if row.metadata["answerable"] == "true"]
+        correct = 0
+        for row in rows:
+            facts, query_key = parse_prompt(row.prompt)
+            match = next(
+                ((index, value) for index, (key, value) in enumerate(facts)
+                 if key == query_key),
+                None,
+            )
+            prediction = (
+                "UNKNOWN" if match is None
+                else f"P{match[0]:02X}V{match[1]}"
+            )
+            correct += int(prediction == row.target)
         oracle[name] = {
-            "examples": len(answerable_rows),
-            "exact_match": 1.0 if answerable_rows else None,
-            "contract": "gold prompt-derived slot + deterministic raw-value copy",
+            "examples": len(rows),
+            "correct": correct,
+            "exact_match": _ratio(correct, len(rows)),
+            "contract": "prompt-only exact key match + deterministic raw-value copy",
         }
     return {
         "schema_version": "retrieval-kv-slot-v01",
