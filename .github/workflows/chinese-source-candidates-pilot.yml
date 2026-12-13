@@ -131,7 +131,7 @@ jobs:
           text_args=()
           if [ -n "$TEXT_FIELDS" ]; then
             read -r -a fields <<< "$TEXT_FIELDS"
-            text_args=(--text-fields ${fields[@]}})
+            text_args=(--text-fields "${fields[@]}")
           fi
           filter_args=()
           if [ -n "$MIN_LANGUAGE_SCORE" ]; then filter_args+=(--min-language-score "$MIN_LANGUAGE_SCORE"); fi
@@ -139,10 +139,10 @@ jobs:
           if [ -n "$MIN_SCORE" ]; then filter_args+=(--min-score "$MIN_SCORE"); fi
           if [ -n "$MAX_TOXICITY_SCORE" ]; then filter_args+=(--max-toxicity-score "$MAX_TOXICITY_SCORE"); fi
           python scripts/collect_hf_corpus.py \
-            --dataset "$DATASET" "\${config_args[@]}" \
+            --dataset "$DATASET" "${config_args[@]}" \
             --split train --revision "$REVISION" --category "$CATEGORY" \
-            --source-language "$SOURCE_LANGUAGE" --language "$LANGUAGE" "\${language_args[@]}" \
-            --declared-license "$DECLARED_LICENSE" "\${filter_args[@]}" "\${text_args[@]}" \
+            --source-language "$SOURCE_LANGUAGE" --language "$LANGUAGE" "${language_args[@]}" \
+            --declared-license "$DECLARED_LICENSE" "${filter_args[@]}" "${text_args[@]}" \
             --max-records "$MAX_RECORDS" --max-bytes "$MAX_BYTES" --seed 20261213 \
             --output "out/$SHARD.jsonl"
       - name: Upload candidate shard
@@ -174,9 +174,9 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t files < <(find /tmp/agi-source-candidates/raw -type f -name '*.jsonl' | sort)
-          test "\${#files[@]}" -eq 4
+          test "${#files[@]}" -eq 4
           python scripts/audit_acquired_mixture.py \
-            --input "\${files[@]}" \
+            --input "${files[@]}" \
             --output /tmp/agi-source-candidates/audit/human-audit-sample.jsonl \
             --report /tmp/agi-source-candidates/audit/human-audit-report.json \
             --per-stratum 30 --seed 20261213 --dedupe-exact
