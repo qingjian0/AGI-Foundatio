@@ -206,9 +206,12 @@ def validate_column_projection(
         required.add("quality_score")
     if min_score is not None:
         required.add("score")
-    if max_toxicity_score is not None:
-        if "toxicity" not in selected and "toxicity_score" not in selected:
-            required.add("toxicity")
+    if (
+        max_toxicity_score is not None
+        and "toxicity" not in selected
+        and "toxicity_score" not in selected
+    ):
+        required.add("toxicity")
 
     missing = sorted(required - selected)
     if missing:
