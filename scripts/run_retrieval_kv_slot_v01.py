@@ -282,7 +282,7 @@ def run(
     seed: int = 17,
     steps: int = 400,
     batch_size: int = 16,
-    examples_per_fact_count: int = 8,
+    examples_per_fact_count: int = 4,
     device_name: str = "cpu",
 ) -> dict[str, Any]:
     if seed not in {17, 29, 43} or min(steps, batch_size, examples_per_fact_count) < 1:
@@ -374,7 +374,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, choices=(17, 29, 43), default=17)
     parser.add_argument("--steps", type=int, default=400)
     parser.add_argument("--batch-size", type=int, default=16)
-    parser.add_argument("--examples-per-fact-count", type=int, default=8)
+    parser.add_argument("--examples-per-fact-count", type=int, default=4)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
