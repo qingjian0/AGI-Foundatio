@@ -214,3 +214,33 @@ Language token estimates from the current heuristic labels are English 78.85%, C
 The current contamination screen adds an exact-only normalized SHA-256 mode to avoid building a large shingle index over the full 1.53B-token train split. Workflow [48736569096](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48736569096) screens three deterministic seeds of the project's five synthetic cognitive task families (train and OOD prompts, 7,680 examples total). This is a narrow internal check only; it does not scan external public benchmarks or detect paraphrase/semantic contamination. External benchmark suites, privacy review beyond the current email/private-IP/credential regex, human labels, and all source-rights decisions remain release blockers.
 
 The candidate remains provisional: `release_ready=false`. No train manifest or source license status is promoted by the presence of the artifacts.
+
+
+## 6. Corpus-scale streaming token encoding
+
+The default `--storage-format torch` remains for backward-compatible small-corpus workflows. For a large train split, write a disk-backed signed-int32 stream instead:
+
+```bash
+python scripts/encode_corpus.py \
+  --input /data/processed/v1/train.jsonl \
+  --input-format jsonl \
+  --tokenizer /data/tokenizer/agi-bilingual-16k.model \
+  --storage-format raw-int32 \
+  --output /data/tokens/train.i32 \
+  --manifest /data/tokens/train.manifest.json
+```
+
+This mode encodes one document at a time, appends its token IDs and EOS directly to a little-endian int32 file, and writes token offsets to the JSONL document index. Python memory is bounded by the current document rather than the full corpus. The manifest records token count, file bytes, min/max token IDs, file SHA-256, tokenizer SHA-256, input SHA-256 values, and index SHA-256.
+
+Train directly from the mapped token file:
+
+```bash
+python scripts/pretrain_lm100m.py \
+  --tokens /data/tokens/train.i32 \
+  --tokens-format raw-int32 \
+  --token-manifest /data/tokens/train.manifest.json \
+  --checkpoint /data/checkpoints/agi-100m.pt \
+  --steps 1000 --batch-size 8 --sequence-length 2048
+```
+
+The pretraining runner maps the raw int32 file through `torch.from_file`; it does not deserialize the entire corpus into a resident Python list or tensor. It validates file size and the manifest's token-ID range without rescanning the entire mapped corpus. Add `--verify-token-sha256` when a full sequential integrity pass is required. Validation token files can also use raw-int32 with `--validation-tokens-format raw-int32` and `--validation-token-manifest`. The current trainer still samples random windows and is not yet a distributed or streaming-shuffle production trainer.
