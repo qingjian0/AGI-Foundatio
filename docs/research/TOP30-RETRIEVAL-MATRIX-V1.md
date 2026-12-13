@@ -27,7 +27,7 @@ Each seed creates six fact-count strata: 4, 8, 12, 16, 24, and 32 facts, with fo
 | Format OOD | 24 | Assignment OOD facts and answers in the alternate prompt format |
 | Unknown OOD | 24 | Query key absent from facts; held-out unknown keys are disjoint from train-unknown keys |
 
-The train and held-out unknown query-key pools are drawn from a shuffled common K-key namespace partition. They use the same key shape, have no overlap, and are never present in the facts of their own unknown examples. The generator checks this contract for every seed.
+The train and held-out unknown query-key pools are disjoint subsets of the same 64-key fact vocabulary. A bipartite matching allocator assigns one unique query key to each unknown example while ensuring it is absent from that prompt's facts. Each unknown query key nevertheless appears as a fact in other examples in its own split. This prevents a global out-of-vocabulary or numeric-range shortcut; the model must determine membership in the current prompt. The generator checks this contract for every seed.
 
 A prompt-only symbolic oracle must return 100% exact match on every split. The model receives only the prompt; target and target-value metadata are used for supervision and contract checks, never concatenated to the input.
 
