@@ -31,6 +31,34 @@ def test_planner_accepts_acquisition_audit_schema_and_budget() -> None:
     assert report["declared_actual_matches_category_sum"] is True
 
 
+
+def test_planner_accepts_real_expansion_audit_shape() -> None:
+    audit = {
+        "status": "acquisition_expansion_pending_quality_and_rights_review",
+        "target_training_tokens": 2_000_000_000,
+        "actual_tokens": 1_211_916_495,
+        "categories": {
+            "zh-general": {"target_tokens": 640_000_000, "actual_tokens": 79_813_135},
+            "en-general": {"target_tokens": 360_000_000, "actual_tokens": 108_544_337},
+            "math-logic": {"target_tokens": 200_000_000, "actual_tokens": 534_713_359},
+            "code": {"target_tokens": 240_000_000, "actual_tokens": 154_677_095},
+            "science-tech": {"target_tokens": 200_000_000, "actual_tokens": 49_143_730},
+            "books-encyclopedia": {"target_tokens": 160_000_000, "actual_tokens": 90_232_437},
+            "education-tutorials": {"target_tokens": 100_000_000, "actual_tokens": 104_882_957},
+            "other-languages": {"target_tokens": 100_000_000, "actual_tokens": 89_909_445},
+        },
+    }
+
+    report = build_report(audit)
+
+    assert report["target_training_tokens"] == 2_000_000_000
+    assert report["current_category_token_total"] == 1_211_916_495
+    assert report["declared_actual_matches_category_sum"] is True
+    assert report["sum_of_category_targets"] == 2_000_000_000
+    assert report["overall_target_coverage"] == 0.60595825
+    assert report["categories"]["math-logic"]["tokens_above_quota"] == 334_713_359
+    assert report["categories"]["zh-general"]["additional_tokens_needed"] == 560_186_865
+
 def test_planner_preserves_legacy_explicit_token_targets() -> None:
     report = build_report({"categories": {
         "code": {"target_tokens": 70, "actual_tokens": 50},
@@ -100,7 +128,7 @@ def test_streaming_document_selection_uses_sqlite_and_matches_compatibility_api(
         {"record_id": f"doc-{index}", "primary_category": "code", "split": "train",
          "token_start": index * 10, "token_end_exclusive": index * 10 + 7,
          "content_sha256": f"hash-{index}"}
-        for index in range(40)
+        for index in range(1050)
     ]
     index.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     quotas = {"code": 170}
