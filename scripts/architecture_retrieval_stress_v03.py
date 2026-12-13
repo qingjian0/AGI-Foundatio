@@ -12,6 +12,11 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from scripts.retrieval_pointer_v03 import absent_key_for_prompt
 
