@@ -9,6 +9,7 @@ on:
       - "scripts/audit_corpus.py"
       - "tests/test_corpus_pipeline.py"
       - "tests/test_evaluate_corpus_labels.py"
+      - "corpus/source-review-register.v1.json"
   workflow_dispatch:
 
 permissions:
@@ -134,6 +135,7 @@ jobs:
           python scripts/filter_split_corpus.py \
             --input "${inputs[@]}" \
             --source-metadata /tmp/agi-curation/source-metadata.json \
+            --source-review-register corpus/source-review-register.v1.json \
             --dataset-id agi100m-curated-candidate \
             --dataset-version 2026-12-10-v1 \
             --min-chars 80 --max-chars 100000 \
