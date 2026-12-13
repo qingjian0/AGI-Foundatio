@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import torch
 
+from scripts.architecture_retrieval_stress_v03 import Example
 from scripts.run_retrieval_kv_slot_v01 import (
     FactSlotRetriever,
     build_splits,
+    evaluate,
     run,
 )
 
@@ -92,3 +94,33 @@ def test_one_step_fact_slot_pilot_emits_complete_metrics_and_oracle_controls():
         assert "unknown_false_accept_rate" in metrics
         assert "by_fact_count" in metrics
     assert result["optimization"]["seconds"] > 0
+
+
+def test_duplicate_values_do_not_confuse_key_slot_selection_or_raw_copy():
+    torch.manual_seed(11)
+    model = FactSlotRetriever()
+    model.eval()
+    with torch.no_grad():
+        model.route[0].weight.zero_()
+        model.route[0].bias.zero_()
+        model.route[2].weight.zero_()
+        model.route[2].bias.fill_(1.0)
+    row = Example(
+        sample_id="duplicate-value-0001",
+        split="format_ood",
+        prompt="F:K007=repeat;K031=repeat;K052=other;Q=K031 <A>",
+        target="P01Vrepeat",
+        metadata={
+            "fact_count": "3",
+            "target_index": "1",
+            "target_key": "K031",
+            "target_value": "repeat",
+            "answerable": "true",
+            "format": "canonical",
+            "assignment_hashes": "",
+        },
+    )
+    metrics = evaluate(model, [row], torch.device("cpu"))
+    assert metrics["answerable_exact_match"] == 1.0
+    assert metrics["key_localization_accuracy"] == 1.0
+    assert metrics["value_copy_exact_match"] == 1.0
