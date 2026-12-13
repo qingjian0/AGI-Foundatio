@@ -14,7 +14,6 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 from torch.nn.utils.rnn import pad_sequence
 
-from agi_ai.architecture_modules import CompiledCandidateModel
 from agi_ai.fact_slot_retriever import FactSlotRetriever, copy_value_span
 
 
