@@ -83,15 +83,30 @@ def _build_answerable(
     rng = random.Random(seed)
     rows: list[RetrievalExample] = []
     serial = 0
+    # Cycle a seeded key permutation across all prompt slots. This guarantees
+    # identical full key-vocabulary coverage in train and assignment splits.
+    key_order = list(keys)
+    rng.shuffle(key_order)
+    key_cursor = 0
+    key_occurrences = {key: 0 for key in keys}
     for fact_count in FACT_COUNTS:
         for _ in range(examples_per_fact_count):
-            selected_keys = rng.sample(keys, fact_count)
+            selected_keys = [
+                key_order[(key_cursor + offset) % len(key_order)]
+                for offset in range(fact_count)
+            ]
+            key_cursor = (key_cursor + fact_count) % len(key_order)
+            rng.shuffle(selected_keys)
             facts = []
             for key in selected_keys:
                 candidates = _values_for_key(key, assignment_partition, values)
                 if not candidates:
                     raise AssertionError(f"no values available for key {key}")
-                facts.append((key, rng.choice(candidates)))
+                value_index = (
+                    _key_number(key) // 2 + key_occurrences[key]
+                ) % len(candidates)
+                facts.append((key, candidates[value_index]))
+                key_occurrences[key] += 1
             target_index = rng.randrange(fact_count)
             target_key, target_value = facts[target_index]
             fact_text = ";".join(f"{key}={value}" for key, value in facts)
