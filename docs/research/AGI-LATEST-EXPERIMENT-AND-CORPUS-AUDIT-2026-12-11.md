@@ -254,3 +254,51 @@ Workflow [48779679555](https://github.com/qingjian0/AGI-Foundatio/actions/runs/4
 Learned exact by unique fact count: 2=73.75%, 4=79.38%, 8=73.44%, 16=59.22%, 32=48.59%. This is close to Candidate C v3's 57.30% pooled OOD exact on the same 65-symbol space; overwrite support did not materially lift aggregate generalization. It does show that the latest-write-wins model can fit the two-update training protocol and remains strongly binding-sensitive under inference-time value shuffling.
 
 The first v4 artifact does not split OOD accuracy by whether the query targets the overwritten key. Follow-up workflow [48780514878](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48780514878) adds that query-type breakdown and is still running. Until that result is inspected, do not claim that overwritten-key queries generalize as well as untouched-key queries.
+
+
+## 2026-12-13 latest verified refresh
+
+### A. Acquisition-audit schema was checked against the real workflow output
+
+The assemble job in workflow run [48792598391](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48792598391) was inspected directly. Its actual `expansion-audit.json` schema is:
+
+- top-level `target_training_tokens=2,000,000,000`, `actual_tokens=1,211,916,495`;
+- each category contains explicit integer `target_tokens` and `actual_tokens`;
+- `unique_exact_documents=848,835`, `exact_duplicate_documents_removed=10,463`;
+- `overall_target_coverage=0.605958`, `all_eight_categories_nonempty=true`.
+
+The planner's legacy explicit-quota path already accepts this exact schema; it does not need to infer target weights from another report format. Added `test_planner_accepts_real_expansion_audit_shape` with the actual category totals and assertions for the 2B budget, aggregate count, coverage and category gap. This is a fixture copied from the workflow-produced schema, not a newly downloaded/retokenized corpus.
+
+### B. Document selection is now disk-backed on the CLI path
+
+- Commit `ae5f367` adds `select_documents_to_files()`: JSONL candidates are inserted into a temporary SQLite database in batches of 500; a deterministic index sorts by category, SHA-256 priority, record ID and source line ordinal; selected rows stream directly to JSONL.
+- The CLI uses this disk-backed function. The old list-returning `select_documents()` stays as a compatibility wrapper for small tests/callers and must not be used for the full corpus.
+- The v2 selection report records the selected-manifest SHA-256 and declares the SQLite external-sort engine.
+- The regression test now writes 1,050 synthetic documents, forcing multiple insert batches and checking streaming output against the compatibility path.
+- Output and report are staged in same-directory temporary files and individually atomically replaced. SQLite shifts candidate storage from Python heap to temporary disk; a full-scale run still needs a disk-capacity and wall-clock benchmark.
+
+### C. Foundation CI regression correction
+
+The failed Foundation run [48965301880](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48965301880) had 215 passing tests and one failure. The remaining failure was a stale expected hash in `tests/test_corpus_io.py`: implementation hashes normalized `text.strip()`, but the assertion hashed leading/trailing whitespace. Commit `1d337db` updates the expected digest to normalized text. This fixes the mismatch in the test source; the corrected full Foundation CI has not yet returned a passing result in this refresh. Intermediate attempts were cancelled by subsequent PR updates, so do not mark the latest head as CI-green until a completed run is inspected.
+
+### D. December 13 experiment replications
+
+**Candidate B memory ablations** — [Run 48965301858](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48965301858), artifact `16613114411` (SHA-256 `e14338335104ffae61f8c6d4b858217234731257ddc68ee695c52ec3090a2bf8`).
+
+- 105 cells: 7 variants × 5 initialization seeds × 3 prompt permutations; 500 steps; 129,600 trainable parameters.
+- All variants passed the easy training-copy task (120/120 train queries per variant).
+- Learned-cap256 scored 106/120 OOD; shuffled-values-cap256 107/120; no-read-cap256 71/120; learned-cap1 109/120.
+- Read-enabled variants beat no-read on this narrow copy task, but shuffled values tie/edge the learned reader. Correct key/value binding is not required for the observed score. The task is not an independent fact-table associative lookup. Capacity 1's +3 answers are not enough to select an architecture.
+
+**Associative retrieval shared-map v4** — [Run 48965301920](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48965301920), artifact `16615295741` (SHA-256 `eef96f11daf1b49189655041831ee4eb48a75613257c8dff61dd49aaae00236e`).
+
+- 30 cells: 5 variants × 3 model seeds × 2 map permutations; 1,200 steps; 129,600 trainable parameters.
+- 0/30 cells reached 100% training exact match. The train-fit gate failed across all variants.
+- OOD exact scores were 1.04%–3.91%, near the 3.125% uniform-guess baseline for 32 possible values.
+- No architecture ranking is valid. Stop OOD comparison until a training-fit curve passes the G1 gate.
+
+### E. Corpus and training status unchanged
+
+The 848,835-document / 1,211,916,495-token inventory is an acquisition snapshot, not a frozen train release. The eight source categories still require independent human category/quality review, source-level rights verification, privacy review and full benchmark-contamination gates. No full train document index or real document-selection manifest has been generated by this update. No 2B training corpus has been approved, and no formal 97.6M-parameter pretraining run or trained checkpoint is claimed.
+
+PR #30 remains open and draft; it has not been merged.
