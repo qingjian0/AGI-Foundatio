@@ -33,13 +33,13 @@ jobs:
       - name: Train one previously unseen paired cell
         run: |
           python scripts/run_explicit_kv_overwrite_v5_1.py \
-            --seeds \${{ matrix.model_seed }} \
-            --dataset-seeds \${{ matrix.dataset_seed }} \
-            --steps \${{ matrix.steps }} \
+            --seeds ${{ matrix.model_seed }} \
+            --dataset-seeds ${{ matrix.dataset_seed }} \
+            --steps ${{ matrix.steps }} \
             --fact-counts 4 8 16 32 \
             --signatures-per-cell 8 \
             --replicas-per-signature 1 \
-            --output-dir artifacts/v5-1-confirmation/steps-\${{ matrix.steps }}/model-\${{ matrix.model_seed }}-data-\${{ matrix.dataset_seed }}
+            --output-dir artifacts/v5-1-confirmation/steps-${{ matrix.steps }}/model-${{ matrix.model_seed }}-data-${{ matrix.dataset_seed }}
       - name: Validate this cell and checkpoint
         run: |
           python - <<'PY'
@@ -55,9 +55,9 @@ jobs:
           summary = json.loads(summaries[0].read_text(encoding="utf-8"))
           assert summary["run_count"] == 1
           report = summary["reports"][0]
-          assert report["steps"] == \${{ matrix.steps }}
-          assert report["model_seed"] == \${{ matrix.model_seed }}
-          assert report["dataset_seed"] == \${{ matrix.dataset_seed }}
+          assert report["steps"] == ${{ matrix.steps }}
+          assert report["model_seed"] == ${{ matrix.model_seed }}
+          assert report["dataset_seed"] == ${{ matrix.dataset_seed }}
           assert report["trainable_parameters"] == 129600
           assert report["schedule_signature_intersection_count"] == 0
           assert set(report["train_map_hashes"]).isdisjoint(report["ood_map_hashes"])
@@ -95,8 +95,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: explicit-kv-v5-1-confirm-steps-\${{ matrix.steps }}-model-\${{ matrix.model_seed }}-data-\${{ matrix.dataset_seed }}
-          path: artifacts/v5-1-confirmation/steps-\${{ matrix.steps }}/model-\${{ matrix.model_seed }}-data-\${{ matrix.dataset_seed }}/
+          name: explicit-kv-v5-1-confirm-steps-${{ matrix.steps }}-model-${{ matrix.model_seed }}-data-${{ matrix.dataset_seed }}
+          path: artifacts/v5-1-confirmation/steps-${{ matrix.steps }}/model-${{ matrix.model_seed }}-data-${{ matrix.dataset_seed }}/
           if-no-files-found: warn
           retention-days: 30
 
