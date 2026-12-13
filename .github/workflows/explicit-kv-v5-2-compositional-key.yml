@@ -1,0 +1,270 @@
+name: Candidate C v5.2 compositional-key validation
+
+on:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/explicit-kv-v5-2-compositional-key.yml"
+      - "src/agi_ai/explicit_kv_overwrite_v5_2_retrieval.py"
+      - "scripts/run_explicit_kv_overwrite_v5_2.py"
+      - "tests/test_explicit_kv_overwrite_v5_2_retrieval.py"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/explicit-kv-v5-2-compositional-key.yml"
+      - "src/agi_ai/explicit_kv_overwrite_v5_2_retrieval.py"
+      - "scripts/run_explicit_kv_overwrite_v5_2.py"
+      - "tests/test_explicit_kv_overwrite_v5_2_retrieval.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agi100m-v5-2-compositional-key
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and CPU training dependencies
+        run: python -m pip install -e ".[dev,train]"
+      - name: Run composite-key parser, generator, and symbolic-oracle tests
+        run: python -m pytest tests/test_explicit_kv_overwrite_v5_2_retrieval.py -q
+      - name: Run two-step 4/64-fact integration smoke test
+        run: |
+          python scripts/run_explicit_kv_overwrite_v5_2.py \
+            --seeds 17 \
+            --dataset-seeds 20261221 \
+            --steps 2 \
+            --fact-counts 4 64 \
+            --signatures-per-cell 4 \
+            --replicas-per-signature 1 \
+            --output-dir /tmp/explicit-kv-v5-2-smoke
+      - name: Lint v5.2 implementation
+        run: ruff check scripts/run_explicit_kv_overwrite_v5_2.py src/agi_ai/explicit_kv_overwrite_v5_2_retrieval.py tests/test_explicit_kv_overwrite_v5_2_retrieval.py
+
+  train-cell:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        model_seed: [17, 29, 43, 71, 101, 113, 127, 149, 173, 197]
+        dataset_seed: [20261221, 20261222, 20261223]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and CPU training dependencies
+        run: python -m pip install -e ".[train]"
+      - name: Train one compositional-key confirmation cell
+        env:
+          MODEL_SEED: ${{ matrix.model_seed }}
+          DATASET_SEED: ${{ matrix.dataset_seed }}
+        run: |
+          python scripts/run_explicit_kv_overwrite_v5_2.py \
+            --seeds "$MODEL_SEED" \
+            --dataset-seeds "$DATASET_SEED" \
+            --steps 400 \
+            --fact-counts 4 8 16 32 64 \
+            --signatures-per-cell 4 \
+            --replicas-per-signature 1 \
+            --output-dir "artifacts/v5-2/model-${MODEL_SEED}-data-${DATASET_SEED}"
+      - name: Upload per-cell report and checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explicit-kv-v5-2-cell-${{ matrix.model_seed }}-${{ matrix.dataset_seed }}
+          path: artifacts/v5-2/model-${MODEL_SEED}-data-${DATASET_SEED}/
+          if-no-files-found: warn
+          retention-days: 30
+
+  aggregate:
+    if: always()
+    needs: [validate, train-cell]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download all completed v5.2 cells
+        uses: actions/download-artifact@v4
+        with:
+          pattern: explicit-kv-v5-2-cell-*
+          path: artifacts/v5-2
+          merge-multiple: false
+      - name: Aggregate by independent map and enforce first compositional gate
+        run: |
+          python - <<'PY'
+          import json
+          import random
+          import statistics
+          from collections import defaultdict
+          from pathlib import Path
+
+          root = Path("artifacts/v5-2")
+          expected_models = {17, 29, 43, 71, 101, 113, 127, 149, 173, 197}
+          expected_datasets = {20261221, 20261222, 20261223}
+          expected = {
+              (model, dataset)
+              for model in expected_models
+              for dataset in expected_datasets
+          }
+          cells = {}
+          for path in sorted(root.glob("**/model-*.json")):
+              report = json.loads(path.read_text(encoding="utf-8"))
+              key = (report["model_seed"], report["dataset_seed"])
+              if key in cells:
+                  raise RuntimeError(f"duplicate cell: {key}")
+              cells[key] = report
+          assert set(cells) == expected, {
+              "missing": sorted(expected - set(cells)),
+              "unexpected": sorted(set(cells) - expected),
+          }
+
+          gates = {
+              "all_train_fit": True,
+              "ood_4_to_32_ge_95pct": True,
+              "ood_64_ge_90pct": True,
+              "all_fact_and_query_subgroups_ge_90pct": True,
+              "learned_beats_shuffled_and_latest_by_50pp": True,
+              "pair_schedule_map_history_splits_disjoint": True,
+              "parameter_budget_exact": True,
+          }
+          map_clusters = defaultdict(lambda: defaultdict(list))
+          model_seed_scores = defaultdict(list)
+
+          for (model_seed, dataset_seed), report in sorted(cells.items()):
+              gates["parameter_budget_exact"] &= (
+                  report["trainable_parameters"] == 129600
+              )
+              gates["all_train_fit"] &= (
+                  report["train"]["exact_match"] == 1.0
+                  and report["train_fit_gate_passed"] is True
+              )
+              gates["pair_schedule_map_history_splits_disjoint"] &= (
+                  report["train_ood_pair_intersection_count"] == 0
+                  and report["schedule_signature_intersection_count"] == 0
+                  and set(report["train_map_hashes"]).isdisjoint(report["ood_map_hashes"])
+                  and set(report["train_history_hashes"]).isdisjoint(report["ood_history_hashes"])
+                  and report["train_component_values"] == list(range(0x20, 0x60))
+                  and set(report["ood_component_values"]).issubset(
+                      set(report["train_component_values"])
+                  )
+              )
+              learned = report["ood_controls"]["learned"]
+              by_fact = learned["by_fact_count"]
+              by_query = learned["by_query_type"]
+              for fact_count in ("4", "8", "16", "32"):
+                  gates["ood_4_to_32_ge_95pct"] &= (
+                      by_fact[fact_count]["exact_match"] >= 0.95
+                      and learned["by_fact_count_map_macro_exact"][fact_count] >= 0.95
+                  )
+              gates["ood_64_ge_90pct"] &= (
+                  by_fact["64"]["exact_match"] >= 0.90
+                  and learned["by_fact_count_map_macro_exact"]["64"] >= 0.90
+              )
+              gates["all_fact_and_query_subgroups_ge_90pct"] &= all(
+                  item["exact_match"] >= 0.90
+                  for item in by_fact.values()
+              ) and all(
+                  item["exact_match"] >= 0.90
+                  for item in by_query.values()
+              )
+              deltas = report["paired_learned_minus_controls"]
+              gates["learned_beats_shuffled_and_latest_by_50pp"] &= (
+                  deltas["shuffled_values"]["micro_exact_match_delta"] >= 0.50
+                  and deltas["latest_slot"]["micro_exact_match_delta"] >= 0.50
+              )
+              for map_id, metrics in learned["per_map"].items():
+                  fact_count = str(metrics["fact_count"])
+                  cluster_key = (dataset_seed, map_id)
+                  map_clusters[fact_count][cluster_key].append(
+                      metrics["exact_match"]
+                  )
+              model_seed_scores[model_seed].append(learned["exact_match"])
+
+          def bootstrap_map_ci(values, seed):
+              if len(values) < 2:
+                  return {
+                      "low_95": None,
+                      "high_95": None,
+                      "map_clusters": len(values),
+                  }
+              rng = random.Random(seed)
+              means = sorted(
+                  statistics.fmean(rng.choices(values, k=len(values)))
+                  for _ in range(2000)
+              )
+              return {
+                  "low_95": means[int(0.025 * (len(means) - 1))],
+                  "high_95": means[int(0.975 * (len(means) - 1))],
+                  "map_clusters": len(values),
+              }
+
+          map_level_ci = {}
+          for fact_count, clusters in sorted(map_clusters.items()):
+              values = [statistics.fmean(scores) for scores in clusters.values()]
+              map_level_ci[fact_count] = {
+                  "mean_map_exact": statistics.fmean(values),
+                  **bootstrap_map_ci(values, 20261213 + int(fact_count)),
+              }
+
+          summary = {
+              "schema_version": "agi100m-v5-2-compositional-key-first-gate-v1",
+              "status": "passed" if all(gates.values()) else "failed",
+              "cell_count": len(cells),
+              "model_seed_count": len(expected_models),
+              "dataset_seed_count": len(expected_datasets),
+              "optimizer_updates": 400,
+              "fact_counts": [4, 8, 16, 32, 64],
+              "gates": gates,
+              "map_clustered_ood_confidence_intervals": map_level_ci,
+              "per_model_seed_mean_ood": {
+                  str(seed): statistics.fmean(scores)
+                  for seed, scores in sorted(model_seed_scores.items())
+              },
+              "mean_ood_learned_exact": statistics.fmean(
+                  report["ood_controls"]["learned"]["exact_match"]
+                  for report in cells.values()
+              ),
+              "mean_ood_shuffled_values_exact": statistics.fmean(
+                  report["ood_controls"]["shuffled_values"]["exact_match"]
+                  for report in cells.values()
+              ),
+              "mean_ood_latest_slot_exact": statistics.fmean(
+                  report["ood_controls"]["latest_slot"]["exact_match"]
+                  for report in cells.values()
+              ),
+              "interpretation_limit": (
+                  "Synthetic byte-level associative retrieval only; no natural-language "
+                  "or general-reasoning capability claim."
+              ),
+          }
+          Path("artifacts/v5-2").mkdir(parents=True, exist_ok=True)
+          Path("artifacts/v5-2/compositional-key-summary.json").write_text(
+              json.dumps(summary, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(summary, indent=2))
+          if not all(gates.values()):
+              raise SystemExit(1)
+          PY
+      - name: Upload compositional-key aggregate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explicit-kv-v5-2-compositional-key-aggregate
+          path: artifacts/v5-2/compositional-key-summary.json
+          if-no-files-found: warn
+          retention-days: 30

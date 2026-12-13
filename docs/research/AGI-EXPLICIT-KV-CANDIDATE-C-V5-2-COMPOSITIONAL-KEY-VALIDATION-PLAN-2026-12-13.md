@@ -1,6 +1,6 @@
 # Candidate C v5.2 — compositional-key and address-generalization plan
 
-**Status:** research protocol drafted; implementation and experiments not yet run.  
+**Status:** protocol specified; v5.2 parser/generator/runner and a 30-cell, 400-update calibration workflow added. Results remain pending until the aggregate artifact is inspected.  
 **Prerequisite:** finish the v5.1 unseen-seed confirmation matrix before interpreting v5.2 as an architecture progression.  
 **Parameter target:** retain exactly 129,600 trainable parameters for the first controlled comparison.
 
