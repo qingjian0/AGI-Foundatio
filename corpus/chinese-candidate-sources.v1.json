@@ -11,9 +11,18 @@
       "declared_license_metadata": "apache-2.0",
       "license_card_note": "README requires OpenCSG Community License; it says commercial use requires compliance with the Community License and Apache 2.0, and asks users to obtain permission for commercial use.",
       "scale_claims": {
-        "score_4_5": {"tokens_approx": 4600000000, "bytes_approx": 70000000000},
-        "score_3_4": {"tokens_approx": 53000000000, "bytes_approx": 800000000000},
-        "score_2_3": {"tokens_approx": 93000000000, "bytes_approx": 1400000000000}
+        "score_4_5": {
+          "tokens_approx": 46000000000,
+          "bytes_approx": 70000000000
+        },
+        "score_3_4": {
+          "tokens_approx": 53000000000,
+          "bytes_approx": 800000000000
+        },
+        "score_2_3": {
+          "tokens_approx": 93000000000,
+          "bytes_approx": 1400000000000
+        }
       },
       "recommended_slice": "Start evaluation with score 4-5; separately sample score 3-4. Exclude score 2-3 from the initial high-quality mix until its marginal value is measured.",
       "status": "candidate_pending_custom_license_review_and_sample_audit",
