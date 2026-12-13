@@ -53,6 +53,79 @@ def test_acquired_mixture_sampler_uses_category_source_and_config_strata(tmp_pat
     assert all("sha256" in item for item in report["input_files"].values())
 
 
+
+def test_acquired_mixture_sampler_deduplicates_like_expansion_audit(tmp_path: Path) -> None:
+    prior = tmp_path / "prior" / "raw"
+    expansion = tmp_path / "expansion"
+    prior.mkdir(parents=True)
+    expansion.mkdir()
+    zh_row = {
+        "text": "Café   shared document",
+        "document_id": "zh-prior",
+        "primary_category": "zh-general",
+        "source": {"source_id": "wikimedia/wikipedia", "config": "20231101.zh",
+                   "license_review_status": "pending"},
+    }
+    duplicate_zh = {
+        **zh_row,
+        "text": "Cafe\u0301 shared document",
+        "document_id": "zh-expansion",
+    }
+    duplicate_code = {
+        "text": "Café shared document",
+        "document_id": "code-duplicate",
+        "primary_category": "code",
+        "source": {"source_id": "allenai/dolma3.5_pool", "config": "swallow-code",
+                   "license_review_status": "pending"},
+    }
+    unique_en = {
+        "text": "A separate English document",
+        "document_id": "en-unique",
+        "primary_category": "en-general",
+        "source": {"source_id": "allenai/dolma3.5_pool", "config": "cc_all_dressed",
+                   "license_review_status": "pending"},
+    }
+    (prior / "zh-general.jsonl").write_text(
+        json.dumps(zh_row, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (expansion / "zh-general-extra.jsonl").write_text(
+        json.dumps(duplicate_zh, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (expansion / "code-extra.jsonl").write_text(
+        json.dumps(duplicate_code, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (expansion / "en-general-extra.jsonl").write_text(
+        json.dumps(unique_en, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "audit_acquired_mixture.py"
+    output = tmp_path / "deduped-sample.jsonl"
+    report_path = tmp_path / "deduped-report.json"
+    subprocess.run([
+        sys.executable, str(script), "--input",
+        str(expansion / "code-extra.jsonl"),
+        str(prior / "zh-general.jsonl"),
+        str(expansion / "en-general-extra.jsonl"),
+        str(expansion / "zh-general-extra.jsonl"),
+        "--output", str(output), "--report", str(report_path),
+        "--per-stratum", "5", "--seed", "29", "--dedupe-exact",
+    ], check=True, capture_output=True, text=True)
+
+    sample = [
+        json.loads(line)
+        for line in output.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+
+    assert len(sample) == 2
+    assert {row["primary_category"] for row in sample} == {"zh-general", "en-general"}
+    assert report["population_documents"] == 2
+    assert report["deduplication"]["enabled"] is True
+    assert report["deduplication"]["duplicate_documents_removed"] == 2
+    assert report["deduplication"]["cross_category_duplicates_removed"] == 1
+    assert all(row["audit_stratum_population"] == 1 for row in sample)
+
 def test_acquired_mixture_sampler_rejects_invalid_rows(tmp_path: Path) -> None:
     source = tmp_path / "bad.jsonl"
     source.write_text('{"text": 12}\n', encoding="utf-8")
