@@ -80,7 +80,7 @@ jobs:
         with:
           name: agi-100m-mixture-expansion-v1
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.source_run_id }}
+          run-id: ${{ inputs.source_run_id || '48792598391' }}
           github-token: ${{ github.token }}
           path: /tmp/agi-mixture
       - name: Locate expansion JSONL shards
@@ -110,7 +110,7 @@ jobs:
             --per-stratum "$PER_STRATUM" --seed "$SEED"
       - name: Bind audit report to verified source run and artifact
         env:
-          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id || '48792598391' }}
           SOURCE_HEAD_SHA: ${{ steps.source.outputs.source_head_sha }}
           SOURCE_ARTIFACT_ID: ${{ steps.source.outputs.artifact_id }}
           SOURCE_ARTIFACT_DIGEST: ${{ steps.source.outputs.artifact_digest }}
