@@ -86,6 +86,47 @@ def test_document_selection_is_deterministic_train_only_and_within_quotas(tmp_pa
     assert all(row["split"] == "train" for row in first)
 
 
+
+def test_streaming_document_selection_uses_sqlite_and_matches_compatibility_api(tmp_path) -> None:
+    import json
+
+    from scripts.plan_mixture_rebalance import (
+        select_documents,
+        select_documents_to_files,
+    )
+
+    index = tmp_path / "streaming-index.jsonl"
+    rows = [
+        {"record_id": f"doc-{index}", "primary_category": "code", "split": "train",
+         "token_start": index * 10, "token_end_exclusive": index * 10 + 7,
+         "content_sha256": f"hash-{index}"}
+        for index in range(40)
+    ]
+    index.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    quotas = {"code": 170}
+    expected, expected_report = select_documents(index, quotas, 2026, "audit")
+    output = tmp_path / "selected.jsonl"
+    report_path = tmp_path / "selection-report.json"
+
+    report = select_documents_to_files(
+        index, quotas, 2026, output, report_path, "audit"
+    )
+    actual = [
+        json.loads(line)
+        for line in output.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+    assert actual == expected
+    assert report == expected_report
+    assert report["schema_version"] == "agi100m-document-selection-v2"
+    assert report["selection_engine"] == {
+        "type": "sqlite_external_sort",
+        "candidate_batch_rows": 500,
+        "python_candidate_list": False,
+    }
+    assert json.loads(report_path.read_text(encoding="utf-8")) == report
+
 def test_document_selection_rejects_held_out_and_missing_categories(tmp_path) -> None:
     import json
 
