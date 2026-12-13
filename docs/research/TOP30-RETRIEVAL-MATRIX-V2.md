@@ -76,8 +76,8 @@ The symbolic oracle is never used to generate model predictions or to provide mo
 - [x] Factor-isolation assertions for assignment, numeric key ID, prefix, unseen values, and alternate format.
 - [x] Mixed answerable/unknown evaluation with in-vocabulary absent queries.
 - [x] Symbolic oracle validation and seed-sensitive SHA-256 manifest.
-- [ ] Candidate runner emitting first-byte answerability margins.
-- [ ] Validation-only threshold selection and test metrics.
+- [x] Candidate runner emits first-byte P-vs-U answerability margins and per-example predictions.
+- [x] Validation-only threshold selection with frozen-threshold test metrics and controls.
 - [ ] Paired-seed aggregation with bootstrap confidence intervals.
 - [ ] F0/F1/F2 matched training experiment.
 
