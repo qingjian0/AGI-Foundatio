@@ -94,6 +94,14 @@ def test_acquired_mixture_sampler_deduplicates_like_expansion_audit(tmp_path: Pa
     (expansion / "code-extra.jsonl").write_text(
         json.dumps(duplicate_code, ensure_ascii=False) + "\n", encoding="utf-8"
     )
+    (expansion / "unspecified-extra.jsonl").write_text(
+        json.dumps({
+            "text": "Unclassified control row",
+            "primary_category": "unspecified",
+            "source": {"source_id": "unclassified/source", "config": "unknown"},
+        }) + "\n",
+        encoding="utf-8",
+    )
     (expansion / "en-general-extra.jsonl").write_text(
         json.dumps(unique_en, ensure_ascii=False) + "\n", encoding="utf-8"
     )
@@ -107,6 +115,7 @@ def test_acquired_mixture_sampler_deduplicates_like_expansion_audit(tmp_path: Pa
         str(prior / "zh-general.jsonl"),
         str(expansion / "en-general-extra.jsonl"),
         str(expansion / "zh-general-extra.jsonl"),
+        str(expansion / "unspecified-extra.jsonl"),
         "--output", str(output), "--report", str(report_path),
         "--per-stratum", "5", "--seed", "29", "--dedupe-exact",
     ], check=True, capture_output=True, text=True)
@@ -124,6 +133,7 @@ def test_acquired_mixture_sampler_deduplicates_like_expansion_audit(tmp_path: Pa
     assert report["deduplication"]["enabled"] is True
     assert report["deduplication"]["duplicate_documents_removed"] == 2
     assert report["deduplication"]["cross_category_duplicates_removed"] == 1
+    assert report["deduplication"]["out_of_scope_rows_excluded"] == 1
     assert all(row["audit_stratum_population"] == 1 for row in sample)
 
 def test_acquired_mixture_sampler_rejects_invalid_rows(tmp_path: Path) -> None:
