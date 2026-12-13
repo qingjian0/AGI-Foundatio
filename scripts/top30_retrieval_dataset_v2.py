@@ -264,6 +264,18 @@ def validate_suite(suite: dict[str, list[RetrievalExample]]) -> dict[str, Any]:
 
     if any(row.metadata["format"] != "alternate" for row in suite["format_ood"]):
         raise AssertionError("format OOD must use alternate serialization")
+    assignment_rows = suite["assignment_ood"]
+    format_rows = suite["format_ood"]
+    if len(assignment_rows) != len(format_rows):
+        raise AssertionError("format OOD must be paired one-to-one with assignment OOD")
+    for assignment_row, format_row in zip(assignment_rows, format_rows, strict=True):
+        if (
+            parse_prompt(assignment_row.prompt) != parse_prompt(format_row.prompt)
+            or assignment_row.target != format_row.target
+            or assignment_row.metadata["answerable"] != format_row.metadata["answerable"]
+            or assignment_row.metadata["target_index"] != format_row.metadata["target_index"]
+        ):
+            raise AssertionError("format OOD may change serialization only")
     for split in ("train", "validation", "assignment_ood", "key_id_ood",
                   "key_prefix_ood", "unseen_value_ood"):
         if any(row.metadata["format"] != "canonical" for row in suite[split]):
@@ -286,6 +298,7 @@ def validate_suite(suite: dict[str, list[RetrievalExample]]) -> dict[str, Any]:
         "assignment_key_vocab_match": train_keys == assignment_keys,
         "assignment_value_vocab_match": train_values == assignment_values,
         "unseen_value_overlap": len(unseen_values & train_values),
+        "format_semantics_match": True,
         "oracle_exact_match": {split: 1.0 for split in suite},
     }
 
@@ -319,19 +332,31 @@ def build_suite(seed: int = 17, examples_per_fact_count: int = 24) -> dict[str, 
         "unseen_value_ood", known_keys, seed + 5, examples_per_fact_count,
         values=UNSEEN_VALUES,
     )
-    format_answerable = _build_answerable(
-        "format_ood", known_keys, seed + 6, examples_per_fact_count,
-        assignment_partition="assignment_test", alternate=True,
+    assignment_rows = _add_unknowns(
+        assignment, "assignment_ood", seed + 103, known_keys[1::2]
     )
+    # Format OOD is a strict paired serialization transform: facts, query,
+    # answerability, and target bytes are copied exactly from Assignment OOD.
+    format_rows: list[RetrievalExample] = []
+    for index, row in enumerate(assignment_rows):
+        facts, query = parse_prompt(row.prompt)
+        fact_text = ";".join(f"{key}={value}" for key, value in facts)
+        metadata = dict(row.metadata)
+        metadata["format"] = "alternate"
+        format_rows.append(RetrievalExample(
+            sample_id=f"format_ood-{index:05d}",
+            split="format_ood",
+            prompt=f"FACTS[{fact_text}] QUERY[{query}] <A>",
+            target=row.target,
+            metadata=metadata,
+        ))
 
     suite = {
         "train": _add_unknowns(train_answerable, "train", seed + 101, known_keys[::2]),
         "validation": _add_unknowns(
             validation_answerable, "validation", seed + 102, known_keys[1::2]
         ),
-        "assignment_ood": _add_unknowns(
-            assignment, "assignment_ood", seed + 103, known_keys[1::2]
-        ),
+        "assignment_ood": assignment_rows,
         "key_id_ood": _add_unknowns(
             key_id, "key_id_ood", seed + 104, unseen_id_keys[1::2]
         ),
@@ -341,9 +366,7 @@ def build_suite(seed: int = 17, examples_per_fact_count: int = 24) -> dict[str, 
         "unseen_value_ood": _add_unknowns(
             unseen_value, "unseen_value_ood", seed + 106, known_keys[1::2]
         ),
-        "format_ood": _add_unknowns(
-            format_answerable, "format_ood", seed + 107, known_keys[1::2]
-        ),
+        "format_ood": format_rows,
     }
     validate_suite(suite)
     return suite
