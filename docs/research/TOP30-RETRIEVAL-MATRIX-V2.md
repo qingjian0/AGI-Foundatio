@@ -1,6 +1,6 @@
 # Top-30 Retrieval Benchmark V2
 
-**Status:** dataset contract and deterministic generator implemented; model runner and score aggregation remain a separate gate. No candidate is promoted by this protocol.
+**Status:** factor-isolated dataset generator, candidate training runner, and validation-only calibration implemented; full three-seed pilot and bootstrap aggregation are pending. No candidate is promoted by this protocol.
 
 ## Why V2 exists
 
@@ -28,7 +28,7 @@ Assignment OOD uses a per-key parity partition: every key's train and held-out v
 
 Key-ID OOD and key-prefix OOD are separate. The first preserves the K prefix and changes only numeric identifier range; the second changes the prefix. Unseen-value OOD is separate again.
 
-Unknown examples are mixed 1:1 with answerable examples in validation and every OOD split. Each unknown query is drawn uniformly from the complete split-specific key vocabulary, restricted only to keys absent from its own prompt. Training and held-out unknown queries use disjoint, deterministic halves of the same in-distribution key vocabulary; each half contains both numeric parities, preventing parity from acting as a shortcut while retaining disjoint unknown-query IDs. This removes OOV, prefix, and forced parity shortcuts.
+Unknown examples are mixed 1:1 with answerable examples in validation and every OOD split. Each unknown query is drawn uniformly from its predefined split-specific unknown-query pool, a subset of that split's fact-key vocabulary, and is restricted to keys absent from its own prompt. Training and held-out unknown queries use disjoint, deterministic halves of the same in-distribution key vocabulary; each half contains both numeric parities, preventing parity from acting as a shortcut while retaining disjoint unknown-query IDs. This removes OOV, prefix, and forced parity shortcuts.
 
 ## Output and metrics contract
 
