@@ -189,7 +189,11 @@ def main() -> None:
             if args.dedupe_exact
             else "deterministic-reservoir-sampling-by-category-source-config"
         ),
-        "deduplication": {\n            "enabled": args.dedupe_exact,\n            "normalization": "NFKC plus collapsed Unicode whitespace" if args.dedupe_exact else None,\n            **dedupe_stats,\n        },
+        "deduplication": {
+            "enabled": args.dedupe_exact,
+            "normalization": "NFKC plus collapsed Unicode whitespace" if args.dedupe_exact else None,
+            **dedupe_stats,
+        },
         "seed": args.seed,
         "per_stratum_cap": args.per_stratum,
         "population_documents": population,
