@@ -1,6 +1,5 @@
-"""Minimal, resumable pretraining loop for packed token-ID tensors.
+"""Minimal, resumable pretraining loop for packed token-ID tensors or mapped raw-int32 corpora.
 
-Input format: a 1-D torch tensor of token IDs saved with torch.save.
 This is an engineering smoke runner, not a production distributed trainer.
 """
 
@@ -114,9 +113,6 @@ def main() -> None:
             raise ValueError("validation token corpus must not be empty")
         if validation_tokens.dtype not in (torch.int16, torch.int32, torch.int64, torch.uint16):
             raise ValueError("validation token tensor must use an integer dtype")
-    if tokens.dtype not in (torch.int16, torch.int32, torch.int64, torch.uint16):
-        raise ValueError("token tensor must use an integer dtype")
-
     if args.small_model:
         config = LMConfig(vocab_size=256, max_seq_len=max(args.sequence_length, 8),
                           n_layers=2, hidden_size=32, n_heads=4,
