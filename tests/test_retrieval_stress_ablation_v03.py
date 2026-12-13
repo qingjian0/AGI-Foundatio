@@ -92,11 +92,11 @@ def test_assignment_and_format_views_reuse_same_heldout_unknown_keys():
     assignment = add_unknown(suite["assignment_ood"], absent_keys_by_serial=by_serial)
     formatted = add_unknown(suite["format_ood"], absent_keys_by_serial=by_serial)
     assignment_keys = {
-        row.sample_id.rsplit("-", 1)[-1]: row.metadata["target_key"]
+        row.sample_id.removesuffix("-unknown").rsplit("-", 1)[-1]: row.metadata["target_key"]
         for row in assignment[len(suite["assignment_ood"]):]
     }
     format_keys = {
-        row.sample_id.rsplit("-", 1)[-1]: row.metadata["target_key"]
+        row.sample_id.removesuffix("-unknown").rsplit("-", 1)[-1]: row.metadata["target_key"]
         for row in formatted[len(suite["format_ood"]):]
     }
     assert assignment_keys == format_keys == by_serial
