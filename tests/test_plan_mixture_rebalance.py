@@ -85,6 +85,20 @@ def test_planner_rejects_non_integer_actual_token_counts_with_type_error() -> No
     with pytest.raises(TypeError, match="integer actual_tokens"):
         build_report({"categories": {"code": {"actual_tokens": 1.5, "target_tokens": 10}}})
 
+
+def test_planner_raises_type_error_for_non_integer_counts_and_seed(tmp_path) -> None:
+    from scripts.plan_mixture_rebalance import select_documents
+
+    with pytest.raises(TypeError, match="integer actual_tokens"):
+        build_report({
+            "categories": {
+                "code": {"actual_tokens": "12", "target_tokens": 20},
+            },
+        })
+
+    with pytest.raises(TypeError, match="seed must be an integer"):
+        select_documents(tmp_path / "not-read.jsonl", {"code": 10}, "17")
+
 def test_integer_quota_allocator_rejects_invalid_inputs() -> None:
     with pytest.raises(ValueError):
         allocate_integer_quotas({"code": 1.0}, 0)
