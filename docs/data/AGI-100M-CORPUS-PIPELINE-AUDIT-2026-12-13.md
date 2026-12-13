@@ -1,111 +1,163 @@
-# AGI-100M Corpus Pipeline Audit — 2026-12-13
+# AGI-100M Corpus Pipeline — Corrected Status Audit (2026-12-13)
 
-## Scope
+## Scope and correction
 
-This audit covers only the AGI-100M corpus and training-data pipeline in `qingjian0/AGI-Foundatio`. It does not cover the separate cognitive-architecture experiments.
+This document supersedes the earlier narrow audit based only on commit `b55d16d`. The active research branch `research/agi-100m-from-scratch-v1` contains a much larger body of corpus engineering: the branch comparison against the early acquisition commit reports 551 commits ahead and 1 behind. The earlier 10M-token pilot is not the current corpus ceiling.
 
-Audited source revision: `b55d16d4f8f45c53ba0d953b8d9af8ce1cd1a727` (2026-12-10), which adds `.github/workflows/mixture-acquisition-parallel.yml`.
+Do not add the two large corpus snapshots below together. They are distinct artifacts with different source inventories, processing runs, and token distributions.
 
-## Evidence-backed current state
+## Snapshot A — curated training candidate
 
-### Existing pilot
+Source workflow: [48709244802](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48709244802)
 
-GitHub Actions run `48503844139` completed successfully. Artifact `agi-100m-corpus-expansion-5k` was downloaded and inspected.
+Artifacts:
+- `agi-100m-curated-candidate-v1`, ID `16493425651`, 2,061,282,550 bytes, SHA-256 `98c879e7de3755c3403c77a6f1bd15b62bf406084a32a65653b9296dc370106b`.
+- `agi-100m-audit-pack-v1`, ID `16492756772`, 3,601,369 bytes, SHA-256 `6829ddab6b2e00e00892a3f84e7168bcec5578e269dc06ea92e486d80cce803b`.
 
-- Raw sources: 5,000 Chinese Wikipedia documents, 5,000 English Wikipedia documents, 5,000 English FineWeb-Edu documents.
-- Bilingual selection: 5,000 Chinese + 5,000 English documents.
-- Actual token count: 10,082,066 SentencePiece pieces including one EOS per document where available.
-- Train: 9,658,589 tokens; validation: 201,794; test: 221,683.
-- Tokenizer: `agi-bilingual-16k.model` (16K SentencePiece).
-- Split counts: train 4,800 documents per language; validation/test 100 per language each.
-- Pilot audit reports zero exact duplicate texts within each source and zero normalized exact-duplicate groups across sources.
-- 239 records disagree between source-language metadata and the Unicode-script heuristic (182 zh→en, 57 zh→other); the manifest prefers source metadata and retains disagreement records for audit.
-- All three source metadata sidecars show `license_review_status: pending`.
+Measured results:
+- Raw records: 1,886,760.
+- Privacy-quarantined: 34,156.
+- Records entering deduplication: 1,852,604.
+- Exact duplicates removed: 174,612.
+- Near duplicates removed: 96,582.
+- Length-filtered: 42,374.
+- Encoding-filtered: 776.
+- Retained: 1,538,260 documents.
+- Actual SentencePiece tokens including per-document EOS: 1,561,960,999.
+- Train: 1,530,582,625; validation: 15,457,773; test: 15,920,601.
+- Tokenizer SHA-256: `f3634fe460d204d679d5d5365df94c7e99137d5a6b90a05b0bf30ba20dc9668f`.
 
-This is a successful bounded pilot, not a production corpus or evidence that the 2B-token target has been reached.
+Token distribution:
+- Language: English 78.85%, Chinese 16.10%, mixed Chinese/English 4.95%, other/mixed below 0.1%.
+- Category: math/logic 27.03%, Chinese general 20.93%, English general 18.05%, code 14.60%, books 7.27%, education 4.56%, other languages 4.21%, science/technology 3.35%.
+- Source concentration: Dolma 3.5 Pool 66.55%, Wikimedia 28.20%, three other sources 5.25% combined.
 
-### Eight-category acquisition workflow
+The candidate is provisional, not release-ready.
 
-The new workflow defines eight parallel shards (max-parallel 8): zh-general, en-general, math-logic, code, science-tech, books-encyclopedia, education-tutorials, other-languages. Dataset revisions are pinned; each shard is bounded by record and byte caps; the assembly job counts actual tokens using the pilot tokenizer and emits an audit JSON artifact.
+## Snapshot B — eight-category acquisition expansion
 
-The workflow's intended target weights sum to 100%:
-- zh-general 32%
-- en-general 18%
-- math-logic 10%
-- code 12%
-- science-tech 10%
-- books-encyclopedia 8%
-- education-tutorials 5%
-- other-languages 5%
+Source workflow: [48792598391](https://github.com/qingjian0/AGI-Foundatio/actions/runs/48792598391)
 
-These are proposed mixture weights, not measured achieved proportions.
+All 12 collection jobs (including category top-ups) and the assembly job completed successfully.
 
-The latest workflow run lookup for the acquisition commit returned a Foundation validation run, not a successful eight-category acquisition run. Therefore the eight-category matrix has been committed, but its completed output has not been verified in this audit.
+- Artifact `agi-100m-mixture-expansion-v1`, ID `16527101645`.
+- Size: 1,505,036,431 bytes.
+- SHA-256: `c0c481cd89c2e0e0280f843556f884e4b9003056c5e3bd2bfc0dd2e98b73adca`.
+- Unique documents: 848,835.
+- Actual tokens: 1,211,916,495.
+- Exact duplicates removed: 10,463.
+- Cross-category exact duplicates removed: 0.
+- Artifact expiry: 2026-12-25T13:42:51Z.
 
-**Artifact-expiry dependency:** the assembly job downloads the pilot tokenizer from fixed workflow run `48503844139`. The referenced pilot artifact currently expires at `2026-12-17T08:22:56Z`. The workflow therefore has a near-term reproducibility deadline. Move the tokenizer into a durable versioned repository release/artifact or rebuild and publish it as a separately versioned, non-expiring corpus asset before that deadline; do not rely indefinitely on the current run ID.
+Actual category tokens vs the current 2B-token planning quotas:
 
-## Pipeline implementation findings
+| Category | Actual tokens | Target tokens | Deficit | Excess |
+|---|---:|---:|---:|---:|
+| zh-general | 79,813,135 | 640,000,000 | 560,186,865 | 0 |
+| en-general | 108,544,337 | 360,000,000 | 251,455,663 | 0 |
+| math-logic | 534,713,359 | 200,000,000 | 0 | 334,713,359 |
+| code | 154,677,095 | 240,000,000 | 85,322,905 | 0 |
+| science-tech | 49,143,730 | 200,000,000 | 150,856,270 | 0 |
+| books-encyclopedia | 90,232,437 | 160,000,000 | 69,767,563 | 0 |
+| education-tutorials | 104,882,957 | 100,000,000 | 0 | 4,882,957 |
+| other-languages | 89,909,445 | 100,000,000 | 10,090,555 | 0 |
+| **Total** | **1,211,916,495** | **2,000,000,000** | **1,127,679,821** | **339,596,316** |
 
-The collector `scripts/collect_hf_corpus.py` already provides:
-- streaming Hugging Face dataset reads at a pinned revision;
-- deterministic buffered shuffle;
-- bounded record and byte output;
-- stable document IDs and content SHA256;
-- source provenance, config, split, language and declared-license metadata;
-- optional language, language-score, quality-score, score and toxicity filters;
-- fail-closed behavior when an explicitly requested metadata filter has no usable value.
+Net growth to reach 2B after quota-capping overrepresented categories is 788,083,505 tokens. These calculations depend on predicted category labels and are planning arithmetic, not proof of semantic category correctness.
 
-However, the eight-category workflow currently does not pass quality, language-score, or toxicity thresholds. The collector records license review as pending; it does not establish that a declared license has been independently reviewed. The pilot's zero exact-duplicate result does not test near-duplicates or cross-shard duplicates.
+## Human audit — latest actual state
 
-## Required next work, in order
+Workflow: [49058005068](https://github.com/qingjian0/AGI-Foundatio/actions/runs/49058005068), conclusion success.
 
-### P0 — Make acquisition output auditable and reproducible
-1. Run the eight-category workflow and retain the full run URL, job conclusions, artifact IDs, and per-category sidecars.
-2. Validate all eight shards exist and are non-empty before assembly succeeds.
-3. Record actual tokens, documents, bytes, source revision, tokenizer SHA256, data SHA256, seed, and filter configuration per shard.
-4. Fail the release gate when any category is missing, tokenization fails, or required provenance fields are absent.
-5. Remove the fixed dependency on the expiring pilot artifact before 2026-12-17.
+Artifact:
+- `agi-100m-acquired-mixture-human-audit-v1`, ID `16651764467`.
+- SHA-256: `263a81486537ac4af9c3796aa849b43461f79700c8bc7eef30caf10128d5858a`.
+- 600 sampled records, 12 category × source × config strata, 50 per stratum.
+- Population represented: 848,835 unique documents.
+- Five sources appear; every source remains `license_review_status=pending`.
 
-### P0 — Quality and deduplication
-1. Add normalized exact deduplication across all shards.
-2. Add near-duplicate detection (for example, n-gram fingerprints plus MinHash/LSH) with a deterministic threshold and retained representative policy.
-3. Add configurable language confidence and source quality filters only where the source actually supplies those fields; report rejected counts by reason.
-4. Add structural checks for empty/short documents, malformed text, boilerplate, excessive repetition, and code/math format corruption.
-5. Preserve pre-filter and post-filter counts so quality gains and data loss are measurable.
+The artifact ZIP was downloaded and inspected directly. All 600 rows have blank values for:
+- `audited_category`
+- `audited_source_relevance`
+- `audited_language`
+- `audited_quality`
 
-### P0 — Rights and provenance gate
-1. Replace the single `pending` status with explicit states such as `unreviewed`, `reviewed_allowed`, `restricted`, and `rejected`.
-2. Keep source-level license evidence and review notes in a versioned registry.
-3. Do not include unknown or unreviewed sources in a release-ready training manifest.
-4. Keep attribution/provenance fields through every transformation.
+Therefore the sampling workflow succeeded, but human annotation and weighted evaluation have not yet happened.
 
-### P1 — Token-based mixture and split integrity
-1. Compute target allocation from actual tokenizer output, not document counts.
-2. Produce a final manifest with achieved vs target token shares and deviations.
-3. Split by stable document identity before packing; deduplicate before split to prevent train/validation/test leakage.
-4. Keep validation/test sources and near-duplicate clusters isolated from training.
-5. Track domain, language and task-family composition separately from the top-level eight categories.
+### Initial sample spot-check findings (not population estimates)
 
-### P1 — Training-ready packaging
-1. Build deterministic packed token shards with document-boundary/EOS policy documented.
-2. Store tokenizer model/vocab hashes, corpus manifest, source registry, and preprocessing config beside the shards.
-3. Add a small end-to-end smoke test: load shard → decode metadata → count tokens → sample batches.
-4. Keep pilot, candidate, and release datasets in separate versioned manifests.
+A direct sample inspection found examples requiring particular attention:
+- `en-general / cc_all_dressed`: SEO/portfolio-directory style text.
+- `education-tutorials / common_pile_textbook`: some sampled text resembles fragmented botanical reference material rather than a tutorial.
+- `math-logic / swallow-math`: a sampled document discusses biorhythm pseudoscience.
+- `other-languages / hplt`: a sampled item is English-language baseball content.
+- `science-tech`: the two source strata contain scientific paper material, but source rights still need review.
+- `code / swallow-code`: sampled text appears to be code/documentation.
+- `zh-general`: short and long entries coexist; language and category should be confirmed from the actual body.
 
-## Release criteria
+These are examples from a stratified sample, not a measured error rate. They justify completing the 600 labels before using category labels for hard quota cuts.
 
-A corpus release is not complete until:
-- all eight categories have verified artifacts;
-- actual token totals and achieved mixture are reported;
-- deduplication and quality reports are generated;
-- rights review has no unresolved source in the release manifest;
-- split leakage checks pass;
-- hashes and preprocessing configuration reproduce the same manifest.
+## Existing pipeline capabilities already present
+
+The repository already contains mature implementations; do not recreate them:
+- `scripts/filter_split_corpus.py`: filtering, privacy handling, exact/near deduplication and deterministic document splits.
+- `scripts/train_tokenizer.py`: train-only SentencePiece fitting with UTF-8-byte-bounded long-document chunking.
+- `scripts/count_corpus_tokens.py`: actual token counting.
+- `scripts/audit_acquired_mixture.py` and `scripts/evaluate_acquired_mixture_audit.py`: stratified human audit and weighted metrics.
+- `scripts/plan_mixture_rebalance.py`: target quotas and disk-backed deterministic whole-document selection.
+- `scripts/encode_corpus.py` and `scripts/pretrain_lm100m.py`: disk-backed int32 token encoding and mapped-token pretraining.
+- `scripts/validate_source_registry.py` and `scripts/validate_corpus_release.py`: source registry and frozen release checks.
+
+The 2026-12-12/13 mixture plan already specifies deterministic, train-only, whole-document quota selection through a disk-backed SQLite external sort. A real full-corpus document selection manifest has not yet been evidenced.
+
+## Release blockers
+
+1. Human annotation of the 600-row acquired-mixture sample and weighted category/language/quality/source-relevance metrics.
+2. Source/config-level rights review. The five source entries in Snapshot A and all five sources in Snapshot B remain pending; a Hub database license tag is not a substitute for underlying content rights and attribution review.
+3. Privacy quarantine triage. The regex screen covers email/private IP/credential patterns but does not comprehensively detect names, postal addresses or phone numbers.
+4. Benchmark contamination. The earlier synthetic-only screen run `48736569096` failed before scanning because it expected root-level split paths. The current workflow uses file discovery to locate nested split files; the latest default source run was updated to `48709244802`, but a successful rerun and report have not yet been verified. External benchmark contamination remains a separate task.
+5. Human validation of category labels before deterministic quota selection.
+6. Recompute final token counts, split hashes, tokenizer hash and release manifest after any data removals or relabeling.
+
+## Next execution order
+
+### D1 — Complete the 600-row human audit
+- Fill all four annotation fields independently of predicted labels.
+- Use `uncertain` where a label cannot be assigned.
+- Run `scripts/evaluate_acquired_mixture_audit.py`.
+- Publish weighted confusion matrix, per-class precision/recall/F1, macro-F1, coverage and source-level summaries.
+
+### D2 — Resolve source/config rights and privacy
+- Review each source/config and its upstream content chain.
+- Record actual license URL, terms URL, attribution requirements, reviewer and review date.
+- Triage quarantined rows; preserve quarantine provenance.
+- Exclude unresolved sources from any release-ready subset.
+
+### D3 — Correct category mapping and rebalance
+- Use human-audit metrics to revise category labels/source mappings.
+- Re-run acquisition audit and compute quotas from corrected labels.
+- Use the existing SQLite-backed whole-document selector; do not edit source shards.
+- Recompute selected manifest and achieved token proportions.
+
+### D4 — Contamination and release freeze
+- Rerun the synthetic contamination screen against the correct nested split path.
+- Add external benchmark suites and report exact/near-match findings separately.
+- Validate source registry, split hashes, tokenizer hashes, document boundaries and token counts.
+- Only then create a release-ready corpus manifest.
+
+### D5 — Training handoff
+- Preserve the existing tokenizer and encoding pipeline.
+- Run the 10M-token GPU systems pilot only on a frozen, approved manifest.
+- Track validation loss and bits-per-byte; keep data quality and model capability claims separate.
 
 ## Current completion classification
 
-- Pilot acquisition: completed and artifact inspected.
-- Bilingual split and 16K tokenizer: completed for the 10M-token pilot.
-- Eight-category parallel workflow: committed; successful execution not yet verified.
-- Full-scale 2B-token corpus: not completed / not evidenced.
-- Near-deduplication, production quality gates, rights-cleared release manifest: outstanding.
+- 10.08M bilingual pilot: completed.
+- 1.562B-token curated candidate: built and artifact inspected; provisional.
+- 1.212B-token eight-category expansion: acquired and audited; provisional.
+- 600-row human audit package: generated and artifact inspected; 0/600 annotated.
+- Weighted human evaluation: outstanding.
+- Source rights and privacy disposition: outstanding.
+- Synthetic contamination screen: latest successful run not evidenced.
+- Full 2B-token quota-balanced release corpus: not completed.
+- Frozen training release and AGI-100M pretraining handoff: not completed.
