@@ -3,6 +3,7 @@
 F1/F2 have an integrated joint forward/generation path. This audit verifies
 parameter inventory only; it does not train the variants or claim retrieval
 or copy accuracy.
+"""
 from __future__ import annotations
 
 import argparse
