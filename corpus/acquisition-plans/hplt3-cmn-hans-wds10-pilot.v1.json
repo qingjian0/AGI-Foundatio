@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "plan_id": "hplt3-cmn-hans-wds10-pilot-v1",
+  "dataset_id": "HPLT/HPLT3.0",
+  "dataset_revision": "3394d6ba8dae4da834e3b11771daf95028a960b1",
+  "language": "cmn_Hans",
+  "source_id": "HPLT/HPLT3.0",
+  "selected_wds": {
+    "min": 10,
+    "max": 10
+  },
+  "source_map_url": "https://data.hplt-project.org/three/sorted/cmn_Hans.map",
+  "source_map_rows": 91,
+  "selected_shards": [
+    {
+      "filename": "10_1.jsonl.zst",
+      "url": "https://data.hplt-project.org/three/sorted/cmn_Hans/10_1.jsonl.zst",
+      "checksum_algorithm": "MD5",
+      "checksum": "bcf5eaaa80860408ef106849a30a389d",
+      "checksum_source_url": "https://data.hplt-project.org/three/sorted/cmn_Hans.md5",
+      "acquisition_status": "planned_not_downloaded"
+    }
+  ],
+  "source_card_url": "https://huggingface.co/datasets/HPLT/HPLT3.0",
+  "manifest_url": "https://data.hplt-project.org/three/sorted/manifest.json",
+  "rights": {
+    "packaging_license": "CC0-1.0",
+    "underlying_text_rights_status": "pending",
+    "note": "HPLT states it does not own the extracted webpage text; CC0 applies to packaging only."
+  },
+  "required_fields_to_preserve": [
+    "f",
+    "o",
+    "s",
+    "rs",
+    "u",
+    "c",
+    "ts",
+    "de",
+    "crawl_id",
+    "lang",
+    "prob",
+    "text",
+    "xml",
+    "html_lang",
+    "cluster_size",
+    "seg_langs",
+    "id",
+    "filter",
+    "pii",
+    "doc_scores",
+    "web-register"
+  ],
+  "pipeline_gates": {
+    "verify_shard_checksum": true,
+    "quarantine_pii_before_curation": true,
+    "require_source_rights_review": true,
+    "exact_and_near_deduplicate": true,
+    "recount_with_project_sentencepiece": true,
+    "split_after_dedup": true
+  },
+  "published_reference_counts": {
+    "documents": 2213652648,
+    "tokens_gemma3_vocabulary": 2972084260448,
+    "segments": 60285124479,
+    "bytes": 5402586694656,
+    "shard_count": 91,
+    "note": "These are full cmn_Hans language totals, not this single WDS10 shard's counts."
+  },
+  "project_token_count_status": "not_counted",
+  "added_to_2b_training_budget": false,
+  "plan_status": "ready_for_checksum_verified_pilot_download"
+}
