@@ -16,6 +16,8 @@ on:
       - "tests/test_top30_fusion_budget.py"
       - "scripts/top30_retrieval_dataset_v2.py"
       - "tests/test_top30_retrieval_dataset_v2.py"
+      - "tests/test_top30_retrieval_matrix_v2.py"
+      - "scripts/run_top30_retrieval_matrix_v2.py"
       - "scripts/top30_retrieval_dataset_v2.py"
       - "tests/test_top30_retrieval_dataset_v2.py"
       - "scripts/compile_architecture_candidates.py"
