@@ -29,11 +29,7 @@ training:
 
 data:
   tokenizer_vocab_candidates: [16384, 24576, 32768]
-  initial_mixture:
-    zh: 0.35
-    en: 0.25
-    code: 0.15
-    math: 0.10
-    science: 0.10
-    other: 0.05
-  # Mixture weights are experimental starting values, not fixed truths.
+  mixture_config: configs/mixture/agi-100m-v1.json
+  mixture_status: candidate_baseline_requires_human_data_audit
+  # Category weights live only in configs/mixture/agi-100m-v1.json.
+  # Language is an orthogonal metadata dimension, not an additional token share.
