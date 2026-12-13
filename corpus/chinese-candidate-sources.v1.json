@@ -1,0 +1,95 @@
+{
+  "schema_version": "agi100m-zh-candidate-sources-v1",
+  "status": "research_shortlist_not_acquired_or_approved",
+  "as_of": "2026-12-13",
+  "target_gap_tokens": 560186865,
+  "candidates": [
+    {
+      "source_id": "opencsg/Fineweb-Edu-Chinese-V2.1",
+      "revision": "a5b574efa48beb3a8f6887ef0b093becf004328b",
+      "role": "zh-general; education; high-quality pretraining",
+      "declared_license_metadata": "apache-2.0",
+      "license_card_note": "README requires OpenCSG Community License; it says commercial use requires compliance with the Community License and Apache 2.0, and asks users to obtain permission for commercial use.",
+      "scale_claims": {
+        "score_4_5": {"tokens_approx": 4600000000, "bytes_approx": 70000000000},
+        "score_3_4": {"tokens_approx": 53000000000, "bytes_approx": 800000000000},
+        "score_2_3": {"tokens_approx": 93000000000, "bytes_approx": 1400000000000}
+      },
+      "recommended_slice": "Start evaluation with score 4-5; separately sample score 3-4. Exclude score 2-3 from the initial high-quality mix until its marginal value is measured.",
+      "status": "candidate_pending_custom_license_review_and_sample_audit",
+      "source_url": "https://huggingface.co/datasets/opencsg/Fineweb-Edu-Chinese-V2.1",
+      "notes": "V2.1 is the pretraining corpus. V2.2 repository is mainly SFT QA/context and says its pretraining files are hosted in V2.1; do not count V2.2 SFT rows as base-pretraining corpus."
+    },
+    {
+      "source_id": "Skywork/SkyPile-150B",
+      "revision": "d6395caa3005bcbf21dd80585c15f60004f77ccb",
+      "role": "zh-general; large-scale Chinese web pretraining",
+      "declared_license_metadata": null,
+      "license_card_note": "README requires Skywork Community License and references Apache 2.0; no simple SPDX license is exposed in repository metadata.",
+      "scale_claims": {
+        "tokens_approx": 150000000000,
+        "unique_pages_approx": 233000000,
+        "plain_text_bytes_approx": 620000000000
+      },
+      "recommended_slice": "Use only after license review; sample for freshness, source diversity, SEO/boilerplate, privacy leakage and near-duplicate overlap.",
+      "status": "candidate_pending_custom_license_privacy_and_sample_audit",
+      "source_url": "https://huggingface.co/datasets/Skywork/SkyPile-150B",
+      "notes": "Dataset card describes Chinese-only content and extensive filtering but explicitly acknowledges residual emails, phone numbers and IP addresses may remain."
+    },
+    {
+      "source_id": "mdokl/WuDaoCorpora2.0-RefinedEdition60GTXT",
+      "revision": "1787694d91c74aabfd11bb7bf7f361f25790a776",
+      "role": "zh-general; long-form Chinese text",
+      "declared_license_metadata": "apache-2.0",
+      "license_card_note": "Card claims Apache 2.0, but underlying source is WuDao 2.0 open corpus obtained from Scidb; verify upstream grant and redistribution conditions.",
+      "scale_claims": {
+        "documents_approx": 12000000,
+        "plain_text_gb_approx": 60
+      },
+      "recommended_slice": "Candidate for a small pilot after rights check; re-run language, privacy, advertising, near-duplicate and quality audits.",
+      "status": "candidate_pending_upstream_rights_and_sample_audit",
+      "source_url": "https://huggingface.co/datasets/mdokl/WuDaoCorpora2.0-RefinedEdition60GTXT",
+      "notes": "Card describes hash deduplication, human quality labels, advertising phrase cleanup, and statistical filtering. These claims require independent sample verification."
+    },
+    {
+      "source_id": "liwu/MNBVC",
+      "revision": "c153d877b4af9c66026ee6fa4eefbc29dd8c11b0",
+      "role": "category-specific Chinese text, code, math, books, blogs, government and academic subsets",
+      "declared_license_metadata": "mit",
+      "license_card_note": "Repository metadata declares MIT, but the corpus is heterogeneous and its card lists many upstream sources and subsets. Do not propagate one blanket MIT status to all sub-datasets.",
+      "recommended_slice": "Only evaluate individually identified subsets with source-specific license/provenance evidence; exclude game, forum, blog and other unclear components until separately reviewed.",
+      "status": "candidate_pending_subset_level_rights_and_sample_audit",
+      "source_url": "https://huggingface.co/datasets/liwu/MNBVC",
+      "notes": "The card states that more data may be available in an incompletely cleaned upstream repository; use only a pinned HF revision and explicit subset names."
+    },
+    {
+      "source_id": "ffatty/plaintext-wikipedia-full-chinese",
+      "revision": "346f2d51233fee828a77475f7a7fbb707ed8f2ee",
+      "role": "zh-general; encyclopedia replacement or refresh",
+      "declared_license_metadata": "cc-by-sa-4.0",
+      "license_card_note": "Card says content is from Chinese Wikipedia dumps and CC BY-SA 4.0; requires Wikimedia attribution and share-alike review.",
+      "recommended_slice": "Treat as a possible replacement/refresh of existing Wikimedia Chinese articles, not additive tokens; exact and near-deduplicate against existing wikimedia/wikipedia config.",
+      "status": "candidate_pending_attribution_and_overlap_audit",
+      "source_url": "https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-chinese",
+      "notes": "Card says the latest edition has 10/10 source roots recovered, but its structured Parquet does not retain original Wikipedia page IDs. Preserve source_file/source_ordinal and build a content-hash crosswalk."
+    },
+    {
+      "source_id": "BAAI/COIG",
+      "revision": "9f25758ec94f82762fb9c09a5c60e908cfb83632",
+      "role": "future Chinese instruction tuning only; not base pretraining",
+      "declared_license_metadata": "apache-2.0",
+      "license_card_note": "Card says BAAI-authored content is Apache-2.0 but includes sub-datasets under MIT, CC-BY-SA-4.0 and fair-use claims; review each component.",
+      "recommended_slice": "Keep out of 2B base-pretraining budget. Revisit during a separately designed post-training/SFT phase.",
+      "status": "candidate_posttraining_pending_component_rights_and_quality_audit",
+      "source_url": "https://huggingface.co/datasets/BAAI/COIG",
+      "notes": "Card describes translated instructions, exam instructions, human-value alignment, counterfactual correction chat and LeetCode instructions. Different sub-corpora have different provenance and purposes."
+    }
+  ],
+  "decision_rules": [
+    "Do not add these candidates to existing 1.2119B or 1.562B snapshot counts; no candidate has been acquired into those snapshots.",
+    "Do not mark a candidate verified from repository-level license metadata alone.",
+    "Keep base-pretraining corpora separate from SFT and preference datasets.",
+    "Run exact and near-duplicate checks against existing corpus before calculating net new tokens.",
+    "Only promote a source/config/subset to acquisition after pinned revision, upstream provenance, rights evidence, privacy review and sample audit are recorded."
+  ]
+}
