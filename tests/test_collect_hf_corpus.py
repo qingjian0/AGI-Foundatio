@@ -70,6 +70,7 @@ def test_collector_accepts_iso639_3_and_preserves_fineweb2_metadata() -> None:
             "language_script": "Hani",
             "minhash_cluster_size": 12,
             "dump": "CC-MAIN-2026-12",
+            "source": "Tele",
         },
         "中文文档",
         dataset="HuggingFaceFW/fineweb-2",
@@ -87,6 +88,7 @@ def test_collector_accepts_iso639_3_and_preserves_fineweb2_metadata() -> None:
     assert record["source_language"] == "cmn"
     assert record["source_record_metadata"]["language_score"] == 0.97
     assert record["source_record_metadata"]["minhash_cluster_size"] == 12
+    assert record["source_record_metadata"]["source"] == "Tele"
     assert record["source"]["license_review_status"] == "pending"
 
 

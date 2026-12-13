@@ -12,6 +12,7 @@
 |---|---|---|---|---|
 | A1 | epfml FineWeb2-HQ `cmn_Hani` | 54.2M条；FineWeb2按语言模型选取前10%；有quality_score与MinHash元数据 | ODC-BY+CommonCrawl；含768维embeddings导致841GB Parquet；仍需PII/来源抽审 | 质量筛选证据最强的中文试采候选；优先列投影读取 |
 | A2 | Morton-Li ChineseWebText2.0-HQ | 155.5M条；质量分≥0.9、毒性分≤0.01；带领域/毒性元数据 | 由CASIA-LM数据派生；声明未去重；抽样仍见广告尾巴/跨主题拼接 | 并行试审候选 |
+| A3 | OpenBMB Ultra-FineWeb `zh` | 131.0M条；数据卡称约120B tokens；带模型分数和8类source字段 | 8个上游来源；Apache2仅为仓库级，必须逐源核权；样本仍见营销和低信息文本 | 适合分来源质量/许可试审，避免与上游重复计数 |
 | B | HuggingFaceFW FineWeb2 `cmn_Hani` | 636.1M训练文档；数据卡约543.5B words；全局语言内去重 | ODC-BY；无质量分字段；抽样见SEO/广告/低质拼接；words不是tokens | 作为规模补采源，不按高质量源计 |
 | C（受限） | BAAI CCI3-HQ | 数据卡称约500GB中文高质量语料 | gated自动门控；当前账号无访问；需接受使用协议；未见SPDX许可元数据 | 协议与许可核验前不纳入采集 |
 | 样本镜像 | agentlans FineWeb2 Chinese | 100万条区域分类样本，便于小规模测试 | 来自FineWeb2 `cmn_Hani`，不是独立新源 | 仅用作抽样镜像，不重复计数 |
@@ -176,3 +177,17 @@ Dataset Viewer提供的395,421条统计为部分样本：quality_score均值0.08
 数据卡声明ODC-BY 1.0，并受CommonCrawl条款约束；也提醒FineWeb2可能存在残余PII并要求训练前进一步过滤。因此来源仍列为pending。若选用该子集，应将其视为FineWeb2的替代/精选子集，不再额外纳入相同父集的全量数据。
 
 数据卡：[FineWeb2-HQ](https://huggingface.co/datasets/epfml/FineWeb2-HQ)；论文：[Enhancing Multilingual LLM Pretraining with Model-Based Data Selection](https://arxiv.org/abs/2502.10361)。
+
+## 10. Ultra-FineWeb 中文复合语料：大规模优先候选
+
+固定revision：`02c85641e3d19a854be2e09139c25adaa9518063`，split为 `zh`。Dataset Viewer显示 **131,006,462条**、Parquet约 **324.3GB**，结构非常简单：`content`、`score`、`source`。数据卡声称中文部分约 **120B tokens**；这是发布方统计口径，不是本项目SentencePiece实测数。
+
+该语料是多来源复合数据：Tele、CCI3、ChineseWebText、SkyPile、IndustryCorpus、WanJuan、WuDao、MiChao。Viewer的1,535,227条部分统计中，各来源出现次数分别为Tele724,363、CCI3 259,036、ChineseWebText194,501、SkyPile104,115、IndustryCorpus100,262、WanJuan87,270、WuDao49,314、MiChao16,366。样本统计不等于全量来源比例，正式清洗必须保留行级 `source`，按来源拆分质量、重复率和审核结果。
+
+少量样本显示内容差异很大，既有行业和新闻类文本，也有商品营销、考公辅导推广、泛励志内容、医疗建议片段和小说文本；`score` 是模型筛选分数，不是人工质量标签。应先分数分位数抽样，再分八个来源独立审查，不预设一个全局分数阈值。
+
+README声明项目仓库采用Apache-2.0，同时明确提醒该数据集由多个上游构建，使用者应分别查阅各源数据集许可证。故本项目把它记为复合候选：**不能凭仓库Apache-2.0直接把八个上游的语料统一标记为已许可**。它与已列出的SkyPile、ChineseWebText、CCI3、WuDao、MiChao等候选存在来源重合，不能直接相加。
+
+本轮采集器新增保留 `source` 行级字段；中文来源试采矩阵新增该数据集，按 `content score source` 三列读取最多10,000条，并在汇总包记录每个组件来源的样本数。所有行仍按pending来源处理。
+
+数据卡：[OpenBMB Ultra-FineWeb](https://huggingface.co/datasets/openbmb/Ultra-FineWeb)；技术报告：[Ultra-FineWeb: Efficient Data Filtering and Verification for High-Quality LLM Training Data](https://arxiv.org/abs/2505.05427)。

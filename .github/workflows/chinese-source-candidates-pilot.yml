@@ -63,6 +63,24 @@ jobs:
             records: 10000
             max_bytes: 100000000
             text_fields: ""
+          - shard: ultrafineweb-zh
+            dataset: openbmb/Ultra-FineWeb
+            config: ""
+            split: zh
+            revision: 02c85641e3d19a854be2e09139c25adaa9518063
+            category: zh-general
+            source_language: zh
+            language: all
+            language_field: ""
+            min_language_score: ""
+            min_quality_score: ""
+            min_score: ""
+            max_toxicity_score: ""
+            license: Apache-2.0
+            records: 10000
+            max_bytes: 100000000
+            text_fields: content
+            columns: "content score source"
           - shard: fineweb2-hq-cmn
             dataset: epfml/FineWeb2-HQ
             config: cmn_Hani
@@ -124,6 +142,7 @@ jobs:
         env:
           DATASET: ${{ matrix.dataset }}
           CONFIG: ${{ matrix.config }}
+          SPLIT: ${{ matrix.split || 'train' }}
           REVISION: ${{ matrix.revision }}
           SHARD: ${{ matrix.shard }}
           CATEGORY: ${{ matrix.category }}
@@ -163,7 +182,7 @@ jobs:
           if [ -n "$MAX_TOXICITY_SCORE" ]; then filter_args+=(--max-toxicity-score "$MAX_TOXICITY_SCORE"); fi
           python scripts/collect_hf_corpus.py \
             --dataset "$DATASET" "${config_args[@]}" \
-            --split train --revision "$REVISION" --category "$CATEGORY" \
+            --split "$SPLIT" --revision "$REVISION" --category "$CATEGORY" \
             --source-language "$SOURCE_LANGUAGE" --language "$LANGUAGE" "${language_args[@]}" \
             --declared-license "$DECLARED_LICENSE" "${filter_args[@]}" "${text_args[@]}" \
             "${column_args[@]}" --max-records "$MAX_RECORDS" --max-bytes "$MAX_BYTES" --seed 20261213 \
@@ -197,7 +216,7 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t files < <(find /tmp/agi-source-candidates/raw -type f -name '*.jsonl' | sort)
-          test "${#files[@]}" -eq 5
+          test "${#files[@]}" -eq 6
           python scripts/audit_acquired_mixture.py \
             --input "${files[@]}" \
             --output /tmp/agi-source-candidates/audit/human-audit-sample.jsonl \
@@ -214,8 +233,16 @@ jobs:
           for path in paths:
               metadata_path = path.with_suffix(path.suffix + ".metadata.json")
               metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+              component_counts = {}
+              with path.open(encoding="utf-8") as handle:
+                  for line in handle:
+                      record = json.loads(line)
+                      component = record.get("source_record_metadata", {}).get("source")
+                      if component:
+                          component_counts[component] = component_counts.get(component, 0) + 1
               rows.append({
                   "file": path.name,
+                  "component_source_counts": component_counts,
                   "dataset": metadata["dataset"],
                   "config": metadata["config"],
                   "revision": metadata["revision"],

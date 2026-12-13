@@ -224,6 +224,72 @@
       "upstream_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
       "upstream_config": "cmn_Hani",
       "notes": "HF dataset structure confirms 54,211,986 training rows and 841,317,541,508 bytes Parquet for cmn_Hani. Its 13-column schema includes embeddings (list of lists of float64) and quality_score. It is a subset of FineWeb2, so it must not be counted additively with the parent. The associated paper reports Chinese CMMLU/C-Eval benchmark gains from the selection method; benchmark results do not substitute for this project's sample audit."
+    },
+    {
+      "source_id": "openbmb/Ultra-FineWeb",
+      "revision": "02c85641e3d19a854be2e09139c25adaa9518063",
+      "config": "default",
+      "split": "zh",
+      "role": "large model-filtered Chinese web pretraining composite with per-row source labels",
+      "declared_license_metadata": "apache-2.0",
+      "license_card_note": "Repository project LICENSE is Apache-2.0, but README explicitly says Ultra-FineWeb is built from multiple upstream datasets and users must check each source dataset's LICENSE individually. Do not treat the repository-level Apache grant as clearing all underlying web works.",
+      "scale_claims": {
+        "train_documents": 131006462,
+        "parquet_bytes": 324321485291,
+        "dataset_card_chinese_tokens_approx": 120000000000,
+        "dataset_viewer_statistics_sample_documents": 1535227,
+        "sample_score_mean": 0.72769,
+        "sample_score_median": 0.7101,
+        "sample_text_characters_mean": 1468.41392,
+        "sample_text_characters_median": 903
+      },
+      "source_component_names": [
+        "Tele",
+        "CCI3",
+        "ChineseWebText",
+        "SkyPile",
+        "IndustryCorpus",
+        "WanJuan",
+        "WuDao",
+        "MiChao"
+      ],
+      "source_component_counts_viewer_sample": {
+        "Tele": 724363,
+        "CCI3": 259036,
+        "ChineseWebText": 194501,
+        "SkyPile": 104115,
+        "IndustryCorpus": 100262,
+        "WanJuan": 87270,
+        "WuDao": 49314,
+        "MiChao": 16366
+      },
+      "schema": [
+        "content",
+        "score",
+        "source"
+      ],
+      "construction_claims": {
+        "filtering_method": "lightweight fastText classifier and verification-based data selection",
+        "claimed_chinese_tokens": 120000000000,
+        "split": "zh",
+        "source_field_present": true,
+        "quality_score_field": "score"
+      },
+      "sample_audit_findings": "Viewer samples show substantial source and quality heterogeneity: commercial/promotional copy, exam-preparation marketing, generic motivational text, medical advice snippets, fiction, news and technical articles. Scores vary; model scores are ranking features, not human labels. Viewer statistics cover 1,535,227 rows only, not the full 131M-row split.",
+      "recommended_slice": "Strong candidate for a Chinese quality-and-scale pilot if the eight component datasets are separately reviewed. The pilot must preserve source field values and report per-component sample counts and quality. Do not count it alongside separate acquisitions of the same component sources without document-level cross-dedup and provenance reconciliation.",
+      "status": "candidate_priority_pending_component_rights_and_project_sample_audit",
+      "source_url": "https://huggingface.co/datasets/openbmb/Ultra-FineWeb",
+      "upstream_sources": [
+        "BAAI/IndustryCorpus2",
+        "OpenDataLab/MiChao",
+        "BAAI/WuDaoCorporaText",
+        "Skywork/SkyPile-150B",
+        "OpenDataLab/WanJuanCC",
+        "CASIA-LM/ChineseWebText2.0",
+        "Tele-AI/TeleChat-PTD",
+        "BAAI/CCI3-Data"
+      ],
+      "notes": "Hugging Face Dataset Viewer reports split zh with 131,006,462 rows, 324,321,485,291 Parquet bytes and columns content, score, source. Its partial 1,535,227-row statistics show source distribution: Tele724,363; CCI3 259,036; ChineseWebText194,501; SkyPile104,115; IndustryCorpus100,262; WanJuan87,270; WuDao49,314; MiChao16,366. README claims about 120B Chinese tokens but project-specific SentencePiece count has not been performed. The dataset is a composite; source-level licenses remain unverified."
     }
   ],
   "decision_rules": [
@@ -237,7 +303,9 @@
     "Do not use or count gated BAAI/CCI3-HQ until dataset access and the complete usage agreement and license have been reviewed.",
     "Do not count agentlans/fineweb2-chinese as net-new corpus on top of HuggingFaceFW/fineweb-2; it is a one-million-row derivative sample.",
     "For epfml/FineWeb2-HQ, treat its 54.2M cmn_Hani training docs as a top-10%-selected subset of FineWeb2, never sum it with the full FineWeb2 parent, and do not interpret its classifier quality_score as human truth.",
-    "When evaluating FineWeb2-HQ, use Parquet column projection to exclude the 768-dimensional embeddings column; validate actual byte transfer and preserve quality_score, language_score, source URL, dump and minhash_cluster_size."
+    "When evaluating FineWeb2-HQ, use Parquet column projection to exclude the 768-dimensional embeddings column; validate actual byte transfer and preserve quality_score, language_score, source URL, dump and minhash_cluster_size.",
+    "For openbmb/Ultra-FineWeb, preserve the row-level source component column and produce a per-component quality and rights audit; the repository Apache-2.0 license does not replace the individual upstream dataset licenses.",
+    "Do not count Ultra-FineWeb and its underlying source datasets as additive corpus volumes; resolve overlap at document level first."
   ],
   "research_update": {
     "as_of": "2026-12-13",

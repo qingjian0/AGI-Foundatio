@@ -11,7 +11,7 @@ from typing import Any
 
 SOURCE_METADATA_FIELDS = (
     "date", "dump", "file_path", "language_score", "language_script",
-    "minhash_cluster_size", "top_langs", "score", "quality_score",
+    "minhash_cluster_size", "top_langs", "score", "quality_score", "source",
     "toxicity", "domain", "paper_id", "authors", "year", "venue",
     "doi", "text_length",
 )
