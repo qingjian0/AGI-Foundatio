@@ -63,7 +63,11 @@ def stratified_sample(
     populations: dict[tuple[str, str, str], int] = defaultdict(int)
     rngs: dict[tuple[str, str, str], random.Random] = {}
     seen_documents: dict[str, str] = {}
-    dedupe_stats = {\n        "duplicate_documents_removed": 0,\n        "cross_category_duplicates_removed": 0,\n        "out_of_scope_rows_excluded": 0,\n    }
+    dedupe_stats = {
+        "duplicate_documents_removed": 0,
+        "cross_category_duplicates_removed": 0,
+        "out_of_scope_rows_excluded": 0,
+    }
     total = 0
 
     for path in sorted(paths, key=_acquisition_path_order):
