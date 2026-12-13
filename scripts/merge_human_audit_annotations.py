@@ -40,7 +40,7 @@ def load_original(path: Path) -> list[dict[str, Any]]:
                 continue
             row = json.loads(line)
             if not isinstance(row, dict) or not isinstance(row.get("document_id"), str):
-                raise ValueError(f"{path}:{line_no}: expected object with string document_id")
+                raise TypeError(f"{path}:{line_no}: expected object with string document_id")
             key = row["document_id"]
             if key in seen:
                 raise ValueError(f"duplicate document_id in source sample: {key}")
@@ -100,8 +100,10 @@ def merge_annotations(
                 result[field] = None
             else:
                 result[field] = ""
-        if any(result.get(field) == "uncertain" for field in ("audited_category", *FIELD_LABELS)):
-            if not result.get("audit_notes", "").strip():
+        if (
+            any(result.get(field) == "uncertain" for field in ("audited_category", *FIELD_LABELS))
+            and not result.get("audit_notes", "").strip()
+        ):
                 raise ValueError(f"{row['document_id']}: uncertain label requires audit_notes")
         if all(result.get(field) for field in ("audited_category", *FIELD_LABELS)):
             fully_labeled += 1
