@@ -8,6 +8,9 @@ import argparse
 import hashlib
 import json
 import math
+import os
+import sqlite3
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -144,104 +147,259 @@ def build_report(audit: dict[str, Any], training_budget: int | None = None) -> d
 
 
 
-def select_documents(
-    index_path: Path, quotas: dict[str, int], seed: int, audit_sha256: str = ""
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Select whole train documents by stable hash priority without exceeding category quotas."""
-    digest = hashlib.sha256()
-    with index_path.open("rb") as digest_handle:
-        for chunk in iter(lambda: digest_handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    input_digest = digest.hexdigest()
+
+def _validate_selection_quotas(quotas: dict[str, int], seed: int) -> None:
     if not quotas:
         raise ValueError("quotas must be a non-empty mapping")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed must be an integer")
     for category, quota in quotas.items():
         if not isinstance(category, str) or not category:
             raise ValueError("quota category names must be non-empty strings")
         if isinstance(quota, bool) or not isinstance(quota, int) or quota < 0:
             raise ValueError(f"quota for {category!r} must be a non-negative integer")
-    candidates: dict[str, list[tuple[str, dict[str, Any], int]]] = {
-        category: [] for category in quotas
-    }
-    with index_path.open("r", encoding="utf-8") as handle:
-        for line_number, line in enumerate(handle, 1):
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            if not isinstance(row, dict):
-                raise TypeError(f"{index_path}:{line_number} must be a JSON object")
-            if row.get("split") != "train":
-                raise ValueError(f"{index_path}:{line_number} is not split=train")
-            category = row.get("primary_category")
-            if category not in quotas:
-                raise ValueError(f"{index_path}:{line_number} has missing or unknown primary_category")
-            start, end = row.get("token_start"), row.get("token_end_exclusive")
-            if (isinstance(start, bool) or not isinstance(start, int)
-                or isinstance(end, bool) or not isinstance(end, int)
-                or start < 0 or end <= start):
-                raise ValueError(f"{index_path}:{line_number} has invalid token span")
-            token_count = end - start
-            identity_value = (
-                row.get("content_sha256") or row.get("record_id") or row.get("document_index")
+
+
+def select_documents_to_files(
+    index_path: Path,
+    quotas: dict[str, int],
+    seed: int,
+    selection_output_path: Path,
+    selection_report_path: Path,
+    audit_sha256: str = "",
+) -> dict[str, Any]:
+    """Select whole train documents with disk-backed SQLite sorting and bounded Python memory.
+
+    The JSONL index is scanned once for validation/insertion into a temporary SQLite
+    database. Candidate rows are then traversed in deterministic priority order. The
+    command-line path writes selected documents incrementally rather than building a
+    corpus-sized Python list.
+    """
+    _validate_selection_quotas(quotas, seed)
+    index_path = Path(index_path)
+    selected_path = Path(selection_output_path)
+    report_path = Path(selection_report_path)
+    if selected_path.resolve() == report_path.resolve():
+        raise ValueError("selection output and report paths must be different")
+
+    selected_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+
+    input_digest = hashlib.sha256()
+    with index_path.open("rb") as digest_handle:
+        for chunk in iter(lambda: digest_handle.read(1024 * 1024), b""):
+            input_digest.update(chunk)
+    input_sha256 = input_digest.hexdigest()
+
+    temp_selected: Path | None = None
+    temp_report: Path | None = None
+    with tempfile.TemporaryDirectory(prefix="agi100m-mixture-selection-") as temp_dir:
+        database_path = Path(temp_dir) / "candidates.sqlite3"
+        connection = sqlite3.connect(database_path)
+        try:
+            connection.execute("PRAGMA temp_store=FILE")
+            connection.execute("PRAGMA cache_size=-8192")
+            connection.execute("PRAGMA journal_mode=OFF")
+            connection.execute("PRAGMA synchronous=OFF")
+            connection.execute(
+                """
+                CREATE TABLE candidates (
+                    category TEXT NOT NULL,
+                    priority TEXT NOT NULL,
+                    record_key TEXT NOT NULL,
+                    ordinal INTEGER NOT NULL,
+                    token_count INTEGER NOT NULL,
+                    payload TEXT NOT NULL
+                )
+                """
             )
-            if not isinstance(identity_value, (str, int)) or not str(identity_value):
-                raise ValueError(f"{index_path}:{line_number} requires a stable document identity")
-            identity = str(identity_value)
-            priority = hashlib.sha256(
-                f"{seed}:{category}:{identity}".encode("utf-8")
-            ).hexdigest()
-            candidates[category].append((priority, row, token_count))
 
-    selected: list[dict[str, Any]] = []
-    category_report: dict[str, dict[str, int]] = {}
-    for category in sorted(quotas):
-        used = count = 0
-        for priority, row, token_count in sorted(
-            candidates[category], key=lambda item: (item[0], str(item[1].get("record_id", "")))
-        ):
-            if used + token_count > quotas[category]:
-                continue
-            selected.append({
-                **row,
-                "selection_seed": seed,
-                "selection_priority_sha256": priority,
-                "selected_token_count": token_count,
-            })
-            used += token_count
-            count += 1
-        category_report[category] = {
-            "quota_tokens": quotas[category],
-            "selected_documents": count,
-            "selected_tokens": used,
-            "unfilled_tokens": quotas[category] - used,
-        }
+            batch: list[tuple[str, str, str, int, int, str]] = []
+            with index_path.open("r", encoding="utf-8") as handle:
+                for line_number, line in enumerate(handle, 1):
+                    if not line.strip():
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except json.JSONDecodeError as exc:
+                        raise ValueError(
+                            f"{index_path}:{line_number} contains invalid JSON"
+                        ) from exc
+                    if not isinstance(row, dict):
+                        raise TypeError(f"{index_path}:{line_number} must be a JSON object")
+                    if row.get("split") != "train":
+                        raise ValueError(f"{index_path}:{line_number} is not split=train")
+                    category = row.get("primary_category")
+                    if not isinstance(category, str) or category not in quotas:
+                        raise ValueError(
+                            f"{index_path}:{line_number} has missing or unknown primary_category"
+                        )
+                    start, end = row.get("token_start"), row.get("token_end_exclusive")
+                    if (
+                        isinstance(start, bool)
+                        or not isinstance(start, int)
+                        or isinstance(end, bool)
+                        or not isinstance(end, int)
+                        or start < 0
+                        or end <= start
+                    ):
+                        raise ValueError(f"{index_path}:{line_number} has invalid token span")
+                    token_count = end - start
+                    identity_value = (
+                        row.get("content_sha256")
+                        or row.get("record_id")
+                        or row.get("document_index")
+                    )
+                    if (
+                        isinstance(identity_value, bool)
+                        or not isinstance(identity_value, (str, int))
+                        or not str(identity_value)
+                    ):
+                        raise ValueError(
+                            f"{index_path}:{line_number} requires a stable document identity"
+                        )
+                    identity = str(identity_value)
+                    priority = hashlib.sha256(
+                        f"{seed}:{category}:{identity}".encode("utf-8")
+                    ).hexdigest()
+                    record_key = str(row.get("record_id", ""))
+                    batch.append(
+                        (
+                            category,
+                            priority,
+                            record_key,
+                            line_number,
+                            token_count,
+                            json.dumps(row, ensure_ascii=False, separators=(",", ":")),
+                        )
+                    )
+                    if len(batch) >= 500:
+                        connection.executemany(
+                            "INSERT INTO candidates VALUES (?, ?, ?, ?, ?, ?)", batch
+                        )
+                        batch.clear()
 
-    selected.sort(key=lambda row: (
-        str(row.get("primary_category", "")),
-        str(row.get("selection_priority_sha256", "")),
-        str(row.get("record_id", "")),
-    ))
-    total_quota = sum(quotas.values())
-    total_selected = sum(item["selected_tokens"] for item in category_report.values())
-    return selected, {
-        "schema_version": "agi100m-document-selection-v1",
-        "status": "document_selection_manifest_only_not_training_approval",
-        "input_document_index": str(index_path),
-        "input_document_index_sha256": input_digest,
-        "audit_sha256": audit_sha256 or None,
-        "seed": seed,
-        "target_training_tokens": total_quota,
-        "selected_documents": len(selected),
-        "selected_tokens": total_selected,
-        "overall_budget_coverage": round(total_selected / total_quota, 8) if total_quota else 0.0,
-        "categories": category_report,
-        "limitations": [
-            "Selects whole documents only; no document is truncated to fit a quota.",
-            "Requires stable primary_category labels and a train-only document index; human-audit classifier quality separately.",
-            "Does not validate source rights, privacy, semantic quality, or benchmark contamination.",
-            "Does not materialize token tensors or modify source shards.",
-        ],
-    }
+            if batch:
+                connection.executemany(
+                    "INSERT INTO candidates VALUES (?, ?, ?, ?, ?, ?)", batch
+                )
+            connection.execute(
+                "CREATE INDEX candidate_order "
+                "ON candidates(category, priority, record_key, ordinal)"
+            )
+            connection.commit()
+
+            category_report: dict[str, dict[str, int]] = {
+                category: {
+                    "quota_tokens": quota,
+                    "selected_documents": 0,
+                    "selected_tokens": 0,
+                    "unfilled_tokens": quota,
+                }
+                for category, quota in sorted(quotas.items())
+            }
+            selected_count = 0
+            selection_digest = hashlib.sha256()
+
+            with tempfile.NamedTemporaryFile(
+                mode="wb", prefix=f".{selected_path.name}.", suffix=".tmp",
+                dir=selected_path.parent, delete=False
+            ) as output_handle:
+                temp_selected = Path(output_handle.name)
+                cursor = connection.execute(
+                    """
+                    SELECT category, priority, token_count, payload
+                    FROM candidates
+                    ORDER BY category, priority, record_key, ordinal
+                    """
+                )
+                for category, priority, token_count, payload in cursor:
+                    category_stats = category_report[category]
+                    used = category_stats["selected_tokens"]
+                    if used + token_count > category_stats["quota_tokens"]:
+                        continue
+                    row = json.loads(payload)
+                    row["selection_seed"] = seed
+                    row["selection_priority_sha256"] = priority
+                    row["selected_token_count"] = token_count
+                    rendered = (
+                        json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n"
+                    ).encode("utf-8")
+                    output_handle.write(rendered)
+                    selection_digest.update(rendered)
+                    category_stats["selected_documents"] += 1
+                    category_stats["selected_tokens"] += token_count
+                    category_stats["unfilled_tokens"] -= token_count
+                    selected_count += 1
+                output_handle.flush()
+                os.fsync(output_handle.fileno())
+
+            total_quota = sum(quotas.values())
+            total_selected = sum(
+                item["selected_tokens"] for item in category_report.values()
+            )
+            report = {
+                "schema_version": "agi100m-document-selection-v2",
+                "status": "document_selection_manifest_only_not_training_approval",
+                "input_document_index": str(index_path),
+                "input_document_index_sha256": input_sha256,
+                "audit_sha256": audit_sha256 or None,
+                "seed": seed,
+                "target_training_tokens": total_quota,
+                "selected_documents": selected_count,
+                "selected_tokens": total_selected,
+                "selected_manifest_sha256": selection_digest.hexdigest(),
+                "overall_budget_coverage": (
+                    round(total_selected / total_quota, 8) if total_quota else 0.0
+                ),
+                "categories": category_report,
+                "selection_engine": {
+                    "type": "sqlite_external_sort",
+                    "candidate_batch_rows": 500,
+                    "python_candidate_list": False,
+                },
+                "limitations": [
+                    "Selects whole documents only; no document is truncated to fit a quota.",
+                    "Requires stable primary_category labels and a train-only document index; human-audit classifier quality separately.",
+                    "Does not validate source rights, privacy, semantic quality, or benchmark contamination.",
+                    "Does not materialize token tensors or modify source shards.",
+                ],
+            }
+
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", prefix=f".{report_path.name}.",
+                suffix=".tmp", dir=report_path.parent, delete=False
+            ) as report_handle:
+                temp_report = Path(report_handle.name)
+                report_handle.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+                report_handle.flush()
+                os.fsync(report_handle.fileno())
+
+            os.replace(temp_selected, selected_path)
+            temp_selected = None
+            os.replace(temp_report, report_path)
+            temp_report = None
+            return report
+        finally:
+            connection.close()
+            for temporary_path in (temp_selected, temp_report):
+                if temporary_path is not None:
+                    temporary_path.unlink(missing_ok=True)
+
+
+def select_documents(
+    index_path: Path, quotas: dict[str, int], seed: int, audit_sha256: str = ""
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Compatibility wrapper for small callers; production CLI uses disk-backed streaming."""
+    with tempfile.TemporaryDirectory(prefix="agi100m-selection-wrapper-") as temp_dir:
+        selected_path = Path(temp_dir) / "selected.jsonl"
+        report_path = Path(temp_dir) / "report.json"
+        report = select_documents_to_files(
+            index_path, quotas, seed, selected_path, report_path, audit_sha256
+        )
+        with selected_path.open("r", encoding="utf-8") as handle:
+            selected = [json.loads(line) for line in handle if line.strip()]
+    return selected, report
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -258,20 +416,13 @@ def main() -> None:
     if args.document_index:
         if not args.selection_output or not args.selection_report:
             parser.error("--document-index requires --selection-output and --selection-report")
-        selected, selection_report = select_documents(
+        selection_report = select_documents_to_files(
             args.document_index,
             {name: item["target_tokens"] for name, item in report["categories"].items()},
             args.seed,
+            args.selection_output,
+            args.selection_report,
             hashlib.sha256(args.input.read_bytes()).hexdigest(),
-        )
-        args.selection_output.parent.mkdir(parents=True, exist_ok=True)
-        with args.selection_output.open("w", encoding="utf-8") as handle:
-            for row in selected:
-                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-        args.selection_report.parent.mkdir(parents=True, exist_ok=True)
-        args.selection_report.write_text(
-            json.dumps(selection_report, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
         )
         report["document_selection"] = selection_report
     rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
