@@ -157,9 +157,10 @@ def _pair_set(examples):
     return pairs
 
 def _pair_component_coverage(pairs):
+    decoded = [bytes.fromhex(pair) for pair in pairs]
     return {
-        "first_byte": sorted({int(pair[:2], 16) for pair in pairs}),
-        "second_byte": sorted({int(pair[2:], 16) for pair in pairs}),
+        "first_byte": sorted({pair[0] for pair in decoded}),
+        "second_byte": sorted({pair[1] for pair in decoded}),
     }
 
 

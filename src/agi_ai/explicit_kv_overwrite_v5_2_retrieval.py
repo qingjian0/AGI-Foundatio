@@ -36,7 +36,8 @@ def encode_key_hex(key: tuple[int, int]) -> str:
 def decode_key_hex(value: str) -> tuple[int, int]:
     if not re.fullmatch(r"[0-9a-f]{4}", value):
         raise ValueError("composite key must be exactly four lowercase hex digits")
-    key = (int(value[:2], 16), int(value[2:], 16))
+    raw = bytes.fromhex(value)
+    key = (raw[0], raw[1])
     if any(byte not in KEY_COMPONENTS for byte in key):
         raise ValueError("composite key contains a byte outside the fixed alphabet")
     return key
