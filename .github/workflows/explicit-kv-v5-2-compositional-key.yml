@@ -87,8 +87,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: explicit-kv-v5-2-cell-${{ matrix.model_seed }}-${{ matrix.dataset_seed }}
-          path: artifacts/v5-2/model-${MODEL_SEED}-data-${DATASET_SEED}/
-          if-no-files-found: warn
+          path: artifacts/v5-2/model-${{ matrix.model_seed }}-data-${{ matrix.dataset_seed }}/
+          if-no-files-found: error
           retention-days: 30
 
   aggregate:
