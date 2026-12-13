@@ -1,9 +1,8 @@
-"""Instantiate F0/F1/F2 components and audit the 129,600-parameter budget.
+"""Instantiate F0/F1/F2 and audit their actual joint 129,600-parameter budget.
 
-This is a component-level feasibility audit. F1/F2 are not yet wired into the
-language-model forward pass and this script does not claim learned retrieval
+F1/F2 have an integrated joint forward/generation path. This audit verifies
+parameter inventory only; it does not train the variants or claim retrieval
 or copy accuracy.
-"""
 from __future__ import annotations
 
 import argparse
@@ -17,7 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agi_ai.architecture_modules import instantiate_candidate
-from agi_ai.fact_slot_retriever import FactSlotRetriever
+from agi_ai.fact_slot_fusion import FactSlotFusionModel
 from scripts.compile_architecture_candidates import compile_candidate
 from scripts.generate_architecture_candidates import generate_candidates
 
@@ -46,14 +45,19 @@ def audit_fusion_budgets() -> dict[str, Any]:
         compiled = compile_candidate(candidate, width_override=config["width"])
         language_model = instantiate_candidate(compiled)
         language_parameters = _count(language_model)
-        fact_slot = FactSlotRetriever() if config["fact_slot"] else None
+        fusion_model = (
+            FactSlotFusionModel(language_model, variant=variant)
+            if config["fact_slot"] else None
+        )
+        fact_slot = fusion_model.retriever if fusion_model is not None else None
         fact_slot_parameters = _count(fact_slot) if fact_slot is not None else 0
         pointer_copy_parameters = 0  # deterministic byte-span gather has no weights
         total = language_parameters + fact_slot_parameters + pointer_copy_parameters
+        joint_model_parameters = _count(fusion_model) if fusion_model is not None else language_parameters
         formula = int(compiled["compiled_graph"]["parameter_count"]) + fact_slot_parameters
-        if total != formula:
+        if total != formula or joint_model_parameters != total:
             raise AssertionError(
-                f"{variant}: actual parameter count {total} != formula {formula}"
+                f"{variant}: component sum {total}, joint model {joint_model_parameters}, formula {formula}"
             )
         results[variant] = {
             "candidate_base": "HIE-005",
@@ -62,13 +66,14 @@ def audit_fusion_budgets() -> dict[str, Any]:
             "fact_slot_parameters": fact_slot_parameters,
             "pointer_copy_parameters": pointer_copy_parameters,
             "total_trainable_parameters": total,
+            "joint_model_trainable_parameters": joint_model_parameters,
             "parameter_delta_from_target": total - TARGET_PARAMETERS,
             "parameter_delta_pct": round(100 * (total - TARGET_PARAMETERS) / TARGET_PARAMETERS, 4),
             "within_target_tolerance": LOWER <= total <= UPPER,
             "fact_slot_enabled": config["fact_slot"],
             "pointer_copy_enabled": config["pointer_copy"],
         }
-        del language_model, fact_slot
+        del fusion_model, language_model, fact_slot
 
     f0 = results["F0"]["total_trainable_parameters"]
     for variant in ("F1", "F2"):
@@ -89,11 +94,11 @@ def audit_fusion_budgets() -> dict[str, Any]:
         "variant_results": results,
         "implementation_status": {
             "F0": "HIE-005 baseline instantiated",
-            "F1": "HIE-005-width-80 plus FactSlotRetriever component instantiated; forward integration pending",
-            "F2": "F1 plus deterministic source-byte pointer copy; language-model integration and training pending",
+            "F1": "Joint forward path integrated; retrieved context injected before causal core; joint loss/gradient tests and autoregressive generation API implemented; end-to-end training pending",
+            "F2": "F1 joint path plus deterministic selected-source-byte pointer-copy generation and indexed output protocol; end-to-end training pending",
         },
         "claim_boundary": (
-            "Parameter and component-instantiation evidence only. No retrieval accuracy, "
+            "Actual parameter inventory and integration-status evidence only. No trained retrieval accuracy, "
             "language capability, or architecture promotion is claimed."
         ),
     }
