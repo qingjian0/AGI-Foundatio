@@ -12,8 +12,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 from urllib.error import URLError
-from urllib.request import urlopen
 from urllib.parse import urlsplit
+from urllib.request import urlopen
 
 HPLT_BASE_URL = "https://data.hplt-project.org/three/sorted"
 HPLT_DATASET_REVISION = "3394d6ba8dae4da834e3b11771daf95028a960b1"

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+
 import pytest
 
 from scripts.plan_hplt_acquisition import (
@@ -11,12 +12,11 @@ from scripts.plan_hplt_acquisition import (
 
 
 def test_parse_hplt_map_sorts_highest_quality_first() -> None:
-    language_map = "\n".join([
-        "https://data.hplt-project.org/three/sorted/cmn_Hans/8_2.jsonl.zst",
-        "https://data.hplt-project.org/three/sorted/cmn_Hans/10_1.jsonl.zst",
-        "https://data.hplt-project.org/three/sorted/cmn_Hans/9_2.jsonl.zst",
-        "https://data.hplt-project.org/three/sorted/cmn_Hans/9_1.jsonl.zst",
-    ])
+    language_map = """\
+https://data.hplt-project.org/three/sorted/cmn_Hans/8_2.jsonl.zst
+https://data.hplt-project.org/three/sorted/cmn_Hans/10_1.jsonl.zst
+https://data.hplt-project.org/three/sorted/cmn_Hans/9_2.jsonl.zst
+https://data.hplt-project.org/three/sorted/cmn_Hans/9_1.jsonl.zst"""
     shards = parse_hplt_map(language_map, "cmn_Hans")
     assert [(item["wds_bin"], item["part"]) for item in shards] == [
         (10, 1), (9, 1), (9, 2), (8, 2)
@@ -61,10 +61,9 @@ def test_select_hplt_shards_uses_quality_interval_and_cap() -> None:
 
 
 def test_build_hplt_plan_records_rights_and_tokenizer_state() -> None:
-    language_map = "\n".join([
-        "https://data.hplt-project.org/three/sorted/cmn_Hans/10_1.jsonl.zst",
-        "https://data.hplt-project.org/three/sorted/cmn_Hans/9_1.jsonl.zst",
-    ])
+    language_map = """\
+https://data.hplt-project.org/three/sorted/cmn_Hans/10_1.jsonl.zst
+https://data.hplt-project.org/three/sorted/cmn_Hans/9_1.jsonl.zst"""
     plan = build_hplt_plan(
         language_map, language="cmn_Hans",
         map_url="https://data.hplt-project.org/three/sorted/cmn_Hans.map",
