@@ -260,6 +260,18 @@ def select_documents_to_files(
                             f"{index_path}:{line_number} requires a stable document identity"
                         )
                     identity = str(identity_value)
+                    source_id = row.get("source_id")
+                    if not isinstance(source_id, str) or not source_id.strip():
+                        raise ValueError(
+                            f"{index_path}:{line_number} requires a traceable source_id"
+                        )
+                    license_status = row.get("license_review_status")
+                    if license_status != "verified":
+                        raise ValueError(
+                            f"{index_path}:{line_number} source {source_id!r} has "
+                            f"license_review_status={license_status!r}; only verified sources "
+                            "may enter a training selection"
+                        )
                     priority = hashlib.sha256(
                         f"{seed}:{category}:{identity}".encode()
                     ).hexdigest()
