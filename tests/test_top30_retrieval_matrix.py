@@ -42,6 +42,17 @@ def test_unknown_train_and_heldout_keys_are_disjoint_and_absent() -> None:
     assert len(train_queries) == 24
     assert len(heldout_queries) == 24
     assert train_queries.isdisjoint(heldout_queries)
+    train_fact_vocab = {
+        key for row in suite["train"] if row.metadata["answerable"] == "true"
+        for key, _ in parse_prompt(row.prompt)[0]
+    }
+    heldout_fact_vocab = {
+        key for row in suite["assignment_ood"]
+        for key, _ in parse_prompt(row.prompt)[0]
+    }
+    assert train_queries.issubset(train_fact_vocab)
+    assert heldout_queries.issubset(heldout_fact_vocab)
+    assert len(train_queries) == len(heldout_queries) == 24
     for row in train_unknown + suite["unknown_ood"]:
         facts, query = parse_prompt(row.prompt)
         assert query not in {key for key, _ in facts}
