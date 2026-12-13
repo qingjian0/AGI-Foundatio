@@ -125,6 +125,48 @@ def _build_rows(
     return rows
 
 
+def _allocate_absent_keys(
+    rows: list[RetrievalExample],
+    candidates: list[str],
+    seed: int,
+) -> list[str]:
+    """Assign unique absent keys by bipartite matching within the known fact vocabulary."""
+    rng = random.Random(seed)
+    candidate_order = list(candidates)
+    rng.shuffle(candidate_order)
+    options: dict[int, list[str]] = {}
+    for index, row in enumerate(rows):
+        facts, _ = parse_prompt(row.prompt)
+        present = {key for key, _ in facts}
+        options[index] = [key for key in candidate_order if key not in present]
+        if not options[index]:
+            raise ValueError(f"no absent candidate key for {row.sample_id}")
+
+    key_to_row: dict[str, int] = {}
+
+    def augment(row_index: int, visited: set[str]) -> bool:
+        for key in options[row_index]:
+            if key in visited:
+                continue
+            visited.add(key)
+            previous = key_to_row.get(key)
+            if previous is None or augment(previous, visited):
+                key_to_row[key] = row_index
+                return True
+        return False
+
+    order = sorted(options, key=lambda index: (len(options[index]), index))
+    for row_index in order:
+        if not augment(row_index, set()):
+            raise ValueError("could not allocate unique absent keys to all examples")
+    assigned: list[str | None] = [None] * len(rows)
+    for key, row_index in key_to_row.items():
+        assigned[row_index] = key
+    if any(key is None for key in assigned):
+        raise AssertionError("absent-key matching left an example unassigned")
+    return [str(key) for key in assigned]
+
+
 def _unknown_rows(
     rows: list[RetrievalExample],
     absent_keys: list[str],
@@ -194,15 +236,14 @@ def _payload(rows: list[RetrievalExample]) -> list[dict[str, Any]]:
 def build_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, list[RetrievalExample]]:
     if examples_per_fact_count < 1:
         raise ValueError("examples_per_fact_count must be positive")
-    # Randomize the three disjoint key partitions so there is no numeric-prefix
-    # shortcut between known fact keys and train/held-out absent query keys.
-    key_ids = [f"K{index:03d}" for index in range(128)]
-    random.Random(seed + 9001).shuffle(key_ids)
-    fact_keys = key_ids[:64]
-    train_absent_keys = key_ids[64:88]
-    heldout_absent_keys = key_ids[88:112]
-    if len(set(fact_keys + train_absent_keys + heldout_absent_keys)) != 112:
-        raise AssertionError("key namespace partition is not disjoint")
+    # Unknown queries are selected from the same 64-key fact vocabulary.
+    # Train and held-out query pools are disjoint, but each selected query key
+    # appears as a fact in other examples; only its current prompt omits it.
+    fact_keys = [f"K{index:03d}" for index in range(64)]
+    unknown_key_order = list(fact_keys)
+    random.Random(seed + 9001).shuffle(unknown_key_order)
+    train_absent_pool = unknown_key_order[:24]
+    heldout_absent_pool = unknown_key_order[24:48]
 
     train_bank = _build_bank(seed, fact_keys, (0, 8))
     assignment_bank = _build_bank(seed + 1, fact_keys, (8, 16))
@@ -226,6 +267,8 @@ def build_suite(seed: int = 17, examples_per_fact_count: int = 4) -> dict[str, l
             metadata=metadata,
         ))
 
+    train_absent_keys = _allocate_absent_keys(train_answerable, train_absent_pool, seed + 11001)
+    heldout_absent_keys = _allocate_absent_keys(assignment, heldout_absent_pool, seed + 12001)
     train_unknown = _unknown_rows(train_answerable, train_absent_keys, "train_unknown")
     unknown_ood = _unknown_rows(assignment, heldout_absent_keys, "unknown_ood")
     train = train_answerable + train_unknown
@@ -271,6 +314,16 @@ def validate_suite(
     heldout_unknown_vocab = {parse_prompt(row.prompt)[1] for row in suite["unknown_ood"]}
     if train_unknown_vocab & heldout_unknown_vocab:
         raise AssertionError("train/held-out unknown query key leakage")
+    if not train_unknown_vocab.issubset(train_vocab):
+        raise AssertionError("train unknown queries must come from the known fact-key vocabulary")
+    if not heldout_unknown_vocab.issubset(assignment_vocab):
+        raise AssertionError("held-out unknown queries must come from the known fact-key vocabulary")
+    train_fact_occurrences = {key for row in train_answerable for key, _ in parse_prompt(row.prompt)[0]}
+    heldout_fact_occurrences = {key for row in assignment for key, _ in parse_prompt(row.prompt)[0]}
+    if not train_unknown_vocab.issubset(train_fact_occurrences):
+        raise AssertionError("train unknown keys must occur as facts in other train examples")
+    if not heldout_unknown_vocab.issubset(heldout_fact_occurrences):
+        raise AssertionError("held-out unknown keys must occur as facts in other OOD examples")
     for split, rows in suite.items():
         if any(symbolic_lookup(row) != row.target for row in rows):
             raise AssertionError(f"symbolic lookup control failed for {split}")
