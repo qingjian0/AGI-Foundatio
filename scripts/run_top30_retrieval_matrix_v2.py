@@ -201,7 +201,7 @@ def _summarize(rows: list[dict[str, Any]], threshold: float) -> dict[str, Any]:
     for row in rows:
         target = str(row["target"]).encode("utf-8")
         prediction = str(row["raw_prediction"]).encode("utf-8")
-        byte_correct += sum(a == b for a, b in zip(target, prediction, strict=True))
+        byte_correct += sum(a == b for a, b in zip(target, prediction))
         byte_total += max(len(target), len(prediction))
     return {
         **_classification_metrics(labels, scores, threshold),
