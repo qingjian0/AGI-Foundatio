@@ -9,8 +9,10 @@ on:
       - "tests/test_top30_implementation_census.py"
       - "src/agi_ai/architecture_modules.py"
       - "src/agi_ai/fact_slot_retriever.py"
+      - "src/agi_ai/fact_slot_fusion.py"
       - "scripts/audit_top30_fusion_budgets.py"
       - "tests/test_fact_slot_retriever.py"
+      - "tests/test_fact_slot_fusion.py"
       - "tests/test_top30_fusion_budget.py"
       - "scripts/compile_architecture_candidates.py"
       - "scripts/generate_architecture_candidates.py"
@@ -24,8 +26,10 @@ on:
       - "tests/test_top30_implementation_census.py"
       - "src/agi_ai/architecture_modules.py"
       - "src/agi_ai/fact_slot_retriever.py"
+      - "src/agi_ai/fact_slot_fusion.py"
       - "scripts/audit_top30_fusion_budgets.py"
       - "tests/test_fact_slot_retriever.py"
+      - "tests/test_fact_slot_fusion.py"
       - "tests/test_top30_fusion_budget.py"
       - "scripts/compile_architecture_candidates.py"
       - "scripts/generate_architecture_candidates.py"
@@ -58,7 +62,7 @@ jobs:
       - name: Audit F0/F1/F2 parameter-matched components
         run: python scripts/audit_top30_fusion_budgets.py --output artifacts/top30/fusion-budget-audit-v1.json
       - name: Run implementation, fact-slot, and fusion-budget tests
-        run: python -m pytest tests/test_top30_implementation_census.py tests/test_fact_slot_retriever.py tests/test_top30_fusion_budget.py -q
+        run: python -m pytest tests/test_top30_implementation_census.py tests/test_fact_slot_retriever.py tests/test_top30_fusion_budget.py tests/test_fact_slot_fusion.py -q
       - name: Upload implementation census
         uses: actions/upload-artifact@v4
         with:
