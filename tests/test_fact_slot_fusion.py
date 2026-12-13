@@ -346,3 +346,91 @@ def test_joint_forward_injects_at_the_final_answer_marker_byte(
     )
     active = captured["additions"].abs().sum(dim=-1)[0].nonzero().flatten().tolist()
     assert active == [batch["answer_positions"][0] + 2]
+
+
+
+def test_f2_generate_can_match_indexed_retrieval_target_contract(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = _build_model("F2")
+    batch = build_fusion_batch(["F:k1=alpha;k2=copy-me;Q=k2 <A>"])
+
+    def fixed_forward(
+        input_ids: torch.Tensor, **kwargs: object
+    ) -> dict[str, torch.Tensor]:
+        return {
+            "logits": torch.zeros((1, input_ids.shape[1], 256)),
+            "slot_logits": torch.tensor([[0.0, 5.0]]),
+            "route_logits": torch.tensor([5.0]),
+        }
+
+    monkeypatch.setattr(model, "forward", fixed_forward)
+    answer = model.generate(
+        batch["input_ids"],
+        query_keys=batch["query_keys"],
+        fact_keys=batch["fact_keys"],
+        value_token_ids=batch["value_token_ids"],
+        answer_positions=batch["answer_positions"],
+        include_slot_pointer=True,
+    )
+    assert answer == [b"P01Vcopy-me"]
+
+
+def test_f2_indexed_generation_uses_unknown_contract_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = _build_model("F2")
+    batch = build_fusion_batch(["F:k1=alpha;Q=missing <A>"])
+
+    def unknown_forward(
+        input_ids: torch.Tensor, **kwargs: object
+    ) -> dict[str, torch.Tensor]:
+        return {
+            "logits": torch.zeros((1, input_ids.shape[1], 256)),
+            "slot_logits": torch.tensor([[5.0]]),
+            "route_logits": torch.tensor([-5.0]),
+        }
+
+    monkeypatch.setattr(model, "forward", unknown_forward)
+    answer = model.generate(
+        batch["input_ids"],
+        query_keys=batch["query_keys"],
+        fact_keys=batch["fact_keys"],
+        value_token_ids=batch["value_token_ids"],
+        answer_positions=batch["answer_positions"],
+        include_slot_pointer=True,
+    )
+    assert answer == [b"UNKNOWN"]
+
+
+def test_f1_generation_stops_before_lf_terminator(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = _build_model("F1")
+    batch = build_fusion_batch(["F:k1=alpha;Q=k1 <A>"])
+    calls = 0
+
+    def next_byte_forward(
+        input_ids: torch.Tensor, **kwargs: object
+    ) -> dict[str, torch.Tensor]:
+        nonlocal calls
+        logits = torch.zeros((1, input_ids.shape[1], 256))
+        logits[0, -1, 65 if calls == 0 else 10] = 10.0
+        calls += 1
+        return {
+            "logits": logits,
+            "slot_logits": torch.tensor([[1.0]]),
+            "route_logits": torch.tensor([5.0]),
+        }
+
+    monkeypatch.setattr(model, "forward", next_byte_forward)
+    answer = model.generate(
+        batch["input_ids"],
+        query_keys=batch["query_keys"],
+        fact_keys=batch["fact_keys"],
+        value_token_ids=batch["value_token_ids"],
+        answer_positions=batch["answer_positions"],
+        max_new_bytes=4,
+    )
+    assert answer == [b"A"]
+    assert calls == 2

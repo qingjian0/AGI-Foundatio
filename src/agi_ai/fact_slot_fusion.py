@@ -252,17 +252,23 @@ class FactSlotFusionModel(nn.Module):
         answer_positions: Sequence[int] | Tensor,
         max_new_bytes: int = 32,
         answerable_threshold: float = 0.5,
-        unknown_bytes: bytes = b"",
+        unknown_bytes: bytes | None = None,
+        include_slot_pointer: bool = False,
     ) -> list[bytes]:
         """Return answer bytes: F1 decodes autoregressively; F2 copies the chosen span.
 
-        Empty unknown_bytes is the default abstention representation. F2 returns
-        the complete selected value span, independent of max_new_bytes.
+        F2 returns the complete selected value span, independent of max_new_bytes.
+        With include_slot_pointer=True, F2 emits the shared benchmark contract
+        P{slot_index:02X}V{raw_utf8_value}; unknown routes emit b"UNKNOWN" by default.
         """
         if max_new_bytes < 0:
             raise ValueError("max_new_bytes must be non-negative")
-        if not isinstance(unknown_bytes, bytes):
-            raise TypeError("unknown_bytes must be bytes")
+        if unknown_bytes is not None and not isinstance(unknown_bytes, bytes):
+            raise TypeError("unknown_bytes must be bytes or None")
+        abstention_bytes = (
+            (b"UNKNOWN" if include_slot_pointer else b"")
+            if unknown_bytes is None else unknown_bytes
+        )
         batch_size = input_ids.shape[0]
         if input_ids.ndim != 2 or not (
             len(query_keys) == len(fact_keys) == len(value_token_ids) == batch_size
@@ -307,13 +313,19 @@ class FactSlotFusionModel(nn.Module):
                 answerable_threshold=answerable_threshold,
             )
             if not actions[0]["answerable"]:
-                generated.append(unknown_bytes)
+                generated.append(abstention_bytes)
                 continue
             if self.variant == "F2":
                 copied = actions[0]["copied_bytes"]
                 if not isinstance(copied, bytes):
                     raise AssertionError("F2 answerable route must return copied bytes")
-                generated.append(copied)
+                if include_slot_pointer:
+                    slot_index = int(actions[0]["slot_index"])
+                    generated.append(
+                        b"P" + f"{slot_index:02X}".encode("ascii") + b"V" + copied
+                    )
+                else:
+                    generated.append(copied)
                 continue
 
             current_ids = prompt_ids
@@ -329,7 +341,10 @@ class FactSlotFusionModel(nn.Module):
                     answer_positions=row_positions,
                 )
                 next_token = step_outputs["logits"][0, -1].argmax(dim=-1)
-                generated_ids.append(int(next_token.item()))
+                token_id = int(next_token.item())
+                if token_id == 10:  # LF is the shared autoregressive end-of-answer token.
+                    break
+                generated_ids.append(token_id)
                 current_ids = torch.cat(
                     (current_ids, next_token.view(1, 1)), dim=1
                 )
