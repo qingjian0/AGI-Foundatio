@@ -156,6 +156,12 @@ def _pair_set(examples):
         pairs.update(json.loads(example.metadata["map_key_pairs"]))
     return pairs
 
+def _pair_component_coverage(pairs):
+    return {
+        "first_byte": sorted({int(pair[:2], 16) for pair in pairs}),
+        "second_byte": sorted({int(pair[2:], 16) for pair in pairs}),
+    }
+
 
 def _paired_delta(learned, control):
     learned_maps = learned["per_map"]
@@ -277,6 +283,8 @@ def train_one(model_seed, dataset_seed, args):
         "train_ood_pair_intersection_count": len(train_pairs & ood_pairs),
         "train_component_values": pair_components_train,
         "ood_component_values": pair_components_ood,
+        "train_component_values_by_position": _pair_component_coverage(train_pairs),
+        "ood_component_values_by_position": _pair_component_coverage(ood_pairs),
         "train_map_hashes": sorted(train_maps),
         "ood_map_hashes": sorted(ood_maps),
         "train_history_hashes": sorted(train_histories),

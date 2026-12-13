@@ -7,6 +7,7 @@ import pytest
 
 from agi_ai.explicit_kv_overwrite_v5_2_retrieval import (
     KEY_COMPONENTS,
+    _key_pair_partition,
     build_explicit_kv_overwrite_v5_2_splits,
     decode_key_hex,
     encode_key_hex,
@@ -54,6 +55,19 @@ def test_v5_2_parser_round_trips_multiple_writes_and_queries():
         parse_v5_2_prompt("<WRITE><KEY>zzzz<VALUE>41</WRITE><QUERY>2021<ANSWER>")
 
 
+def test_v5_2_full_pair_partition_is_seeded_random_and_marginally_complete():
+    train_pairs, ood_pairs = _key_pair_partition(20261221)
+    train_pairs_again, ood_pairs_again = _key_pair_partition(20261221)
+    assert len(train_pairs) == 3072
+    assert len(ood_pairs) == 1024
+    assert set(train_pairs).isdisjoint(ood_pairs)
+    assert train_pairs == train_pairs_again
+    assert ood_pairs == ood_pairs_again
+    for pairs in (train_pairs, ood_pairs):
+        for position in (0, 1):
+            assert {pair[position] for pair in pairs} == set(KEY_COMPONENTS)
+
+
 def test_v5_2_pair_split_has_seen_components_but_zero_pair_overlap():
     train, ood = build_explicit_kv_overwrite_v5_2_splits(
         20261221,
@@ -72,9 +86,7 @@ def test_v5_2_pair_split_has_seen_components_but_zero_pair_overlap():
     assert train_pairs.isdisjoint(ood_pairs)
     for position in (0, 1):
         assert {pair[position] for pair in train_pairs} == set(KEY_COMPONENTS)
-        assert {pair[position] for pair in ood_pairs}.issubset(
-            {pair[position] for pair in train_pairs}
-        )
+        assert {pair[position] for pair in ood_pairs} == set(KEY_COMPONENTS)
 
 
 def test_v5_2_symbolic_oracle_and_all_structural_hashes_are_disjoint():

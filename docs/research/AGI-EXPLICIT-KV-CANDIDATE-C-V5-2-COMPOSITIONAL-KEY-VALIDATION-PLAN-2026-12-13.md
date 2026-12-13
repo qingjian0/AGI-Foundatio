@@ -36,11 +36,11 @@ The first two-byte stage should use a fixed, safe byte alphabet so the prompt re
 
 The train/OOD split must be defined over complete two-byte key combinations, not only over independently randomized maps:
 
-- all byte values used in each position should appear in training;
-- a deterministic set of byte pairs must be held out from all training maps;
-- the OOD map generator must use held-out pairs only for at least one designated evaluation stratum;
-- report seen-component/unseen-pair separately from fully unseen-byte-component tests;
-- assert zero overlap for full key-pair hashes, final map hashes, write-history hashes and canonical event signatures.
+- shuffle all 4,096 complete pairs using a fixed dataset seed, then hold out 25% for OOD;
+- if either partition lacks any byte value in either key position, deterministically retry with seed + attempt until both have full marginal coverage;
+- assert train/OOD pair disjointness and zero overlap for map hashes, write-history hashes and canonical event signatures;
+- record first-byte and second-byte coverage separately for both partitions;
+- do not use a linear arithmetic rule for the holdout boundary, which could expose a learnable modular pattern.
 
 This makes the first generalization test compositional: the individual byte components have training exposure, but the full key pair does not.
 

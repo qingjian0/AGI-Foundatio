@@ -157,10 +157,14 @@ jobs:
                   and report["schedule_signature_intersection_count"] == 0
                   and set(report["train_map_hashes"]).isdisjoint(report["ood_map_hashes"])
                   and set(report["train_history_hashes"]).isdisjoint(report["ood_history_hashes"])
-                  and report["train_component_values"] == list(range(0x20, 0x60))
-                  and set(report["ood_component_values"]).issubset(
-                      set(report["train_component_values"])
-                  )
+                  and report["train_component_values_by_position"] == {
+                      "first_byte": list(range(0x20, 0x60)),
+                      "second_byte": list(range(0x20, 0x60)),
+                  }
+                  and report["ood_component_values_by_position"] == {
+                      "first_byte": list(range(0x20, 0x60)),
+                      "second_byte": list(range(0x20, 0x60)),
+                  }
               )
               learned = report["ood_controls"]["learned"]
               by_fact = learned["by_fact_count"]

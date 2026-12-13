@@ -56,24 +56,26 @@ def parse_v5_2_prompt(prompt: str) -> tuple[list[tuple[tuple[int, int], int]], t
 
 
 def _key_pair_partition(seed: int) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
-    train_pairs: list[tuple[int, int]] = []
-    ood_pairs: list[tuple[int, int]] = []
-    for first_index, first in enumerate(KEY_COMPONENTS):
-        for second_index, second in enumerate(KEY_COMPONENTS):
-            pair = (first, second)
-            # A balanced arithmetic partition gives every component values in
-            # both partitions and holds out 25% of complete pairs.
-            if (first_index + 3 * second_index + seed) % 4 == 0:
-                ood_pairs.append(pair)
-            else:
-                train_pairs.append(pair)
+    """Create a seeded random 75/25 pair split with full marginal byte coverage."""
+    all_pairs = [
+        (first, second)
+        for first in KEY_COMPONENTS
+        for second in KEY_COMPONENTS
+    ]
     expected_components = set(KEY_COMPONENTS)
-    for pairs in (train_pairs, ood_pairs):
-        if {pair[0] for pair in pairs} != expected_components:
-            raise RuntimeError("first-byte component coverage is incomplete")
-        if {pair[1] for pair in pairs} != expected_components:
-            raise RuntimeError("second-byte component coverage is incomplete")
-    return train_pairs, ood_pairs
+    split_index = len(all_pairs) // 4
+    for attempt in range(10_000):
+        shuffled = all_pairs.copy()
+        random.Random(seed + attempt).shuffle(shuffled)
+        ood_pairs = shuffled[:split_index]
+        train_pairs = shuffled[split_index:]
+        if all(
+            {pair[position] for pair in pairs} == expected_components
+            for pairs in (train_pairs, ood_pairs)
+            for position in (0, 1)
+        ):
+            return train_pairs, ood_pairs
+    raise RuntimeError("could not create a pair-disjoint split with full byte coverage")
 
 
 def _random_schedule(
@@ -328,7 +330,11 @@ def build_explicit_kv_overwrite_v5_2_splits(
                         )
                         (train if split_name == "train" else ood).extend(examples)
 
-    if 64 not in counts:
+    current_train_components_by_position = [
+        {pair[position] for pair in used_train_pairs}
+        for position in (0, 1)
+    ]
+    if any(values != set(KEY_COMPONENTS) for values in current_train_components_by_position):
         coverage_offset = next(
             offset for offset in range(4)
             if (3 * offset + seed) % 4 != 0
@@ -357,19 +363,19 @@ def build_explicit_kv_overwrite_v5_2_splits(
         train_histories.add(coverage_meta["history_hash"])
         used_train_pairs.update(coverage_pairs)
 
-    train_components = {
-        pair[position]
-        for pair in used_train_pairs for position in (0, 1)
-    }
-    ood_components = {
-        pair[position]
-        for pair in used_ood_pairs for position in (0, 1)
-    }
     expected_components = set(KEY_COMPONENTS)
-    if train_components != expected_components:
-        raise RuntimeError("training maps do not expose every key component")
-    if not ood_components.issubset(train_components):
-        raise RuntimeError("OOD contains a key component absent from training")
+    train_components_by_position = [
+        {pair[position] for pair in used_train_pairs}
+        for position in (0, 1)
+    ]
+    ood_components_by_position = [
+        {pair[position] for pair in used_ood_pairs}
+        for position in (0, 1)
+    ]
+    if any(values != expected_components for values in train_components_by_position):
+        raise RuntimeError("training maps do not expose every byte at each key position")
+    if any(values != expected_components for values in ood_components_by_position):
+        raise RuntimeError("OOD maps do not expose every byte at each key position")
     if train_signatures & ood_signatures:
         raise RuntimeError("train and OOD schedule signatures overlap")
     if train_maps & ood_maps or train_histories & ood_histories:
