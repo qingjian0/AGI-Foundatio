@@ -1,0 +1,306 @@
+"""End-to-end parameter-matched fact-slot fusion for HIE language models.
+
+F1 performs learned slot localization and injects a soft value representation into
+the language model at the answer marker. F2 shares that path and additionally
+supports exact copying from the model-selected source span at inference time.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Sequence
+
+import torch
+import torch.nn.functional as F
+from torch import Tensor, nn
+from torch.nn.utils.rnn import pad_sequence
+
+from agi_ai.architecture_modules import CompiledCandidateModel
+from agi_ai.fact_slot_retriever import FactSlotRetriever, copy_value_span
+
+
+@dataclass(frozen=True)
+class ParsedRetrievalPrompt:
+    """Canonical prompt metadata with all offsets measured in source UTF-8 bytes."""
+
+    source: bytes
+    fact_keys: tuple[str, ...]
+    query_key: str
+    value_spans: tuple[tuple[int, int], ...]
+    value_token_ids: tuple[tuple[int, ...], ...]
+    answer_position: int
+
+
+def parse_canonical_retrieval_prompt(
+    prompt: str | bytes, context_length: int | None = None
+) -> ParsedRetrievalPrompt:
+    """Parse the canonical F:key=value;key=value;Q=query <A> format."""
+    source = prompt.encode("utf-8") if isinstance(prompt, str) else bytes(prompt)
+    if not source.startswith(b"F:") or not source.endswith(b" <A>"):
+        raise ValueError("prompt must use canonical F:... <A> format")
+    if context_length is not None and len(source) > context_length:
+        raise ValueError("prompt exceeds the configured context length")
+
+    answer_position = len(source) - 3
+    query_separator = source.rfind(b";Q=", 2, len(source) - 4)
+    if query_separator < 0:
+        raise ValueError("prompt is missing the ;Q= query separator")
+    query_bytes = source[query_separator + 3 : len(source) - 4]
+    if not query_bytes:
+        raise ValueError("query key must not be empty")
+
+    fact_keys: list[str] = []
+    value_spans: list[tuple[int, int]] = []
+    value_token_ids: list[tuple[int, ...]] = []
+    seen_keys: set[bytes] = set()
+    cursor = 2
+    while cursor < query_separator:
+        separator = source.find(b";", cursor, query_separator)
+        segment_end = query_separator if separator < 0 else separator
+        segment = source[cursor:segment_end]
+        equals = segment.find(b"=")
+        if equals <= 0 or equals == len(segment) - 1:
+            raise ValueError("each fact must contain a non-empty key and value")
+        key_bytes = segment[:equals]
+        value_bytes = segment[equals + 1 :]
+        if key_bytes in seen_keys:
+            raise ValueError("fact keys must be unique")
+        seen_keys.add(key_bytes)
+        try:
+            fact_keys.append(key_bytes.decode("utf-8"))
+        except UnicodeDecodeError as error:
+            raise ValueError("fact keys must be valid UTF-8") from error
+        value_start = cursor + equals + 1
+        value_end = segment_end
+        value_spans.append((value_start, value_end))
+        value_token_ids.append(tuple(value_bytes))
+        cursor = segment_end + 1
+
+    if not fact_keys:
+        raise ValueError("prompt must contain at least one fact")
+    try:
+        query_key = query_bytes.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError("query key must be valid UTF-8") from error
+    return ParsedRetrievalPrompt(
+        source=source,
+        fact_keys=tuple(fact_keys),
+        query_key=query_key,
+        value_spans=tuple(value_spans),
+        value_token_ids=tuple(value_token_ids),
+        answer_position=answer_position,
+    )
+
+
+def collate_canonical_retrieval_prompts(
+    prompts: Sequence[str | bytes], pad_to: int | None = None
+) -> dict[str, object]:
+    """Build byte IDs and non-target metadata; targets remain outside model inputs."""
+    if not prompts:
+        raise ValueError("at least one prompt is required")
+    parsed = [parse_canonical_retrieval_prompt(prompt) for prompt in prompts]
+    width = max(len(item.source) for item in parsed) if pad_to is None else pad_to
+    if width < max(len(item.source) for item in parsed):
+        raise ValueError("pad_to is shorter than at least one prompt")
+    input_ids = torch.zeros((len(parsed), width), dtype=torch.long)
+    for row, item in enumerate(parsed):
+        input_ids[row, : len(item.source)] = torch.tensor(list(item.source), dtype=torch.long)
+    return {
+        "input_ids": input_ids,
+        "query_keys": [item.query_key for item in parsed],
+        "fact_keys": [list(item.fact_keys) for item in parsed],
+        "value_token_ids": [
+            [list(value) for value in item.value_token_ids] for item in parsed
+        ],
+        "answer_positions": [item.answer_position for item in parsed],
+        "sources": [item.source for item in parsed],
+        "value_spans": [list(item.value_spans) for item in parsed],
+    }
+
+
+class FactSlotFusionModel(nn.Module):
+    """HIE language model plus a learned fact-slot retriever, with no added adapter."""
+
+    def __init__(
+        self, language_model: CompiledCandidateModel, variant: str = "F1"
+    ) -> None:
+        super().__init__()
+        if variant not in {"F1", "F2"}:
+            raise ValueError("variant must be F1 or F2")
+        if language_model.family != "hierarchical_memory":
+            raise ValueError("fact-slot fusion currently requires a hierarchical-memory model")
+        self.language_model = language_model
+        self.retriever = FactSlotRetriever(embedding_dim=32, hidden_dim=32)
+        self.variant = variant
+
+    def _encode_value_slots(
+        self, value_token_ids: Sequence[Sequence[Sequence[int]]], device: torch.device
+    ) -> Tensor:
+        rows: list[Tensor] = []
+        for values in value_token_ids:
+            if not values:
+                raise ValueError("every example must include at least one fact value")
+            vectors = []
+            for value in values:
+                if not value:
+                    raise ValueError("fact values must not be empty")
+                if any(int(token) < 0 or int(token) > 255 for token in value):
+                    raise ValueError("fact value token IDs must be UTF-8 byte values 0..255")
+                ids = torch.tensor(list(value), dtype=torch.long, device=device)
+                vectors.append(self.language_model.embedding(ids).mean(dim=0))
+            rows.append(torch.stack(vectors, dim=0))
+        return pad_sequence(rows, batch_first=True, padding_value=0.0)
+
+    def forward(
+        self,
+        input_ids: Tensor,
+        *,
+        query_keys: Sequence[str],
+        fact_keys: Sequence[Sequence[str]],
+        value_token_ids: Sequence[Sequence[Sequence[int]]],
+        answer_positions: Sequence[int] | Tensor,
+    ) -> dict[str, Tensor]:
+        """Return LM logits and learned slot/unknown outputs for one aligned batch."""
+        if input_ids.ndim != 2:
+            raise ValueError("input_ids must have shape [batch, sequence]")
+        batch_size, sequence_length = input_ids.shape
+        if sequence_length > self.language_model.context_length:
+            raise ValueError("input sequence exceeds the language model context length")
+        if not (
+            len(query_keys) == len(fact_keys) == len(value_token_ids) == batch_size
+        ):
+            raise ValueError("query, fact, and value metadata must align with input batch")
+        if any(
+            len(keys) != len(values)
+            for keys, values in zip(fact_keys, value_token_ids, strict=True)
+        ):
+            raise ValueError("fact keys and fact values must have the same slot count per row")
+
+        positions = torch.as_tensor(
+            answer_positions, dtype=torch.long, device=input_ids.device
+        )
+        if positions.shape != (batch_size,):
+            raise ValueError("answer_positions must contain one position per example")
+        if bool((positions < 0).any()) or bool((positions >= sequence_length).any()):
+            raise ValueError("answer position is outside the input sequence")
+
+        hidden = self.language_model.forward_hidden(input_ids)
+        slot_logits, route_logits, raw_scores = self.retriever(
+            list(query_keys), [list(keys) for keys in fact_keys], device=hidden.device
+        )
+        value_vectors = self._encode_value_slots(value_token_ids, hidden.device)
+        if value_vectors.shape[:2] != slot_logits.shape:
+            raise AssertionError("encoded value slots do not align with retriever slot logits")
+
+        slot_weights = torch.softmax(slot_logits, dim=-1)
+        retrieved_value = torch.sum(value_vectors * slot_weights.unsqueeze(-1), dim=1)
+        marker_mask = F.one_hot(positions, num_classes=sequence_length).to(hidden.dtype)
+        fused_hidden = hidden + marker_mask.unsqueeze(-1) * retrieved_value.unsqueeze(1)
+        logits = self.language_model.output_projection(
+            self.language_model.output_norm(fused_hidden)
+        )
+        return {
+            "logits": logits,
+            "slot_logits": slot_logits,
+            "route_logits": route_logits,
+            "raw_scores": raw_scores,
+            "retrieved_value": retrieved_value,
+        }
+
+    @staticmethod
+    def compute_loss(
+        outputs: dict[str, Tensor],
+        lm_labels: Tensor,
+        slot_targets: Tensor,
+        answerable_targets: Tensor,
+        *,
+        lambda_lm: float = 1.0,
+        lambda_slot: float = 0.5,
+        lambda_unknown: float = 0.25,
+        ignore_index: int = -100,
+    ) -> dict[str, Tensor]:
+        """Compute causal-LM, answerable-slot, and answerable/unknown objectives.
+
+        answerable_targets uses 1 for answerable and 0 for unknown. Unknown rows
+        use slot target -1 and are excluded from slot cross-entropy.
+        """
+        logits = outputs["logits"]
+        route_logits = outputs["route_logits"]
+        slot_logits = outputs["slot_logits"]
+        if lm_labels.shape != logits.shape[:2]:
+            raise ValueError("lm_labels must match [batch, sequence] logits dimensions")
+        if slot_targets.shape != route_logits.shape or answerable_targets.shape != route_logits.shape:
+            raise ValueError("slot and answerability targets must contain one value per row")
+        if not bool(((answerable_targets == 0) | (answerable_targets == 1)).all()):
+            raise ValueError("answerable_targets must contain only 0 or 1")
+
+        shifted_logits = logits[:, :-1, :].contiguous()
+        shifted_labels = lm_labels[:, 1:].contiguous()
+        valid_lm = shifted_labels != ignore_index
+        if bool(valid_lm.any()):
+            lm_loss = F.cross_entropy(shifted_logits[valid_lm], shifted_labels[valid_lm])
+        else:
+            lm_loss = logits.sum() * 0.0
+
+        answerable_mask = answerable_targets.bool()
+        if bool(answerable_mask.any()):
+            if bool((slot_targets[answerable_mask] < 0).any()):
+                raise ValueError("answerable examples require a valid slot target")
+            slot_loss = F.cross_entropy(
+                slot_logits[answerable_mask], slot_targets[answerable_mask].long()
+            )
+        else:
+            slot_loss = slot_logits.sum() * 0.0
+
+        unknown_loss = F.binary_cross_entropy_with_logits(
+            route_logits, answerable_targets.to(route_logits.dtype)
+        )
+        total = lambda_lm * lm_loss + lambda_slot * slot_loss + lambda_unknown * unknown_loss
+        return {
+            "loss": total,
+            "lm_loss": lm_loss,
+            "slot_loss": slot_loss,
+            "unknown_loss": unknown_loss,
+        }
+
+    @torch.no_grad()
+    def inference_actions(
+        self,
+        outputs: dict[str, Tensor],
+        *,
+        sources: Sequence[bytes],
+        value_spans: Sequence[Sequence[tuple[int, int]]],
+        answerable_threshold: float = 0.5,
+    ) -> list[dict[str, object]]:
+        """Select slots from model logits; F2 optionally copies the selected value bytes."""
+        if not 0.0 <= answerable_threshold <= 1.0:
+            raise ValueError("answerable_threshold must be between 0 and 1")
+        batch_size = outputs["route_logits"].shape[0]
+        if len(sources) != batch_size or len(value_spans) != batch_size:
+            raise ValueError("source bytes and value spans must align with model batch")
+        route_probabilities = torch.sigmoid(outputs["route_logits"]).detach().cpu().tolist()
+        slot_indices = outputs["slot_logits"].argmax(dim=-1).detach().cpu().tolist()
+        actions: list[dict[str, object]] = []
+        for row in range(batch_size):
+            answerable = route_probabilities[row] >= answerable_threshold
+            slot_index = int(slot_indices[row]) if answerable else -1
+            if slot_index >= len(value_spans[row]):
+                raise ValueError("model selected a padded or missing fact slot")
+            copied = (
+                copy_value_span(sources[row], value_spans[row], slot_index)
+                if self.variant == "F2" and answerable
+                else None
+            )
+            actions.append({
+                "answerable": answerable,
+                "answerable_probability": float(route_probabilities[row]),
+                "slot_index": slot_index,
+                "copied_bytes": copied,
+            })
+        return actions
+
+
+def build_fusion_batch(
+    prompts: Sequence[str | bytes], pad_to: int | None = None
+) -> dict[str, object]:
+    """Alias retained for concise training/evaluation call sites."""
+    return collate_canonical_retrieval_prompts(prompts, pad_to=pad_to)
