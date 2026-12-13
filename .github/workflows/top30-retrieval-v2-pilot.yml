@@ -1,0 +1,61 @@
+name: Top-30 retrieval benchmark v2 HIE-005 pilot
+
+on:
+  pull_request:
+    branches: [research/architecture-search-v2-100]
+    paths:
+      - "scripts/top30_retrieval_dataset_v2.py"
+      - "scripts/run_top30_retrieval_matrix_v2.py"
+      - "tests/test_top30_retrieval_dataset_v2.py"
+      - "tests/test_top30_retrieval_matrix_v2.py"
+      - "scripts/compile_architecture_candidates.py"
+      - "scripts/generate_architecture_candidates.py"
+      - "scripts/generate_architecture_candidates_v2.py"
+      - "src/agi_ai/architecture_modules.py"
+      - ".github/workflows/top30-retrieval-v2-pilot.yml"
+
+concurrency:
+  group: top30-retrieval-v2-pilot-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  hie005-three-seed-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU-only PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Verify CPU-only PyTorch runtime
+        run: |
+          python -c 'import torch; assert not torch.cuda.is_available(); print("PyTorch", torch.__version__, "CUDA available:", torch.cuda.is_available())'
+      - name: Validate retrieval v2 contracts and metrics
+        run: python -m pytest tests/test_top30_retrieval_dataset_v2.py tests/test_top30_retrieval_matrix_v2.py -q
+      - name: Train and evaluate HIE-005 on three paired seeds
+        run: |
+          python -u scripts/run_top30_retrieval_matrix_v2.py \
+            --candidate-id HIE-005 \
+            --catalog v1 \
+            --seeds 17 29 43 \
+            --steps 400 \
+            --batch-size 16 \
+            --learning-rate 0.001 \
+            --examples-per-fact-count 24 \
+            --device cpu \
+            --max-new-bytes 16 \
+            --output artifacts/top30/retrieval-v2-HIE-005.json
+      - name: Upload HIE-005 retrieval v2 pilot report
+        uses: actions/upload-artifact@v4
+        with:
+          name: top30-retrieval-v2-HIE-005
+          path: artifacts/top30/retrieval-v2-HIE-005.json
+          if-no-files-found: error
