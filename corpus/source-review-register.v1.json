@@ -1,0 +1,72 @@
+{
+  "wikimedia/wikipedia": {
+    "source_id": "wikimedia/wikipedia",
+    "source_url": "https://huggingface.co/datasets/wikimedia/wikipedia",
+    "license": "CC-BY-SA-3.0 AND GFDL",
+    "license_url": "https://huggingface.co/datasets/wikimedia/wikipedia",
+    "terms_url": "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use",
+    "attribution": "Pending review: determine required attribution and share-alike treatment for the exact Wikimedia dump and downstream model/data distribution.",
+    "collected_at": "2026-12-11",
+    "license_review_status": "pending",
+    "reviewed_by": null,
+    "dataset_revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+    "configs": ["20231101.en", "20231101.zh"],
+    "notes": "Declared metadata was CC-BY-SA-3.0 AND GFDL. Review dump-level provenance, article-level attribution, share-alike obligations, and whether all included records are covered."
+  },
+  "allenai/dolma3.5_pool": {
+    "source_id": "allenai/dolma3.5_pool",
+    "source_url": "https://huggingface.co/datasets/allenai/dolma3.5_pool",
+    "license": "ODC-BY",
+    "license_url": "https://opendatacommons.org/licenses/by/1-0/",
+    "terms_url": "https://huggingface.co/datasets/allenai/dolma3.5_pool",
+    "attribution": "Pending review: identify source-level attribution obligations for each selected Dolma configuration and upstream component.",
+    "collected_at": "2026-12-11",
+    "license_review_status": "pending",
+    "reviewed_by": null,
+    "dataset_revision": "d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279",
+    "configs": ["swallow-code", "common_pile_textbook", "cc_all_dressed", "finemath", "proofpile2", "swallow-math", "hplt"],
+    "notes": "The aggregate ODC-BY label is not sufficient evidence that every underlying document has compatible rights. Require upstream component inventory and per-component license/provenance review; inspect config-specific terms and source exclusions."
+  },
+  "microsoft/orca-math-word-problems-200k": {
+    "source_id": "microsoft/orca-math-word-problems-200k",
+    "source_url": "https://huggingface.co/datasets/microsoft/orca-math-word-problems-200k",
+    "license": "MIT",
+    "license_url": "https://opensource.org/license/mit/",
+    "terms_url": "https://huggingface.co/datasets/microsoft/orca-math-word-problems-200k",
+    "attribution": "Pending review: verify dataset card attribution, included content provenance, and model training/distribution conditions.",
+    "collected_at": "2026-12-11",
+    "license_review_status": "pending",
+    "reviewed_by": null,
+    "dataset_revision": "29255d1770cc4eac66e5e7fa378cba542c026350",
+    "configs": ["default-config"],
+    "notes": "The dataset metadata declares MIT. Verify that the exact revision and all included examples are covered by that declaration and that upstream sources do not carry separate restrictions."
+  },
+  "CShorten/ML-ArXiv-Papers": {
+    "source_id": "CShorten/ML-ArXiv-Papers",
+    "source_url": "https://huggingface.co/datasets/CShorten/ML-ArXiv-Papers",
+    "license": "AFL-3.0",
+    "license_url": "https://opensource.org/license/afl-3-0-php/",
+    "terms_url": "https://huggingface.co/datasets/CShorten/ML-ArXiv-Papers",
+    "attribution": "Pending review: verify the dataset's declared AFL-3.0 applies to source paper text and reconcile with individual arXiv author/publisher terms.",
+    "collected_at": "2026-12-11",
+    "license_review_status": "pending",
+    "reviewed_by": null,
+    "dataset_revision": "c878972daa0a5ec5f0d684354b6c8018f27d1316",
+    "configs": ["default-config"],
+    "notes": "A dataset repository license declaration does not by itself establish rights in all paper contents. Record paper-level license metadata and exclude documents without compatible evidence."
+  },
+  "RimshaAIWizard/armanc_scientific_papers_arxiv_dataset": {
+    "source_id": "RimshaAIWizard/armanc_scientific_papers_arxiv_dataset",
+    "source_url": "https://huggingface.co/datasets/RimshaAIWizard/armanc_scientific_papers_arxiv_dataset",
+    "license": "unknown",
+    "license_url": "https://huggingface.co/datasets/RimshaAIWizard/armanc_scientific_papers_arxiv_dataset",
+    "terms_url": "https://huggingface.co/datasets/RimshaAIWizard/armanc_scientific_papers_arxiv_dataset",
+    "attribution": "Unresolved: source sample reports unknown license; no production use until exact source rights and paper-level license evidence are established.",
+    "collected_at": "2026-12-10",
+    "license_review_status": "pending",
+    "reviewed_by": null,
+    "dataset_revision": "77c09cb7d24d02ef959ce8065490568a95c4e966",
+    "configs": ["default-config"],
+    "notes": "Hard review blocker. Preserve in inventory for traceability, quarantine from any training selection until license and underlying paper rights are verified."
+  }
+}
