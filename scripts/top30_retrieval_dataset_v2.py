@@ -333,7 +333,7 @@ def build_suite(seed: int = 17, examples_per_fact_count: int = 24) -> dict[str, 
         values=UNSEEN_VALUES,
     )
     assignment_rows = _add_unknowns(
-        assignment, "assignment_ood", seed + 103, known_keys[1::2]
+        assignment, "assignment_ood", seed + 103, known_keys
     )
     # Format OOD is a strict paired serialization transform: facts, query,
     # answerability, and target bytes are copied exactly from Assignment OOD.
@@ -352,19 +352,19 @@ def build_suite(seed: int = 17, examples_per_fact_count: int = 24) -> dict[str, 
         ))
 
     suite = {
-        "train": _add_unknowns(train_answerable, "train", seed + 101, known_keys[::2]),
+        "train": _add_unknowns(train_answerable, "train", seed + 101, known_keys),
         "validation": _add_unknowns(
-            validation_answerable, "validation", seed + 102, known_keys[1::2]
+            validation_answerable, "validation", seed + 102, known_keys
         ),
         "assignment_ood": assignment_rows,
         "key_id_ood": _add_unknowns(
-            key_id, "key_id_ood", seed + 104, unseen_id_keys[1::2]
+            key_id, "key_id_ood", seed + 104, unseen_id_keys
         ),
         "key_prefix_ood": _add_unknowns(
-            key_prefix, "key_prefix_ood", seed + 105, unseen_prefix_keys[1::2]
+            key_prefix, "key_prefix_ood", seed + 105, unseen_prefix_keys
         ),
         "unseen_value_ood": _add_unknowns(
-            unseen_value, "unseen_value_ood", seed + 106, known_keys[1::2]
+            unseen_value, "unseen_value_ood", seed + 106, known_keys
         ),
         "format_ood": format_rows,
     }
