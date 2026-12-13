@@ -258,10 +258,10 @@ def source_record(path: Path, metadata: dict) -> dict:
     }
 
 
-def load_source_review_register(path: Path | None) -> dict[str, dict]:
+def load_source_review_register(path: Path | None) -> dict[str, dict] | None:
     """Load human-reviewed source rights keyed by the exact stable source_id."""
     if path is None:
-        return {}
+        return None
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not data:
         raise TypeError("source review register must be a non-empty JSON object keyed by source_id")
@@ -281,7 +281,7 @@ def load_source_review_register(path: Path | None) -> dict[str, dict]:
         ):
             raise ValueError(f"{source_id}: configs must be a non-empty list of strings")
         status = entry.get("license_review_status", "unverified")
-        if status not in allowed_statuses:
+        if not isinstance(status, str) or status not in allowed_statuses:
             raise ValueError(f"{source_id}: invalid license_review_status {status!r}")
         reviewer = entry.get("reviewed_by")
         if status == "verified" and (not isinstance(reviewer, str) or not reviewer.strip()):

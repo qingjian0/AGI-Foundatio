@@ -353,7 +353,7 @@ def test_filter_keeps_source_pending_when_review_register_revision_or_config_mis
             "config": "wrong-config",
         },
     }
-    source.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    source.write_text(json.dumps(row) + "\n", encoding="utf-8")
     review_register.write_text(json.dumps({
         "source-gamma": {
             "source_id": "source-gamma",
