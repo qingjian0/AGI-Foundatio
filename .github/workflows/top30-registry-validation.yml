@@ -16,6 +16,10 @@ on:
       - "tests/test_top30_registry.py"
       - ".github/workflows/top30-registry-validation.yml"
 
+concurrency:
+  group: top30-registry-validation-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
