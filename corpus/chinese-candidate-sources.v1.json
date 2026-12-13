@@ -289,7 +289,84 @@
         "Tele-AI/TeleChat-PTD",
         "BAAI/CCI3-Data"
       ],
-      "notes": "Hugging Face Dataset Viewer reports split zh with 131,006,462 rows, 324,321,485,291 Parquet bytes and columns content, score, source. Its partial 1,535,227-row statistics show source distribution: Tele724,363; CCI3 259,036; ChineseWebText194,501; SkyPile104,115; IndustryCorpus100,262; WanJuan87,270; WuDao49,314; MiChao16,366. README claims about 120B Chinese tokens but project-specific SentencePiece count has not been performed. The dataset is a composite; source-level licenses remain unverified."
+      "notes": "Hugging Face Dataset Viewer reports split zh with 131,006,462 rows, 324,321,485,291 Parquet bytes and columns content, score, source. Its partial 1,535,227-row statistics show source distribution: Tele724,363; CCI3 259,036; ChineseWebText194,501; SkyPile104,115; IndustryCorpus100,262; WanJuan87,270; WuDao49,314; MiChao16,366. README claims about 120B Chinese tokens but project-specific SentencePiece count has not been performed. The dataset is a composite; source-level licenses remain unverified. Component rights were individually checked on 2026-12-13. CCI3 and IndustryCorpus2 are gated auto despite Apache-2.0 repository metadata; MiChao and WuDao do not have a confirmed accessible source license; WanJuan requires subset-level verification; SkyPile requires its community license. The composite remains pending.",
+      "component_rights_review": {
+        "as_of": "2026-12-13",
+        "components": [
+          {
+            "source": "Tele",
+            "upstream": "Tele-AI/TeleChat-PTD",
+            "declared_license": "Apache-2.0",
+            "access": "public",
+            "review_status": "pending_provenance_match",
+            "finding": "Dataset repo declares Apache-2.0 and documents a 2.7B-row Chinese pretraining dataset. A separate TeleChat Model Community License PDF is present in the repo, but the dataset README's Apache-2.0 statement should be evaluated separately from the model license; confirm the exact Ultra-FineWeb subset's provenance and whether it carries the same dataset terms.",
+            "source_url": "https://huggingface.co/datasets/Tele-AI/TeleChat-PTD"
+          },
+          {
+            "source": "CCI3",
+            "upstream": "BAAI/CCI3-Data",
+            "declared_license": "Apache-2.0",
+            "access": "gated-auto",
+            "review_status": "pending_user_agreement_and_access",
+            "finding": "The card also requires accepting CCI 3.0 usage agreement and sharing contact information; gate prompt prohibits experiments that harm human subjects. Apache metadata does not eliminate those separate access terms.",
+            "source_url": "https://huggingface.co/datasets/BAAI/CCI3-Data"
+          },
+          {
+            "source": "ChineseWebText",
+            "upstream": "CASIA-LM/ChineseWebText2.0",
+            "declared_license": "Apache-2.0",
+            "access": "public",
+            "review_status": "pending_derived_provenance_match",
+            "finding": "Upstream card metadata declares Apache-2.0. Confirm the exact version and lineage represented inside the Ultra-FineWeb component and prevent double-counting with the dedicated ChineseWebText2.0-HQ candidate.",
+            "source_url": "https://huggingface.co/datasets/CASIA-LM/ChineseWebText2.0"
+          },
+          {
+            "source": "SkyPile",
+            "upstream": "Skywork/SkyPile-150B",
+            "declared_license": "Skywork Community License + Apache-2.0",
+            "access": "public",
+            "review_status": "pending_license_and_sensitive_data_review",
+            "finding": "SkyPile card says dataset community use requires Skywork Community License; Apache-2.0 also applies as stated by the publisher. The card warns emails, phones and IP addresses may remain.",
+            "source_url": "https://huggingface.co/datasets/Skywork/SkyPile-150B"
+          },
+          {
+            "source": "IndustryCorpus",
+            "upstream": "BAAI/IndustryCorpus2",
+            "declared_license": "Apache-2.0",
+            "access": "gated-auto",
+            "review_status": "pending_gate_and_subset_provenance",
+            "finding": "HF metadata declares Apache-2.0 but repository is gated auto. Verify accepted gate terms and exact source/derivative lineage for the Ultra-FineWeb rows.",
+            "source_url": "https://huggingface.co/datasets/BAAI/IndustryCorpus2"
+          },
+          {
+            "source": "WanJuan",
+            "upstream": "OpenDataLab/WanJuanCC",
+            "declared_license": "CC-BY-4.0 (dataset-wide)",
+            "access": "platform download",
+            "review_status": "pending_subset_specific_terms",
+            "finding": "Official WanJuan-CC README declares CC BY 4.0 overall, but explicitly says some subsets may be under different agreements; identify exact subset represented in Ultra-FineWeb.",
+            "source_url": "https://github.com/opendatalab/WanJuan2.0-WanJuan-CC"
+          },
+          {
+            "source": "WuDao",
+            "upstream": "BAAI/WuDaoCorporaText",
+            "declared_license": "unknown",
+            "access": "BAAI data portal",
+            "review_status": "pending_rights_confirmation",
+            "finding": "HF repository lookup did not find the named source; public references point to the BAAI data portal, but an authoritative license and exact subset lineage were not confirmed in this pass.",
+            "source_url": "https://data.baai.ac.cn/details/WuDaoCorporaText"
+          },
+          {
+            "source": "MiChao",
+            "upstream": "OpenDataLab/MiChao",
+            "declared_license": "unknown",
+            "access": "OpenDataLab platform",
+            "review_status": "pending_rights_confirmation",
+            "finding": "OpenDataLab product page and secondary references identify this as a 2022 historical-web Chinese corpus, but the official page did not expose a readable license in this audit and HF lookup did not find a matching repo. Do not infer a reusable license from the platform listing.",
+            "source_url": "https://opendatalab.org.cn/OpenDataLab/MiChao"
+          }
+        ]
+      }
     },
     {
       "source_id": "HPLT/HPLT3.0",
@@ -299,18 +376,20 @@
       "license_card_note": "The project states it does not own the extracted text and CC0 applies to the packaging. The README explicitly leaves compliance with applicable copyright and data-protection laws to the user. Do not treat packaging CC0 as blanket permission for underlying webpage works.",
       "scale_claims": {
         "cmn_Hans": {
-          "documents": 2213650000,
-          "gemma3_vocabulary_tokens": 2972080000000,
-          "bytes": 5402590000000,
-          "segments": 60285100000,
-          "characters": 4138050000000
+          "documents": 2213652648,
+          "gemma3_vocabulary_tokens": 2972084260448,
+          "bytes": 5402586694656,
+          "segments": 60285124479,
+          "characters": 4138053059105,
+          "manifest_shards": 91
         },
         "cmn_Hant": {
-          "documents": 113442000,
-          "gemma3_vocabulary_tokens": 147202000000,
-          "bytes": 245606000000,
-          "segments": 2370190000,
-          "characters": 195323000000
+          "documents": 113442082,
+          "gemma3_vocabulary_tokens": 147201685060,
+          "bytes": 245606215268,
+          "segments": 2370192675,
+          "characters": 195323431175,
+          "manifest_shards": 9
         },
         "release_total": {
           "languages": 198,
@@ -345,7 +424,7 @@
       "status": "candidate_priority_pending_rights_pii_sample_and_dedup_audit",
       "source_url": "https://huggingface.co/datasets/HPLT/HPLT3.0",
       "upstream_source_id": "Internet Archive + Common Crawl",
-      "notes": "HF dataset card reports cmn_Hans 2.21365B docs / 2.97208T Gemma 3 vocabulary tokens, cmn_Hant 113.442M docs / 147.202B Gemma 3 vocabulary tokens. The language-specific maps and data shards are served from HPLT's NIRD data lake rather than HF. CC0 is explicitly limited to packaging; HPLT does not own the underlying extracted texts."
+      "notes": "HF dataset card reports cmn_Hans 2.21365B docs / 2.97208T Gemma 3 vocabulary tokens, cmn_Hant 113.442M docs / 147.202B Gemma 3 vocabulary tokens. The language-specific maps and data shards are served from HPLT's NIRD data lake rather than HF. CC0 is explicitly limited to packaging; HPLT does not own the underlying extracted texts. Exact counts were cross-checked against the live HPLT v3 manifest.json on 2026-12-13; cmn_Hans has 91 shard URLs and cmn_Hant 9."
     }
   ],
   "decision_rules": [

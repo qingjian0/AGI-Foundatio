@@ -226,3 +226,22 @@ HPLT说明其**不拥有抓取到的正文文本**，CC0仅许可数据的打包
 5. 简体和繁体分别报告质量、重复率、净新增token和来源分布，之后再决定配额。
 
 目前HPLT已加入候选台账，但尚未下载、未计入语料snapshot、也未通过来源许可审核。外部数据卡证据：[HPLT HF card](https://huggingface.co/datasets/HPLT/HPLT3.0)、[HPLT官方发布页](https://hplt-project.org/datasets/v3.0)。
+
+## 12. Ultra-FineWeb 八个上游来源的许可拆解
+
+截至2026-12-13，已逐个查阅能访问到的上游数据卡和官方项目说明。结论是：Ultra-FineWeb 不能只记录一个仓库级Apache-2.0；它的每条记录带有来源组件标签，正式审核需要把标签映射到对应上游版本、许可和访问条件。
+
+| 组件 | 上游来源 | 当前可核对的声明 | 状态 |
+|---|---|---|---|
+| Tele | Tele-AI/TeleChat-PTD | 数据集仓库声明Apache-2.0；仓库另有TeleChat模型社区许可PDF，需区分模型许可与数据许可 | pending：确认复合语料所用版本/子集 |
+| CCI3 | BAAI/CCI3-Data | Apache-2.0元数据；gated auto，需接受CCI3使用协议并共享联系信息；门控提示附带特定实验条件 | pending：协议与访问条件 |
+| ChineseWebText | CASIA-LM/ChineseWebText2.0 | Apache-2.0元数据 | pending：确认复合语料中的实际派生版本 |
+| SkyPile | Skywork/SkyPile-150B | Skywork Community License + Apache-2.0；卡片提醒可能残留邮箱、电话、IP | pending：许可与敏感信息复核 |
+| IndustryCorpus | BAAI/IndustryCorpus2 | Apache-2.0元数据；gated auto | pending：访问门槛与复合语料来源版本 |
+| WanJuan | OpenDataLab/WanJuanCC | 整体CC-BY-4.0；官方说明个别子集可能受不同协议约束 | pending：定位具体子集协议 |
+| WuDao | BAAI/WuDaoCorporaText | 可查到BAAI数据门户来源，但本轮无法获得权威可读许可文本 | pending：确认许可 |
+| MiChao | OpenDataLab/MiChao | 可查到官方平台条目和历史网页语料介绍，但页面未显示可读取的明确许可 | pending：确认许可 |
+
+参考：TeleChat-PTD数据卡（[HF](https://huggingface.co/datasets/Tele-AI/TeleChat-PTD)）；CCI3-Data数据卡（[HF](https://huggingface.co/datasets/BAAI/CCI3-Data)）；ChineseWebText2.0（[HF](https://huggingface.co/datasets/CASIA-LM/ChineseWebText2.0)）；SkyPile许可说明（[HF](https://huggingface.co/datasets/Skywork/SkyPile-150B)）；WanJuan-CC许可与子集说明（[官方GitHub](https://github.com/opendatalab/WanJuan2.0-WanJuan-CC)）；MiChao（[OpenDataLab](https://opendatalab.org.cn/OpenDataLab/MiChao)）；WuDao（[BAAI数据门户](https://data.baai.ac.cn/details/WuDaoCorporaText)）。
+
+这张表只反映上游声明和访问条件，不代表Ultra-FineWeb中每个来源的确切混入版本已完成溯源。当前 composite 的来源状态保持pending；行级 `source` 字段必须原样保存，样本包报告各组件计数后再逐源审核。
