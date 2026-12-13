@@ -77,9 +77,9 @@ def build_report(audit: dict[str, Any], training_budget: int | None = None) -> d
             weights[name] = float(weight)
 
     budget = training_budget if training_budget is not None else audit.get("target_training_tokens")
-    if budget is not None and (
-        isinstance(budget, bool) or not isinstance(budget, int) or budget <= 0
-    ):
+    if budget is not None and (isinstance(budget, bool) or not isinstance(budget, int)):
+        raise TypeError("target_training_tokens must be an integer")
+    if budget is not None and budget <= 0:
         raise ValueError("target_training_tokens must be a positive integer")
     if explicit_targets and len(explicit_targets) == len(actuals):
         targets = explicit_targets

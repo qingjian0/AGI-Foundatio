@@ -99,6 +99,18 @@ def test_planner_raises_type_error_for_non_integer_counts_and_seed(tmp_path) -> 
     with pytest.raises(TypeError, match="seed must be an integer"):
         select_documents(tmp_path / "not-read.jsonl", {"code": 10}, "17")
 
+
+def test_planner_distinguishes_budget_type_and_value_errors() -> None:
+    audit = {
+        "categories": {
+            "code": {"actual_tokens": 1, "target_tokens": 10},
+        },
+    }
+    with pytest.raises(TypeError, match="target_training_tokens must be an integer"):
+        build_report(audit, training_budget=10.5)
+    with pytest.raises(ValueError, match="target_training_tokens must be a positive integer"):
+        build_report(audit, training_budget=0)
+
 def test_integer_quota_allocator_rejects_invalid_inputs() -> None:
     with pytest.raises(ValueError):
         allocate_integer_quotas({"code": 1.0}, 0)
