@@ -53,10 +53,11 @@ Target position is uniformly sampled at generation time and reported as fact-ord
 Every run must report:
 
 1. Always-UNKNOWN: establishes the abstention floor; expected 100% unknown recall and 0% answerable recall.
-2. First-fact / fixed-position: exposes position shortcuts.
-3. Uniform random-slot: seeded chance baseline over the present fact slots.
-4. Symbolic oracle: parses the prompt and must score 100% on all splits; validates target construction only.
-5. Untrained/random model: separates architecture shape success from learned retrieval.
+2. Untrained/random model: evaluated before optimizer updates; threshold zero is reported as an uncalibrated descriptive reference.
+3. First-fact / fixed-position: exposes position shortcuts.
+4. Uniform random-slot: seeded chance baseline over the present fact slots.
+5. Symbolic oracle: parses the prompt and must score 100% on all splits; validates target construction only.
+
 
 The symbolic oracle is never used to generate model predictions or to provide model-side metadata.
 
@@ -76,7 +77,7 @@ The symbolic oracle is never used to generate model predictions or to provide mo
 - [x] Factor-isolation assertions for assignment, numeric key ID, prefix, unseen values, and alternate format.
 - [x] Mixed answerable/unknown evaluation with in-vocabulary absent queries.
 - [x] Symbolic oracle validation and seed-sensitive SHA-256 manifest.
-- [x] Candidate runner emits first-byte P-vs-U answerability margins and per-example predictions.
+- [x] Candidate runner emits first-byte P-vs-U answerability margins, exact raw output bytes, per-example predictions, and an untrained-model baseline.
 - [x] Validation-only threshold selection with frozen-threshold test metrics and controls.
 - [ ] Paired-seed aggregation with bootstrap confidence intervals.
 - [ ] F0/F1/F2 matched training experiment.
