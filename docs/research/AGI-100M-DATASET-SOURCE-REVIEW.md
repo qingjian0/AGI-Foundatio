@@ -173,3 +173,34 @@ The exact imported repository card has no license declaration in its README. The
 - https://huggingface.co/datasets/RimshaAIWizard/armanc_scientific_papers_arxiv_dataset/blob/main/README.md
 
 All five entries remain `license_review_status=pending`. No card-level license label is automatically promoted to a verified source status.
+
+
+## 9. 2026-12-13 数据源扩充候选：中文与科学技术
+
+本轮通过 Hugging Face Dataset Viewer、仓库数据卡和实际小样本行结构核验了四个候选源。它们仍是候选来源；以下声明许可与底层网页/论文作品的权利是不同层次，均不得自动设置为 verified。
+
+| 数据集 | 固定 revision | Viewer / 数据卡规模 | 字段 | 声明许可 | 当前判断 |
+|---|---|---:|---|---|---|
+| HuggingFaceFW/fineweb-2 / cmn_Hani | af9c13333eb981300149d5ca60a8e9d659b276b9 | 636,058,984 train rows；33,296 test rows；train Parquet 约1.622 TB | text/id/dump/url/date/file_path/language/language_score/language_script/minhash_cluster_size/top_langs | ODC-BY | 中文候选首选；只用 train，过滤语言分低样本，保留 URL/ID/hash/cluster 元数据 |
+| TiWu-Lab/CC-zh | 8c011f28d295f7acdea05b3364af5fdd10940fe2 | README 称 623,807,180 samples、约1.1 TB、2,120 Parquet；Viewer 当前处理为 partial | text/score | ODC-BY | 上游已做 exact dedup 和 quality classifier，但没有逐文档 URL/ID 列，使用文本 hash 作为身份 |
+| Morton-Li/ChineseWebText2.0-HighQuality | 8007a3ed1f6b9351f82afb2643f8bb6ff094b029 | 155,493,566 train rows；约279 GB | text/domain/toxicity/quality_score | Apache-2.0（卡片称继承 CASIA-LM/ChineseWebText2.0） | 质量/毒性字段好；卡片称未做 dedup，须项目内去重；抽样仍见广告和商业营销残留 |
+| scientifi-papers/scientific-papers / papers-3 | 2afbff4d28c3a8d5ebb30e881c75208e6c8c7cbc | 27,356,583 papers-3 rows；所有配置合计约54.6M | paper_id/title/authors/year/venue/doi/abstract/raw_fulltext/text_length | CC-BY-4.0（数据卡声明） | 科学技术候选；保留 paper_id/DOI/作者/年份，PDF解析存在字体小型大写映射噪声；仍缺逐论文许可列 |
+
+### 样本观察
+
+- FineWeb2 cmn_Hani 的实际样本包含传统字形/简体字、广告导航、新闻片段和重复簇。样本 language_score 大约在 0.94–0.997；minhash_cluster_size 曾达到 185,059，必须保留该字段并审计大重复簇。
+- FineWeb2 数据卡声明其处理包括 GlotLID 语言/脚本识别、按语言全局 MinHash 去重、按语言过滤、PII anonymization（邮件和 IP）及编码修复。它警告不按官方 rehydration 权重使用数据时，复现的模型表现可能下降；本项目当前先不做 rehydration，避免把重复文档权重直接当作新独立文档。
+- CC-zh 数据卡描述其流程包括语言识别、简繁转换、启发式广告/boilerplate过滤、exact dedup 和 Qwen2.5-32B-Instruct 人工分布采样标签训练出的质量分类器（分数低于4的文档被剔除）。但目前 Viewer 仅是 partial，结构页展示的 1,855,323 不是全量数据卡总数；pilot 必须从固定 revision 的 streaming dataset 读取，并以运行 sidecar 计数为准。
+- ChineseWebText2.0-HQ 规定 quality_score >= 0.9、toxicity.score <= 0.01，但 sample 仍含广告、商业推广和噪声；数据卡明确它没有对该派生子集做去重、改写或翻译。
+- Scientific-papers 的 paper_id 可作为稳定 document_id；papers-3 sample 的作者姓名可出现 Unicode 小型大写字母等 PDF 抽取伪影。其数据卡覆盖多个上游来源，虽然 repo 声明 CC-BY-4.0，但当前 schema 没有每篇论文的许可字段，必须继续按来源/作品层次审查。
+
+### 采集器接口变更
+
+collect_hf_corpus.py 增加 ISO 639-3 映射（cmn/zho 对应中文、eng 对应英文），修复 FineWeb2 的 language=cmn 被 language zh 全部过滤的问题。记录增加 source_record_metadata，保留上游 language_score、language_script、minhash_cluster_size、质量/毒性、domain、score、paper_id/DOI 等字段。新增可选阈值：--min-language-score、--min-quality-score、--min-score、--max-toxicity-score；启用阈值时缺失/非法字段按未通过处理，sidecar 记录每类跳过数。
+
+新增 workflow chinese-source-candidates-pilot.yml：每个来源最多10,000篇/100MB（scientific papers最多2,000篇/100MB），固定上述 revision，只处理 train；生成每层30条的去重人工样本。它只产出小规模 candidate artifact，不会将来源加入生产 mixture 或改变源许可状态。
+
+### 不纳入当前采集的候选
+
+- open-web-math/open-web-math：6,315,233 train rows、数据卡称14.7B tokens，ODC-BY 1.0 且要求遵守 Common Crawl ToU；但当前数学类别预测库存已超过目标334.7M Token，不追加数学来源。实际样本仍含非数学页面，metadata 内 found_math / math_score 需阈值过滤。
+- bigcode/the-stack-v2：gated=auto；数据卡要求 bulk download 与 Software Heritage/INRIA 签署协议，并要求遵守每个原始代码仓库许可证和后续撤回/删除更新，当前账号没有访问授权；不纳入本次 pilot。

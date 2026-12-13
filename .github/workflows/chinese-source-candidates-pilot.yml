@@ -1,0 +1,237 @@
+name: AGI-100M Chinese and science source candidate pilot
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/chinese-source-candidates-pilot.yml"
+      - "scripts/collect_hf_corpus.py"
+      - "scripts/audit_acquired_mixture.py"
+      - "tests/test_collect_hf_corpus.py"
+  push:
+    branches: [research/agi-100m-from-scratch-v1]
+    paths:
+      - ".github/workflows/chinese-source-candidates-pilot.yml"
+      - "scripts/collect_hf_corpus.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agi-100m-source-candidates-pilot
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - shard: fineweb2-cmn
+            dataset: HuggingFaceFW/fineweb-2
+            config: cmn_Hani
+            revision: af9c13333eb981300149d5ca60a8e9d659b276b9
+            category: zh-general
+            source_language: zh
+            language: zh
+            language_field: language
+            min_language_score: "0.90"
+            min_quality_score: ""
+            min_score: ""
+            max_toxicity_score: ""
+            license: ODC-BY
+            records: 10000
+            max_bytes: 100000000
+            text_fields: ""
+          - shard: cc-zh
+            dataset: TiWu-Lab/CC-zh
+            config: default
+            revision: 8c011f28d295f7acdea05b3364af5fdd10940fe2
+            category: zh-general
+            source_language: zh
+            language: all
+            language_field: ""
+            min_language_score: ""
+            min_quality_score: ""
+            min_score: "4"
+            max_toxicity_score: ""
+            license: ODC-BY
+            records: 10000
+            max_bytes: 100000000
+            text_fields: ""
+          - shard: chineseweb2-highquality
+            dataset: Morton-Li/ChineseWebText2.0-HighQuality
+            config: default
+            revision: 8007a3ed1f6b9351f82afb2643f8bb6ff094b029
+            category: zh-general
+            source_language: zh
+            language: all
+            language_field: ""
+            min_language_score: ""
+            min_quality_score: "0.90"
+            min_score: ""
+            max_toxicity_score: "0.01"
+            license: Apache-2.0
+            records: 10000
+            max_bytes: 100000000
+            text_fields: ""
+          - shard: scientific-papers-3
+            dataset: scientifi-papers/scientific-papers
+            config: papers-3
+            revision: 2afbff4d28c3a8d5ebb30e881c75208e6c8c7cbc
+            category: science-tech
+            source_language: en
+            language: all
+            language_field: ""
+            min_language_score: ""
+            min_quality_score: ""
+            min_score: ""
+            max_toxicity_score: ""
+            license: CC-BY-4.0
+            records: 2000
+            max_bytes: 100000000
+            text_fields: "title abstract raw_fulltext"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install streaming dependencies
+        run: python -m pip install -e '.[data]'
+      - name: Collect small pinned candidate sample
+        env:
+          DATASET: ${{ matrix.dataset }}
+          CONFIG: ${{ matrix.config }}
+          REVISION: ${{ matrix.revision }}
+          SHARD: ${{ matrix.shard }}
+          CATEGORY: ${{ matrix.category }}
+          SOURCE_LANGUAGE: ${{ matrix.source_language }}
+          LANGUAGE: ${{ matrix.language }}
+          LANGUAGE_FIELD: ${{ matrix.language_field }}
+          MIN_LANGUAGE_SCORE: ${{ matrix.min_language_score }}
+          MIN_QUALITY_SCORE: ${{ matrix.min_quality_score }}
+          MIN_SCORE: ${{ matrix.min_score }}
+          MAX_TOXICITY_SCORE: ${{ matrix.max_toxicity_score }}
+          DECLARED_LICENSE: ${{ matrix.license }}
+          MAX_RECORDS: ${{ matrix.records }}
+          MAX_BYTES: ${{ matrix.max_bytes }}
+          TEXT_FIELDS: ${{ matrix.text_fields }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          config_args=()
+          if [ -n "$CONFIG" ]; then config_args+=(--config "$CONFIG"); fi
+          language_args=()
+          if [ -n "$LANGUAGE_FIELD" ]; then language_args+=(--language-field "$LANGUAGE_FIELD"); fi
+          text_args=()
+          if [ -n "$TEXT_FIELDS" ]; then
+            read -r -a fields <<< "$TEXT_FIELDS"
+            text_args=(--text-fields ${fields[@]}})
+          fi
+          filter_args=()
+          if [ -n "$MIN_LANGUAGE_SCORE" ]; then filter_args+=(--min-language-score "$MIN_LANGUAGE_SCORE"); fi
+          if [ -n "$MIN_QUALITY_SCORE" ]; then filter_args+=(--min-quality-score "$MIN_QUALITY_SCORE"); fi
+          if [ -n "$MIN_SCORE" ]; then filter_args+=(--min-score "$MIN_SCORE"); fi
+          if [ -n "$MAX_TOXICITY_SCORE" ]; then filter_args+=(--max-toxicity-score "$MAX_TOXICITY_SCORE"); fi
+          python scripts/collect_hf_corpus.py \
+            --dataset "$DATASET" "\${config_args[@]}" \
+            --split train --revision "$REVISION" --category "$CATEGORY" \
+            --source-language "$SOURCE_LANGUAGE" --language "$LANGUAGE" "\${language_args[@]}" \
+            --declared-license "$DECLARED_LICENSE" "\${filter_args[@]}" "\${text_args[@]}" \
+            --max-records "$MAX_RECORDS" --max-bytes "$MAX_BYTES" --seed 20261213 \
+            --output "out/$SHARD.jsonl"
+      - name: Upload candidate shard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chinese-source-candidate-${{ matrix.shard }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  assemble:
+    if: always()
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download candidate shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chinese-source-candidate-*
+          path: /tmp/agi-source-candidates/raw
+          merge-multiple: true
+      - name: Generate deduplicated candidate audit sample
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find /tmp/agi-source-candidates/raw -type f -name '*.jsonl' | sort)
+          test "\${#files[@]}" -eq 4
+          python scripts/audit_acquired_mixture.py \
+            --input "\${files[@]}" \
+            --output /tmp/agi-source-candidates/audit/human-audit-sample.jsonl \
+            --report /tmp/agi-source-candidates/audit/human-audit-report.json \
+            --per-stratum 30 --seed 20261213 --dedupe-exact
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          root = Path("/tmp/agi-source-candidates/raw")
+          paths = sorted(root.glob("*.jsonl"))
+          rows = []
+          for path in paths:
+              metadata_path = path.with_suffix(path.suffix + ".metadata.json")
+              metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+              rows.append({
+                  "file": path.name,
+                  "dataset": metadata["dataset"],
+                  "config": metadata["config"],
+                  "revision": metadata["revision"],
+                  "records": metadata["records"],
+                  "bytes": metadata["bytes"],
+                  "sha256": metadata["output_sha256"],
+                  "filters": metadata["filters"],
+                  "declared_license": metadata["declared_license"],
+                  "license_review_status": metadata["license_review_status"],
+              })
+          audit_path = Path("/tmp/agi-source-candidates/audit/human-audit-report.json")
+          audit = json.loads(audit_path.read_text(encoding="utf-8"))
+          summary = {
+              "status": "candidate_sample_pending_human_rights_and_quality_review",
+              "candidate_sources": rows,
+              "raw_documents": sum(item["records"] for item in rows),
+              "deduplicated_population": audit["population_documents"],
+              "human_audit_sample_count": audit["sample_count"],
+              "strata": audit["strata"],
+              "human_audit_report_sha256": hashlib.sha256(audit_path.read_bytes()).hexdigest(),
+              "limitations": [
+                  "Small pilot sample only; not a complete dataset inventory.",
+                  "Declared dataset license does not establish permissions for every underlying work.",
+                  "All source license_review_status values remain pending.",
+                  "Human labels are blank until a reviewer annotates the audit JSONL.",
+                  "No candidate records are approved for formal pretraining.",
+              ],
+          }
+          Path("/tmp/agi-source-candidates/candidate-pilot-summary.json").write_text(
+              json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(summary, ensure_ascii=False, indent=2))
+          PY
+      - name: Upload candidate comparison and human audit pack
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi-100m-chinese-source-candidate-pilot-v1
+          path: /tmp/agi-source-candidates/
+          if-no-files-found: warn
+          retention-days: 30
