@@ -81,5 +81,5 @@ Artifacts are named `top30-retrieval-{candidate_id}`. The workflow is considered
 - Top-30 registry validator: previously passed.
 - Top-30 implementation census: passed for all 30; 30/30 instantiated, 30/30 CPU forward shapes correct, and 30/30 compiler parameter counts exactly matched actual trainable parameter counts.
 - Retrieval data generator, runner, regression tests, 30-way workflow, and paired-seed aggregation stage are committed.
-- The workflow shares one branch concurrency group across push and pull_request events; newer commits cancel stale queued matrices rather than duplicate CPU work.
+- The long-running matrix is triggered by a branch push or explicit workflow dispatch, not by every PR synchronization. A branch-level concurrency group cancels stale queued matrices when newer experiment code supersedes them.
 - Current mechanism-matrix CI status must be read from the live Actions run; queued or in-progress jobs are not experiment results.
