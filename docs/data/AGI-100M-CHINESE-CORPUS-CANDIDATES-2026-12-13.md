@@ -163,14 +163,13 @@ python scripts/collect_hf_corpus.py \
   --language zh \
   --language-field language \
   --min-language-score 0.90 \
-  --min-quality-score 0.01 \
   --columns text id date dump file_path language language_score language_script minhash_cluster_size top_langs url quality_score \
   --max-records 100000 \
   --max-bytes 536870912 \
   --output /tmp/fineweb2-hq-zh-pilot.jsonl
 ```
 
-此命令是100k文档的试采配置，不是完整下载任务。实际工程验证应确认下载/读取链仅访问指定列、输出保留质量分和来源元数据，并记录真实字节数。质量分阈值示例 `0.01` 不代表人类质量门槛；该数据集核心方法是按语言选取前10%，阈值必须在本项目分层样本中重新校准。
+此命令是100k文档的试采配置，不是完整下载任务。实际工程验证应确认下载/读取链仅访问指定列、输出保留质量分和来源元数据，并记录真实字节数。本试采命令暂不设置 `--min-quality-score`：先保留原始质量分并按分位数抽样，再由项目级人工审计确定阈值。数据集原有的模型筛选方法是按语言选取前10%，不能把某个绝对分数直接当成人类质量门槛。
 
 Dataset Viewer提供的395,421条统计为部分样本：quality_score均值0.08839、中位数0.01515；语言识别分数均值0.97944、中位数0.99053；文本字符数均值1311.28、中位数588。模型score的绝对值不能直接解释为质量概率，需保留原始分并按分位数审核。前5条样本含翻译网页模板、站点条款、旧活动内容和政府活动信息；这里只是小样本观察，不估算总体噪声率。
 
