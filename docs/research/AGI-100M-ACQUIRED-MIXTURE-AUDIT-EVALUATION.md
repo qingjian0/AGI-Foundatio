@@ -66,3 +66,27 @@ python scripts/evaluate_acquired_mixture_audit.py \
 ## 边界
 
 该评分器只消费人工填写后的审核包，不执行自动标签、不判定许可证、不改变原始数据，也不生成训练批准结论。审核包生成和人工标注仍是独立步骤；只有完成标注并生成评分报告，才算完成人工审核闭环。
+
+
+## 2026-12-13 抽审样本与采集库存口径对齐
+
+采集 Artifact 的汇总审计同时处理 `prior/raw` 与 `expansion` 两组 JSONL，并按八类优先级、文件名顺序处理。旧版抽审工作流只扫描 `expansion`，不能代表完整 848,835 篇去重后候选库存。本次已修正：
+
+1. `audit_acquired_mixture.py --dedupe-exact` 新增与采集汇总完全一致的规范化：Unicode NFKC + 连续空白折叠后计算 SHA-256。
+2. 输入排序复用采集工作流的八类优先级和文件名顺序；`prior/raw` 与 `expansion` 同名文件时保留 prior 优先级，匹配汇总阶段的稳定排序。
+3. 抽样前排除八类之外的记录，匹配汇总脚本只统计目标八类的行为。
+4. 审计报告新增去重开启状态、规范化方式、重复文档数、跨类别重复数、范围外排除数。
+5. `audit-acquired-mixture.yml` 现在同时扫描 `prior/raw` 和 `expansion`，调用 `--dedupe-exact`，并在上传前强制断言：
+   - 抽样总体文档数等于 `expansion-audit.json.unique_exact_documents`；
+   - 去重数量等于 `exact_duplicate_documents_removed`；
+   - 跨类别去重数量等于 `cross_category_exact_duplicates_removed`。
+6. 新增测试覆盖同类别重复、跨类别重复、NFKC 等价文本、范围外记录排除和确定性分层权重。
+
+固定源库存：
+- Acquisition workflow run: `48792598391`
+- Artifact: `agi-100m-mixture-expansion-v1`, ID `16527101645`
+- Artifact SHA-256: `c0c481cd89c2e0e0280f843556f884e4b9003056c5e3bd2bfc0dd2e98b73adca`
+- 汇总唯一文档：848,835；精确重复删除：10,463；跨类别重复删除：0。
+- 源 Artifact 当前仍未过期，过期时间为 2026-12-25 13:42:51 UTC。
+
+**执行状态：** 抽审工作流和数据口径校验已写入研究分支，但本轮尚未取得新的 Actions run 或审核 Artifact；因此尚未生成可供人工填写的样本包，所有人工标签仍为空。PR #30 未合并；工作流的 `workflow_dispatch` 在进入默认分支前不能从默认 Actions 页面启动。
