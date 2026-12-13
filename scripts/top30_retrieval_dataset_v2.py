@@ -12,7 +12,7 @@ VALUE_POOL = (
     "0001", "123456", "A7", "B_2", "東京", "猫42", "Ω9", "naïve",
     "x-17", "000000", "alpha", "42beta", "Δ3", "終端", "qwerty", "Z9",
 )
-UNSEEN_VALUES = tuple(f"NEWVALUE{index:02d}" for index in range(16))
+UNSEEN_VALUES = tuple(f"N{index:03d}" for index in range(16))
 
 
 @dataclass(frozen=True)
@@ -269,8 +269,18 @@ def validate_suite(suite: dict[str, list[RetrievalExample]]) -> dict[str, Any]:
         if any(row.metadata["format"] != "canonical" for row in suite[split]):
             raise AssertionError(f"{split} must use canonical serialization")
 
+    max_prompt_bytes = max(
+        len(row.prompt.encode("utf-8")) for rows in suite.values() for row in rows
+    )
+    if max_prompt_bytes > 512:
+        raise AssertionError(
+            f"benchmark prompt is {max_prompt_bytes} bytes; common context limit is 512"
+        )
+
     return {
         "status": "PASS",
+        "max_prompt_bytes": max_prompt_bytes,
+        "common_context_bytes": 512,
         "split_counts": split_checks,
         "assignment_pair_overlap": len(train_pairs & assignment_pairs),
         "assignment_key_vocab_match": train_keys == assignment_keys,
