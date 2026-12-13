@@ -1,0 +1,41 @@
+{
+  "schema_version": "top30-unified-architecture-registry-v1",
+  "generated_from": {
+    "g3_report": "docs/research/ARCHITECTURE-G3-200.md",
+    "g3_workflow_run_id": 48695126973,
+    "g3_summary_artifact_id": 16491053824,
+    "catalogs": [
+      "arch-search-v1",
+      "arch-search-v2"
+    ],
+    "candidate_count_screened": 200,
+    "g3_protocol": {
+      "seeds": [
+        17,
+        29,
+        43,
+        71,
+        101
+      ],
+      "tasks": [
+        "delayed_retrieval",
+        "compositional_rules",
+        "causal_intervention",
+        "grid_planning",
+        "selective_unknown"
+      ],
+      "steps": 1000,
+      "batch_size": 8,
+      "train_examples_per_task": 32,
+      "ood_examples_per_task": 32,
+      "optimizer": "AdamW",
+      "learning_rate": 0.001,
+      "device": "CPU"
+    },
+    "ranking_scope": "synthetic G3 v1.1 screening only; not general intelligence ranking"
+  },
+  "top30_count": 0,
+  "family_counts": {},
+  "status_definition": "G3 screening is complete for all listed candidates. Deeper mechanism experiments, trained fusions, and natural-language validation are separate unfinished gates.",
+  "candidates": []
+}
