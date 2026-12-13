@@ -63,6 +63,23 @@ jobs:
             records: 10000
             max_bytes: 100000000
             text_fields: ""
+          - shard: fineweb2-hq-cmn
+            dataset: epfml/FineWeb2-HQ
+            config: cmn_Hani
+            revision: c0c06e94fd3a44ae9e802b2b0fc533817601eb5e
+            category: zh-general
+            source_language: zh
+            language: zh
+            language_field: language
+            min_language_score: "0.90"
+            min_quality_score: ""
+            min_score: ""
+            max_toxicity_score: ""
+            license: ODC-BY
+            records: 10000
+            max_bytes: 100000000
+            text_fields: ""
+            columns: "text id date dump file_path language language_score language_script minhash_cluster_size top_langs url quality_score"
           - shard: chineseweb2-highquality
             dataset: Morton-Li/ChineseWebText2.0-HighQuality
             config: default
@@ -121,6 +138,7 @@ jobs:
           MAX_RECORDS: ${{ matrix.records }}
           MAX_BYTES: ${{ matrix.max_bytes }}
           TEXT_FIELDS: ${{ matrix.text_fields }}
+          DATA_COLUMNS: ${{ matrix.columns }}
         run: |
           set -euo pipefail
           mkdir -p out
@@ -133,6 +151,11 @@ jobs:
             read -r -a fields <<< "$TEXT_FIELDS"
             text_args=(--text-fields "${fields[@]}")
           fi
+          column_args=()
+          if [ -n "$DATA_COLUMNS" ]; then
+            read -r -a selected_columns <<< "$DATA_COLUMNS"
+            column_args=(--columns "${selected_columns[@]}")
+          fi
           filter_args=()
           if [ -n "$MIN_LANGUAGE_SCORE" ]; then filter_args+=(--min-language-score "$MIN_LANGUAGE_SCORE"); fi
           if [ -n "$MIN_QUALITY_SCORE" ]; then filter_args+=(--min-quality-score "$MIN_QUALITY_SCORE"); fi
@@ -143,7 +166,7 @@ jobs:
             --split train --revision "$REVISION" --category "$CATEGORY" \
             --source-language "$SOURCE_LANGUAGE" --language "$LANGUAGE" "${language_args[@]}" \
             --declared-license "$DECLARED_LICENSE" "${filter_args[@]}" "${text_args[@]}" \
-            --max-records "$MAX_RECORDS" --max-bytes "$MAX_BYTES" --seed 20261213 \
+            "${column_args[@]}" --max-records "$MAX_RECORDS" --max-bytes "$MAX_BYTES" --seed 20261213 \
             --output "out/$SHARD.jsonl"
       - name: Upload candidate shard
         if: always()
@@ -174,7 +197,7 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t files < <(find /tmp/agi-source-candidates/raw -type f -name '*.jsonl' | sort)
-          test "${#files[@]}" -eq 4
+          test "${#files[@]}" -eq 5
           python scripts/audit_acquired_mixture.py \
             --input "${files[@]}" \
             --output /tmp/agi-source-candidates/audit/human-audit-sample.jsonl \
