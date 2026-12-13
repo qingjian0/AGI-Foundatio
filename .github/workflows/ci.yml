@@ -2,7 +2,7 @@ name: Foundation validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, research/agi-100m-from-scratch-v1]
     paths:
       - "src/**"
       - "scripts/**"
