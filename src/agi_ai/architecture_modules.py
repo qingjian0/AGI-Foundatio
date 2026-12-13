@@ -919,7 +919,7 @@ class CompiledCandidateModel(nn.Module):
         zero_anchor = zero_anchor + sum(parameter.sum() * 0.0 for parameter in gate.parameters())
         return x + zero_anchor
 
-    def forward(self, input_ids: Tensor) -> Tensor:
+    def forward_hidden(self, input_ids: Tensor) -> Tensor:
         if input_ids.shape[1] > self.context_length:
             input_ids = input_ids[:, -self.context_length :]
         x = self.input_norm(self.embedding(input_ids))
@@ -954,8 +954,13 @@ class CompiledCandidateModel(nn.Module):
             )
         else:
             x = self.core(x)
-        return self.output_projection(self.output_norm(x))
+        return x
 
+
+    def forward(self, input_ids: Tensor) -> Tensor:
+        """Return byte logits; the hidden-state path is exposed for fusion wrappers."""
+        hidden = self.forward_hidden(input_ids)
+        return self.output_projection(self.output_norm(hidden))
 
 def instantiate_candidate(item: dict[str, Any]) -> CompiledCandidateModel:
     return CompiledCandidateModel(item)
