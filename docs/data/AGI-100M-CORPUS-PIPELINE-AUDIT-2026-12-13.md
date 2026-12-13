@@ -161,3 +161,9 @@ The 2026-12-12/13 mixture plan already specifies deterministic, train-only, whol
 - Synthetic contamination screen: latest successful run not evidenced.
 - Full 2B-token quota-balanced release corpus: not completed.
 - Frozen training release and AGI-100M pretraining handoff: not completed.
+
+## Configuration consistency correction
+
+The base YAML previously carried an older six-way `initial_mixture` (35% zh, 25% en, 15% code, 10% math, 10% science, 5% other), while the versioned eight-category mixture JSON defines the current 2B-token planning baseline (32/18/10/12/10/8/5/5). The pretraining runner does not currently load this YAML directly, but leaving two conflicting defaults creates avoidable ambiguity.
+
+The base YAML now points to `configs/mixture/agi-100m-v1.json` as the sole category-mixture source of truth. Its status remains candidate-only pending human category audit and source review. Language shares remain an orthogonal metadata dimension and are not added to category shares.
