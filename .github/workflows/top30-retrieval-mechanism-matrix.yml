@@ -26,6 +26,12 @@ on:
       - "scripts/generate_architecture_candidates_v2.py"
       - ".github/workflows/top30-retrieval-mechanism-matrix.yml"
 
+# Push and pull_request events for the same PR branch share one slot.
+# A newer commit supersedes stale queued matrices instead of duplicating CPU work.
+concurrency:
+  group: top30-retrieval-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
