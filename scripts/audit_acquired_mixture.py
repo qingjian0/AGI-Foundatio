@@ -153,13 +153,19 @@ def main() -> None:
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--per-stratum", type=int, default=50)
     parser.add_argument("--seed", type=int, default=20261212)
-    parser.add_argument("--dedupe-exact", action="store_true", help="Apply acquisition-equivalent NFKC/whitespace exact deduplication before sampling")
+    parser.add_argument(
+        "--dedupe-exact",
+        action="store_true",
+        help="Apply acquisition-equivalent NFKC/whitespace exact deduplication before sampling",
+    )
     args = parser.parse_args()
     missing = [str(path) for path in args.input if not path.is_file()]
     if missing:
         raise FileNotFoundError(f"input files not found: {missing}")
 
-    selected, strata, population, dedupe_stats = stratified_sample(\n        args.input, args.per_stratum, args.seed, dedupe_exact=args.dedupe_exact\n    )
+    selected, strata, population, dedupe_stats = stratified_sample(
+        args.input, args.per_stratum, args.seed, dedupe_exact=args.dedupe_exact
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as handle:
         for row in selected:
@@ -178,7 +184,12 @@ def main() -> None:
     report = {
         "schema_version": "agi-100m-acquired-mixture-human-audit-v1",
         "status": "sample_manifest_only_pending_human_review",
-        "method": ("nfkc-whitespace-dedupe-then-deterministic-reservoir-by-category-source-config"\n                    if args.dedupe_exact else "deterministic-reservoir-sampling-by-category-source-config"),\n        "deduplication": {\n            "enabled": args.dedupe_exact,\n            "normalization": "NFKC plus collapsed Unicode whitespace" if args.dedupe_exact else None,\n            **dedupe_stats,\n        },
+        "method": (
+            "nfkc-whitespace-dedupe-then-deterministic-reservoir-by-category-source-config"
+            if args.dedupe_exact
+            else "deterministic-reservoir-sampling-by-category-source-config"
+        ),
+        "deduplication": {\n            "enabled": args.dedupe_exact,\n            "normalization": "NFKC plus collapsed Unicode whitespace" if args.dedupe_exact else None,\n            **dedupe_stats,\n        },
         "seed": args.seed,
         "per_stratum_cap": args.per_stratum,
         "population_documents": population,
