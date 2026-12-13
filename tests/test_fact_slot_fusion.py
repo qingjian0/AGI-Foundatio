@@ -186,3 +186,115 @@ def test_f1_does_not_enable_pointer_copy() -> None:
     )
     assert actions[0]["slot_index"] == 1
     assert actions[0]["copied_bytes"] is None
+
+
+def test_forward_rejects_query_key_metadata_mismatch() -> None:
+    batch = build_fusion_batch(["F:k1=alpha;k2=beta;Q=k2 <A>"])
+    model = _build_model("F1")
+    with pytest.raises(ValueError, match="query_keys do not match"):
+        model(
+            batch["input_ids"],
+            query_keys=["k1"],
+            fact_keys=batch["fact_keys"],
+            value_token_ids=batch["value_token_ids"],
+            answer_positions=batch["answer_positions"],
+        )
+
+
+def test_forward_rejects_value_metadata_mismatch() -> None:
+    batch = build_fusion_batch(["F:k1=alpha;k2=beta;Q=k2 <A>"])
+    model = _build_model("F1")
+    with pytest.raises(ValueError, match="value_token_ids do not match"):
+        model(
+            batch["input_ids"],
+            query_keys=batch["query_keys"],
+            fact_keys=batch["fact_keys"],
+            value_token_ids=[[list(b"alpha"), list(b"wrong")]],
+            answer_positions=batch["answer_positions"],
+        )
+
+
+def test_f2_generate_returns_selected_value_as_answer_bytes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = _build_model("F2")
+    batch = build_fusion_batch(["F:k1=alpha;k2=copy-me;Q=k2 <A>"])
+
+    def fixed_forward(
+        input_ids: torch.Tensor, **kwargs: object
+    ) -> dict[str, torch.Tensor]:
+        return {
+            "logits": torch.zeros((1, input_ids.shape[1], 256)),
+            "slot_logits": torch.tensor([[0.0, 5.0]]),
+            "route_logits": torch.tensor([5.0]),
+        }
+
+    monkeypatch.setattr(model, "forward", fixed_forward)
+    answer = model.generate(
+        batch["input_ids"],
+        query_keys=batch["query_keys"],
+        fact_keys=batch["fact_keys"],
+        value_token_ids=batch["value_token_ids"],
+        answer_positions=batch["answer_positions"],
+    )
+    assert answer == [b"copy-me"]
+
+
+def test_f1_generate_uses_autoregressive_next_byte_logits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = _build_model("F1")
+    batch = build_fusion_batch(["F:k1=alpha;Q=k1 <A>"])
+    calls = 0
+
+    def next_byte_forward(
+        input_ids: torch.Tensor, **kwargs: object
+    ) -> dict[str, torch.Tensor]:
+        nonlocal calls
+        logits = torch.zeros((1, input_ids.shape[1], 256))
+        logits[0, -1, 65 + calls] = 10.0
+        calls += 1
+        return {
+            "logits": logits,
+            "slot_logits": torch.tensor([[1.0]]),
+            "route_logits": torch.tensor([5.0]),
+        }
+
+    monkeypatch.setattr(model, "forward", next_byte_forward)
+    answer = model.generate(
+        batch["input_ids"],
+        query_keys=batch["query_keys"],
+        fact_keys=batch["fact_keys"],
+        value_token_ids=batch["value_token_ids"],
+        answer_positions=batch["answer_positions"],
+        max_new_bytes=2,
+    )
+    assert answer == [b"AB"]
+    assert calls == 2
+
+
+def test_generate_returns_unknown_bytes_when_route_abstains(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = _build_model("F2")
+    batch = build_fusion_batch(["F:k1=alpha;Q=missing <A>"])
+
+    def unknown_forward(
+        input_ids: torch.Tensor, **kwargs: object
+    ) -> dict[str, torch.Tensor]:
+        return {
+            "logits": torch.zeros((1, input_ids.shape[1], 256)),
+            "slot_logits": torch.tensor([[5.0]]),
+            "route_logits": torch.tensor([-5.0]),
+        }
+
+    monkeypatch.setattr(model, "forward", unknown_forward)
+    answer = model.generate(
+        batch["input_ids"],
+        query_keys=batch["query_keys"],
+        fact_keys=batch["fact_keys"],
+        value_token_ids=batch["value_token_ids"],
+        answer_positions=batch["answer_positions"],
+        unknown_bytes=b"UNKNOWN",
+    )
+    assert answer == [b"UNKNOWN"]

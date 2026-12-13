@@ -49,7 +49,7 @@ def parse_canonical_retrieval_prompt(
         raise ValueError("query key must not be empty")
 
     if query_separator > 0 and source[query_separator - 1 : query_separator] == b";":
-        raise ValueError("fact slots must not be empty")
+        raise ValueError("fact slots must be non-empty")
 
     fact_keys: list[str] = []
     value_spans: list[tuple[int, int]] = []
@@ -186,6 +186,32 @@ class FactSlotFusionModel(nn.Module):
         if bool((positions < 0).any()) or bool((positions >= sequence_length).any()):
             raise ValueError("answer position is outside the input sequence")
 
+        source_rows = input_ids.detach().to("cpu").tolist()
+        position_values = positions.detach().cpu().tolist()
+        for row, answer_position in enumerate(position_values):
+            source_end = int(answer_position) + 3
+            if source_end > sequence_length:
+                raise ValueError("answer marker extends beyond the input sequence")
+            byte_values = source_rows[row][:source_end]
+            if any(int(token) < 0 or int(token) > 255 for token in byte_values):
+                raise ValueError("input prompt IDs must be byte values in 0..255")
+            parsed = parse_canonical_retrieval_prompt(
+                bytes(int(token) for token in byte_values),
+                context_length=self.language_model.context_length,
+            )
+            if parsed.answer_position != int(answer_position):
+                raise ValueError("answer_positions do not match the canonical input prompt")
+            if parsed.query_key != query_keys[row]:
+                raise ValueError("query_keys do not match the canonical input prompt")
+            if parsed.fact_keys != tuple(fact_keys[row]):
+                raise ValueError("fact_keys do not match the canonical input prompt")
+            supplied_values = tuple(
+                tuple(int(token) for token in value)
+                for value in value_token_ids[row]
+            )
+            if parsed.value_token_ids != supplied_values:
+                raise ValueError("value_token_ids do not match the canonical input prompt")
+
         hidden = self.language_model.forward_hidden(input_ids)
         slot_logits, route_logits, raw_scores = self.retriever(
             list(query_keys), [list(keys) for keys in fact_keys], device=hidden.device
@@ -208,6 +234,102 @@ class FactSlotFusionModel(nn.Module):
             "raw_scores": raw_scores,
             "retrieved_value": retrieved_value,
         }
+
+
+    @torch.no_grad()
+    def generate(
+        self,
+        input_ids: Tensor,
+        *,
+        query_keys: Sequence[str],
+        fact_keys: Sequence[Sequence[str]],
+        value_token_ids: Sequence[Sequence[Sequence[int]]],
+        answer_positions: Sequence[int] | Tensor,
+        max_new_bytes: int = 32,
+        answerable_threshold: float = 0.5,
+        unknown_bytes: bytes = b"",
+    ) -> list[bytes]:
+        """Return answer bytes: F1 decodes autoregressively; F2 copies the chosen span.
+
+        Empty unknown_bytes is the default abstention representation. F2 returns
+        the complete selected value span, independent of max_new_bytes.
+        """
+        if max_new_bytes < 0:
+            raise ValueError("max_new_bytes must be non-negative")
+        if not isinstance(unknown_bytes, bytes):
+            raise TypeError("unknown_bytes must be bytes")
+        batch_size = input_ids.shape[0]
+        if input_ids.ndim != 2 or not (
+            len(query_keys) == len(fact_keys) == len(value_token_ids) == batch_size
+        ):
+            raise ValueError("generation inputs and metadata must align by batch row")
+        positions = torch.as_tensor(
+            answer_positions, dtype=torch.long, device=input_ids.device
+        )
+        if positions.shape != (batch_size,):
+            raise ValueError("answer_positions must contain one position per example")
+
+        generated: list[bytes] = []
+        for row in range(batch_size):
+            answer_position = int(positions[row].item())
+            source_end = answer_position + 3
+            if answer_position < 0 or source_end > input_ids.shape[1]:
+                raise ValueError("answer marker is outside the source prompt")
+            prompt_ids = input_ids[row : row + 1, :source_end]
+            byte_values = prompt_ids.detach().to("cpu").tolist()[0]
+            if any(int(token) < 0 or int(token) > 255 for token in byte_values):
+                raise ValueError("input prompt IDs must be byte values in 0..255")
+            source = bytes(int(token) for token in byte_values)
+            parsed = parse_canonical_retrieval_prompt(
+                source, context_length=self.language_model.context_length
+            )
+            row_query = [query_keys[row]]
+            row_facts = [fact_keys[row]]
+            row_values = [value_token_ids[row]]
+            row_positions = [answer_position]
+
+            outputs = self(
+                prompt_ids,
+                query_keys=row_query,
+                fact_keys=row_facts,
+                value_token_ids=row_values,
+                answer_positions=row_positions,
+            )
+            actions = self.inference_actions(
+                outputs,
+                sources=[source],
+                value_spans=[parsed.value_spans],
+                answerable_threshold=answerable_threshold,
+            )
+            if not actions[0]["answerable"]:
+                generated.append(unknown_bytes)
+                continue
+            if self.variant == "F2":
+                copied = actions[0]["copied_bytes"]
+                if not isinstance(copied, bytes):
+                    raise AssertionError("F2 answerable route must return copied bytes")
+                generated.append(copied)
+                continue
+
+            current_ids = prompt_ids
+            generated_ids: list[int] = []
+            for step in range(max_new_bytes):
+                if current_ids.shape[1] >= self.language_model.context_length:
+                    break
+                step_outputs = outputs if step == 0 else self(
+                    current_ids,
+                    query_keys=row_query,
+                    fact_keys=row_facts,
+                    value_token_ids=row_values,
+                    answer_positions=row_positions,
+                )
+                next_token = step_outputs["logits"][0, -1].argmax(dim=-1)
+                generated_ids.append(int(next_token.item()))
+                current_ids = torch.cat(
+                    (current_ids, next_token.view(1, 1)), dim=1
+                )
+            generated.append(bytes(generated_ids))
+        return generated
 
     @staticmethod
     def compute_loss(
