@@ -14,6 +14,8 @@ on:
       - "tests/test_fact_slot_retriever.py"
       - "tests/test_fact_slot_fusion.py"
       - "tests/test_top30_fusion_budget.py"
+      - "scripts/top30_retrieval_dataset_v2.py"
+      - "tests/test_top30_retrieval_dataset_v2.py"
       - "scripts/compile_architecture_candidates.py"
       - "scripts/generate_architecture_candidates.py"
       - "scripts/generate_architecture_candidates_v2.py"
