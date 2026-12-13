@@ -30,12 +30,877 @@
       "ood_examples_per_task": 32,
       "optimizer": "AdamW",
       "learning_rate": 0.001,
+      "gradient_clip_norm": 1,
       "device": "CPU"
     },
-    "ranking_scope": "synthetic G3 v1.1 screening only; not general intelligence ranking"
+    "ranking_scope": "synthetic G3 v1.1 screening only; not a general intelligence ranking"
   },
-  "top30_count": 0,
-  "family_counts": {},
-  "status_definition": "G3 screening is complete for all listed candidates. Deeper mechanism experiments, trained fusions, and natural-language validation are separate unfinished gates.",
-  "candidates": []
+  "top30_count": 30,
+  "family_counts": {
+    "hierarchical_memory": 11,
+    "episodic_memory": 16,
+    "transformer": 3
+  },
+  "status_definition": "G3 screening is complete for every candidate listed. Deeper mechanism experiments, trained fusions, and natural-language validation are separate unfinished gates.",
+  "candidates": [
+    {
+      "rank": 1,
+      "candidate_id": "HIE-005",
+      "family": "hierarchical_memory",
+      "backbone": "transformer",
+      "factors": {
+        "tiers": "working_episodic",
+        "consolidation": "none",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 53.25,
+        "seed_sd": 1.99,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 66.25,
+        "causal_intervention_ood_em_pct": 90.63,
+        "grid_planning_ood_em_pct": 10,
+        "selective_unknown_ood_em_pct": 99.38
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 2,
+      "candidate_id": "V2-021",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 52.75,
+        "seed_sd": 4.36,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 65.63,
+        "causal_intervention_ood_em_pct": 88.13,
+        "grid_planning_ood_em_pct": 10.63,
+        "selective_unknown_ood_em_pct": 99.38
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 3,
+      "candidate_id": "V2-034",
+      "family": "hierarchical_memory",
+      "backbone": "transformer",
+      "factors": {
+        "tiers": "working_episodic_long",
+        "consolidation": "none",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 51.38,
+        "seed_sd": 4.06,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 66.25,
+        "causal_intervention_ood_em_pct": 81.88,
+        "grid_planning_ood_em_pct": 10.63,
+        "selective_unknown_ood_em_pct": 98.13
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 4,
+      "candidate_id": "V2-033",
+      "family": "hierarchical_memory",
+      "backbone": "transformer",
+      "factors": {
+        "tiers": "working_episodic_long",
+        "consolidation": "none",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 51.38,
+        "seed_sd": 4.06,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 66.25,
+        "causal_intervention_ood_em_pct": 81.88,
+        "grid_planning_ood_em_pct": 10.63,
+        "selective_unknown_ood_em_pct": 98.13
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 5,
+      "candidate_id": "V2-025",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 51.25,
+        "seed_sd": 1.63,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 84.38,
+        "grid_planning_ood_em_pct": 8.75,
+        "selective_unknown_ood_em_pct": 99.38
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 6,
+      "candidate_id": "EPI-004",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "ring",
+        "read": "content",
+        "write": "gated",
+        "width_profile": "wide",
+        "depth_profile": "deep",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 51,
+        "seed_sd": 4.98,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 66.25,
+        "causal_intervention_ood_em_pct": 81.25,
+        "grid_planning_ood_em_pct": 10.63,
+        "selective_unknown_ood_em_pct": 96.88
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 7,
+      "candidate_id": "EPI-005",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 50.63,
+        "seed_sd": 1.31,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 67.5,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 13.13,
+        "selective_unknown_ood_em_pct": 96.88
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 8,
+      "candidate_id": "V2-024",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 50.63,
+        "seed_sd": 2.4,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 60,
+        "causal_intervention_ood_em_pct": 78.75,
+        "grid_planning_ood_em_pct": 15,
+        "selective_unknown_ood_em_pct": 99.38
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 9,
+      "candidate_id": "EPI-002",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "key_value",
+        "read": "top_k",
+        "write": "append",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 50.63,
+        "seed_sd": 4.24,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 65.63,
+        "causal_intervention_ood_em_pct": 81.88,
+        "grid_planning_ood_em_pct": 6.25,
+        "selective_unknown_ood_em_pct": 99.38
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 10,
+      "candidate_id": "V2-039",
+      "family": "hierarchical_memory",
+      "backbone": "transformer",
+      "factors": {
+        "tiers": "working_episodic_long",
+        "consolidation": "none",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 50.5,
+        "seed_sd": 3.05,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 14.38,
+        "selective_unknown_ood_em_pct": 98.75
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 11,
+      "candidate_id": "V2-027",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "narrow",
+        "depth_profile": "shallow",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 50.13,
+        "seed_sd": 3.43,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 64.38,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 12.5,
+        "selective_unknown_ood_em_pct": 98.13
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 12,
+      "candidate_id": "EPI-012",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "ring",
+        "read": "content",
+        "write": "gated",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 50,
+        "seed_sd": 3.33,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 65.63,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 9.38,
+        "selective_unknown_ood_em_pct": 99.38
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 13,
+      "candidate_id": "V2-029",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 49.88,
+        "seed_sd": 3.78,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 79.38,
+        "grid_planning_ood_em_pct": 13.75,
+        "selective_unknown_ood_em_pct": 92.5
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 14,
+      "candidate_id": "V2-035",
+      "family": "hierarchical_memory",
+      "backbone": "transformer",
+      "factors": {
+        "tiers": "working_episodic_long",
+        "consolidation": "none",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 49.63,
+        "seed_sd": 2.46,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 10.63,
+        "selective_unknown_ood_em_pct": 98.13
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 15,
+      "candidate_id": "EPI-009",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 49.63,
+        "seed_sd": 6.48,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 62.5,
+        "causal_intervention_ood_em_pct": 81.25,
+        "grid_planning_ood_em_pct": 11.88,
+        "selective_unknown_ood_em_pct": 92.5
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 16,
+      "candidate_id": "EPI-008",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "ring",
+        "read": "content",
+        "write": "gated",
+        "width_profile": "narrow",
+        "depth_profile": "medium",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 49.5,
+        "seed_sd": 3.29,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 8.75,
+        "selective_unknown_ood_em_pct": 99.38
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 17,
+      "candidate_id": "EPI-007",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "fifo",
+        "read": "content",
+        "write": "append",
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 49.38,
+        "seed_sd": 2.13,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 11.88,
+        "selective_unknown_ood_em_pct": 95.63
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 18,
+      "candidate_id": "V2-040",
+      "family": "hierarchical_memory",
+      "backbone": "transformer",
+      "factors": {
+        "tiers": "working_episodic_long",
+        "consolidation": "none",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 49.25,
+        "seed_sd": 2.81,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 12.5,
+        "selective_unknown_ood_em_pct": 94.38
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 19,
+      "candidate_id": "V2-036",
+      "family": "hierarchical_memory",
+      "backbone": "transformer",
+      "factors": {
+        "tiers": "working_episodic_long",
+        "consolidation": "none",
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 49.25,
+        "seed_sd": 3.36,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 9.38,
+        "selective_unknown_ood_em_pct": 97.5
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 20,
+      "candidate_id": "HIE-002",
+      "family": "hierarchical_memory",
+      "backbone": "transformer",
+      "factors": {
+        "tiers": "working_episodic",
+        "consolidation": "none",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 49.13,
+        "seed_sd": 0.94,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 67.5,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 6.25,
+        "selective_unknown_ood_em_pct": 96.25
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 21,
+      "candidate_id": "V2-031",
+      "family": "hierarchical_memory",
+      "backbone": "transformer",
+      "factors": {
+        "tiers": "working_episodic_long",
+        "consolidation": "none",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 48.88,
+        "seed_sd": 2.83,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 65.63,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 3.75,
+        "selective_unknown_ood_em_pct": 99.38
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 22,
+      "candidate_id": "V2-028",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 48.63,
+        "seed_sd": 2.48,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 8.13,
+        "selective_unknown_ood_em_pct": 95.63
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 23,
+      "candidate_id": "V2-010",
+      "family": "transformer",
+      "backbone": "transformer",
+      "factors": {
+        "attention": "full",
+        "position": "alibi",
+        "norm": "rms",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 48.63,
+        "seed_sd": 3.2,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 81.25,
+        "grid_planning_ood_em_pct": 6.88,
+        "selective_unknown_ood_em_pct": 91.25
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 24,
+      "candidate_id": "V2-023",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "medium",
+        "depth_profile": "shallow",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 48.63,
+        "seed_sd": 3.39,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 8.75,
+        "selective_unknown_ood_em_pct": 95
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 25,
+      "candidate_id": "V2-007",
+      "family": "transformer",
+      "backbone": "transformer",
+      "factors": {
+        "attention": "full",
+        "position": "alibi",
+        "norm": "rms",
+        "width_profile": "narrow",
+        "depth_profile": "deep",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 48.63,
+        "seed_sd": 3.43,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 65,
+        "causal_intervention_ood_em_pct": 81.25,
+        "grid_planning_ood_em_pct": 4.38,
+        "selective_unknown_ood_em_pct": 92.5
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 26,
+      "candidate_id": "EPI-003",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "fifo",
+        "read": "content",
+        "write": "append",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 48.5,
+        "seed_sd": 2.26,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 65,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 2.5,
+        "selective_unknown_ood_em_pct": 99.38
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 27,
+      "candidate_id": "TRA-010",
+      "family": "transformer",
+      "backbone": "transformer",
+      "factors": {
+        "attention": "full",
+        "position": "alibi",
+        "norm": "layer",
+        "width_profile": "wide",
+        "depth_profile": "medium",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 48.5,
+        "seed_sd": 4.02,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 78.13,
+        "grid_planning_ood_em_pct": 5.63,
+        "selective_unknown_ood_em_pct": 95
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 28,
+      "candidate_id": "HIE-007",
+      "family": "hierarchical_memory",
+      "backbone": "transformer",
+      "factors": {
+        "tiers": "working_episodic_long",
+        "consolidation": "gated",
+        "width_profile": "wide",
+        "depth_profile": "shallow",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 48.38,
+        "seed_sd": 2.78,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 66.25,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 4.38,
+        "selective_unknown_ood_em_pct": 95.63
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 29,
+      "candidate_id": "V2-022",
+      "family": "episodic_memory",
+      "backbone": "recurrent",
+      "factors": {
+        "memory": "key_value",
+        "read": "cosine",
+        "write": "gated",
+        "width_profile": "medium",
+        "depth_profile": "deep",
+        "context_profile": "long"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 48.25,
+        "seed_sd": 2.86,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 56.88,
+        "causal_intervention_ood_em_pct": 75.63,
+        "grid_planning_ood_em_pct": 8.75,
+        "selective_unknown_ood_em_pct": 100
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    },
+    {
+      "rank": 30,
+      "candidate_id": "HIE-009",
+      "family": "hierarchical_memory",
+      "backbone": "transformer",
+      "factors": {
+        "tiers": "working_episodic_long",
+        "consolidation": "periodic",
+        "width_profile": "medium",
+        "depth_profile": "medium",
+        "context_profile": "short"
+      },
+      "g3_v1_1": {
+        "macro_ood_em_pct": 48,
+        "seed_sd": 3.29,
+        "delayed_retrieval_ood_em_pct": 0,
+        "composition_ood_em_pct": 63.75,
+        "causal_intervention_ood_em_pct": 70.63,
+        "grid_planning_ood_em_pct": 6.25,
+        "selective_unknown_ood_em_pct": 99.38
+      },
+      "lifecycle": {
+        "g3_screen": "completed",
+        "mechanism_deep_dive": "not_started",
+        "fusion_training": "not_started",
+        "natural_language_validation": "not_started"
+      }
+    }
+  ]
 }
