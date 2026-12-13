@@ -99,7 +99,7 @@ def audit_fusion_budgets() -> dict[str, Any]:
             "F2": "F1 joint path plus deterministic selected-source-byte pointer-copy generation and indexed output protocol; end-to-end training pending",
         },
         "claim_boundary": (
-            "Actual parameter inventory and integration-status evidence only. No trained retrieval accuracy, "
+            "Actual parameter inventory and integration-status evidence only. No retrieval accuracy, "
             "language capability, or architecture promotion is claimed."
         ),
     }
