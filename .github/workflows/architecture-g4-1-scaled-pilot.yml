@@ -1,0 +1,43 @@
+name: Architecture G4.1 scaled retrieval pilot
+on:
+  push:
+    branches: [research/architecture-g4-retrieval-stress-v03]
+    paths:
+      - ".github/workflows/architecture-g4-1-scaled-pilot.yml"
+      - "scripts/run_retrieval_stress_ablation_v03.py"
+      - "scripts/retrieval_pointer_v03.py"
+      - "scripts/architecture_retrieval_stress_v03.py"
+  pull_request:
+    paths:
+      - ".github/workflows/architecture-g4-1-scaled-pilot.yml"
+      - "scripts/run_retrieval_stress_ablation_v03.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scaled-pilot:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [B0, B1, B2, B3]
+        seed: [17, 29]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install training dependencies
+        run: python -m pip install -e ".[train,dev]"
+      - name: Run expanded pilot
+        run: |
+          python scripts/run_retrieval_stress_ablation_v03.py \
+            --arm ${{ matrix.arm }} --seed ${{ matrix.seed }} --steps 400 --batch-size 4 \
+            --examples-per-fact-count 4 --device cpu \
+            --report artifacts/g4-1-scaled-${{ matrix.arm }}-seed${{ matrix.seed }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: g4-1-scaled-${{ matrix.arm }}-seed${{ matrix.seed }}
+          path: artifacts/g4-1-scaled-${{ matrix.arm }}-seed${{ matrix.seed }}.json
+          if-no-files-found: error
+          retention-days: 90
