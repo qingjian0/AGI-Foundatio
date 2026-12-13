@@ -112,3 +112,18 @@
 2. 真实全量 train 文档索引尚未生成，因此目前没有真实 2B 文档选择清单。
 3. 当前类别标签仍需独立人工抽样审计；稳定标签不等于已经验证的语义分类。
 4. 来源许可、隐私、质量和 benchmark contamination 门禁仍独立于配额规划器。
+
+
+## 2026-12-13 规模化选择器与回归修复
+
+- 选择器 CLI 改为临时 SQLite 磁盘表 + category/priority/record_id/ordinal 确定性索引，不再把所有候选文档保存在 Python list 中。
+- 输入按 500 行批次写入 SQLite；完成索引后按顺序逐行扫描并流式写出 selected-documents JSONL。
+- 选择报告升级为 agi100m-document-selection-v2，新增 selected_manifest_sha256 和 selection_engine，明确使用 sqlite_external_sort、500 行批次和无全量 Python 候选列表。
+- 输出与报告先写入目标目录临时文件，再原子替换目标文件；临时 SQLite 数据库在任务结束后清理。
+- select_documents() 保留小规模调用兼容性，但会在返回时把清单读入内存；真实大规模运行必须使用 CLI 所走的 select_documents_to_files() 流式路径。
+- 修复 Foundation CI 唯一失败用例的哈希预期：索引的 fallback content hash 按 text.strip() 规范化正文计算，而不是保留首尾空白。
+- 新增 SQLite 流式选择与兼容包装输出一致性测试。
+
+### 规模化边界
+
+SQLite 将排序数据移出 Python 堆内存，但会占用临时磁盘空间；真实 848,835 文档运行前仍需检查 runner 可用磁盘、索引 JSONL 大小和单条文档最大尺寸。该改造尚未在真实全量索引上进行内存/磁盘/耗时基准测试，也未生成真实选择清单。
