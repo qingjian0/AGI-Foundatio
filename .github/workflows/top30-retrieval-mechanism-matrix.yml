@@ -15,25 +15,12 @@ on:
       - "scripts/generate_architecture_candidates.py"
       - "scripts/generate_architecture_candidates_v2.py"
       - ".github/workflows/top30-retrieval-mechanism-matrix.yml"
-  pull_request:
-    branches: [research/architecture-search-v2-100]
-    paths:
-      - "experiments/architecture-search/top30-unified-registry-v1.json"
-      - "scripts/top30_retrieval_dataset_v1.py"
-      - "scripts/run_top30_retrieval_matrix.py"
-      - "scripts/aggregate_top30_retrieval_matrix.py"
-      - "tests/test_top30_retrieval_matrix.py"
-      - "tests/test_aggregate_top30_retrieval_matrix.py"
-      - "src/agi_ai/architecture_modules.py"
-      - "scripts/compile_architecture_candidates.py"
-      - "scripts/generate_architecture_candidates.py"
-      - "scripts/generate_architecture_candidates_v2.py"
-      - ".github/workflows/top30-retrieval-mechanism-matrix.yml"
+  workflow_dispatch:
 
-# Push and pull_request events for the same PR branch share one slot.
-# A newer commit supersedes stale queued matrices instead of duplicating CPU work.
+# Long-running matrix executes only on branch push or explicit workflow dispatch.
+# Branch concurrency keeps one fresh run and cancels stale queued work.
 concurrency:
-  group: top30-retrieval-${{ github.head_ref || github.ref_name }}
+  group: top30-retrieval-${{ github.ref_name }}
   cancel-in-progress: true
 
 permissions:
