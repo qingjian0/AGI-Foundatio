@@ -1,4 +1,5 @@
 name: AGI-100M Chinese and science source candidate pilot
+run-name: AGI-100M Chinese/science source candidate pilot (${{ github.sha }})
 
 on:
   pull_request:
