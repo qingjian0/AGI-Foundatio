@@ -56,8 +56,13 @@ def test_planner_accepts_real_expansion_audit_shape() -> None:
     assert report["declared_actual_matches_category_sum"] is True
     assert report["sum_of_category_targets"] == 2_000_000_000
     assert report["overall_target_coverage"] == 0.6038243
+    assert report["additional_tokens_needed_before_downsampling"] == 1_128_363_227
+    assert report["existing_tokens_above_category_quotas"] == 336_011_836
+    assert report["net_growth_to_target_total"] == 792_351_391
     assert report["categories"]["math-logic"]["tokens_above_quota"] == 331_128_879
+    assert report["categories"]["education-tutorials"]["tokens_above_quota"] == 4_882_957
     assert report["categories"]["zh-general"]["additional_tokens_needed"] == 560_186_865
+    assert report["categories"]["science-tech"]["additional_tokens_needed"] == 150_856_270
 
 def test_planner_preserves_legacy_explicit_token_targets() -> None:
     report = build_report({"categories": {
