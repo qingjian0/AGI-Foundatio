@@ -92,3 +92,18 @@ def test_missing_sidecar_is_recorded_in_manifest(tmp_path):
 def test_duplicate_expected_shards_are_rejected(tmp_path):
     with pytest.raises(ValueError, match="unique"):
         summarize(tmp_path, None, ("zh-a", "zh-a"))
+
+
+
+def test_corrupt_optional_audit_report_does_not_invalidate_complete_sources(tmp_path):
+    write_shard(tmp_path, "zh-a")
+    audit_path = tmp_path / "broken-human-audit-report.json"
+    audit_path.write_text("{broken json", encoding="utf-8")
+
+    result = summarize(tmp_path, audit_path, ("zh-a",))
+
+    assert result["complete"] is True
+    assert result["invalid_shards"] == []
+    assert result["human_audit_report_status"] == "invalid"
+    assert "JSONDecodeError" in result["human_audit_report_error"]
+    assert result["human_audit_report_sha256"] is None
