@@ -266,19 +266,6 @@ jobs:
             --expected-shard chineseweb2-highquality \
             --expected-shard scientific-papers-3 \
             --require-complete
-
-        run: |
-          python scripts/summarize_source_candidate_pilot.py \
-            --raw-dir /tmp/agi-source-candidates/raw \
-            --audit-report /tmp/agi-source-candidates/audit/human-audit-report.json \
-            --output /tmp/agi-source-candidates/candidate-pilot-summary.json \
-            --expected-shard fineweb2-cmn \
-            --expected-shard cc-zh \
-            --expected-shard ultrafineweb-zh \
-            --expected-shard fineweb2-hq-cmn \
-            --expected-shard chineseweb2-highquality \
-            --expected-shard scientific-papers-3 \
-            --require-complete
       - name: Upload candidate comparison and human audit pack
         if: always()
         uses: actions/upload-artifact@v4
