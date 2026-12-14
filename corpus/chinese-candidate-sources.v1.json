@@ -1,7 +1,7 @@
 {
   "schema_version": "agi100m-zh-candidate-sources-v1",
   "status": "research_shortlist_not_acquired_or_approved",
-  "as_of": "2026-12-13",
+  "as_of": "2026-12-14",
   "target_gap_tokens": 560186865,
   "candidates": [
     {
@@ -9,25 +9,73 @@
       "revision": "a5b574efa48beb3a8f6887ef0b093becf004328b",
       "role": "zh-general; education; high-quality pretraining",
       "declared_license_metadata": "apache-2.0",
-      "license_card_note": "README requires OpenCSG Community License; it says commercial use requires compliance with the Community License and Apache 2.0, and asks users to obtain permission for commercial use.",
+      "license_card_note": "HF frontmatter declares Apache-2.0, but the README states that the dataset requires the OpenCSG Community License and that commercial use requires compliance with both the Community License and Apache-2.0 plus permission via lorraineg@opencsg.com. The README also says to stay tuned for the open-source release despite the public HF repo and downloadable score directories. Treat this as unresolved custom-license / public-availability ambiguity; no training clearance.",
       "scale_claims": {
         "score_4_5": {
-          "tokens_approx": 46000000000,
-          "bytes_approx": 70000000000
+          "bytes_approx": 70000000000,
+          "lines": 17790513,
+          "repository_folder_bytes_observed": 74294352764,
+          "token_claims": {
+            "english_readme_approx": 46000000000,
+            "chinese_readme_approx": 4600000000,
+            "community_discussion_user_recount_approx": 28000000000,
+            "claimed_tokenizer": "Qwen2Tokenizer",
+            "publisher_estimation_method": "mean token count from a random 10,000-row sample multiplied by dataset row count",
+            "publisher_response": "The publisher responded that the published estimate was extrapolated from 10,000 randomly sampled rows.",
+            "status": "conflicting_language_card_and_non-reproducible_sample_estimate; project_sentencepiece_count_not_measured"
+          }
         },
         "score_3_4": {
-          "tokens_approx": 53000000000,
-          "bytes_approx": 800000000000
+          "bytes_approx": 800000000000,
+          "lines": 289975835,
+          "repository_folder_bytes_observed": 857414736818,
+          "token_claims": {
+            "english_readme_approx": 530000000000,
+            "chinese_readme_approx": 53000000000,
+            "claimed_tokenizer": "Qwen2Tokenizer",
+            "publisher_estimation_method": "mean token count from a random 10,000-row sample multiplied by dataset row count",
+            "status": "conflicting_english_and_chinese_readme_values; project_sentencepiece_count_not_measured"
+          }
         },
         "score_2_3": {
-          "tokens_approx": 93000000000,
-          "bytes_approx": 1400000000000
+          "bytes_approx": 1400000000000,
+          "lines": 649842063,
+          "repository_folder_bytes_observed": 1484434090427,
+          "token_claims": {
+            "english_readme_approx": 930000000000,
+            "chinese_readme_approx": 93000000000,
+            "claimed_tokenizer": "Qwen2Tokenizer",
+            "publisher_estimation_method": "mean token count from a random 10,000-row sample multiplied by dataset row count",
+            "status": "conflicting_english_and_chinese_readme_values; project_sentencepiece_count_not_measured"
+          }
         }
       },
-      "recommended_slice": "Start evaluation with score 4-5; separately sample score 3-4. Exclude score 2-3 from the initial high-quality mix until its marginal value is measured.",
-      "status": "candidate_pending_custom_license_review_and_sample_audit",
+      "recommended_slice": "Keep as a high-potential Chinese education candidate but do not acquire into the training corpus until the applicable OpenCSG Community License and permission conditions are resolved in writing. Once cleared, begin with 4_5 only, preserve score/source, then sample and recount using the project SentencePiece tokenizer. Exclude score 2_3 from the initial high-quality mix.",
+      "status": "candidate_publicly_accessible_pending_custom_license_permission_and_project_sample_audit",
       "source_url": "https://huggingface.co/datasets/opencsg/Fineweb-Edu-Chinese-V2.1",
-      "notes": "V2.1 is the pretraining corpus. V2.2 repository is mainly SFT QA/context and says its pretraining files are hosted in V2.1; do not count V2.2 SFT rows as base-pretraining corpus."
+      "notes": "V2.1 is the pretraining corpus. V2.2 repository is mainly SFT QA/context and says its pretraining files are hosted in V2.1; do not count V2.2 SFT rows as base-pretraining corpus. Verified 2026-12-14 against live HF revision a5b574efa48beb3a8f6887ef0b093becf004328b. Score folders total about 2.416TB. README English/Chinese token figures are inconsistent and discussion confirms they are Qwen2Tokenizer estimates extrapolated from 10,000 random rows; use physical size/line counts only until a full project-tokenizer recount.",
+      "hub_evidence": {
+        "as_of": "2026-12-14",
+        "revision": "a5b574efa48beb3a8f6887ef0b093becf004328b",
+        "visibility": "public",
+        "gated": false,
+        "last_modified": "2026-01-28T00:36:48Z",
+        "metadata_license": "apache-2.0",
+        "repository_used_storage_bytes": 2416187195398,
+        "data_directories": {
+          "4_5": 74294352764,
+          "3_4": 857414736818,
+          "2_3": 1484434090427
+        },
+        "data_schema": [
+          "text",
+          "score",
+          "source"
+        ],
+        "license_evidence": "README requires OpenCSG Community License in addition to Apache-2.0 and requests permission for commercial use; a Community License PDF is present in the repository.",
+        "release_status_note": "README invites readers to await the open-source release, while the public HF repo already exposes score directories. Public access does not resolve the license terms.",
+        "token_evidence": "README English and Chinese token figures differ by a factor of ten; the author discussion says token estimates use Qwen2Tokenizer and a random 10,000-row mean extrapolation. An independent discussion participant reported 28B for score 4_5 versus the stated 46B. None is an AGI-100M SentencePiece measurement."
+      }
     },
     {
       "source_id": "Skywork/SkyPile-150B",
@@ -43,7 +91,22 @@
       "recommended_slice": "Use only after license review; sample for freshness, source diversity, SEO/boilerplate, privacy leakage and near-duplicate overlap.",
       "status": "candidate_pending_custom_license_privacy_and_sample_audit",
       "source_url": "https://huggingface.co/datasets/Skywork/SkyPile-150B",
-      "notes": "Dataset card describes Chinese-only content and extensive filtering but explicitly acknowledges residual emails, phone numbers and IP addresses may remain."
+      "notes": "Dataset card describes Chinese-only content and extensive filtering but explicitly acknowledges residual emails, phone numbers and IP addresses may remain. Repository README, metadata and license-file list rechecked 2026-12-14. Public/ungated access does not remove the separate Skywork Community License terms; README also mentions residual email/phone/IP information may remain.",
+      "hub_evidence": {
+        "as_of": "2026-12-14",
+        "revision": "d6395caa3005bcbf21dd80585c15f60004f77ccb",
+        "visibility": "public",
+        "gated": false,
+        "last_modified": "2023-12-07T06:11:28Z",
+        "metadata_license": null,
+        "repository_used_storage_bytes": 1313260699778,
+        "readme_claims": {
+          "approx_tokens": 150000000000,
+          "unique_pages": 233000000,
+          "plain_text_bytes": 620000000000
+        },
+        "license_evidence": "README requires the Skywork Community License for community use and references Apache-2.0; both English and Chinese community-license PDFs are present."
+      }
     },
     {
       "source_id": "mdokl/WuDaoCorpora2.0-RefinedEdition60GTXT",
@@ -120,7 +183,29 @@
       "source_url": "https://huggingface.co/datasets/Morton-Li/ChineseWebText2.0-HighQuality",
       "upstream_source_id": "CASIA-LM/ChineseWebText2.0",
       "upstream_revision": "9b647306646e5ddd85cc239870fc39bfb60e9531",
-      "notes": "HF Dataset Viewer confirms one train split with 155,493,566 rows and four fields: text, domain, toxicity, quality_score. Viewer statistics covered 2.8M examples and were partial, not full-corpus statistics. The derived dataset card says no deduplication or rewriting has been applied."
+      "notes": "HF Dataset Viewer confirms one train split with 155,493,566 rows and four fields: text, domain, toxicity, quality_score. Viewer statistics covered 2.8M examples and were partial, not full-corpus statistics. The derived dataset card says no deduplication or rewriting has been applied. Live HF README and metadata rechecked 2026-12-14; the derived release states it has not been deduplicated and identifies itself as independent/not affiliated with the official CASIA-LM maintainers. Keep CASIA attribution and deduplicate against all current ChineseWebText lineage.",
+      "hub_evidence": {
+        "as_of": "2026-12-14",
+        "revision": "8007a3ed1f6b9351f82afb2643f8bb6ff094b029",
+        "visibility": "public",
+        "gated": false,
+        "last_modified": "2026-03-09T22:09:29Z",
+        "metadata_license": "apache-2.0",
+        "train_rows": 155493566,
+        "repository_used_storage_bytes": 279149487345,
+        "data_schema": [
+          "text",
+          "domain",
+          "toxicity",
+          "quality_score"
+        ],
+        "filter_claims": {
+          "quality_score_min": 0.9,
+          "toxicity_score_max": 0.01
+        },
+        "deduplication_claim": "README explicitly says no deduplication has been applied.",
+        "attribution_note": "README states this independent derived dataset is not affiliated with the official CASIA-LM maintainers and attributes the source dataset to CASIA-LM/ChineseWebText2.0."
+      }
     },
     {
       "source_id": "HuggingFaceFW/fineweb-2",
@@ -148,7 +233,34 @@
       "recommended_slice": "Treat as a scale backfill only after project-specific sample audit, quality/domain filtering, privacy screening and cross-source dedup. Keep the test split out of training. Use minhash_cluster_size only as an auditable rehydration signal after ablation; do not automatically upsample duplicates.",
       "status": "candidate_pending_rights_and_project_quality_audit",
       "source_url": "https://huggingface.co/datasets/HuggingFaceFW/fineweb-2",
-      "notes": "The dataset card explicitly reports words, documents, UTF-8 bytes and disk size rather than model tokens because token counts depend on tokenizer. Dataset Viewer confirms the cmn_Hani train and test split sizes and 11 columns including language_score, language_script and minhash_cluster_size."
+      "notes": "The dataset card explicitly reports words, documents, UTF-8 bytes and disk size rather than model tokens because token counts depend on tokenizer. Dataset Viewer confirms the cmn_Hani train and test split sizes and 11 columns including language_score, language_script and minhash_cluster_size. Live HF check on 2026-12-14 confirms cmn_Hani train directory 1,621,984,299,196 bytes and test directory 86,798,945 bytes; exact pinned SHA unchanged. README schema has 12 fields including wordlist_ratio; retain all provenance and score fields.",
+      "hub_evidence": {
+        "as_of": "2026-12-14",
+        "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+        "visibility": "public",
+        "gated": false,
+        "last_modified": "2025-10-27T18:32:07Z",
+        "metadata_license": "odc-by",
+        "config": "cmn_Hani",
+        "train_directory_bytes": 1621984299196,
+        "test_directory_bytes": 86798945,
+        "schema": [
+          "text",
+          "id",
+          "dump",
+          "url",
+          "date",
+          "file_path",
+          "language",
+          "language_score",
+          "language_script",
+          "minhash_cluster_size",
+          "top_langs",
+          "wordlist_ratio"
+        ],
+        "readme_processing_note": "README states FineWeb2 covers thousands of languages and lists language-script metadata; model-token counts are tokenizer-dependent and are not provided for the Chinese config.",
+        "use_note": "Train split only. Keep test split out of training. Preserve URL/date/dump/file_path/language/language_score/language_script/minhash_cluster_size/top_langs/wordlist_ratio for provenance and dedup."
+      }
     },
     {
       "source_id": "BAAI/CCI3-HQ",
@@ -223,7 +335,20 @@
       "upstream_source_id": "HuggingFaceFW/fineweb-2",
       "upstream_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
       "upstream_config": "cmn_Hani",
-      "notes": "HF dataset structure confirms 54,211,986 training rows and 841,317,541,508 bytes Parquet for cmn_Hani. Its 13-column schema includes embeddings (list of lists of float64) and quality_score. It is a subset of FineWeb2, so it must not be counted additively with the parent. The associated paper reports Chinese CMMLU/C-Eval benchmark gains from the selection method; benchmark results do not substitute for this project's sample audit."
+      "notes": "HF dataset structure confirms 54,211,986 training rows and 841,317,541,508 bytes Parquet for cmn_Hani. Its 13-column schema includes embeddings (list of lists of float64) and quality_score. It is a subset of FineWeb2, so it must not be counted additively with the parent. The associated paper reports Chinese CMMLU/C-Eval benchmark gains from the selection method; benchmark results do not substitute for this project's sample audit. Live HF metadata rechecked 2026-12-14. Keep it as a top-10% derived subset of FineWeb2 rather than a separate additive source; use column projection to avoid embedding arrays and preserve parent provenance.",
+      "hub_evidence": {
+        "as_of": "2026-12-14",
+        "revision": "c0c06e94fd3a44ae9e802b2b0fc533817601eb5e",
+        "visibility": "public",
+        "gated": false,
+        "last_modified": "2025-02-19T21:39:01Z",
+        "metadata_license": "odc-by",
+        "cmn_Hani_train_documents": 54211986,
+        "cmn_Hani_parquet_bytes": 841317541508,
+        "relationship": "model-filtered top-10% subset of HuggingFaceFW/fineweb-2 cmn_Hani; non-additive with parent",
+        "schema_includes_large_embeddings_column": true,
+        "readme_recommends_source_level_terms_review": true
+      }
     },
     {
       "source_id": "openbmb/Ultra-FineWeb",
@@ -289,7 +414,7 @@
         "Tele-AI/TeleChat-PTD",
         "BAAI/CCI3-Data"
       ],
-      "notes": "Hugging Face Dataset Viewer reports split zh with 131,006,462 rows, 324,321,485,291 Parquet bytes and columns content, score, source. Its partial 1,535,227-row statistics show source distribution: Tele724,363; CCI3 259,036; ChineseWebText194,501; SkyPile104,115; IndustryCorpus100,262; WanJuan87,270; WuDao49,314; MiChao16,366. README claims about 120B Chinese tokens but project-specific SentencePiece count has not been performed. The dataset is a composite; source-level licenses remain unverified. Component rights were individually checked on 2026-12-13. CCI3 and IndustryCorpus2 are gated auto despite Apache-2.0 repository metadata; MiChao and WuDao do not have a confirmed accessible source license; WanJuan requires subset-level verification; SkyPile requires its community license. The composite remains pending.",
+      "notes": "Hugging Face Dataset Viewer reports split zh with 131,006,462 rows, 324,321,485,291 Parquet bytes and columns content, score, source. Its partial 1,535,227-row statistics show source distribution: Tele724,363; CCI3 259,036; ChineseWebText194,501; SkyPile104,115; IndustryCorpus100,262; WanJuan87,270; WuDao49,314; MiChao16,366. README claims about 120B Chinese tokens but project-specific SentencePiece count has not been performed. The dataset is a composite; source-level licenses remain unverified. Component rights were individually checked on 2026-12-13. CCI3 and IndustryCorpus2 are gated auto despite Apache-2.0 repository metadata; MiChao and WuDao do not have a confirmed accessible source license; WanJuan requires subset-level verification; SkyPile requires its community license. The composite remains pending. Live HF README/LANGUAGE source review rechecked 2026-12-14: README_ZH reports 120B Chinese tokens and names the 8 components; upstream license resolution remains component-level, with overlap and access gates requiring reconciliation. The 324.3GB zh Parquet folder is not additive to the separately counted components.",
       "component_rights_review": {
         "as_of": "2026-12-13",
         "components": [
@@ -366,6 +491,33 @@
             "source_url": "https://opendatalab.org.cn/OpenDataLab/MiChao"
           }
         ]
+      },
+      "hub_evidence": {
+        "as_of": "2026-12-14",
+        "revision": "02c85641e3d19a854be2e09139c25adaa9518063",
+        "visibility": "public",
+        "gated": false,
+        "last_modified": "2026-08-20T06:11:45Z",
+        "metadata_license": "apache-2.0",
+        "zh_directory_bytes": 324321485291,
+        "zh_rows": 131006462,
+        "schema": [
+          "content",
+          "score",
+          "source"
+        ],
+        "readme_chinese_scale_claim_tokens": 120000000000,
+        "readme_sources": [
+          "IndustryCorpus2",
+          "MiChao",
+          "WuDao",
+          "SkyPile",
+          "WanJuan",
+          "ChineseWebText2.0",
+          "TeleChat-PTD",
+          "CCI3-Data"
+        ],
+        "license_boundary": "README and LICENSE state project code/repository Apache-2.0 but explicitly require users to review each source dataset's own LICENSE."
       }
     },
     {
@@ -424,7 +576,18 @@
       "status": "candidate_priority_pending_rights_pii_sample_and_dedup_audit",
       "source_url": "https://huggingface.co/datasets/HPLT/HPLT3.0",
       "upstream_source_id": "Internet Archive + Common Crawl",
-      "notes": "HF dataset card reports cmn_Hans 2.21365B docs / 2.97208T Gemma 3 vocabulary tokens, cmn_Hant 113.442M docs / 147.202B Gemma 3 vocabulary tokens. The language-specific maps and data shards are served from HPLT's NIRD data lake rather than HF. CC0 is explicitly limited to packaging; HPLT does not own the underlying extracted texts. Exact counts were cross-checked against the live HPLT v3 manifest.json on 2026-12-13; cmn_Hans has 91 shard URLs and cmn_Hant 9."
+      "notes": "HF dataset card reports cmn_Hans 2.21365B docs / 2.97208T Gemma 3 vocabulary tokens, cmn_Hant 113.442M docs / 147.202B Gemma 3 vocabulary tokens. The language-specific maps and data shards are served from HPLT's NIRD data lake rather than HF. CC0 is explicitly limited to packaging; HPLT does not own the underlying extracted texts. Exact counts were cross-checked against the live HPLT v3 manifest.json on 2026-12-13; cmn_Hans has 91 shard URLs and cmn_Hant 9. Rechecked live HF metadata 2026-12-14: repo is public and reports CC0 metadata but usedStorage=0; card says content files are external. This corroborates that CC0 applies to packaging, not blanket rights over extracted text.",
+      "hub_evidence": {
+        "as_of": "2026-12-14",
+        "revision": "3394d6ba8dae4da834e3b11771daf95028a960b1",
+        "visibility": "public",
+        "gated": false,
+        "metadata_license": "cc0-1.0",
+        "repository_used_storage_bytes": 0,
+        "dataset_card_hosting_note": "README explicitly says HPLT datasets are not hosted on Hugging Face.",
+        "external_host": "HPLT Sigma2 NIRD data lake",
+        "source_note": "Internet Archive and Common Crawl; HPLT states it does not own the extracted texts and CC0 applies to packaging only."
+      }
     },
     {
       "source_id": "TiWu-Lab/CC-zh",
@@ -480,7 +643,31 @@
       "recommended_slice": "Keep papers-3 as a science-tech acquisition candidate; preserve paper_id, DOI, authors and venue; audit article-level provenance and license evidence, check benchmark contamination, deduplicate against current science shards and count using the AGI-100M SentencePiece tokenizer.",
       "status": "candidate_priority_pending_article_level_rights_provenance_and_sample_audit",
       "source_url": "https://huggingface.co/datasets/scientifi-papers/scientific-papers",
-      "notes": "Pinned HF revision and config papers-3. Dataset card declares CC-BY-4.0 for the overall release; underlying article rights may be heterogeneous. The pilot used 2,000 rows and found 1,846 exact-unique text payloads."
+      "notes": "Pinned HF revision and config papers-3. Dataset card declares CC-BY-4.0 for the overall release; underlying article rights may be heterogeneous. The pilot used 2,000 rows and found 1,846 exact-unique text payloads. Live HF README rechecked 2026-12-14. Keep paper_id/DOI/author/year/venue and article-level provenance; do not assume the repository-level CC-BY-4.0 resolves every underlying paper's rights.",
+      "hub_evidence": {
+        "as_of": "2026-12-14",
+        "revision": "2afbff4d28c3a8d5ebb30e881c75208e6c8c7cbc",
+        "visibility": "public",
+        "gated": false,
+        "metadata_license": "cc-by-4.0",
+        "subset": "papers-3",
+        "subset_papers_approx": 27400000,
+        "subset_bytes_approx": 198000000000,
+        "repo_claim_total_papers_approx": 57000000,
+        "data_schema": [
+          "paper_id",
+          "title",
+          "authors",
+          "year",
+          "venue",
+          "doi",
+          "abstract",
+          "raw_fulltext",
+          "text_length"
+        ],
+        "upstream_source": "Semantic Scholar Open Research Corpus (S2ORC), GROBID-extracted full text",
+        "rights_note": "Repository-level CC-BY-4.0 metadata; underlying article rights and per-record source provenance may be heterogeneous."
+      }
     }
   ],
   "decision_rules": [
@@ -506,6 +693,6 @@
   ],
   "research_update": {
     "as_of": "2026-12-14",
-    "note": "Added TiWu-Lab/CC-zh and scientifi-papers/scientific-papers papers-3 after pinned-revision metadata and small pilot sampling. Neither is in the official 2B training mixture; both remain pending review."
+    "note": "Live Hugging Face metadata, dataset READMEs, repository folder sizes and current revisions were rechecked for OpenCSG Fineweb-Edu Chinese V2.1, FineWeb2 cmn_Hani, FineWeb2-HQ, ChineseWebText2.0-HighQuality, Ultra-FineWeb, SkyPile-150B, HPLT3.0 and scientific-papers papers-3. OpenCSG token estimates have conflicting language-card values and are Qwen2Tokenizer extrapolations from a 10,000-row sample; project SentencePiece recount remains required. Public HF repository access is not treated as source-rights clearance."
   }
 }
