@@ -108,3 +108,18 @@ python scripts/evaluate_acquired_mixture_audit.py \
 ## 2026-12-14 source candidate pilot status
 
 The six-source Chinese/science candidate pilot and its first partial execution are documented in AGI-100M-CHINESE-SOURCE-CANDIDATE-PILOT-2026-12-14.md. The six-source pilot is distinct from the successful human-audit artifact generated from the earlier eight-category acquisition snapshot. Do not merge their counts, samples or provenance.
+
+
+## 2026-12-14 provenance-correct human audit sample
+
+- Run: https://github.com/qingjian0/AGI-Foundatio/actions/runs/49209344807
+- Source acquisition run: `49206377731`
+- Source artifact: `agi-100m-mixture-expansion-v1`, ID `16714964372`, digest `sha256:f891afd98e4845ebe58f5fc1e93eb3ad38800a220a64258c243b405fc6d407c8`.
+- Unique document population: 846,685.
+- Human review sample: 600 documents across 12 strata.
+- Exact duplicates removed by the audit sampler: 10,463.
+- Uploaded audit package: ID `16715089481`, 2,409,791 bytes.
+
+The earlier run `49208582634` used the legacy default source run `48792598391` and is not the human-audit package for the 11-shard expansion. The default source-run ID in the workflow has now been changed to `49206377731` and the new report's `source_provenance` fields are bound to the source run, source head SHA and artifact digest.
+
+Labels remain blank until reviewers annotate the sample. Sample generation, source provenance and stratum coverage do not constitute a completed human quality assessment.
