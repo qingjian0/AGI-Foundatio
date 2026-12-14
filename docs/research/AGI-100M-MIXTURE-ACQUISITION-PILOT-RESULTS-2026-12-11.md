@@ -88,3 +88,30 @@ For the 2026-12-11 62,039,108-token acquisition sample, the fixed 2B targets imp
 - Largest absolute candidate-sample deficits: zh-general 634,467,808; en-general 357,047,595; math-logic 199,190,252; code 232,385,684; science-tech 165,709,575; books-encyclopedia 158,207,078; education-tutorials 93,995,777; other-languages 96,957,123.
 
 These gaps describe the small acquisition pilot only. They are not deficits computed from the full 1.562B-token corpus, and they do not establish net-new deduplicated tokens from candidate sources.
+
+
+## 2026-12-14 completed 11-shard expansion audit
+
+GitHub Actions run: https://github.com/qingjian0/AGI-Foundatio/actions/runs/49206377731
+
+All 11 collection jobs completed successfully, the assembly audit and token rebalance plan passed, and the combined expansion artifact was uploaded (artifact ID 16714964372, 1,505,741,550 bytes). The pinned tokenizer was used after NFKC/whitespace exact deduplication over the prior eight-category snapshot plus the new expansion shards.
+
+The actual SentencePiece count bound to this run is 1,207,648,609 tokens, or 60.38243% of the 2B target. Category results:
+
+| Category | Actual tokens | Target | Actual share | Gap / excess |
+|---|---:|---:|---:|---:|
+| zh-general | 79,813,135 | 640,000,000 | 6.61% | 560,186,865 gap |
+| en-general | 108,544,337 | 360,000,000 | 8.99% | 251,455,663 gap |
+| math-logic | 531,128,879 | 200,000,000 | 43.98% | 331,128,879 excess |
+| code | 153,993,689 | 240,000,000 | 12.75% | 86,006,311 gap |
+| science-tech | 49,143,730 | 200,000,000 | 4.07% | 150,856,270 gap |
+| books-encyclopedia | 90,232,437 | 160,000,000 | 7.47% | 69,767,563 gap |
+| education-tutorials | 104,882,957 | 100,000,000 | 8.68% | 4,882,957 excess |
+| other-languages | 89,909,445 | 100,000,000 | 7.45% | 10,090,555 gap |
+
+The arithmetic-only plan therefore reports:
+- Additional tokens needed across under-quota categories before downsampling: 1,128,363,227.
+- Existing tokens above category quotas: 336,011,836 (math-logic plus education-tutorials).
+- Net growth to the 2B target after quota-aware downsampling: 792,351,391.
+
+This proves why the old “add more data uniformly” approach is wrong: the current sample has an excessive math share and still lacks substantial Chinese and science tokens. The plan is not a training selection; actual category labelling, source rights, privacy and human quality review remain independent release gates.
