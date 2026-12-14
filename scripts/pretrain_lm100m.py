@@ -288,7 +288,11 @@ def main() -> None:
             raise ValueError("validation mixture manifest must match the checkpoint")
 
     generator = torch.Generator().manual_seed(args.seed)
-    if resume_state is not None and "batch_rng_state" in resume_state:
+    if (
+        resume_state is not None
+        and mixture_sampler is None
+        and resume_state.get("batch_rng_state") is not None
+    ):
         generator.set_state(resume_state["batch_rng_state"])
     if start_step + args.steps > args.total_steps:
         raise ValueError("requested steps would exceed total-steps")
