@@ -77,9 +77,15 @@ def build_dynamic_mix(
     if sum(item["target_tokens"] for item in categories.values()) != budget:
         raise ValueError("category target_tokens must sum to target_training_tokens")
 
-    phase_strength = {"warmup": 0.25, "middle": 0.7, "late": 0.35}[phase]
-    loss_strength = {"warmup": 0.0, "middle": 0.15, "late": 0.3}[phase]
-    quality_strength = {"warmup": 0.0, "middle": 0.15, "late": 0.35}[phase]
+    phase_strength = {
+        "warmup": 0.1 + 0.3 * progress,
+        "middle": 0.45 + 0.35 * progress,
+        "late": 0.25 + 0.2 * progress,
+    }[phase]
+    loss_strength = {"warmup": 0.0, "middle": 0.1 + 0.1 * progress,
+                     "late": 0.2 + 0.2 * progress}[phase]
+    quality_strength = {"warmup": 0.0, "middle": 0.1 + 0.1 * progress,
+                        "late": 0.25 + 0.2 * progress}[phase]
     raw_weights: dict[str, float] = {}
     diagnostics: dict[str, dict[str, Any]] = {}
 

@@ -108,3 +108,10 @@ def test_invalid_loss_ratio_is_rejected(snapshot: dict) -> None:
             snapshot,
             {"categories": {"code": {"validation_loss_ratio": 0}}},
         )
+
+
+def test_progress_continuously_adjusts_deficit_urgency(snapshot: dict) -> None:
+    early = build_dynamic_mix(snapshot, phase="middle", progress=0.1)
+    late = build_dynamic_mix(snapshot, phase="middle", progress=0.9)
+    assert late["category_weights"]["zh-general"] > early["category_weights"]["zh-general"]
+    assert late["category_weights"]["math-logic"] < early["category_weights"]["math-logic"]
