@@ -128,3 +128,29 @@ Promote a dynamic method only when its multi-seed aggregate improves on the stat
 - Preserve source rights, privacy, contamination, human-label, and global-dedup gates.
 
 This document is an engineering decision record. It does not certify the corpus as release-ready and does not report a full 2B-token pretraining result.
+
+
+## 8. Acquisition deficit is not training utility
+
+A quota gap measures how far the available corpus inventory is below a planning target. It does not measure how much the next token from that category improves the model. Keep these signals separate:
+
+- Acquisition planner: use quota deficits to decide which categories need more eligible data.
+- Training-mixture optimizer: use proxy marginal gains, per-domain validation trajectories, downstream capability metrics, quality labels, and repeat-aware exposure.
+- Sampler: enforce eligible-source supply, category floors, maximum repeats/exposures, and bounded updates.
+
+This distinction matters in the current provisional snapshot. Applying the v1 middle-phase weights to a 2B-token run gives the following nominal exposure multipliers if all current category tokens were eligible and unique:
+
+| Category | Middle mix | Planned training tokens | Current inventory | Nominal exposure multiplier |
+|---|---:|---:|---:|---:|
+| Chinese general | 35.47% | 709.4M | 79.81M | 8.89x |
+| English general | 19.38% | 387.6M | 108.54M | 3.57x |
+| Math and logic | 5.54% | 110.8M | 531.13M | 0.21x |
+| Code | 12.02% | 240.4M | 153.99M | 1.56x |
+| Science and technology | 10.87% | 217.4M | 49.14M | 4.42x |
+| Books and encyclopedia | 8.17% | 163.4M | 90.23M | 1.81x |
+| Education and tutorials | 3.98% | 79.6M | 104.88M | 0.76x |
+| Other languages | 4.56% | 91.2M | 89.91M | 1.01x |
+
+These are planning ratios, not measured epochs. The input counts are from the provisional quota snapshot; source rights remain pending, combined global dedup and privacy review may reduce usable inventory, and the v1 middle-phase plan is not the final training schedule. Actual repetition could therefore be higher.
+
+The consequence is important: the current deficit boost can increase repeat exposure for exactly the categories with the least available unique data. Keep heuristic-v1 as a baseline for comparison, but do not promote it as the final controller until repeat-aware sampling and per-domain validation are implemented.
