@@ -36,11 +36,11 @@ def test_planner_accepts_real_expansion_audit_shape() -> None:
     audit = {
         "status": "acquisition_expansion_pending_quality_and_rights_review",
         "target_training_tokens": 2_000_000_000,
-        "actual_tokens": 1_211_916_495,
+        "actual_tokens": 1_207_648_609,
         "categories": {
             "zh-general": {"target_tokens": 640_000_000, "actual_tokens": 79_813_135},
             "en-general": {"target_tokens": 360_000_000, "actual_tokens": 108_544_337},
-            "math-logic": {"target_tokens": 200_000_000, "actual_tokens": 534_713_359},
+            "math-logic": {"target_tokens": 200_000_000, "actual_tokens": 531_128_879},
             "code": {"target_tokens": 240_000_000, "actual_tokens": 154_677_095},
             "science-tech": {"target_tokens": 200_000_000, "actual_tokens": 49_143_730},
             "books-encyclopedia": {"target_tokens": 160_000_000, "actual_tokens": 90_232_437},
@@ -55,8 +55,8 @@ def test_planner_accepts_real_expansion_audit_shape() -> None:
     assert report["current_category_token_total"] == 1_211_916_495
     assert report["declared_actual_matches_category_sum"] is True
     assert report["sum_of_category_targets"] == 2_000_000_000
-    assert report["overall_target_coverage"] == 0.60595825
-    assert report["categories"]["math-logic"]["tokens_above_quota"] == 334_713_359
+    assert report["overall_target_coverage"] == 0.6038243
+    assert report["categories"]["math-logic"]["tokens_above_quota"] == 331_128_879
     assert report["categories"]["zh-general"]["additional_tokens_needed"] == 560_186_865
 
 def test_planner_preserves_legacy_explicit_token_targets() -> None:
