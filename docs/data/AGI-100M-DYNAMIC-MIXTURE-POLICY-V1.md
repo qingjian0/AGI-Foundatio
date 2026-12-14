@@ -78,3 +78,14 @@ python scripts/dynamic_mixture_scheduler.py \
 - Validation-loss feedback must be generated on a fixed, held-out per-category validation set; never use training loss as a substitute.
 - Recompute the acquisition snapshot after global exact/near dedup and SentencePiece recount, then regenerate the dynamic plan.
 - Next engineering step: connect these weights to a deterministic weighted shard sampler with checkpointed RNG state, per-category token counters, and a maximum per-update weight change to prevent oscillation.
+
+
+## Evidence-aligned implementation audit (2026-12-14)
+
+The scheduler is a category-weight planner, not a training-integrated dynamic sampler. It applies phase strength inside deficit/overfill urgency and again in an outer interpolation. For deficit-only categories this gives 1 + s² × sqrt(deficit). The current illustration matches the implementation; preserve it as heuristic-v1 and make the second damping step explicit before changing the formula.
+
+The current pretraining loop reads one token tensor and samples windows uniformly. It does not yet consume category weights, select category shards, track exposure by category, or calculate category-specific validation losses. The next engineering gate is a deterministic category-aware sampler with checkpointed RNG and counters, then fixed per-category evaluation.
+
+Research references support both trajectory-based updates (RegMix-D, Findings IJCNLP-AACL 2026) and periodic semi-dynamic updates (TiKMiX, ACL 2026). Repetition-aware mixture scaling and auxiliary-language mixing also matter in data-constrained settings. Compare static prior, heuristic-v1, periodic semi-dynamic, and trajectory-predicted schedules under matched tokens and multi-domain evaluation.
+
+Research and implementation decision: [AGI-100M dynamic mixture research, 2026-12-14](AGI-100M-DYNAMIC-MIXTURE-RESEARCH-2026-12-14.md).
