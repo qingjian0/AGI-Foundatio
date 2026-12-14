@@ -22,7 +22,7 @@ For each split, six fact-count strata are generated: 4, 8, 12, 16, 24, and 32 fa
 | Key-ID OOD | Unseen numeric IDs | K064–K127, same K prefix | Same 16 values | Canonical |
 | Key-prefix OOD | Unseen prefix | X000–X063 | Same 16 values | Canonical |
 | Unseen-value OOD | Unseen value tokens | K000–K063 | Disjoint NEWVALUE vocabulary | Canonical |
-| Format OOD | Serialization only | Exact paired copy of Assignment OOD | Exact paired copy of Assignment OOD | Alternate |
+| Format OOD | Serialization only | One-to-one paired copy of Assignment OOD | One-to-one paired copy of Assignment OOD | Alternate |
 
 Assignment OOD uses a per-key parity partition: every key's train and held-out value sets are disjoint, while every value remains represented somewhere in both train and test. This prevents the V1 defect where assignment OOD also introduced a new global value vocabulary.
 
@@ -79,8 +79,12 @@ The symbolic oracle is never used to generate model predictions or to provide mo
 - [x] Symbolic oracle validation and seed-sensitive SHA-256 manifest.
 - [x] Candidate runner emits first-byte P-vs-U answerability margins, exact raw output bytes, per-example predictions, and an untrained-model baseline.
 - [x] Validation-only threshold selection with frozen-threshold test metrics and controls.
-- [ ] Paired-seed aggregation with bootstrap confidence intervals.
+- [x] Paired-seed aggregation with 95% hierarchical bootstrap intervals and paired candidate/reference deltas.
 - [ ] F0/F1/F2 matched training experiment.
+
+## Paired aggregation
+
+Aggregator: scripts/aggregate_top30_retrieval_matrix_v2.py. It refuses reports with missing seeds, unequal per-seed manifest hashes, protocol mismatches, or non-identical sample IDs/targets. Confidence intervals resample seed blocks and then examples within fact-count × answerability strata. Candidate/reference deltas reuse identical resampled seeds and sample IDs. The summary includes per-split means, seed standard deviations, 95% percentile intervals, false-accept/false-unknown rates, AUROC/AUPRC and per-fact-count scores.
 
 ## Research basis
 
