@@ -75,3 +75,16 @@ The current audit is therefore a measurement artifact, not a release approval or
 5. Freeze a new corpus version only after token shares, source permissions, deduplication, and split leakage have been audited.
 
 **Decision:** the acquisition pipeline is operational for eight categories, but the sample is heavily token-skewed and all source rights remain pending. It is not ready for 100M pretraining.
+
+
+## 2026-12-14 deterministic token-gap calculation
+
+The acquisition audit's actual SentencePiece token counts are now passed directly to scripts/plan_mixture_rebalance.py after deduplicated tokenization. The resulting mixture-rebalance-plan.json is an arithmetic-only planning artifact; it does not select or alter training documents.
+
+For the 2026-12-11 62,039,108-token acquisition sample, the fixed 2B targets imply:
+- Current budget coverage: 3.101955%.
+- Additional tokens needed before any downsampling: 1,937,960,892.
+- Existing tokens above any category quota: 0.
+- Largest absolute candidate-sample deficits: zh-general 634,467,808; en-general 357,047,595; math-logic 199,190,252; code 232,385,684; science-tech 165,709,575; books-encyclopedia 158,207,078; education-tutorials 93,995,777; other-languages 96,957,123.
+
+These gaps describe the small acquisition pilot only. They are not deficits computed from the full 1.562B-token corpus, and they do not establish net-new deduplicated tokens from candidate sources.
