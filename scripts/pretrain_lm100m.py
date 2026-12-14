@@ -14,8 +14,8 @@ from pathlib import Path
 import torch
 from torch.nn.utils import clip_grad_norm_
 
-from agi_ai.lm100m.model import AGI100MLM, LMConfig
 from agi_ai.lm100m.mixture_sampler import CategoryMixtureSampler
+from agi_ai.lm100m.model import AGI100MLM, LMConfig
 from agi_ai.token_storage import load_token_tensor
 
 
