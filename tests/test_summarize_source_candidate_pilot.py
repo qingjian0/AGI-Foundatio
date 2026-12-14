@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+
 import pytest
+
 from scripts.summarize_source_candidate_pilot import summarize
+
 
 def write_shard(root, name, records=2):
     path = root / f"{name}.jsonl"
