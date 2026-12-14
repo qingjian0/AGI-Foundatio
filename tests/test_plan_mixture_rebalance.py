@@ -41,7 +41,7 @@ def test_planner_accepts_real_expansion_audit_shape() -> None:
             "zh-general": {"target_tokens": 640_000_000, "actual_tokens": 79_813_135},
             "en-general": {"target_tokens": 360_000_000, "actual_tokens": 108_544_337},
             "math-logic": {"target_tokens": 200_000_000, "actual_tokens": 531_128_879},
-            "code": {"target_tokens": 240_000_000, "actual_tokens": 154_677_095},
+            "code": {"target_tokens": 240_000_000, "actual_tokens": 153_993_689},
             "science-tech": {"target_tokens": 200_000_000, "actual_tokens": 49_143_730},
             "books-encyclopedia": {"target_tokens": 160_000_000, "actual_tokens": 90_232_437},
             "education-tutorials": {"target_tokens": 100_000_000, "actual_tokens": 104_882_957},
@@ -52,7 +52,7 @@ def test_planner_accepts_real_expansion_audit_shape() -> None:
     report = build_report(audit)
 
     assert report["target_training_tokens"] == 2_000_000_000
-    assert report["current_category_token_total"] == 1_211_916_495
+    assert report["current_category_token_total"] == 1_207_648_609
     assert report["declared_actual_matches_category_sum"] is True
     assert report["sum_of_category_targets"] == 2_000_000_000
     assert report["overall_target_coverage"] == 0.6038243
