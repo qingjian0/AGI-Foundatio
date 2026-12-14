@@ -10,13 +10,6 @@ on:
       - "scripts/summarize_source_candidate_pilot.py"
       - "tests/test_summarize_source_candidate_pilot.py"
       - "tests/test_collect_hf_corpus.py"
-  push:
-    branches: [research/agi-100m-from-scratch-v1]
-    paths:
-      - ".github/workflows/chinese-source-candidates-pilot.yml"
-      - "scripts/collect_hf_corpus.py"
-      - "scripts/summarize_source_candidate_pilot.py"
-      - "tests/test_summarize_source_candidate_pilot.py"
   workflow_dispatch:
 
 permissions:
@@ -32,7 +25,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 2
       matrix:
         include:
           - shard: fineweb2-cmn
