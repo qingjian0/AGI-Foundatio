@@ -181,7 +181,7 @@ def test_sampler_rejects_unverified_source_register(tmp_path: Path) -> None:
 
 def test_sampler_rejects_tokenizer_or_split_mismatch(tmp_path: Path) -> None:
     manifest = _build_manifest(tmp_path, "validation")
-    with pytest.raises(ValueError, match="expected split"):
+    with pytest.raises(ValueError, match="split must be"):
         CategoryMixtureSampler(manifest, expected_split="train")
 
 

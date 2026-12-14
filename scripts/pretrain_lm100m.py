@@ -15,12 +15,16 @@ import torch
 from torch.nn.utils import clip_grad_norm_
 
 from agi_ai.lm100m.model import AGI100MLM, LMConfig
+from agi_ai.lm100m.mixture_sampler import CategoryMixtureSampler
 from agi_ai.token_storage import load_token_tensor
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--tokens", type=Path, required=True)
+    input_group = parser.add_mutually_exclusive_group(required=True)
+    input_group.add_argument("--tokens", type=Path)
+    input_group.add_argument("--mixture-manifest", type=Path)
+    parser.add_argument("--mixture-plan", type=Path)
     parser.add_argument("--tokens-format", choices=("auto", "torch", "raw-int32"), default="auto")
     parser.add_argument("--token-manifest", type=Path)
     parser.add_argument("--verify-token-sha256", action="store_true")
@@ -31,7 +35,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--total-steps", type=int, default=1000)
     parser.add_argument("--warmup-ratio", type=float, default=0.03)
-    parser.add_argument("--validation-tokens", type=Path)
+    validation_group = parser.add_mutually_exclusive_group()
+    validation_group.add_argument("--validation-tokens", type=Path)
+    validation_group.add_argument("--validation-mixture-manifest", type=Path)
     parser.add_argument("--validation-tokens-format", choices=("auto", "torch", "raw-int32"), default="auto")
     parser.add_argument("--validation-token-manifest", type=Path)
     parser.add_argument("--eval-interval", type=int, default=0)
@@ -74,6 +80,36 @@ def evaluate(model: AGI100MLM, tokens: torch.Tensor, batch_size: int,
     return sum(losses) / len(losses)
 
 
+@torch.no_grad()
+def evaluate_mixture(
+    model: AGI100MLM,
+    sampler: CategoryMixtureSampler,
+    batch_size: int,
+    sequence_length: int,
+    device: torch.device,
+    batches: int,
+) -> dict[str, float]:
+    """Evaluate each category on a fixed, deterministic set of held-out windows."""
+    saved_state = sampler.state_dict()
+    model_was_training = model.training
+    model.eval()
+    results = {}
+    try:
+        for category in sampler.category_names:
+            losses = []
+            for _ in range(batches):
+                batch, _ = sampler.sample_batch(
+                    batch_size, sequence_length, device, force_category=category
+                )
+                losses.append(float(model(batch, labels=batch)["loss"].item()))
+            results[category] = sum(losses) / len(losses)
+    finally:
+        sampler.load_state_dict(saved_state)
+        if model_was_training:
+            model.train()
+    return results
+
+
 def main() -> None:
     args = parse_args()
     if args.steps <= 0 or args.batch_size <= 0 or args.sequence_length < 2:
@@ -90,20 +126,75 @@ def main() -> None:
     if device.type == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA requested but unavailable")
 
-    tokens, token_metadata = load_token_tensor(
-        args.tokens,
-        storage_format=args.tokens_format,
-        manifest_path=args.token_manifest,
-        verify_sha256=args.verify_token_sha256,
-    )
-    if tokens.numel() == 0:
-        raise ValueError("token corpus must not be empty")
-    if tokens.dtype not in (torch.int16, torch.int32, torch.int64, torch.uint16):
-        raise ValueError("token tensor must use an integer dtype")
+    if args.mixture_plan and not args.mixture_manifest:
+        raise ValueError("--mixture-plan requires --mixture-manifest")
+    if args.token_manifest and not args.tokens:
+        raise ValueError("--token-manifest requires --tokens")
+    if args.validation_mixture_manifest and not args.mixture_manifest:
+        raise ValueError("--validation-mixture-manifest requires --mixture-manifest")
+    if args.validation_token_manifest and not args.validation_tokens:
+        raise ValueError("--validation-token-manifest requires --validation-tokens")
+
+    mixture_sampler = None
+    mixture_plan_sha256 = None
+    tokens = None
+    token_metadata = None
+    if args.mixture_manifest:
+        mixture_sampler = CategoryMixtureSampler(
+            args.mixture_manifest,
+            seed=args.seed,
+            expected_split="train",
+            verify_token_sha256=args.verify_token_sha256,
+        )
+        if args.mixture_plan:
+            plan_content = args.mixture_plan.read_bytes()
+            mixture_plan_sha256 = hashlib.sha256(plan_content).hexdigest()
+            plan = json.loads(plan_content.decode("utf-8"))
+            if not isinstance(plan, dict) or plan.get("status") != (
+                "dynamic_sampling_plan_only_not_training_approval"
+            ):
+                raise ValueError("mixture plan has an unsupported status")
+            candidate_weights = plan.get("category_weights")
+            if not isinstance(candidate_weights, dict):
+                raise ValueError("mixture plan is missing category_weights")
+            mixture_sampler.update_weights(candidate_weights, max_l1_change=2.0)
+        train_token_min = mixture_sampler.token_id_min
+        train_token_max = mixture_sampler.token_id_max
+        if train_token_min is None or train_token_max is None:
+            raise ValueError("mixture manifest has no token ID bounds")
+    else:
+        tokens, token_metadata = load_token_tensor(
+            args.tokens,
+            storage_format=args.tokens_format,
+            manifest_path=args.token_manifest,
+            verify_sha256=args.verify_token_sha256,
+        )
+        if tokens.numel() == 0:
+            raise ValueError("token corpus must not be empty")
+        if tokens.dtype not in (torch.int16, torch.int32, torch.int64, torch.uint16):
+            raise ValueError("token tensor must use an integer dtype")
+        train_token_min = (
+            int(token_metadata["token_id_min"])
+            if token_metadata is not None else int(tokens.min())
+        )
+        train_token_max = (
+            int(token_metadata["token_id_max"])
+            if token_metadata is not None else int(tokens.max())
+        )
 
     validation_tokens = None
     validation_metadata = None
-    if args.validation_tokens:
+    validation_sampler = None
+    if args.validation_mixture_manifest:
+        validation_sampler = CategoryMixtureSampler(
+            args.validation_mixture_manifest,
+            seed=args.seed + 1,
+            expected_split="validation",
+            verify_token_sha256=args.verify_token_sha256,
+        )
+        if validation_sampler.category_names != mixture_sampler.category_names:
+            raise ValueError("training and validation mixture categories must match")
+    elif args.validation_tokens:
         validation_tokens, validation_metadata = load_token_tensor(
             args.validation_tokens,
             storage_format=args.validation_tokens_format,
@@ -122,17 +213,9 @@ def main() -> None:
         config = LMConfig(max_seq_len=max(args.sequence_length, 2048))
     if args.sequence_length > config.max_seq_len:
         raise ValueError("sequence-length exceeds model max_seq_len")
-    if tokens.numel() < args.sequence_length:
+    if mixture_sampler is None and tokens.numel() < args.sequence_length:
         raise ValueError("token corpus must contain at least sequence-length tokens")
-    train_min = (
-        int(token_metadata["token_id_min"])
-        if token_metadata is not None else int(tokens.min())
-    )
-    train_max = (
-        int(token_metadata["token_id_max"])
-        if token_metadata is not None else int(tokens.max())
-    )
-    if train_min < 0 or train_max >= config.vocab_size:
+    if train_token_min < 0 or train_token_max >= config.vocab_size:
         raise ValueError("token IDs fall outside configured vocabulary")
 
     if validation_tokens is not None:
@@ -148,6 +231,14 @@ def main() -> None:
         )
         if val_min < 0 or val_max >= config.vocab_size:
             raise ValueError("validation token IDs fall outside configured vocabulary")
+    if validation_sampler is not None:
+        if (
+            validation_sampler.token_id_min is None
+            or validation_sampler.token_id_max is None
+            or validation_sampler.token_id_min < 0
+            or validation_sampler.token_id_max >= config.vocab_size
+        ):
+            raise ValueError("validation mixture token IDs fall outside configured vocabulary")
 
     model = AGI100MLM(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate,
@@ -181,6 +272,20 @@ def main() -> None:
         torch.set_rng_state(state["torch_rng_state"].cpu())
         if device.type == "cuda" and "cuda_rng_state" in state:
             torch.cuda.set_rng_state_all([item.cpu() for item in state["cuda_rng_state"]])
+        saved_sampler = state.get("mixture_sampler")
+        if mixture_sampler is not None:
+            if not isinstance(saved_sampler, dict):
+                raise ValueError("checkpoint lacks category mixture sampler state")
+            mixture_sampler.load_state_dict(saved_sampler)
+        elif saved_sampler is not None:
+            raise ValueError("checkpoint was created with a category mixture manifest")
+        if state.get("mixture_plan_sha256") != mixture_plan_sha256:
+            raise ValueError("mixture plan must match the checkpoint when resuming")
+        expected_validation_sha = (
+            validation_sampler.manifest_sha256 if validation_sampler is not None else None
+        )
+        if state.get("validation_mixture_manifest_sha256") != expected_validation_sha:
+            raise ValueError("validation mixture manifest must match the checkpoint")
 
     generator = torch.Generator().manual_seed(args.seed)
     if resume_state is not None and "batch_rng_state" in resume_state:
@@ -189,8 +294,13 @@ def main() -> None:
         raise ValueError("requested steps would exceed total-steps")
     model.train()
     for step in range(start_step, start_step + args.steps):
-        batch = sample_batch(tokens, args.batch_size, args.sequence_length,
-                             device, generator)
+        if mixture_sampler is not None:
+            batch, _ = mixture_sampler.sample_batch(
+                args.batch_size, args.sequence_length, device
+            )
+        else:
+            batch = sample_batch(tokens, args.batch_size, args.sequence_length,
+                                 device, generator)
         optimizer.zero_grad(set_to_none=True)
         use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
         with torch.autocast(device_type=device.type, dtype=torch.bfloat16,
@@ -209,11 +319,21 @@ def main() -> None:
         tokens_seen += args.batch_size * (args.sequence_length - 1)
         lr = optimizer.param_groups[0]["lr"]
         print(f"step={step + 1} loss={loss.item():.6f} grad_norm={float(grad_norm):.4f} lr={lr:.8g} tokens_seen={tokens_seen}")
-        if validation_tokens is not None and args.eval_interval and (step + 1) % args.eval_interval == 0:
-            val_loss = evaluate(model, validation_tokens, args.batch_size,
-                                args.sequence_length, device, args.eval_batches,
-                                args.seed + 1)
-            print(f"validation_step={step + 1} validation_loss={val_loss:.6f}")
+        if args.eval_interval and (step + 1) % args.eval_interval == 0:
+            if validation_sampler is not None:
+                val_losses = evaluate_mixture(
+                    model, validation_sampler, args.batch_size,
+                    args.sequence_length, device, args.eval_batches
+                )
+                print(
+                    f"validation_step={step + 1} "
+                    f"domain_validation_loss={json.dumps(val_losses, sort_keys=True)}"
+                )
+            elif validation_tokens is not None:
+                val_loss = evaluate(model, validation_tokens, args.batch_size,
+                                    args.sequence_length, device, args.eval_batches,
+                                    args.seed + 1)
+                print(f"validation_step={step + 1} validation_loss={val_loss:.6f}")
 
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
     state = {
@@ -226,14 +346,32 @@ def main() -> None:
         "config": config.__dict__,
         "seed": args.seed,
         "training_token_storage_format": (
-            token_metadata.get("storage_format") if token_metadata is not None else "torch"
+            token_metadata.get("storage_format")
+            if token_metadata is not None else (
+                "category-mixture" if mixture_sampler is not None else "torch"
+            )
         ),
         "training_token_manifest_sha256": (
             hashlib.sha256(args.token_manifest.read_bytes()).hexdigest()
             if token_metadata is not None and args.token_manifest else None
         ),
+        "mixture_sampler": (
+            mixture_sampler.state_dict() if mixture_sampler is not None else None
+        ),
+        "mixture_manifest_sha256": (
+            mixture_sampler.manifest_sha256 if mixture_sampler is not None else None
+        ),
+        "mixture_plan_sha256": mixture_plan_sha256,
+        "validation_mixture_manifest_sha256": (
+            validation_sampler.manifest_sha256 if validation_sampler is not None else None
+        ),
+        "mixture_metrics": (
+            mixture_sampler.metrics() if mixture_sampler is not None else None
+        ),
         "torch_rng_state": torch.get_rng_state(),
-        "batch_rng_state": generator.get_state(),
+        "batch_rng_state": (
+            generator.get_state() if mixture_sampler is None else None
+        ),
     }
     if device.type == "cuda":
         state["cuda_rng_state"] = torch.cuda.get_rng_state_all()
