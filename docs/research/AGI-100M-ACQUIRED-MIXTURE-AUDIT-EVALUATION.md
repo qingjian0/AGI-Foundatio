@@ -118,7 +118,7 @@ The six-source Chinese/science candidate pilot and its first partial execution a
 - Unique document population: 846,685.
 - Human review sample: 600 documents across 12 strata.
 - Exact duplicates removed by the audit sampler: 10,463.
-- Uploaded audit package: ID `16715089481`, 2,409,791 bytes.
+- Uploaded audit package (canonical latest run `49209683683`): ID `16716326824`, 2,409,791 bytes, digest `sha256:404bcfa4f2ab112d7ca578a6a8c0e931e82afd0d877d932d9a4d1308fef442d3`. An earlier duplicate run `49209344807` from the same verified source produced the same 600-row/12-stratum population totals.
 
 The earlier run `49208582634` used the legacy default source run `48792598391` and is not the human-audit package for the 11-shard expansion. The default source-run ID in the workflow has now been changed to `49206377731` and the new report's `source_provenance` fields are bound to the source run, source head SHA and artifact digest.
 
