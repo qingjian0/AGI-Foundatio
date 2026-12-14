@@ -1,5 +1,6 @@
 """Tests for complete/partial source candidate pilot manifests."""
 from __future__ import annotations
+
 import hashlib
 import json
 import pytest
