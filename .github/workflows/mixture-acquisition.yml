@@ -6,6 +6,9 @@ on:
     paths:
       - ".github/workflows/mixture-acquisition.yml"
       - "scripts/collect_hf_corpus.py"
+      - "scripts/plan_mixture_rebalance.py"
+      - "tests/test_mixture_rebalance.py"
+      - "tests/test_plan_mixture_rebalance.py"
       - "pyproject.toml"
   workflow_dispatch:
 
@@ -284,6 +287,29 @@ jobs:
           report["all_eight_categories_nonempty"] = all(x["unique_documents"] > 0 for x in report["categories"].values())
           (root / "expansion-audit.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
           print(json.dumps(report,ensure_ascii=False,indent=2))
+          PY
+      - name: Emit deterministic 2B token quota-gap plan
+        run: |
+          python scripts/plan_mixture_rebalance.py \
+            --input /tmp/agi-mixture/expansion-audit.json \
+            --output /tmp/agi-mixture/mixture-rebalance-plan.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("/tmp/agi-mixture/mixture-rebalance-plan.json")
+          plan = json.loads(path.read_text(encoding="utf-8"))
+          assert plan["status"] == "planning_only_not_training_approval"
+          assert plan["target_training_tokens"] == 2_000_000_000
+          assert plan["sum_of_category_targets"] == 2_000_000_000
+          assert plan["declared_actual_matches_category_sum"] is True
+          print(json.dumps({
+              "target_training_tokens": plan["target_training_tokens"],
+              "current_category_token_total": plan["current_category_token_total"],
+              "overall_target_coverage": plan["overall_target_coverage"],
+              "additional_tokens_needed_before_downsampling": plan["additional_tokens_needed_before_downsampling"],
+              "existing_tokens_above_category_quotas": plan["existing_tokens_above_category_quotas"],
+              "net_growth_to_target_total": plan["net_growth_to_target_total"],
+          }, indent=2))
           PY
       - name: Upload expansion and deduplicated audit
         if: always()
