@@ -105,16 +105,18 @@ def summarize(
             })
 
     audit = None
+    audit_report_status = "not_generated"
+    audit_report_error = None
     if audit_path is not None and audit_path.is_file():
         try:
             audit = json.loads(audit_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as error:
-            invalid.append({
-                "shard": "human-audit-report",
-                "file": str(audit_path),
-                "error_type": type(error).__name__,
-                "error": str(error),
-            })
+            audit_report_status = "valid"
+        except (OSError, json.JSONDecodeError, TypeError) as error:
+            # Human-sample/report status is tracked separately from source-shard
+            # completeness. A broken optional audit report must not invalidate
+            # otherwise complete, hash-verified source shards.
+            audit_report_status = "invalid"
+            audit_report_error = f"{type(error).__name__}: {error}"
 
     complete = (
         not missing
@@ -144,6 +146,8 @@ def summarize(
         "raw_documents": total_records,
         "deduplicated_population": audit.get("population_documents") if audit else None,
         "human_audit_sample_count": audit.get("sample_count") if audit else 0,
+        "human_audit_report_status": audit_report_status,
+        "human_audit_report_error": audit_report_error,
         "human_audit_report_sha256": (
             hashlib.sha256(audit_path.read_bytes()).hexdigest()
             if audit_path is not None and audit_path.is_file() and audit is not None
