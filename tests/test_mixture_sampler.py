@@ -1,0 +1,219 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import pytest
+import torch
+
+from agi_ai.lm100m.mixture_sampler import CategoryMixtureSampler
+from scripts.pretrain_lm100m import main as pretrain_main
+
+
+TOKENIZER_SHA256 = "a" * 64
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _review_entry(source_id: str, revision: str) -> dict:
+    return {
+        "source_id": source_id,
+        "source_url": f"https://example.invalid/{source_id}",
+        "license": "MIT",
+        "license_url": "https://opensource.org/license/mit/",
+        "collected_at": "2026-12-14",
+        "license_review_status": "verified",
+        "reviewed_by": "fixture-reviewer",
+        "dataset_revision": revision,
+        "configs": ["default-config"],
+    }
+
+
+def _build_manifest(
+    root: Path,
+    split: str,
+    *,
+    alpha_max_exposure: float | None = None,
+    review_status: str = "verified",
+) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    source_ids = {
+        "zh-general": ("fixture/zh", "revision-zh"),
+        "en-general": ("fixture/en", "revision-en"),
+    }
+    register = {}
+    for category, (source_id, revision) in source_ids.items():
+        entry = _review_entry(source_id, revision)
+        entry["license_review_status"] = review_status
+        register[source_id] = entry
+    register_path = root / "source-review.json"
+    register_path.write_text(
+        json.dumps(register, sort_keys=True), encoding="utf-8"
+    )
+
+    categories = {}
+    for category, (source_id, revision) in source_ids.items():
+        token_path = root / f"{split}-{category}.pt"
+        tokens = (torch.arange(512, dtype=torch.int32) % 256).clone()
+        torch.save(tokens, token_path)
+        token_manifest = {
+            "split": split,
+            "tokens": int(tokens.numel()),
+            "dtype": "int32",
+            "storage_format": "torch",
+            "tokenizer_sha256": TOKENIZER_SHA256,
+            "token_id_min": int(tokens.min()),
+            "token_id_max": int(tokens.max()),
+            "output_sha256": _sha256(token_path),
+        }
+        token_manifest_path = root / f"{split}-{category}.manifest.json"
+        token_manifest_path.write_text(
+            json.dumps(token_manifest, sort_keys=True), encoding="utf-8"
+        )
+        categories[category] = {
+            "weight": 0.75 if category == "zh-general" else 0.25,
+            "max_exposure": alpha_max_exposure if category == "zh-general" else None,
+            "shards": [{
+                "source_id": source_id,
+                "dataset_revision": revision,
+                "config": "default-config",
+                "declared_license": "MIT",
+                "split": split,
+                "tokens_path": token_path.name,
+                "token_manifest_path": token_manifest_path.name,
+                "token_manifest_sha256": _sha256(token_manifest_path),
+                "storage_format": "torch",
+            }],
+        }
+
+    mixture_manifest = {
+        "schema_version": "agi100m-category-mixture-manifest-v1",
+        "tokenizer_sha256": TOKENIZER_SHA256,
+        "source_review_register": {
+            "path": register_path.name,
+            "sha256": _sha256(register_path),
+        },
+        "categories": categories,
+    }
+    manifest_path = root / f"{split}-mixture.json"
+    manifest_path.write_text(
+        json.dumps(mixture_manifest, sort_keys=True), encoding="utf-8"
+    )
+    return manifest_path
+
+
+def test_category_sampler_is_deterministic_and_matches_weights(tmp_path: Path) -> None:
+    manifest = _build_manifest(tmp_path, "train")
+    sampler = CategoryMixtureSampler(manifest, seed=17)
+    observed = {"zh-general": 0, "en-general": 0}
+    for _ in range(1200):
+        _, categories = sampler.sample_batch(1, 8, torch.device("cpu"))
+        observed[categories[0]] += 1
+    zh_fraction = observed["zh-general"] / sum(observed.values())
+    assert 0.70 <= zh_fraction <= 0.80
+    assert sum(item["sampled_tokens"] for item in sampler.metrics().values()) == 1200 * 7
+
+
+def test_sampler_checkpoint_restores_exact_next_batch(tmp_path: Path) -> None:
+    manifest = _build_manifest(tmp_path, "train")
+    sampler = CategoryMixtureSampler(manifest, seed=19)
+    sampler.sample_batch(5, 12, torch.device("cpu"))
+    checkpoint = sampler.state_dict()
+    expected_batch, expected_categories = sampler.sample_batch(
+        16, 12, torch.device("cpu")
+    )
+
+    resumed = CategoryMixtureSampler(manifest, seed=999)
+    resumed.load_state_dict(checkpoint)
+    actual_batch, actual_categories = resumed.sample_batch(
+        16, 12, torch.device("cpu")
+    )
+    torch.testing.assert_close(actual_batch, expected_batch)
+    assert actual_categories == expected_categories
+    assert resumed.metrics() == sampler.metrics()
+
+
+def test_weight_updates_obey_l1_change_bound(tmp_path: Path) -> None:
+    manifest = _build_manifest(tmp_path, "train")
+    sampler = CategoryMixtureSampler(manifest, seed=23)
+    before = dict(sampler.weights)
+    after = sampler.update_weights(
+        {"zh-general": 0.1, "en-general": 0.9},
+        max_l1_change=0.1,
+    )
+    change = sum(abs(after[name] - before[name]) for name in before)
+    assert change <= 0.1000001
+    assert sum(after.values()) == pytest.approx(1.0)
+
+
+def test_sampler_enforces_repeat_exposure_caps(tmp_path: Path) -> None:
+    manifest = _build_manifest(
+        tmp_path, "train", alpha_max_exposure=0.05
+    )
+    sampler = CategoryMixtureSampler(manifest, seed=29)
+    alpha_cap = 0.05 * sampler.unique_tokens["zh-general"]
+    for _ in range(20):
+        _, labels = sampler.sample_batch(1, 8, torch.device("cpu"))
+        if labels[0] == "zh-general":
+            break
+    assert sampler.sampled_tokens["zh-general"] <= alpha_cap
+    with pytest.raises(RuntimeError, match="repeat-exposure cap"):
+        while sampler._category_available("zh-general", 7):
+            sampler.sample_batch(
+                1, 8, torch.device("cpu"), force_category="zh-general"
+            )
+        sampler.sample_batch(
+            1, 8, torch.device("cpu"), force_category="zh-general"
+        )
+
+
+def test_sampler_rejects_unverified_source_register(tmp_path: Path) -> None:
+    manifest = _build_manifest(
+        tmp_path, "train", review_status="pending"
+    )
+    with pytest.raises(ValueError, match="not rights-verified"):
+        CategoryMixtureSampler(manifest)
+
+
+def test_sampler_rejects_tokenizer_or_split_mismatch(tmp_path: Path) -> None:
+    manifest = _build_manifest(tmp_path, "validation")
+    with pytest.raises(ValueError, match="expected split"):
+        CategoryMixtureSampler(manifest, expected_split="train")
+
+
+def test_pretraining_uses_sampler_and_restores_sampler_checkpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    train_manifest = _build_manifest(tmp_path / "data", "train")
+    validation_manifest = _build_manifest(tmp_path / "data", "validation")
+    checkpoint = tmp_path / "category-pretrain.pt"
+    arguments = [
+        "pretrain_lm100m.py",
+        "--mixture-manifest", str(train_manifest),
+        "--validation-mixture-manifest", str(validation_manifest),
+        "--checkpoint", str(checkpoint),
+        "--steps", "1",
+        "--total-steps", "4",
+        "--batch-size", "2",
+        "--sequence-length", "8",
+        "--eval-interval", "1",
+        "--eval-batches", "1",
+        "--small-model",
+        "--device", "cpu",
+    ]
+    monkeypatch.setattr(sys, "argv", arguments)
+    pretrain_main()
+    first = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert first["training_token_storage_format"] == "category-mixture"
+    assert first["mixture_sampler"]["schema_version"] == "agi100m-category-sampler-state-v1"
+    assert first["validation_mixture_manifest_sha256"] is not None
+
+    monkeypatch.setattr(sys, "argv", arguments + ["--resume"])
+    pretrain_main()
+    resumed = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert resumed["step"] == 2
+    assert sum(resumed["mixture_sampler"]["sampled_tokens"].values()) == 28
