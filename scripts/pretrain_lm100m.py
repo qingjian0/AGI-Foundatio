@@ -231,14 +231,13 @@ def main() -> None:
         )
         if val_min < 0 or val_max >= config.vocab_size:
             raise ValueError("validation token IDs fall outside configured vocabulary")
-    if validation_sampler is not None:
-        if (
-            validation_sampler.token_id_min is None
-            or validation_sampler.token_id_max is None
-            or validation_sampler.token_id_min < 0
-            or validation_sampler.token_id_max >= config.vocab_size
-        ):
-            raise ValueError("validation mixture token IDs fall outside configured vocabulary")
+    if validation_sampler is not None and (
+        validation_sampler.token_id_min is None
+        or validation_sampler.token_id_max is None
+        or validation_sampler.token_id_min < 0
+        or validation_sampler.token_id_max >= config.vocab_size
+    ):
+        raise ValueError("validation mixture token IDs fall outside configured vocabulary")
 
     model = AGI100MLM(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate,

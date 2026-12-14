@@ -76,7 +76,7 @@ class CategoryMixtureSampler:
 
         review_spec = manifest.get("source_review_register")
         if not isinstance(review_spec, dict):
-            raise ValueError("mixture manifest requires source_review_register metadata")
+            raise TypeError("mixture manifest requires source_review_register metadata")
         review_path = _resolve(
             self.manifest_path.parent, review_spec.get("path"), "source_review_register.path"
         )
@@ -148,7 +148,7 @@ class CategoryMixtureSampler:
 
                 review = review_register.get(source_id)
                 if not isinstance(review, dict):
-                    raise ValueError(f"{field} source_id {source_id!r} is absent from review register")
+                    raise TypeError(f"{field} source_id {source_id!r} is absent from review register")
                 if review.get("license_review_status") != "verified":
                     raise ValueError(f"{field} source {source_id!r} is not rights-verified")
                 if not isinstance(review.get("reviewed_by"), str) or not review["reviewed_by"].strip():
@@ -178,13 +178,13 @@ class CategoryMixtureSampler:
 
                 token_metadata = json.loads(token_manifest_path.read_text(encoding="utf-8"))
                 if not isinstance(token_metadata, dict):
-                    raise ValueError(f"{field} token manifest must be an object")
+                    raise TypeError(f"{field} token manifest must be an object")
                 if token_metadata.get("split") != expected_split:
                     raise ValueError(f"{field} token file is not encoded from the expected split")
                 if token_metadata.get("tokenizer_sha256") != tokenizer_sha256:
                     raise ValueError(f"{field} tokenizer SHA-256 differs from the mixture manifest")
                 if not isinstance(token_metadata.get("output_sha256"), str):
-                    raise ValueError(f"{field} token manifest lacks output_sha256")
+                    raise TypeError(f"{field} token manifest lacks output_sha256")
                 if verify_token_sha256 and _sha256(token_path) != token_metadata["output_sha256"]:
                     raise ValueError(f"{field} token file SHA-256 mismatch")
 
@@ -388,7 +388,7 @@ class CategoryMixtureSampler:
         counters = state.get("sampled_tokens")
         sequences = state.get("sampled_sequences")
         if not isinstance(counters, dict) or not isinstance(sequences, dict):
-            raise ValueError("checkpoint sampler counters are missing")
+            raise TypeError("checkpoint sampler counters are missing")
         for name in self.category_names:
             for values, label in ((counters, "sampled_tokens"), (sequences, "sampled_sequences")):
                 value = values.get(name)
@@ -396,7 +396,7 @@ class CategoryMixtureSampler:
                     raise ValueError(f"checkpoint {label}.{name} is invalid")
         generator_state = state.get("generator_state")
         if not isinstance(generator_state, torch.Tensor):
-            raise ValueError("checkpoint sampler generator state is missing")
+            raise TypeError("checkpoint sampler generator state is missing")
         self._generator.set_state(generator_state.cpu())
         self.weights = weights
         self.sampled_tokens = {name: int(counters[name]) for name in self.category_names}
