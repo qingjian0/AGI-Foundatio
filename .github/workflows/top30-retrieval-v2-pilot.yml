@@ -8,6 +8,8 @@ on:
       - "scripts/run_top30_retrieval_matrix_v2.py"
       - "tests/test_top30_retrieval_dataset_v2.py"
       - "tests/test_top30_retrieval_matrix_v2.py"
+      - "scripts/aggregate_top30_retrieval_matrix_v2.py"
+      - "tests/test_aggregate_top30_retrieval_matrix_v2.py"
       - "scripts/compile_architecture_candidates.py"
       - "scripts/generate_architecture_candidates.py"
       - "scripts/generate_architecture_candidates_v2.py"
@@ -16,7 +18,7 @@ on:
 
 concurrency:
   group: top30-retrieval-v2-pilot-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -52,10 +54,19 @@ jobs:
             --examples-per-fact-count 24 \
             --device cpu \
             --max-new-bytes 16 \
-            --output artifacts/top30/retrieval-v2-HIE-005.json
-      - name: Upload HIE-005 retrieval v2 pilot report
+            --output artifacts/top30/pilot/HIE-005.json
+      - name: Aggregate paired bootstrap confidence intervals
+        run: |
+          python -u scripts/aggregate_top30_retrieval_matrix_v2.py \
+            --reports artifacts/top30/pilot \
+            --output artifacts/top30/pilot/aggregate.json \
+            --markdown-output artifacts/top30/pilot/aggregate.md \
+            --reference-candidate HIE-005 \
+            --bootstrap-replicates 2000 \
+            --bootstrap-seed 20261214
+      - name: Upload HIE-005 retrieval v2 pilot report and aggregate
         uses: actions/upload-artifact@v4
         with:
           name: top30-retrieval-v2-HIE-005
-          path: artifacts/top30/retrieval-v2-HIE-005.json
+          path: artifacts/top30/pilot
           if-no-files-found: error
