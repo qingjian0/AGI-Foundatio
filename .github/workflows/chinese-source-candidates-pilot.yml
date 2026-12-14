@@ -7,6 +7,8 @@ on:
       - ".github/workflows/chinese-source-candidates-pilot.yml"
       - "scripts/collect_hf_corpus.py"
       - "scripts/audit_acquired_mixture.py"
+      - "scripts/summarize_source_candidate_pilot.py"
+      - "tests/test_summarize_source_candidate_pilot.py"
       - "tests/test_collect_hf_corpus.py"
   push:
     branches: [research/agi-100m-from-scratch-v1]
@@ -212,88 +214,41 @@ jobs:
           pattern: chinese-source-candidate-*
           path: /tmp/agi-source-candidates/raw
           merge-multiple: true
-      - name: Generate deduplicated candidate audit sample
+      - name: Generate partial or complete candidate audit sample
         run: |
           set -euo pipefail
-          mapfile -t files < <(find /tmp/agi-source-candidates/raw -type f -name '*.jsonl' | sort)
-          test "${#files[@]}" -ge 1
-          python scripts/audit_acquired_mixture.py \
-            --input "${files[@]}" \
-            --output /tmp/agi-source-candidates/audit/human-audit-sample.jsonl \
-            --report /tmp/agi-source-candidates/audit/human-audit-report.json \
-            --per-stratum 30 --seed 20261213 --dedupe-exact
-          python - <<'PY'
-          import hashlib
-          import json
-          from pathlib import Path
-
-          root = Path("/tmp/agi-source-candidates/raw")
-          paths = sorted(root.glob("*.jsonl"))
-          rows = []
-          expected_shards = [
-              "fineweb2-cmn.jsonl",
-              "cc-zh.jsonl",
-              "ultrafineweb-zh.jsonl",
-              "fineweb2-hq-cmn.jsonl",
-              "chineseweb2-highquality.jsonl",
-              "scientific-papers-3.jsonl",
-          ]
-          observed_shards = [path.name for path in paths]
-          missing_shards = sorted(set(expected_shards) - set(observed_shards))
-          for path in paths:
-              metadata_path = path.with_suffix(path.suffix + ".metadata.json")
-              metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-              component_counts = {}
-              with path.open(encoding="utf-8") as handle:
-                  for line in handle:
-                      record = json.loads(line)
-                      component = record.get("source_record_metadata", {}).get("source")
-                      if component:
-                          component_counts[component] = component_counts.get(component, 0) + 1
-              rows.append({
-                  "file": path.name,
-                  "component_source_counts": component_counts,
-                  "dataset": metadata["dataset"],
-                  "config": metadata["config"],
-                  "revision": metadata["revision"],
-                  "records": metadata["records"],
-                  "bytes": metadata["bytes"],
-                  "sha256": metadata["output_sha256"],
-                  "filters": metadata["filters"],
-                  "declared_license": metadata["declared_license"],
-                  "license_review_status": metadata["license_review_status"],
-              })
-          audit_path = Path("/tmp/agi-source-candidates/audit/human-audit-report.json")
-          audit = json.loads(audit_path.read_text(encoding="utf-8"))
-          summary = {
-              "status": (
-                  "candidate_sample_partial_pending_human_rights_and_quality_review"
-                  if missing_shards
-                  else "candidate_sample_complete_pending_human_rights_and_quality_review"
-              ),
-              "expected_shards": expected_shards,
-              "observed_shards": observed_shards,
-              "missing_shards": missing_shards,
-              "candidate_sources": rows,
-              "raw_documents": sum(item["records"] for item in rows),
-              "deduplicated_population": audit["population_documents"],
-              "human_audit_sample_count": audit["sample_count"],
-              "strata": audit["strata"],
-              "human_audit_report_sha256": hashlib.sha256(audit_path.read_bytes()).hexdigest(),
-              "limitations": [
-                  "Small pilot sample only; not a complete dataset inventory.",
-                  "Declared dataset license does not establish permissions for every underlying work.",
-                  "All source license_review_status values remain pending.",
-                  "Human labels are blank until a reviewer annotates the audit JSONL.",
-                  "No candidate records are approved for formal pretraining.",
-              ],
-          }
-          Path("/tmp/agi-source-candidates/candidate-pilot-summary.json").write_text(
-              json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
-              encoding="utf-8",
-          )
-          print(json.dumps(summary, ensure_ascii=False, indent=2))
-          PY
+          mkdir -p /tmp/agi-source-candidates/audit
+          mapfile -t files < <(find /tmp/agi-source-candidates/raw -maxdepth 1 -type f -name '*.jsonl' | sort)
+          if [ "${#files[@]}" -gt 0 ]; then
+            python scripts/audit_acquired_mixture.py \
+              --input "${files[@]}" \
+              --output /tmp/agi-source-candidates/audit/human-audit-sample.jsonl \
+              --report /tmp/agi-source-candidates/audit/human-audit-report.json \
+              --per-stratum 30 --seed 20261213 --dedupe-exact
+          fi
+          python scripts/summarize_source_candidate_pilot.py \
+            --raw-dir /tmp/agi-source-candidates/raw \
+            --audit-report /tmp/agi-source-candidates/audit/human-audit-report.json \
+            --output /tmp/agi-source-candidates/candidate-pilot-summary.json \
+            --expected-shard fineweb2-cmn \
+            --expected-shard cc-zh \
+            --expected-shard ultrafineweb-zh \
+            --expected-shard fineweb2-hq-cmn \
+            --expected-shard chineseweb2-highquality \
+            --expected-shard scientific-papers-3
+      - name: Require complete six-source candidate coverage
+        run: |
+          python scripts/summarize_source_candidate_pilot.py \
+            --raw-dir /tmp/agi-source-candidates/raw \
+            --audit-report /tmp/agi-source-candidates/audit/human-audit-report.json \
+            --output /tmp/agi-source-candidates/candidate-pilot-summary.json \
+            --expected-shard fineweb2-cmn \
+            --expected-shard cc-zh \
+            --expected-shard ultrafineweb-zh \
+            --expected-shard fineweb2-hq-cmn \
+            --expected-shard chineseweb2-highquality \
+            --expected-shard scientific-papers-3 \
+            --require-complete
       - name: Upload candidate comparison and human audit pack
         if: always()
         uses: actions/upload-artifact@v4
