@@ -9,6 +9,11 @@ import pytest
 import torch
 
 from agi_ai.lm100m.mixture_sampler import CategoryMixtureSampler
+from agi_ai.lm100m.mixture_schedule import (
+    SCHEDULE_SCHEMA,
+    SCHEDULE_STATUS,
+    load_mixture_schedule,
+)
 from scripts.pretrain_lm100m import main as pretrain_main
 
 
@@ -217,3 +222,88 @@ def test_pretraining_uses_sampler_and_restores_sampler_checkpoint(
     resumed = torch.load(checkpoint, map_location="cpu", weights_only=False)
     assert resumed["step"] == 2
     assert sum(resumed["mixture_sampler"]["sampled_tokens"].values()) == 28
+
+
+
+def test_pretraining_applies_token_threshold_schedule_and_resumes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    train_manifest = _build_manifest(tmp_path / "data", "train")
+    validation_manifest = _build_manifest(tmp_path / "data", "validation")
+    sampler = CategoryMixtureSampler(train_manifest, seed=17)
+    schedule_path = tmp_path / "mixture-schedule.json"
+    schedule = {
+        "schema_version": SCHEDULE_SCHEMA,
+        "status": SCHEDULE_STATUS,
+        "mixture_manifest_sha256": sampler.manifest_sha256,
+        "switch_points": [
+            {
+                "at_tokens": 0,
+                "category_weights": {"zh-general": 0.75, "en-general": 0.25},
+                "max_l1_change": 2.0,
+            },
+            {
+                "at_tokens": 14,
+                "category_weights": {"zh-general": 0.25, "en-general": 0.75},
+                "max_l1_change": 2.0,
+            },
+        ],
+    }
+    schedule_path.write_text(json.dumps(schedule, sort_keys=True), encoding="utf-8")
+    schedule_sha256 = _sha256(schedule_path)
+    checkpoint = tmp_path / "scheduled-pretrain.pt"
+    arguments = [
+        "pretrain_lm100m.py",
+        "--mixture-manifest", str(train_manifest),
+        "--mixture-schedule", str(schedule_path),
+        "--validation-mixture-manifest", str(validation_manifest),
+        "--checkpoint", str(checkpoint),
+        "--steps", "2",
+        "--total-steps", "5",
+        "--batch-size", "2",
+        "--sequence-length", "8",
+        "--small-model",
+        "--device", "cpu",
+    ]
+
+    monkeypatch.setattr(sys, "argv", arguments)
+    pretrain_main()
+    first = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert first["tokens_seen"] == 28
+    assert first["mixture_schedule_sha256"] == schedule_sha256
+    assert first["mixture_schedule_index"] == 2
+    assert first["mixture_sampler"]["weights"]["zh-general"] == pytest.approx(0.25)
+    assert first["mixture_sampler"]["weights"]["en-general"] == pytest.approx(0.75)
+
+    monkeypatch.setattr(sys, "argv", arguments + ["--resume"])
+    pretrain_main()
+    resumed = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert resumed["tokens_seen"] == 56
+    assert resumed["mixture_schedule_index"] == 2
+    assert resumed["mixture_sampler"]["weights"] == first["mixture_sampler"]["weights"]
+
+
+def test_schedule_rejects_non_monotonic_token_thresholds(tmp_path: Path) -> None:
+    train_manifest = _build_manifest(tmp_path / "data", "train")
+    sampler = CategoryMixtureSampler(train_manifest, seed=31)
+    schedule_path = tmp_path / "invalid-mixture-schedule.json"
+    schedule = {
+        "schema_version": SCHEDULE_SCHEMA,
+        "status": SCHEDULE_STATUS,
+        "mixture_manifest_sha256": sampler.manifest_sha256,
+        "switch_points": [
+            {
+                "at_tokens": 0,
+                "category_weights": {"zh-general": 0.75, "en-general": 0.25},
+                "max_l1_change": 2.0,
+            },
+            {
+                "at_tokens": 0,
+                "category_weights": {"zh-general": 0.25, "en-general": 0.75},
+                "max_l1_change": 2.0,
+            },
+        ],
+    }
+    schedule_path.write_text(json.dumps(schedule), encoding="utf-8")
+    with pytest.raises(ValueError, match="strictly increasing"):
+        load_mixture_schedule(schedule_path, sampler)

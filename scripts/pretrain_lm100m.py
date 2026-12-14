@@ -15,6 +15,7 @@ import torch
 from torch.nn.utils import clip_grad_norm_
 
 from agi_ai.lm100m.mixture_sampler import CategoryMixtureSampler
+from agi_ai.lm100m.mixture_schedule import apply_due_switches, load_mixture_schedule
 from agi_ai.lm100m.model import AGI100MLM, LMConfig
 from agi_ai.token_storage import load_token_tensor
 
@@ -24,7 +25,9 @@ def parse_args() -> argparse.Namespace:
     input_group = parser.add_mutually_exclusive_group(required=True)
     input_group.add_argument("--tokens", type=Path)
     input_group.add_argument("--mixture-manifest", type=Path)
-    parser.add_argument("--mixture-plan", type=Path)
+    mixture_strategy_group = parser.add_mutually_exclusive_group()
+    mixture_strategy_group.add_argument("--mixture-plan", type=Path)
+    mixture_strategy_group.add_argument("--mixture-schedule", type=Path)
     parser.add_argument("--tokens-format", choices=("auto", "torch", "raw-int32"), default="auto")
     parser.add_argument("--token-manifest", type=Path)
     parser.add_argument("--verify-token-sha256", action="store_true")
@@ -126,8 +129,8 @@ def main() -> None:
     if device.type == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA requested but unavailable")
 
-    if args.mixture_plan and not args.mixture_manifest:
-        raise ValueError("--mixture-plan requires --mixture-manifest")
+    if (args.mixture_plan or args.mixture_schedule) and not args.mixture_manifest:
+        raise ValueError("--mixture-plan and --mixture-schedule require --mixture-manifest")
     if args.token_manifest and not args.tokens:
         raise ValueError("--token-manifest requires --tokens")
     if args.validation_mixture_manifest and not args.mixture_manifest:
@@ -137,6 +140,9 @@ def main() -> None:
 
     mixture_sampler = None
     mixture_plan_sha256 = None
+    mixture_schedule = None
+    mixture_schedule_sha256 = None
+    mixture_schedule_index = 0
     tokens = None
     token_metadata = None
     if args.mixture_manifest:
@@ -158,6 +164,10 @@ def main() -> None:
             if not isinstance(candidate_weights, dict):
                 raise ValueError("mixture plan is missing category_weights")
             mixture_sampler.update_weights(candidate_weights, max_l1_change=2.0)
+        elif args.mixture_schedule:
+            mixture_schedule, mixture_schedule_sha256 = load_mixture_schedule(
+                args.mixture_schedule, mixture_sampler
+            )
         train_token_min = mixture_sampler.token_id_min
         train_token_max = mixture_sampler.token_id_max
         if train_token_min is None or train_token_max is None:
@@ -280,6 +290,18 @@ def main() -> None:
             raise ValueError("checkpoint was created with a category mixture manifest")
         if state.get("mixture_plan_sha256") != mixture_plan_sha256:
             raise ValueError("mixture plan must match the checkpoint when resuming")
+        if state.get("mixture_schedule_sha256") != mixture_schedule_sha256:
+            raise ValueError("mixture schedule must match the checkpoint when resuming")
+        saved_schedule_index = state.get("mixture_schedule_index", 0)
+        if (
+            isinstance(saved_schedule_index, bool)
+            or not isinstance(saved_schedule_index, int)
+            or saved_schedule_index < 0
+            or (mixture_schedule is not None and saved_schedule_index > len(mixture_schedule))
+            or (mixture_schedule is None and saved_schedule_index != 0)
+        ):
+            raise ValueError("checkpoint mixture schedule index is invalid")
+        mixture_schedule_index = saved_schedule_index
         expected_validation_sha = (
             validation_sampler.manifest_sha256 if validation_sampler is not None else None
         )
@@ -295,6 +317,16 @@ def main() -> None:
         generator.set_state(resume_state["batch_rng_state"])
     if start_step + args.steps > args.total_steps:
         raise ValueError("requested steps would exceed total-steps")
+    if mixture_schedule is not None:
+        mixture_schedule_index, applied = apply_due_switches(
+            mixture_schedule, mixture_schedule_index, tokens_seen, mixture_sampler
+        )
+        for event in applied:
+            print(
+                f"mixture_switch at_tokens={event['at_tokens']} "
+                f"tokens_seen={event['tokens_seen']} "
+                f"weights={json.dumps(event['category_weights'], sort_keys=True)}"
+            )
     model.train()
     for step in range(start_step, start_step + args.steps):
         if mixture_sampler is not None:
@@ -320,6 +352,16 @@ def main() -> None:
         optimizer.step()
         scheduler.step()
         tokens_seen += args.batch_size * (args.sequence_length - 1)
+        if mixture_schedule is not None:
+            mixture_schedule_index, applied = apply_due_switches(
+                mixture_schedule, mixture_schedule_index, tokens_seen, mixture_sampler
+            )
+            for event in applied:
+                print(
+                    f"mixture_switch at_tokens={event['at_tokens']} "
+                    f"tokens_seen={event['tokens_seen']} "
+                    f"weights={json.dumps(event['category_weights'], sort_keys=True)}"
+                )
         lr = optimizer.param_groups[0]["lr"]
         print(f"step={step + 1} loss={loss.item():.6f} grad_norm={float(grad_norm):.4f} lr={lr:.8g} tokens_seen={tokens_seen}")
         if args.eval_interval and (step + 1) % args.eval_interval == 0:
@@ -365,6 +407,8 @@ def main() -> None:
             mixture_sampler.manifest_sha256 if mixture_sampler is not None else None
         ),
         "mixture_plan_sha256": mixture_plan_sha256,
+        "mixture_schedule_sha256": mixture_schedule_sha256,
+        "mixture_schedule_index": mixture_schedule_index,
         "validation_mixture_manifest_sha256": (
             validation_sampler.manifest_sha256 if validation_sampler is not None else None
         ),
