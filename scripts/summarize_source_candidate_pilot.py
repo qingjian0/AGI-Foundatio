@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+
 def _sha(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
