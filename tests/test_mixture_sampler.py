@@ -8,13 +8,14 @@ from pathlib import Path
 import pytest
 import torch
 
+from scripts.pretrain_lm100m import main as pretrain_main
+
 from agi_ai.lm100m.mixture_sampler import CategoryMixtureSampler
 from agi_ai.lm100m.mixture_schedule import (
     SCHEDULE_SCHEMA,
     SCHEDULE_STATUS,
     load_mixture_schedule,
 )
-from scripts.pretrain_lm100m import main as pretrain_main
 
 
 TOKENIZER_SHA256 = "a" * 64

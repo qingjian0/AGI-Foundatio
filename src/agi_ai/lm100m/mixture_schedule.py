@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from agi_ai.lm100m.mixture_sampler import CategoryMixtureSampler
+from .mixture_sampler import CategoryMixtureSampler
 
 
 SCHEDULE_SCHEMA = "agi100m-mixture-schedule-v1"

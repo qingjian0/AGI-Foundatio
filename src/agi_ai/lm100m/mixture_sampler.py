@@ -10,7 +10,7 @@ from typing import Any
 
 import torch
 
-from agi_ai.token_storage import load_token_tensor
+from ..token_storage import load_token_tensor
 
 
 SCHEMA_VERSION = "agi100m-category-mixture-manifest-v1"
