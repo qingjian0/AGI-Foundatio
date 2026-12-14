@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "snapshot_id": "agi-100m-mixture-quota-gap-49121354289-v1",
+  "as_of": "2026-12-14",
+  "source_snapshot": {
+    "workflow_run_id": 49121354289,
+    "workflow_head_sha": "4442a871c9b4c390481efded4f3e2ef1991a7366",
+    "artifact_id": 16680290683,
+    "artifact_name": "agi-100m-mixture-expansion-v1",
+    "artifact_sha256": "4acb849d8304d61bae199980feeb2ef22e88e7499ea5f3100cb67d6cf1202f93",
+    "tokenizer_sha256": "f3634fe460d204d679d5d5365df94c7e99137d5a6b90a05b0bf30ba20dc9668f",
+    "counting_method": "project SentencePiece token count including one EOS per document; category exact duplicates removed within the acquisition snapshot"
+  },
+  "target_training_tokens": 2000000000,
+  "overall_actual_tokens": 1207648609,
+  "overall_target_coverage": 0.6038243045,
+  "additional_tokens_needed_before_downsampling": 1128363227,
+  "existing_tokens_above_category_quotas": 336011836,
+  "net_growth_to_target_total": 792351391,
+  "categories": {
+    "zh-general": {
+      "target_tokens": 640000000,
+      "target_share": 0.32,
+      "actual_tokens": 79813135,
+      "actual_share": 0.066094,
+      "additional_tokens_needed": 560186865,
+      "tokens_above_quota": 0,
+      "target_coverage": 0.124708
+    },
+    "en-general": {
+      "target_tokens": 360000000,
+      "target_share": 0.18,
+      "actual_tokens": 108544337,
+      "actual_share": 0.089906,
+      "additional_tokens_needed": 251455663,
+      "tokens_above_quota": 0,
+      "target_coverage": 0.301512
+    },
+    "math-logic": {
+      "target_tokens": 200000000,
+      "target_share": 0.1,
+      "actual_tokens": 531128879,
+      "actual_share": 0.439862,
+      "additional_tokens_needed": 0,
+      "tokens_above_quota": 331128879,
+      "target_coverage": 2.655644
+    },
+    "code": {
+      "target_tokens": 240000000,
+      "target_share": 0.12,
+      "actual_tokens": 153993689,
+      "actual_share": 0.127518,
+      "additional_tokens_needed": 86006311,
+      "tokens_above_quota": 0,
+      "target_coverage": 0.64164
+    },
+    "science-tech": {
+      "target_tokens": 200000000,
+      "target_share": 0.1,
+      "actual_tokens": 49143730,
+      "actual_share": 0.0407,
+      "additional_tokens_needed": 150856270,
+      "tokens_above_quota": 0,
+      "target_coverage": 0.245719
+    },
+    "books-encyclopedia": {
+      "target_tokens": 160000000,
+      "target_share": 0.08,
+      "actual_tokens": 90232437,
+      "actual_share": 0.074717,
+      "additional_tokens_needed": 69767563,
+      "tokens_above_quota": 0,
+      "target_coverage": 0.564578
+    },
+    "education-tutorials": {
+      "target_tokens": 100000000,
+      "target_share": 0.05,
+      "actual_tokens": 104882957,
+      "actual_share": 0.086842,
+      "additional_tokens_needed": 0,
+      "tokens_above_quota": 4882957,
+      "target_coverage": 1.04883
+    },
+    "other-languages": {
+      "target_tokens": 100000000,
+      "target_share": 0.05,
+      "actual_tokens": 89909445,
+      "actual_share": 0.074438,
+      "additional_tokens_needed": 10090555,
+      "tokens_above_quota": 0,
+      "target_coverage": 0.899094
+    }
+  },
+  "source_rights_status": "all_sources_pending",
+  "readiness": "planning_snapshot_only_not_training_approval",
+  "caveats": [
+    "This is the latest integrated acquisition snapshot, not the result of the in-progress merged legacy+latest curation run.",
+    "Category labels are source/config predictions and still require human validation.",
+    "All sources remain license_review_status=pending.",
+    "Near-deduplication, privacy quarantine and source registry checks in the combined curation run may change token counts.",
+    "Tokens above category quotas must be downsampled only after the combined global dedupe and source-rights review."
+  ]
+}

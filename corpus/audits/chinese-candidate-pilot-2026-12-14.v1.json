@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "snapshot_id": "agi-100m-chinese-candidate-pilot-2026-12-14-v1",
+  "as_of": "2026-12-14",
+  "tokenizer_sha256": "f3634fe460d204d679d5d5365df94c7e99137d5a6b90a05b0bf30ba20dc9668f",
+  "tokenizer_source_artifact_id": 16382396956,
+  "tokenizer_source_artifact_name": "agi-100m-corpus-expansion-5k",
+  "tokenizer_sha256_verified_locally": true,
+  "pilot_run_id": 49123874420,
+  "pilot_status": "partial_candidate_sample_incomplete_sources",
+  "expected_sources": [
+    "fineweb2-cmn",
+    "cc-zh",
+    "ultrafineweb-zh",
+    "fineweb2-hq-cmn",
+    "chineseweb2-highquality",
+    "scientific-papers-3"
+  ],
+  "present_sources": [
+    "fineweb2-cmn",
+    "ultrafineweb-zh",
+    "fineweb2-hq-cmn",
+    "chineseweb2-highquality",
+    "scientific-papers-3"
+  ],
+  "missing_sources": [
+    "cc-zh"
+  ],
+  "aggregate": {
+    "raw_documents": 42000,
+    "unique_documents_after_global_nfkc_whitespace_exact_dedup": 41837,
+    "exact_duplicate_rows_removed": 163,
+    "raw_sentencepiece_tokens_including_eos": 52967194,
+    "unique_sentencepiece_tokens_after_global_dedup_including_eos": 52199827,
+    "unique_docs_by_category": {
+      "zh-general": 39991,
+      "science-tech": 1846
+    },
+    "all_source_rights_status": "pending"
+  },
+  "source_results": [
+    {
+      "shard": "chineseweb2-highquality",
+      "dataset": "Morton-Li/ChineseWebText2.0-HighQuality",
+      "revision": "8007a3ed1f6b9351f82afb2643f8bb6ff094b029",
+      "config": "default",
+      "documents": 10000,
+      "unique_exact_documents": 9992,
+      "raw_tokens": 7896484,
+      "unique_tokens_after_global_dedup": 7891172,
+      "bytes": 36264161,
+      "sha256": "8973d9ccedbb2de4a09726b7d31cbbd9ad7cf47770638c98dfc1a74af68521b8",
+      "filters": {
+        "quality_score_min": 0.9,
+        "toxicity_score_max": 0.01
+      },
+      "scores": {
+        "quality_mean": 0.96277,
+        "quality_median": 0.97357,
+        "quality_p10": 0.91758,
+        "quality_p90": 0.98877,
+        "toxicity_mean": 0.0002846,
+        "toxicity_p99": 0.0054319
+      },
+      "license": "Apache-2.0 metadata inherited from CASIA-LM; pending upstream lineage check",
+      "status": "candidate_sample_only_pending"
+    },
+    {
+      "shard": "fineweb2-cmn",
+      "dataset": "HuggingFaceFW/fineweb-2",
+      "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+      "config": "cmn_Hani",
+      "documents": 10000,
+      "unique_exact_documents": 10000,
+      "raw_tokens": 11917116,
+      "unique_tokens_after_global_dedup": 11917116,
+      "bytes": 52798607,
+      "sha256": "7f3dd504bb50dc60836fd15d5257db77b2d91f15ca9199417c2e29b475d98f63",
+      "filters": {
+        "language": "zh",
+        "language_field": "language",
+        "minimum_language_score": 0.9,
+        "skipped_for_low_language_score": 366
+      },
+      "scores": {
+        "quality_score_field": false
+      },
+      "license": "ODC-BY metadata; pending source rights and project quality review",
+      "status": "candidate_sample_only_pending"
+    },
+    {
+      "shard": "fineweb2-hq-cmn",
+      "dataset": "epfml/FineWeb2-HQ",
+      "revision": "c0c06e94fd3a44ae9e802b2b0fc533817601eb5e",
+      "config": "cmn_Hani",
+      "documents": 10000,
+      "unique_exact_documents": 10000,
+      "raw_tokens": 11030820,
+      "unique_tokens_after_global_dedup": 11030820,
+      "bytes": 51588513,
+      "sha256": "d055081e70a128780f3d782ce6caa016146382861ef9aeed94f1986877ce905c",
+      "filters": {
+        "language": "zh",
+        "language_field": "language",
+        "minimum_language_score": 0.9,
+        "skipped_for_low_language_score": 304
+      },
+      "scores": {
+        "quality_mean": 0.08447,
+        "quality_median": 0.01624,
+        "quality_p10": 0.00437,
+        "quality_p90": 0.23622,
+        "score_lt_0_01": 3794,
+        "score_0_01_to_0_05": 3340,
+        "score_0_05_to_0_1": 972,
+        "score_0_1_to_0_5": 1415,
+        "score_gte_0_5": 479
+      },
+      "column_projection": [
+        "text",
+        "id",
+        "date",
+        "dump",
+        "file_path",
+        "language",
+        "language_score",
+        "language_script",
+        "minhash_cluster_size",
+        "top_langs",
+        "url",
+        "quality_score"
+      ],
+      "embeddings_column_requested": false,
+      "license": "ODC-BY metadata; pending underlying CommonCrawl content and PII review",
+      "status": "candidate_sample_only_pending"
+    },
+    {
+      "shard": "ultrafineweb-zh",
+      "dataset": "openbmb/Ultra-FineWeb",
+      "revision": "02c85641e3d19a854be2e09139c25adaa9518063",
+      "config": "default",
+      "split": "zh",
+      "documents": 10000,
+      "unique_exact_documents": 10000,
+      "raw_tokens": 11788826,
+      "unique_tokens_after_global_dedup": 11788222,
+      "bytes": 47620432,
+      "sha256": "9487415b7e4439d3af424e89846eba5fa0ffb3a1a6172865ad160213841e3eb9",
+      "scores": {
+        "score_mean": 0.73266,
+        "score_median": 0.7167,
+        "score_min": 0.5001,
+        "score_max": 1,
+        "score_lt_0_6": 2672,
+        "score_0_6_to_0_8": 3696,
+        "score_0_8_to_0_9": 1628,
+        "score_gte_0_9": 2004
+      },
+      "component_source_counts": {
+        "Tele": 6276,
+        "CCI3": 1611,
+        "ChineseWebText": 688,
+        "SkyPile": 646,
+        "WanJuan": 468,
+        "IndustryCorpus": 246,
+        "WuDao": 64,
+        "MiChao": 1
+      },
+      "license": "Repository metadata Apache-2.0; component sources need separate rights review",
+      "status": "candidate_sample_only_pending"
+    },
+    {
+      "shard": "scientific-papers-3",
+      "dataset": "scientifi-papers/scientific-papers",
+      "revision": "2afbff4d28c3a8d5ebb30e881c75208e6c8c7cbc",
+      "config": "papers-3",
+      "documents": 2000,
+      "unique_exact_documents": 1846,
+      "raw_tokens": 10333948,
+      "unique_tokens_after_global_dedup": 9572497,
+      "bytes": 37178134,
+      "sha256": "161ca79249935c09277eb965b6dde17ad026a51b8916c57a54af002ec79339ca",
+      "text_characters_mean": 17541.7,
+      "text_characters_median": 16025,
+      "license": "CC-BY-4.0 repository metadata; article-level provenance remains pending",
+      "status": "candidate_sample_only_pending"
+    }
+  ],
+  "method": {
+    "exact_dedup": "Unicode NFKC normalization + collapsed whitespace, SHA-256 of full text",
+    "tokenization": "agi-bilingual-16k.model SentencePiece; one EOS token counted per document",
+    "note": "Pilot samples are not representative of full source distributions and do not imply full-corpus size or quality."
+  }
+}
