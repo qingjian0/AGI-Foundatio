@@ -7,6 +7,8 @@ on:
       - ".github/workflows/mixture-acquisition.yml"
       - "scripts/collect_hf_corpus.py"
       - "scripts/plan_mixture_rebalance.py"
+      - "scripts/dynamic_mixture_scheduler.py"
+      - "tests/test_dynamic_mixture_scheduler.py"
       - "tests/test_mixture_rebalance.py"
       - "tests/test_plan_mixture_rebalance.py"
       - "pyproject.toml"
@@ -310,6 +312,21 @@ jobs:
               "existing_tokens_above_category_quotas": plan["existing_tokens_above_category_quotas"],
               "net_growth_to_target_total": plan["net_growth_to_target_total"],
           }, indent=2))
+          PY
+      - name: Emit phase-aware dynamic category sampling mix
+        run: |
+          python scripts/dynamic_mixture_scheduler.py \\
+            --input /tmp/agi-mixture/expansion-audit.json \\
+            --output /tmp/agi-mixture/dynamic-mixture-plan.json \\
+            --phase middle --progress 0.5
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          plan = json.loads(Path("/tmp/agi-mixture/dynamic-mixture-plan.json").read_text(encoding="utf-8"))
+          assert plan["status"] == "dynamic_sampling_plan_only_not_training_approval"
+          assert abs(sum(plan["category_weights"].values()) - 1.0) < 1e-8
+          assert plan["policy"]["training_approval"] is False
+          print(json.dumps(plan["category_percentages"], ensure_ascii=False, indent=2))
           PY
       - name: Upload expansion and deduplicated audit
         if: always()
