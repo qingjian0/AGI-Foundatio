@@ -23,7 +23,8 @@
             "publisher_estimation_method": "mean token count from a random 10,000-row sample multiplied by dataset row count",
             "publisher_response": "The publisher responded that the published estimate was extrapolated from 10,000 randomly sampled rows.",
             "status": "conflicting_language_card_and_non-reproducible_sample_estimate; project_sentencepiece_count_not_measured"
-          }
+          },
+          "tokens_approx": null
         },
         "score_3_4": {
           "bytes_approx": 800000000000,
@@ -35,7 +36,8 @@
             "claimed_tokenizer": "Qwen2Tokenizer",
             "publisher_estimation_method": "mean token count from a random 10,000-row sample multiplied by dataset row count",
             "status": "conflicting_english_and_chinese_readme_values; project_sentencepiece_count_not_measured"
-          }
+          },
+          "tokens_approx": null
         },
         "score_2_3": {
           "bytes_approx": 1400000000000,
@@ -47,7 +49,8 @@
             "claimed_tokenizer": "Qwen2Tokenizer",
             "publisher_estimation_method": "mean token count from a random 10,000-row sample multiplied by dataset row count",
             "status": "conflicting_english_and_chinese_readme_values; project_sentencepiece_count_not_measured"
-          }
+          },
+          "tokens_approx": null
         }
       },
       "recommended_slice": "Keep as a high-potential Chinese education candidate but do not acquire into the training corpus until the applicable OpenCSG Community License and permission conditions are resolved in writing. Once cleared, begin with 4_5 only, preserve score/source, then sample and recount using the project SentencePiece tokenizer. Exclude score 2_3 from the initial high-quality mix.",
@@ -586,7 +589,8 @@
         "repository_used_storage_bytes": 0,
         "dataset_card_hosting_note": "README explicitly says HPLT datasets are not hosted on Hugging Face.",
         "external_host": "HPLT Sigma2 NIRD data lake",
-        "source_note": "Internet Archive and Common Crawl; HPLT states it does not own the extracted texts and CC0 applies to packaging only."
+        "source_note": "Internet Archive and Common Crawl; HPLT states it does not own the extracted texts and CC0 applies to packaging only.",
+        "last_modified": "2026-07-08T12:37:21Z"
       }
     },
     {
@@ -666,7 +670,8 @@
           "text_length"
         ],
         "upstream_source": "Semantic Scholar Open Research Corpus (S2ORC), GROBID-extracted full text",
-        "rights_note": "Repository-level CC-BY-4.0 metadata; underlying article rights and per-record source provenance may be heterogeneous."
+        "rights_note": "Repository-level CC-BY-4.0 metadata; underlying article rights and per-record source provenance may be heterogeneous.",
+        "last_modified": "2026-10-10T16:29:36Z"
       }
     }
   ],
@@ -693,6 +698,6 @@
   ],
   "research_update": {
     "as_of": "2026-12-14",
-    "note": "Live Hugging Face metadata, dataset READMEs, repository folder sizes and current revisions were rechecked for OpenCSG Fineweb-Edu Chinese V2.1, FineWeb2 cmn_Hani, FineWeb2-HQ, ChineseWebText2.0-HighQuality, Ultra-FineWeb, SkyPile-150B, HPLT3.0 and scientific-papers papers-3. OpenCSG token estimates have conflicting language-card values and are Qwen2Tokenizer extrapolations from a 10,000-row sample; project SentencePiece recount remains required. Public HF repository access is not treated as source-rights clearance."
+    "note": "Live Hugging Face metadata, dataset READMEs, repository folder sizes and current revisions were rechecked for OpenCSG Fineweb-Edu Chinese V2.1, FineWeb2 cmn_Hani, FineWeb2-HQ, ChineseWebText2.0-HighQuality, Ultra-FineWeb, SkyPile-150B, HPLT3.0 and scientific-papers papers-3. OpenCSG token estimates have conflicting language-card values and are Qwen2Tokenizer extrapolations from a 10,000-row sample; project SentencePiece recount remains required. Public HF repository access is not treated as source-rights clearance. Official HF API lastModified timestamps have been captured for the eight refreshed candidate repos. OpenCSG tokens_approx fields are set to null because the English and Chinese README values conflict and the publisher's method is a Qwen2Tokenizer extrapolation from a random 10,000-row sample; see token_claims and the 2026-12-14 source review."
   }
 }
