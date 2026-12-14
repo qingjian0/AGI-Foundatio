@@ -103,3 +103,8 @@ python scripts/evaluate_acquired_mixture_audit.py \
 - 五个来源均在样本中出现；所有来源的 `license_review_status` 仍是 `pending`。
 - 600 条 `audited_category`、`audited_source_relevance`、`audited_language`、`audited_quality` 标签均未填写。此 Artifact 是已经生成的人工标注包，不是人工审核完成报告。
 - 报告 provenance 绑定到源 run `48792598391`、源 artifact ID `16527101645` 和其 SHA-256，便于后续复核与回传。
+
+
+## 2026-12-14 source candidate pilot status
+
+The six-source Chinese/science candidate pilot and its first partial execution are documented in AGI-100M-CHINESE-SOURCE-CANDIDATE-PILOT-2026-12-14.md. The six-source pilot is distinct from the successful human-audit artifact generated from the earlier eight-category acquisition snapshot. Do not merge their counts, samples or provenance.
