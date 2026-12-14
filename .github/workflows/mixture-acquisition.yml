@@ -315,9 +315,9 @@ jobs:
           PY
       - name: Emit phase-aware dynamic category sampling mix
         run: |
-          python scripts/dynamic_mixture_scheduler.py \\
-            --input /tmp/agi-mixture/expansion-audit.json \\
-            --output /tmp/agi-mixture/dynamic-mixture-plan.json \\
+          python scripts/dynamic_mixture_scheduler.py \
+            --input /tmp/agi-mixture/expansion-audit.json \
+            --output /tmp/agi-mixture/dynamic-mixture-plan.json \
             --phase middle --progress 0.5
           python - <<'PY'
           import json
