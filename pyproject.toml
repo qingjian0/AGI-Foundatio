@@ -23,7 +23,7 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [tool.ruff]
-src = ["src", "."]
+src = ["src", "tests"]
 line-length = 100
 target-version = "py311"
 
