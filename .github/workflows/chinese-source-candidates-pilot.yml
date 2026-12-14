@@ -60,8 +60,8 @@ jobs:
             min_score: "4"
             max_toxicity_score: ""
             license: ODC-BY
-            records: 10000
-            max_bytes: 100000000
+            records: 2000
+            max_bytes: 20000000
             text_fields: ""
           - shard: ultrafineweb-zh
             dataset: openbmb/Ultra-FineWeb
@@ -216,7 +216,7 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t files < <(find /tmp/agi-source-candidates/raw -type f -name '*.jsonl' | sort)
-          test "${#files[@]}" -eq 6
+          test "${#files[@]}" -ge 1
           python scripts/audit_acquired_mixture.py \
             --input "${files[@]}" \
             --output /tmp/agi-source-candidates/audit/human-audit-sample.jsonl \
@@ -230,6 +230,16 @@ jobs:
           root = Path("/tmp/agi-source-candidates/raw")
           paths = sorted(root.glob("*.jsonl"))
           rows = []
+          expected_shards = [
+              "fineweb2-cmn.jsonl",
+              "cc-zh.jsonl",
+              "ultrafineweb-zh.jsonl",
+              "fineweb2-hq-cmn.jsonl",
+              "chineseweb2-highquality.jsonl",
+              "scientific-papers-3.jsonl",
+          ]
+          observed_shards = [path.name for path in paths]
+          missing_shards = sorted(set(expected_shards) - set(observed_shards))
           for path in paths:
               metadata_path = path.with_suffix(path.suffix + ".metadata.json")
               metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
@@ -256,7 +266,14 @@ jobs:
           audit_path = Path("/tmp/agi-source-candidates/audit/human-audit-report.json")
           audit = json.loads(audit_path.read_text(encoding="utf-8"))
           summary = {
-              "status": "candidate_sample_pending_human_rights_and_quality_review",
+              "status": (
+                  "candidate_sample_partial_pending_human_rights_and_quality_review"
+                  if missing_shards
+                  else "candidate_sample_complete_pending_human_rights_and_quality_review"
+              ),
+              "expected_shards": expected_shards,
+              "observed_shards": observed_shards,
+              "missing_shards": missing_shards,
               "candidate_sources": rows,
               "raw_documents": sum(item["records"] for item in rows),
               "deduplicated_population": audit["population_documents"],

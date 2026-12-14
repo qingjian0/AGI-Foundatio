@@ -245,3 +245,22 @@ HPLT说明其**不拥有抓取到的正文文本**，CC0仅许可数据的打包
 参考：TeleChat-PTD数据卡（[HF](https://huggingface.co/datasets/Tele-AI/TeleChat-PTD)）；CCI3-Data数据卡（[HF](https://huggingface.co/datasets/BAAI/CCI3-Data)）；ChineseWebText2.0（[HF](https://huggingface.co/datasets/CASIA-LM/ChineseWebText2.0)）；SkyPile许可说明（[HF](https://huggingface.co/datasets/Skywork/SkyPile-150B)）；WanJuan-CC许可与子集说明（[官方GitHub](https://github.com/opendatalab/WanJuan2.0-WanJuan-CC)）；MiChao（[OpenDataLab](https://opendatalab.org.cn/OpenDataLab/MiChao)）；WuDao（[BAAI数据门户](https://data.baai.ac.cn/details/WuDaoCorporaText)）。
 
 这张表只反映上游声明和访问条件，不代表Ultra-FineWeb中每个来源的确切混入版本已完成溯源。当前 composite 的来源状态保持pending；行级 `source` 字段必须原样保存，样本包报告各组件计数后再逐源审核。
+
+
+## 13. 新增来源：CC-zh 与 Scientific Papers-3（2026-12-14）
+
+### TiWu-Lab/CC-zh
+
+固定revision `8c011f28d295f7acdea05b3364af5fdd10940fe2`，Viewer显示1,855,323条train记录、约3.40GB Parquet，字段为 `text` 和 `score`。数据卡元数据声明ODC-BY。README介绍其采用FastText中文识别、繁简统一、过滤高数字/大写比例、去除模板和广告、精确去重，并以Qwen2.5-32B-Instruct生成1–5质量标签训练XLM-RoBERTa分类器，低于4分剔除。
+
+本轮样本取row 0–4和offset 500,000附近5条，观察到重复法规文本、U盘营销内容、旅游推广长文本和混合新闻。模型分数不等于人工质量标签；目前按探索性来源保留，不取代FineWeb2-HQ或ChineseWebText2-HQ的优先级。
+
+数据卡：[TiWu-Lab/CC-zh](https://huggingface.co/datasets/TiWu-Lab/CC-zh)。
+
+### scientifi-papers/scientific-papers（papers-3）
+
+固定revision `2afbff4d28c3a8d5ebb30e881c75208e6c8c7cbc`，配置 `papers-3`，发布方称约2,740万篇、约198GB；全仓库约5,700万篇，另含papers-2、pes2o和corex。字段包括paper_id、题名、作者、年份、venue、DOI、摘要、全文和字符数。HF数据卡声明CC-BY-4.0，papers-3来源于Semantic Scholar Open Research Corpus并经GROBID解析。单条论文仍需保存DOI和来源元数据，逐篇许可与来源溯源不能由仓库许可证一概替代。
+
+本轮2,000条试采中，按正文精确去重得到1,846条唯一文本（154条重复）。抽查文本为较长英文科研全文，主题包含生物医学。纳入science-tech候选，但需要对论文来源、重复和基准污染进行独立审核。
+
+数据卡：[Scientific Papers - Raw Full Text](https://huggingface.co/datasets/scientifi-papers/scientific-papers)。

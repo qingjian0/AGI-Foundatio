@@ -425,6 +425,62 @@
       "source_url": "https://huggingface.co/datasets/HPLT/HPLT3.0",
       "upstream_source_id": "Internet Archive + Common Crawl",
       "notes": "HF dataset card reports cmn_Hans 2.21365B docs / 2.97208T Gemma 3 vocabulary tokens, cmn_Hant 113.442M docs / 147.202B Gemma 3 vocabulary tokens. The language-specific maps and data shards are served from HPLT's NIRD data lake rather than HF. CC0 is explicitly limited to packaging; HPLT does not own the underlying extracted texts. Exact counts were cross-checked against the live HPLT v3 manifest.json on 2026-12-13; cmn_Hans has 91 shard URLs and cmn_Hant 9."
+    },
+    {
+      "source_id": "TiWu-Lab/CC-zh",
+      "revision": "8c011f28d295f7acdea05b3364af5fdd10940fe2",
+      "config": "default",
+      "role": "exploratory high-score Chinese Common Crawl candidate; smaller sampleable subset with score labels",
+      "declared_license_metadata": "ODC-BY",
+      "scale_claims": {
+        "train_documents": 1855323,
+        "parquet_bytes": 3404049301
+      },
+      "construction_claims": {
+        "language_filter": "FastText Chinese",
+        "script_normalization": "Traditional Chinese converted to Simplified Chinese",
+        "heuristics": "filters high non-Chinese/English character ratio, high digit/capital ratio, boilerplate and advertisements",
+        "deduplication": "exact deduplication",
+        "quality_scoring": "Qwen2.5-32B-Instruct generated 1-5 quality labels on an annotated sample; XLM-RoBERTa-large regressor; source README says documents scored below 4 removed"
+      },
+      "sample_audit_findings": "Small samples from row 0 and offset 500,000 showed duplicated regulatory/legal passages, promotional storage-device copy, travel itinerary marketing and mixed news/official content, despite reported score>=4. This is a spot-check, not a corpus-wide noise estimate.",
+      "recommended_slice": "Retain as an exploratory alternative Chinese web source. Use only after source lineage, Common Crawl opt-out/provenance and project-level quality review; keep raw score and deduplicate against FineWeb2, ChineseWebText2-HQ, Ultra-FineWeb and HPLT.",
+      "status": "candidate_exploratory_pending_source_provenance_and_quality_audit",
+      "source_url": "https://huggingface.co/datasets/TiWu-Lab/CC-zh",
+      "notes": "HF Viewer reports 1,855,323 train rows and a 3.40GB Parquet payload, fields text and score. The dataset README describes FastText language filtering, traditional-to-simplified conversion, heuristic boilerplate/ad filtering, exact dedup, and quality-score>=4 selection. The first five rows and five rows at offset 500,000 include duplicated legal text and promotions."
+    },
+    {
+      "source_id": "scientifi-papers/scientific-papers",
+      "revision": "2afbff4d28c3a8d5ebb30e881c75208e6c8c7cbc",
+      "config": "papers-3",
+      "role": "large English science full-text candidate for science-tech pretraining",
+      "declared_license_metadata": "CC-BY-4.0",
+      "scale_claims": {
+        "papers_3_documents_approx": 27400000,
+        "parquet_bytes_approx": 198000000000,
+        "whole_dataset_documents_approx": 57000000
+      },
+      "schema": [
+        "paper_id",
+        "title",
+        "authors",
+        "year",
+        "venue",
+        "doi",
+        "abstract",
+        "raw_fulltext",
+        "text_length"
+      ],
+      "construction_claims": {
+        "source": "Semantic Scholar Open Research Corpus (S2ORC) papers-3",
+        "content": "GROBID-extracted scientific full text",
+        "repo_card_license": "CC-BY-4.0"
+      },
+      "sample_audit_findings": "A 2,000-row pilot yielded 1,846 exact-unique texts (154 within-sample duplicates). Sampled papers cover biomedical research and contain lengthy full text; article-level rights and S2ORC record provenance still require checking.",
+      "recommended_slice": "Keep papers-3 as a science-tech acquisition candidate; preserve paper_id, DOI, authors and venue; audit article-level provenance and license evidence, check benchmark contamination, deduplicate against current science shards and count using the AGI-100M SentencePiece tokenizer.",
+      "status": "candidate_priority_pending_article_level_rights_provenance_and_sample_audit",
+      "source_url": "https://huggingface.co/datasets/scientifi-papers/scientific-papers",
+      "notes": "Pinned HF revision and config papers-3. Dataset card declares CC-BY-4.0 for the overall release; underlying article rights may be heterogeneous. The pilot used 2,000 rows and found 1,846 exact-unique text payloads."
     }
   ],
   "decision_rules": [
@@ -444,11 +500,12 @@
     "For HPLT 3.0, keep cmn_Hans and cmn_Hant as separate language/script candidates; its reported token counts use Gemma 3 vocabulary, not the AGI-100M SentencePiece tokenizer.",
     "For HPLT 3.0, CC0 only applies to packaging, not a blanket grant to extracted webpage content; retain underlying source and takedown provenance, and audit rights and PII before selection.",
     "HPLT Chinese is not globally deduplicated in release 3.0; run project-wide exact and near dedup against every existing and candidate Chinese source.",
-    "Download HPLT via its NIRD language maps and checksum files, selecting high-WDS bins for pilots; do not assume HF datasets streaming can load it directly."
+    "Download HPLT via its NIRD language maps and checksum files, selecting high-WDS bins for pilots; do not assume HF datasets streaming can load it directly.",
+    "For TiWu-Lab/CC-zh, treat the quality-score>=4 filter as model-generated ranking evidence rather than manual quality approval; preserve the score and inspect duplicated legal passages, promotional content and Common Crawl provenance.",
+    "For scientifi-papers/scientific-papers papers-3, retain paper_id/DOI/authors/venue; CC-BY-4.0 is repository-level card metadata and article-level source licensing still requires provenance audit."
   ],
   "research_update": {
-    "as_of": "2026-12-13",
-    "verified_by": "Hugging Face repository metadata, Dataset Viewer structures, row samples and dataset cards",
-    "note": "All new entries remain research candidates only. Public row counts and word counts are not model-token counts; none are included in existing corpus snapshots or source-rights verified status. Added epfml/FineWeb2-HQ as a priority model-filtered Chinese subset candidate; it remains pending and is a child of FineWeb2, not an independent additive source."
+    "as_of": "2026-12-14",
+    "note": "Added TiWu-Lab/CC-zh and scientifi-papers/scientific-papers papers-3 after pinned-revision metadata and small pilot sampling. Neither is in the official 2B training mixture; both remain pending review."
   }
 }
