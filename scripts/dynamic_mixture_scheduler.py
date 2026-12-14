@@ -162,10 +162,17 @@ def build_dynamic_mix(
         },
         "diagnostics": diagnostics,
         "policy": {
-            "method": "target-share baseline × phase-aware deficit urgency × optional quality and validation-loss feedback",
+            "method": (
+                "target-share baseline × phase-aware deficit urgency × optional quality "
+                "and validation-loss feedback"
+            ),
             "feedback_missing_means_neutral": True,
-            "source_rights_gate": "unchanged; document selector still requires verified source rights",
-            "human_audit_gate": "category labels and quality signals remain provisional until weighted human audit",
+            "source_rights_gate": (
+                "unchanged; document selector still requires verified source rights"
+            ),
+            "human_audit_gate": (
+                "category labels and quality signals remain provisional until weighted audit"
+            ),
             "training_approval": False,
         },
     }

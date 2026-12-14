@@ -71,7 +71,10 @@ def test_feedback_changes_quality_and_loss_weights(snapshot: dict) -> None:
     }
     adjusted = build_dynamic_mix(snapshot, feedback, phase="late")
     assert adjusted["category_weights"]["zh-general"] > baseline["category_weights"]["zh-general"]
-    assert adjusted["category_weights"]["science-tech"] < baseline["category_weights"]["science-tech"]
+    assert (
+        adjusted["category_weights"]["science-tech"]
+        < baseline["category_weights"]["science-tech"]
+    )
     assert adjusted["feedback_sha256"]
 
 
