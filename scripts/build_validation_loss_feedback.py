@@ -100,11 +100,70 @@ def load_observations(path: Path) -> list[dict[str, Any]]:
             records.append(row)
             previous_step = step
             previous_tokens = tokens_seen
-    if len(records) < 2 or records[-1]["step"] <= 0:
-        raise ValueError("validation history requires step-0 baseline and a later observation")
-    if records[-1]["tokens_seen"] <= records[0]["tokens_seen"]:
-        raise ValueError("validation history must include a later training-token observation")
+    _validate_observation_records(records)
     return records
+
+
+def _validate_observation_records(
+    observations: list[dict[str, Any]],
+) -> None:
+    if len(observations) < 2:
+        raise ValueError("at least two validation observations are required")
+    baseline = observations[0]
+    if not isinstance(baseline, dict):
+        raise TypeError("validation observation rows must be objects")
+    context = baseline.get("context")
+    if not isinstance(context, dict):
+        raise TypeError("validation observation context must be an object")
+    context_sha256 = baseline.get("context_sha256")
+    expected_context_sha256 = hashlib.sha256(
+        json.dumps(context, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    if context_sha256 != expected_context_sha256:
+        raise ValueError("validation context SHA-256 mismatch")
+    expected_categories = None
+    previous_step = -1
+    previous_tokens = -1
+    for index, row in enumerate(observations, 1):
+        if not isinstance(row, dict) or row.get("schema_version") != OBSERVATION_SCHEMA:
+            raise ValueError(f"validation observation {index} has an unsupported schema")
+        if row.get("context") != context:
+            raise ValueError("validation observations mix different datasets/models/settings")
+        row_context_sha256 = hashlib.sha256(
+            json.dumps(row["context"], sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        if row.get("context_sha256") != row_context_sha256 or row_context_sha256 != context_sha256:
+            raise ValueError("validation context SHA-256 mismatch")
+        step = row.get("step")
+        tokens_seen = row.get("tokens_seen")
+        if (
+            isinstance(step, bool) or not isinstance(step, int) or step < 0
+            or isinstance(tokens_seen, bool) or not isinstance(tokens_seen, int)
+            or tokens_seen < 0
+        ):
+            raise ValueError(f"validation observation {index} has invalid step/tokens_seen")
+        if step <= previous_step or tokens_seen < previous_tokens:
+            raise ValueError("validation observation steps and tokens_seen must be monotonic")
+        losses = row.get("domain_validation_loss")
+        if not isinstance(losses, dict) or not losses:
+            raise ValueError(f"validation observation {index} requires domain_validation_loss")
+        categories = set(losses)
+        if expected_categories is None:
+            expected_categories = categories
+        elif categories != expected_categories:
+            raise ValueError("validation category sets must remain identical")
+        for category, loss in losses.items():
+            if not isinstance(category, str) or not category:
+                raise ValueError("validation category names must be non-empty strings")
+            _finite_positive(loss, f"{category}.loss")
+        if index == 1 and (step != 0 or tokens_seen != 0):
+            raise ValueError("validation history must start with the step-0 baseline")
+        previous_step = step
+        previous_tokens = tokens_seen
+    if observations[-1]["step"] <= 0:
+        raise ValueError("validation history requires a later observation after step-0 baseline")
+    if observations[-1]["tokens_seen"] <= observations[0]["tokens_seen"]:
+        raise ValueError("validation history must include a later training-token observation")
 
 
 def build_validation_feedback(
@@ -114,8 +173,7 @@ def build_validation_feedback(
     observations_sha256: str | None = None,
     audit_feedback_sha256: str | None = None,
 ) -> dict[str, Any]:
-    if len(observations) < 2:
-        raise ValueError("at least two validation observations are required")
+    _validate_observation_records(observations)
     baseline = observations[0]
     current = observations[-1]
     context = baseline["context"]

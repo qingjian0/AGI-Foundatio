@@ -84,8 +84,13 @@ def test_invalid_baseline_and_loss_values_fail() -> None:
     with pytest.raises(ValueError, match="finite and positive"):
         build_validation_feedback(observations)
 
+    no_baseline = copy.deepcopy(_observations())[1:]
+    later = copy.deepcopy(no_baseline[0])
+    later["step"] = 200
+    later["tokens_seen"] = 2_000_000
+    no_baseline.append(later)
     with pytest.raises(ValueError, match="step-0 baseline"):
-        build_validation_feedback(_observations()[1:])
+        build_validation_feedback(no_baseline)
 
 
 def test_unknown_audit_categories_and_field_collisions_fail() -> None:

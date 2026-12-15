@@ -54,6 +54,16 @@ def _read_domain_validation_observations(
                 )
             if item.get("schema_version") != DOMAIN_VALIDATION_OBSERVATION_SCHEMA:
                 raise ValueError("validation metrics file has an unsupported schema")
+            row_context = item.get("context")
+            if not isinstance(row_context, dict):
+                raise TypeError("validation metrics observation context must be an object")
+            row_context_sha = hashlib.sha256(
+                json.dumps(row_context, sort_keys=True).encode("utf-8")
+            ).hexdigest()
+            if item.get("context_sha256") != row_context_sha:
+                raise ValueError(
+                    f"validation metrics context SHA-256 mismatch at line {line_number}"
+                )
             if item.get("context_sha256") != context_sha256:
                 raise ValueError(
                     "validation metrics context differs from the current training run"
@@ -133,7 +143,7 @@ def _append_domain_validation_observation(
 
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(observation, sort_keys=True) + "\\n")
+        handle.write(json.dumps(observation, sort_keys=True) + chr(10))
         handle.flush()
         os.fsync(handle.fileno())
 
