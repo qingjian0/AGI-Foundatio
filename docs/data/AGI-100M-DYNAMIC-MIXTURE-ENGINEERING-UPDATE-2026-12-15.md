@@ -134,3 +134,33 @@ For dynamic mixing, compare four policies under a matched budget: static prior, 
 - The document sampler checkpoint schema is v2 because active sequence length and eligible unique-token counts are now pinned.
 - `--require-disk-backed-tokens` requires every mixture shard manifest to declare `raw-int32-le`; standalone train/validation token inputs must also expose that storage format. This prevents accidentally loading corpus-scale `.pt` tensors into host RAM.
 - The Foundation CI on commit `1e8713257e57094a09a426fa57d3973d0372d7cc` passed all test, smoke, pretraining-resume, and Ruff steps. The CLI-level disk-backed train/validation integration test is added in the next commit and must pass before this update is treated as fully verified.
+
+
+## Reproducible 2B-token schedule template
+
+The repository includes `corpus/mixture/stages-2b-token-budget.template.json` with four switch points (0, 400M, 1.0B, and 1.6B cumulative next-token training targets). It is a template for an eventual 2B-target run, not a generated production schedule. Replace it or adjust thresholds if the approved training budget changes.
+
+Build a schedule only after the post-dedup SentencePiece snapshot and train mixture manifest are pinned:
+
+```bash
+python scripts/build_mixture_schedule.py \
+  --snapshot artifacts/<verified-2b-snapshot>.json \
+  --mixture-manifest artifacts/<verified-train-mixture-manifest>.json \
+  --stages corpus/mixture/stages-2b-token-budget.template.json \
+  --output artifacts/agi-100m-mixture-schedule.json
+```
+
+Run the document- and disk-backed training path with matching validation data:
+
+```bash
+python scripts/pretrain_lm100m.py \
+  --mixture-manifest artifacts/<verified-train-mixture-manifest>.json \
+  --validation-mixture-manifest artifacts/<verified-validation-mixture-manifest>.json \
+  --mixture-schedule artifacts/agi-100m-mixture-schedule.json \
+  --checkpoint checkpoints/agi-100m.pt \
+  --require-document-index \
+  --require-disk-backed-tokens \
+  --verify-token-sha256
+```
+
+The exact train manifest, validation manifest, schedule SHA-256, document-index hashes, active context length, sampler RNG, and exposure counters are pinned in checkpoint state. A resume must retain the disk-backed requirement and document-sampling mode used to create that checkpoint.

@@ -1,0 +1,37 @@
+{
+  "schema_version": "agi100m-mixture-stages-template-v1",
+  "status": "template_only_not_training_approval",
+  "target_training_tokens": 2000000000,
+  "stages": [
+    {
+      "at_tokens": 0,
+      "phase": "warmup",
+      "progress": 0,
+      "max_l1_change": 2
+    },
+    {
+      "at_tokens": 400000000,
+      "phase": "warmup",
+      "progress": 0.2,
+      "max_l1_change": 0.08
+    },
+    {
+      "at_tokens": 1000000000,
+      "phase": "middle",
+      "progress": 0.5,
+      "max_l1_change": 0.08
+    },
+    {
+      "at_tokens": 1600000000,
+      "phase": "late",
+      "progress": 0.8,
+      "max_l1_change": 0.08
+    }
+  ],
+  "notes": [
+    "Thresholds count cumulative next-token training targets, not context input tokens.",
+    "Replace the template only after pinning the post-dedup SentencePiece snapshot and eligible train mixture manifest.",
+    "Feedback is omitted until weighted human audit and fixed per-category validation baselines exist.",
+    "The builder compiles stage records into a manifest-hash-pinned schedule."
+  ]
+}

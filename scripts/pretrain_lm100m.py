@@ -286,6 +286,25 @@ def main() -> None:
     if args.resume:
         state = torch.load(args.checkpoint, map_location=device, weights_only=False)
         resume_state = state
+        saved_disk_requirement = state.get("training_disk_backed_tokens_required", False)
+        if not isinstance(saved_disk_requirement, bool):
+            raise TypeError("checkpoint disk-backed token requirement must be boolean")
+        if saved_disk_requirement != args.require_disk_backed_tokens:
+            raise ValueError(
+                "disk-backed token requirement must match the checkpoint when resuming"
+            )
+        expected_document_mode = (
+            "document-contained"
+            if mixture_sampler is not None and mixture_sampler.document_aware
+            else (
+                "legacy-shard-window"
+                if mixture_sampler is not None
+                else "flat-token-window"
+            )
+        )
+        saved_document_mode = state.get("training_document_sampling_mode")
+        if saved_document_mode is not None and saved_document_mode != expected_document_mode:
+            raise ValueError("document sampling mode must match the checkpoint when resuming")
         model.load_state_dict(state["model"])
         optimizer.load_state_dict(state["optimizer"])
         if int(state.get("total_steps", args.total_steps)) != args.total_steps:

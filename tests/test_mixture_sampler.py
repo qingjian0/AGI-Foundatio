@@ -362,7 +362,7 @@ def test_pretraining_cli_pins_disk_backed_train_and_validation_storage(
         "--validation-mixture-manifest", str(validation_manifest),
         "--checkpoint", str(checkpoint),
         "--steps", "1",
-        "--total-steps", "2",
+        "--total-steps", "3",
         "--batch-size", "1",
         "--sequence-length", "8",
         "--small-model",
@@ -376,3 +376,16 @@ def test_pretraining_cli_pins_disk_backed_train_and_validation_storage(
     assert state["training_disk_backed_tokens_required"] is True
     assert state["training_token_storage_format"] == "category-mixture"
     assert state["validation_mixture_manifest_sha256"] is not None
+
+    monkeypatch.setattr(sys, "argv", arguments + ["--resume"])
+    pretrain_main()
+    resumed = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert resumed["step"] == 2
+    assert resumed["training_disk_backed_tokens_required"] is True
+
+    without_disk_gate = [
+        item for item in arguments if item != "--require-disk-backed-tokens"
+    ] + ["--resume"]
+    monkeypatch.setattr(sys, "argv", without_disk_gate)
+    with pytest.raises(ValueError, match="must match the checkpoint"):
+        pretrain_main()
