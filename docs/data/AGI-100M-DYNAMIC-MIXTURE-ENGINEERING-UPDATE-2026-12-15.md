@@ -78,3 +78,59 @@ The original category-missing run was 49496649624 (artifact 16857579519). The co
 - The most recent completed pytest stage passed after updating the default-config expectation; full Foundation validation is still running at the current branch head.
 - Full lint and all smoke tests must pass on the latest branch head before this sampler is considered stable.
 - The new corpus batch is collected, but not production-eligible.
+
+
+## Research update: mixture optimization and domain structure (2026-12-15)
+
+### RegMix-D: proxy trajectories, offline or online
+
+RegMix-D uses complete proxy loss trajectories rather than only endpoint losses. The predictor conditions on the current training step, mixture, and loss, and supports either a full offline schedule or online adaptation from the target model's observed loss. The paper reports results on a 1B target model trained for 25B Pile tokens and transfer experiments at 7B/100B tokens. These results motivate collecting intermediate checkpoints in proxy runs; they do not establish a 100M/2B-token optimum.
+
+Project implication: retain the current deterministic offline schedule as the first operational mode. A future RegMix-D-lite experiment should learn from trajectories collected under controlled proxy mixes, then compare its held-out predictions against heuristic-v1 and periodic validation-based schedules. Do not call the existing schedule compiler an online controller.
+
+Primary source: https://aclanthology.org/2026.findings-aacl.84/
+
+### TiKMiX: periodic influence updates
+
+TiKMiX argues that relative domain influence rankings can remain stable over longer intervals and uses Group Influence to update mixture weights periodically. Its paper reports lower compute overhead and average downstream gains in its evaluated setting. The practical project takeaway is to test a small number of scheduled updates before building a continuously changing controller. The existing validation-loss ratio feedback is not a reproduction of Group Influence.
+
+Primary source: https://aclanthology.org/2026.acl-long.261/
+
+### DoGraph: keep provenance domains separate from model-perceived domains
+
+DoGraph frames domain reweighting as graph-constrained optimization and highlights the question of whether human-defined and model-perceived domains align. For this corpus, stable top-level categories must remain tied to source, license, split, and acquisition provenance. Model-derived semantic clusters can be added later as a secondary hierarchy within those categories; they must not replace source-level traceability or rights review.
+
+Primary source: https://aclanthology.org/2026.acl-short.28/
+
+### LinMix: design proxy experiments to identify domain contributions
+
+LinMix treats data mixing as linear domain attribution and samples proxy mixtures at vertices of a capped simplex, with each domain at a cap or absent. The work is an October 2026 arXiv preprint and reports experiments at substantially larger model scales than this project. Its useful contribution here is experimental design: avoid drawing every proxy mixture from a narrow cloud around the same prior, because that makes domain effects difficult to identify.
+
+A project-adapted pilot, not a literal LinMix reproduction:
+
+1. Keep the eight provenance categories and their source gates fixed.
+2. Run two anchors: the static target prior and heuristic-v1.
+3. Add eight domain-dominance stress mixes. For each category in turn, allocate 50% of the candidate budget to that category and distribute the other 50% over the remaining categories in proportion to the static prior. This keeps every domain present while making the candidate mixes contrastive.
+4. Use the same tokenizer, exact eligible corpus manifest, total training-token budget, optimizer schedule, evaluation documents, and paired seeds across candidates.
+5. Use a small proxy model and a capped proxy-token budget to screen candidates. Advance only the strongest few to the 100M target-model confirmation run with at least three seeds.
+
+This 10-mix design is a low-cost screening proposal, not a claim that 50% is an optimal cap. Before running it, verify each category has sufficient eligible unique tokens and set exposure caps consistently. Report per-category validation loss, task scores, worst-domain regression, sampled/unique-token exposure, and proxy/controller compute.
+
+Primary source: https://arxiv.org/abs/2610.37390
+
+### Revised decision
+
+Maintain a two-level data taxonomy:
+
+- Level 1: provenance-grounded category, source ID, revision, config, license state, split, and dedup lineage.
+- Level 2: optional model-perceived semantic subdomain or graph edge, versioned and linked back to Level 1 records.
+
+For dynamic mixing, compare four policies under a matched budget: static prior, heuristic-v1, periodic held-out-validation updates, and trajectory-predicted RegMix-D-lite. Use LinMix-inspired contrastive proxy mixes to estimate domain effects; treat DoGraph-style relations as a later constrained extension. The 100M target model's evaluation, not a larger-model paper's reported gain, decides which policy advances.
+
+## Document sampler and storage gate update (2026-12-15)
+
+- Repeat-exposure denominators now count only tokens inside documents long enough for the active context length. The denominator is saved in checkpoints with the active sequence length and recomputed from the pinned document index on resume.
+- The compiled document-range cache now has a SHA-256 digest in addition to its source document-index digest, context length, schema version, and byte-size checks.
+- The document sampler checkpoint schema is v2 because active sequence length and eligible unique-token counts are now pinned.
+- `--require-disk-backed-tokens` requires every mixture shard manifest to declare `raw-int32-le`; standalone train/validation token inputs must also expose that storage format. This prevents accidentally loading corpus-scale `.pt` tensors into host RAM.
+- The Foundation CI on commit `1e8713257e57094a09a426fa57d3973d0372d7cc` passed all test, smoke, pretraining-resume, and Ruff steps. The CLI-level disk-backed train/validation integration test is added in the next commit and must pass before this update is treated as fully verified.

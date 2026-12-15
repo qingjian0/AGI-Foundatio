@@ -343,3 +343,36 @@ def test_disk_backed_gate_rejects_torch_and_accepts_raw_int32(tmp_path: Path) ->
         for category in sampler.categories.values()
         for shard in category["shards"]
     )
+
+
+def test_pretraining_cli_pins_disk_backed_train_and_validation_storage(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    train_manifest = _build_manifest(
+        tmp_path / "data", "train", storage_format="raw-int32"
+    )
+    validation_manifest = _build_manifest(
+        tmp_path / "validation", "validation", storage_format="raw-int32"
+    )
+    checkpoint = tmp_path / "disk-backed-pretrain.pt"
+    arguments = [
+        "pretrain_lm100m.py",
+        "--mixture-manifest", str(train_manifest),
+        "--validation-mixture-manifest", str(validation_manifest),
+        "--checkpoint", str(checkpoint),
+        "--steps", "1",
+        "--total-steps", "2",
+        "--batch-size", "1",
+        "--sequence-length", "8",
+        "--small-model",
+        "--device", "cpu",
+        "--require-disk-backed-tokens",
+    ]
+    monkeypatch.setattr(sys, "argv", arguments)
+    pretrain_main()
+
+    state = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert state["training_disk_backed_tokens_required"] is True
+    assert state["training_token_storage_format"] == "category-mixture"
+    assert state["validation_mixture_manifest_sha256"] is not None
