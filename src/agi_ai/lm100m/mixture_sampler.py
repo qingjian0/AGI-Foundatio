@@ -1,5 +1,7 @@
 """Deterministic, provenance-gated category sampler for AGI-100M pretraining."""
 
+# ruff: noqa: I001
+
 from __future__ import annotations
 
 import hashlib

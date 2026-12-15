@@ -1,5 +1,7 @@
 """Validated, reproducible token-threshold schedules for AGI-100M mixtures."""
 
+# ruff: noqa: I001
+
 from __future__ import annotations
 
 import hashlib
