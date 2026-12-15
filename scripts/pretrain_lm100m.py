@@ -14,7 +14,9 @@ from pathlib import Path
 import torch
 from torch.nn.utils import clip_grad_norm_
 
-from agi_ai.lm100m.document_mixture_sampler import (\n    DocumentAwareCategoryMixtureSampler as CategoryMixtureSampler,\n)
+from agi_ai.lm100m.document_mixture_sampler import (
+    DocumentAwareCategoryMixtureSampler as CategoryMixtureSampler,
+)
 from agi_ai.lm100m.mixture_schedule import apply_due_switches, load_mixture_schedule
 from agi_ai.lm100m.model import AGI100MLM, LMConfig
 from agi_ai.token_storage import load_token_tensor
@@ -47,7 +49,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--eval-batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-    parser.add_argument("--resume", action="store_true")\n    parser.add_argument("--require-document-index", action="store_true")
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--require-document-index", action="store_true")
     parser.add_argument("--small-model", action="store_true",
                         help="Use a tiny model for CI/smoke tests.")
     return parser.parse_args()
@@ -149,7 +152,8 @@ def main() -> None:
         mixture_sampler = CategoryMixtureSampler(
             args.mixture_manifest,
             seed=args.seed,
-            expected_split="train",\n            require_document_index=args.require_document_index,
+            expected_split="train",
+            require_document_index=args.require_document_index,
             verify_token_sha256=args.verify_token_sha256,
         )
         if args.mixture_plan:
@@ -199,7 +203,8 @@ def main() -> None:
         validation_sampler = CategoryMixtureSampler(
             args.validation_mixture_manifest,
             seed=args.seed + 1,
-            expected_split="validation",\n            require_document_index=args.require_document_index,
+            expected_split="validation",
+            require_document_index=args.require_document_index,
             verify_token_sha256=args.verify_token_sha256,
         )
         if validation_sampler.category_names != mixture_sampler.category_names:
@@ -390,7 +395,12 @@ def main() -> None:
         "scheduler": scheduler.state_dict(),
         "config": config.__dict__,
         "seed": args.seed,
-        "training_document_sampling_mode": (\n            "document-contained" if mixture_sampler is not None and mixture_sampler.document_aware else (\n                "legacy-shard-window" if mixture_sampler is not None else "flat-token-window"\n            )\n        ),\n        "training_token_storage_format": (
+        "training_document_sampling_mode": (
+            "document-contained" if mixture_sampler is not None and mixture_sampler.document_aware else (
+                "legacy-shard-window" if mixture_sampler is not None else "flat-token-window"
+            )
+        ),
+        "training_token_storage_format": (
             token_metadata.get("storage_format")
             if token_metadata is not None else (
                 "category-mixture" if mixture_sampler is not None else "torch"
