@@ -164,3 +164,21 @@ python scripts/pretrain_lm100m.py \
 ```
 
 The exact train manifest, validation manifest, schedule SHA-256, document-index hashes, active context length, sampler RNG, and exposure counters are pinned in checkpoint state. A resume must retain the disk-backed requirement and document-sampling mode used to create that checkpoint.
+
+
+## Per-category validation trajectory export
+
+The pretraining runner accepts `--validation-metrics-output` together with a validation mixture manifest and positive `--eval-interval`. It records a deterministic step-0 baseline and each scheduled per-category held-out validation result as JSONL.
+
+Each observation pins the training/validation mixture SHA-256, tokenizer SHA-256, model-config SHA-256, sequence length, batch size, evaluation batch count, and validation seed. The validation sampler is restored after every evaluation, so it reuses the same fixed held-out windows. Checkpoints bind the metrics context SHA; resume requires the same output mode and context. The metrics file is append-only, and duplicate step writes must be identical.
+
+Convert the history into scheduler feedback, optionally merging the weighted human-audit feedback:
+
+```bash
+python scripts/build_validation_loss_feedback.py \
+  --observations artifacts/domain-validation.jsonl \
+  --audit-feedback artifacts/weighted-audit-feedback.json \
+  --output artifacts/combined-mixture-feedback.json
+```
+
+The emitted `validation_loss_ratio` is current per-category held-out loss divided by that category's step-0 baseline loss. This normalizes initial category difficulty and estimates relative learning progress. A higher ratio means less relative loss reduction; heuristic-v1 increases sampling influence for categories whose ratio is higher, subject to clipping and stage strength. This is candidate feedback, not an optimality proof.

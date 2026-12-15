@@ -8,6 +8,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
+import os
 import random
 from pathlib import Path
 
@@ -21,6 +23,119 @@ from agi_ai.lm100m.mixture_schedule import apply_due_switches, load_mixture_sche
 from agi_ai.lm100m.model import AGI100MLM, LMConfig
 from agi_ai.token_storage import RAW_INT32_FORMAT, load_token_tensor
 
+DOMAIN_VALIDATION_OBSERVATION_SCHEMA = "agi100m-domain-validation-observation-v1"
+
+
+def _read_domain_validation_observations(
+    path: Path, context_sha256: str
+) -> list[dict]:
+    """Read and validate append-only per-domain validation observations."""
+    if not path.is_file():
+        return []
+    observations = []
+    previous_step = -1
+    previous_tokens = -1
+    expected_categories = None
+    with path.open("r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, 1):
+            if not line.strip():
+                raise ValueError(
+                    f"validation metrics file has a blank line at {line_number}"
+                )
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError as error:
+                raise ValueError(
+                    f"validation metrics file has invalid JSON at line {line_number}"
+                ) from error
+            if not isinstance(item, dict):
+                raise TypeError(
+                    f"validation metrics line {line_number} must be an object"
+                )
+            if item.get("schema_version") != DOMAIN_VALIDATION_OBSERVATION_SCHEMA:
+                raise ValueError("validation metrics file has an unsupported schema")
+            if item.get("context_sha256") != context_sha256:
+                raise ValueError(
+                    "validation metrics context differs from the current training run"
+                )
+            step = item.get("step")
+            tokens_seen = item.get("tokens_seen")
+            if (
+                isinstance(step, bool) or not isinstance(step, int) or step < 0
+                or isinstance(tokens_seen, bool) or not isinstance(tokens_seen, int)
+                or tokens_seen < 0
+            ):
+                raise ValueError(
+                    f"validation metrics line {line_number} has invalid step/tokens_seen"
+                )
+            if step <= previous_step or tokens_seen < previous_tokens:
+                raise ValueError("validation metrics steps/tokens_seen must be monotonic")
+            losses = item.get("domain_validation_loss")
+            if not isinstance(losses, dict) or not losses:
+                raise ValueError(
+                    f"validation metrics line {line_number} requires domain_validation_loss"
+                )
+            categories = set(losses)
+            if expected_categories is None:
+                expected_categories = categories
+            elif categories != expected_categories:
+                raise ValueError("validation metrics category sets must remain fixed")
+            for category, loss in losses.items():
+                if (
+                    isinstance(loss, bool) or not isinstance(loss, (int, float))
+                    or not math.isfinite(float(loss)) or float(loss) <= 0
+                ):
+                    raise ValueError(
+                        f"validation metrics line {line_number} has invalid loss for {category!r}"
+                    )
+            if not observations and (step != 0 or tokens_seen != 0):
+                raise ValueError("validation metrics must begin with the step-0 baseline")
+            observations.append(item)
+            previous_step = step
+            previous_tokens = tokens_seen
+    return observations
+
+
+def _append_domain_validation_observation(
+    path: Path,
+    context: dict,
+    context_sha256: str,
+    step: int,
+    tokens_seen: int,
+    losses: dict[str, float],
+) -> None:
+    """Append one deterministic, context-pinned validation observation."""
+    observation = {
+        "schema_version": DOMAIN_VALIDATION_OBSERVATION_SCHEMA,
+        "context": context,
+        "context_sha256": context_sha256,
+        "step": step,
+        "tokens_seen": tokens_seen,
+        "domain_validation_loss": {
+            name: float(losses[name]) for name in sorted(losses)
+        },
+    }
+    existing = _read_domain_validation_observations(path, context_sha256)
+    if existing:
+        if set(existing[-1]["domain_validation_loss"]) != set(losses):
+            raise ValueError("validation loss categories differ from existing observations")
+        for item in existing:
+            if item["step"] == step:
+                if item == observation:
+                    return
+                raise ValueError(
+                    f"validation metrics already contain a different observation for step {step}"
+                )
+        if step <= existing[-1]["step"] or tokens_seen < existing[-1]["tokens_seen"]:
+            raise ValueError("new validation observation must follow existing observations")
+    elif step != 0 or tokens_seen != 0:
+        raise ValueError("validation metrics must be initialized with a step-0 baseline")
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(observation, sort_keys=True) + "\\n")
+        handle.flush()
+        os.fsync(handle.fileno())
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
@@ -47,6 +162,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--validation-token-manifest", type=Path)
     parser.add_argument("--eval-interval", type=int, default=0)
     parser.add_argument("--eval-batches", type=int, default=8)
+    parser.add_argument("--validation-metrics-output", type=Path)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--resume", action="store_true")
@@ -141,6 +257,13 @@ def main() -> None:
         raise ValueError("--validation-mixture-manifest requires --mixture-manifest")
     if args.validation_token_manifest and not args.validation_tokens:
         raise ValueError("--validation-token-manifest requires --validation-tokens")
+    if args.validation_metrics_output and (
+        not args.validation_mixture_manifest or args.eval_interval <= 0
+    ):
+        raise ValueError(
+            "--validation-metrics-output requires --validation-mixture-manifest "
+            "and a positive --eval-interval"
+        )
     if args.require_document_index and not args.mixture_manifest:
         raise ValueError("--require-document-index requires --mixture-manifest")
 
@@ -287,6 +410,34 @@ def main() -> None:
     ):
         raise ValueError("validation mixture token IDs fall outside configured vocabulary")
 
+
+    model_config_sha256 = hashlib.sha256(
+        json.dumps(config.__dict__, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    domain_validation_context = None
+    domain_validation_context_sha256 = None
+    existing_domain_observations = []
+    if args.validation_metrics_output is not None:
+        if mixture_sampler is None or validation_sampler is None:
+            raise ValueError(
+                "domain validation metrics require training and validation mixture manifests"
+            )
+        domain_validation_context = {
+            "training_mixture_manifest_sha256": mixture_sampler.manifest_sha256,
+            "validation_mixture_manifest_sha256": validation_sampler.manifest_sha256,
+            "tokenizer_sha256": mixture_sampler.tokenizer_sha256,
+            "model_config_sha256": model_config_sha256,
+            "sequence_length": args.sequence_length,
+            "batch_size": args.batch_size,
+            "eval_batches": args.eval_batches,
+            "validation_seed": args.seed + 1,
+        }
+        domain_validation_context_sha256 = hashlib.sha256(
+            json.dumps(domain_validation_context, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        existing_domain_observations = _read_domain_validation_observations(
+            args.validation_metrics_output, domain_validation_context_sha256
+        )
     model = AGI100MLM(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate,
                                   betas=(0.9, 0.95), weight_decay=0.1)
@@ -306,6 +457,17 @@ def main() -> None:
     if args.resume:
         state = torch.load(args.checkpoint, map_location=device, weights_only=False)
         resume_state = state
+        saved_metrics_enabled = state.get("domain_validation_metrics_enabled", False)
+        if not isinstance(saved_metrics_enabled, bool):
+            raise TypeError("checkpoint domain validation metrics flag must be boolean")
+        if saved_metrics_enabled != (args.validation_metrics_output is not None):
+            raise ValueError(
+                "domain validation metrics output must match the checkpoint when resuming"
+            )
+        if state.get("domain_validation_metrics_context_sha256") != domain_validation_context_sha256:
+            raise ValueError(
+                "domain validation metrics context must match the checkpoint when resuming"
+            )
         saved_disk_requirement = state.get("training_disk_backed_tokens_required", False)
         if not isinstance(saved_disk_requirement, bool):
             raise TypeError("checkpoint disk-backed token requirement must be boolean")
@@ -364,6 +526,15 @@ def main() -> None:
         )
         if state.get("validation_mixture_manifest_sha256") != expected_validation_sha:
             raise ValueError("validation mixture manifest must match the checkpoint")
+        if args.validation_metrics_output is not None:
+            if not existing_domain_observations or existing_domain_observations[0]["step"] != 0:
+                raise ValueError(
+                    "resuming domain validation metrics requires the original step-0 baseline file"
+                )
+            if existing_domain_observations[-1]["step"] > start_step:
+                raise ValueError(
+                    "validation metrics contain observations beyond the resumed checkpoint"
+                )
 
     generator = torch.Generator().manual_seed(args.seed)
     if (
@@ -384,6 +555,27 @@ def main() -> None:
                 f"tokens_seen={event['tokens_seen']} "
                 f"weights={json.dumps(event['category_weights'], sort_keys=True)}"
             )
+    if args.validation_metrics_output is not None and start_step == 0:
+        baseline_losses = evaluate_mixture(
+            model, validation_sampler, args.batch_size,
+            args.sequence_length, device, args.eval_batches
+        )
+        _append_domain_validation_observation(
+            args.validation_metrics_output,
+            domain_validation_context,
+            domain_validation_context_sha256,
+            0,
+            0,
+            baseline_losses,
+        )
+        print(
+            "validation_step=0 "
+            f"domain_validation_loss={json.dumps(baseline_losses, sort_keys=True)}"
+        )
+    elif args.validation_metrics_output is not None and not existing_domain_observations:
+        raise ValueError(
+            "domain validation metrics require the original step-0 baseline file"
+        )
     model.train()
     for step in range(start_step, start_step + args.steps):
         if mixture_sampler is not None:
@@ -431,6 +623,15 @@ def main() -> None:
                     f"validation_step={step + 1} "
                     f"domain_validation_loss={json.dumps(val_losses, sort_keys=True)}"
                 )
+                if args.validation_metrics_output is not None:
+                    _append_domain_validation_observation(
+                        args.validation_metrics_output,
+                        domain_validation_context,
+                        domain_validation_context_sha256,
+                        step + 1,
+                        tokens_seen,
+                        val_losses,
+                    )
             elif validation_tokens is not None:
                 val_loss = evaluate(model, validation_tokens, args.batch_size,
                                     args.sequence_length, device, args.eval_batches,
@@ -448,6 +649,8 @@ def main() -> None:
         "config": config.__dict__,
         "seed": args.seed,
         "training_disk_backed_tokens_required": args.require_disk_backed_tokens,
+        "domain_validation_metrics_enabled": args.validation_metrics_output is not None,
+        "domain_validation_metrics_context_sha256": domain_validation_context_sha256,
         "training_document_sampling_mode": (
             "document-contained" if mixture_sampler is not None and mixture_sampler.document_aware else (
                 "legacy-shard-window" if mixture_sampler is not None else "flat-token-window"
