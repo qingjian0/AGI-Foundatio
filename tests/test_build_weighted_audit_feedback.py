@@ -5,6 +5,11 @@ import copy
 import pytest
 
 from scripts.build_weighted_audit_feedback import build_weighted_feedback
+from scripts.build_mixture_schedule import (
+    MIXTURE_MANIFEST_SCHEMA,
+    build_mixture_schedule,
+)
+from scripts.dynamic_mixture_scheduler import build_dynamic_mix
 
 
 def _fixtures():
@@ -131,3 +136,53 @@ def test_duplicate_or_missing_document_ids_fail() -> None:
     changed[0]["document_id"] = ""
     with pytest.raises(TypeError, match="document_id"):
         build_weighted_feedback(changed, report)
+
+
+def test_feedback_flows_into_dynamic_scheduler_and_pinned_schedule() -> None:
+    rows, report = _fixtures()
+    feedback = build_weighted_feedback(rows, report)
+    categories = sorted({
+        "zh-general",
+        "en-general",
+        "math-logic",
+        "code",
+        "science-tech",
+        "books-encyclopedia",
+        "education-tutorials",
+        "other-languages",
+    })
+    snapshot = {
+        "snapshot_id": "fixture-2b",
+        "target_training_tokens": 800,
+        "categories": {
+            category: {"target_tokens": 100, "actual_tokens": 50}
+            for category in categories
+        },
+    }
+    manifest = {
+        "schema_version": MIXTURE_MANIFEST_SCHEMA,
+        "tokenizer_sha256": "b" * 64,
+        "categories": {category: {} for category in categories},
+    }
+    no_feedback = build_dynamic_mix(snapshot, None, phase="middle", progress=0.5)
+    schedule = build_mixture_schedule(
+        snapshot,
+        manifest,
+        b'{"fixture":"snapshot"}',
+        b'{"fixture":"manifest"}',
+        [{
+            "at_tokens": 0,
+            "phase": "middle",
+            "progress": 0.5,
+            "feedback": feedback,
+        }],
+    )
+    with_feedback = schedule["switch_points"][0]["category_weights"]
+
+    assert set(with_feedback) == set(categories)
+    assert sum(with_feedback.values()) == pytest.approx(1.0)
+    assert schedule["stage_metadata"][0]["feedback_sha256"] is not None
+    assert schedule["mixture_manifest_sha256"]
+    assert with_feedback != no_feedback["category_weights"]
+    assert "math-logic" in feedback["categories"]
+    assert "en-general" not in feedback["categories"]
