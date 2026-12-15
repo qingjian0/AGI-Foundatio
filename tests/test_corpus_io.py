@@ -37,7 +37,7 @@ def test_jsonl_reader_extracts_text_and_provenance_only(tmp_path: Path) -> None:
             ).hexdigest(),
             "document_url": None,
             "primary_category": None,
-            "config": None,
+            "config": "default-config",
             "dataset_revision": None,
             "source_url": None,
             "declared_license": None,
