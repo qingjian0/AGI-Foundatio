@@ -67,14 +67,14 @@ The 2026-12-15 bounded acquisition run produced 10,082,066 SentencePiece pieces-
 - Chinese and English Wikipedia are labeled `books-encyclopedia`.
 - FineWeb-Edu English is labeled `education-tutorials`.
 
-The batch remains a candidate pilot. Its source records are still marked `pending`; no token from this batch is considered eligible for production training until the source review is completed and the data is reconciled against the global deduplication inventory.
+The batch remains a candidate pilot. All three source records are still marked `pending`; no token from this batch is considered eligible for production training until source review is completed and the data is reconciled against the global exact/near-deduplication inventory.
 
-The successful source artifact from the original category-missing run is run 49496649624, artifact 16857579519. It must not be reused as the corrected-category artifact; the workflow change triggers a new acquisition artifact with corrected category metadata.
+The original category-missing run was 49496649624 (artifact 16857579519). The corrected-category acquisition completed successfully as run 49497139467, artifact 16858640548 (43,865,093 bytes). Its token count is 10,082,066 across 10,000 deduplicated documents: 7,062,879 in `books-encyclopedia` and 3,019,187 in `education-tutorials`. The split counts are 9,658,589 train, 201,794 validation, and 221,683 test tokens. The source-language metadata labeled 5,000 Chinese and 5,000 English documents; the script also recorded 239 disagreements with its Unicode-script heuristic. The bounded pilot reported zero normalized exact-duplicate groups across its three inputs, but it has not been globally near-deduplicated against the wider corpus.
 
 ## Current acceptance status
 
 - Document-bound sampler implementation is committed.
-- Boundary, short-document exclusion, tamper-detection, and exact-next-batch checkpoint tests are present.
+- Boundary, short-document exclusion, tamper-detection, exact-next-batch checkpoint tests, and a training-entrypoint integration test in forced document-index mode are present.
 - The most recent completed pytest stage passed after updating the default-config expectation; full Foundation validation is still running at the current branch head.
 - Full lint and all smoke tests must pass on the latest branch head before this sampler is considered stable.
 - The new corpus batch is collected, but not production-eligible.

@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import torch
 
 from agi_ai.lm100m.document_mixture_sampler import DocumentAwareCategoryMixtureSampler
+from scripts.pretrain_lm100m import main as pretrain_main
 
 
 def _sha256(path: Path) -> str:
@@ -177,3 +179,44 @@ def test_document_sampler_requires_indexes_for_all_shards(tmp_path: Path) -> Non
         assert "requires a document index" in str(error)
     else:
         raise AssertionError("document-index requirement must be enforced")
+
+
+
+def test_pretraining_uses_document_indexes_and_resumes(tmp_path: Path, monkeypatch) -> None:
+    data_dir = tmp_path / "data"
+    train_manifest = _build_document_manifest(data_dir, "train")
+    validation_manifest = _build_document_manifest(data_dir, "validation")
+    checkpoint = tmp_path / "document-pretrain.pt"
+    arguments = [
+        "pretrain_lm100m.py",
+        "--mixture-manifest", str(train_manifest),
+        "--validation-mixture-manifest", str(validation_manifest),
+        "--checkpoint", str(checkpoint),
+        "--steps", "1",
+        "--total-steps", "3",
+        "--batch-size", "2",
+        "--sequence-length", "16",
+        "--eval-interval", "1",
+        "--eval-batches", "1",
+        "--small-model",
+        "--device", "cpu",
+        "--require-document-index",
+    ]
+
+    monkeypatch.setattr(sys, "argv", arguments)
+    pretrain_main()
+    first = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert first["step"] == 1
+    assert first["training_document_sampling_mode"] == "document-contained"
+    assert first["mixture_sampler"]["document_aware"] is True
+    assert first["mixture_sampler"]["document_index_hashes"] == {
+        "zh-general:0": _sha256(data_dir / "train.docs.jsonl")
+    }
+    assert first["mixture_sampler"]["sampled_tokens"]["zh-general"] == 30
+
+    monkeypatch.setattr(sys, "argv", arguments + ["--resume"])
+    pretrain_main()
+    resumed = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert resumed["step"] == 2
+    assert resumed["training_document_sampling_mode"] == "document-contained"
+    assert resumed["mixture_sampler"]["sampled_tokens"]["zh-general"] == 60
