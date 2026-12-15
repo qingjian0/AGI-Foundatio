@@ -153,6 +153,7 @@ def test_feedback_flows_into_dynamic_scheduler_and_pinned_schedule() -> None:
     })
     snapshot = {
         "snapshot_id": "fixture-2b",
+        "source_snapshot": {"tokenizer_sha256": "b" * 64},
         "target_training_tokens": 800,
         "categories": {
             category: {"target_tokens": 100, "actual_tokens": 50}
