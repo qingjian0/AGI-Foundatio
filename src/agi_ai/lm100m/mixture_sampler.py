@@ -12,7 +12,7 @@ from typing import Any
 
 import torch
 
-from ..token_storage import load_token_tensor
+from ..token_storage import RAW_INT32_FORMAT, load_token_tensor
 
 
 SCHEMA_VERSION = "agi100m-category-mixture-manifest-v1"
@@ -58,6 +58,7 @@ class CategoryMixtureSampler:
         seed: int = 17,
         expected_split: str = "train",
         verify_token_sha256: bool = False,
+        require_disk_backed_tokens: bool = False,
     ) -> None:
         if expected_split not in {"train", "validation", "test"}:
             raise ValueError("expected_split must be train, validation, or test")
@@ -67,6 +68,7 @@ class CategoryMixtureSampler:
         self.manifest_sha256 = _sha256(self.manifest_path)
         self.expected_split = expected_split
         self.verify_token_sha256 = verify_token_sha256
+        self.require_disk_backed_tokens = require_disk_backed_tokens
 
         manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         if not isinstance(manifest, dict) or manifest.get("schema_version") != SCHEMA_VERSION:
@@ -183,6 +185,10 @@ class CategoryMixtureSampler:
                     raise TypeError(f"{field} token manifest must be an object")
                 if token_metadata.get("split") != expected_split:
                     raise ValueError(f"{field} token file is not encoded from the expected split")
+                if require_disk_backed_tokens and token_metadata.get("storage_format") != RAW_INT32_FORMAT:
+                    raise ValueError(
+                        f"{field} must use {RAW_INT32_FORMAT} storage for disk-backed training"
+                    )
                 if token_metadata.get("tokenizer_sha256") != tokenizer_sha256:
                     raise ValueError(f"{field} tokenizer SHA-256 differs from the mixture manifest")
                 if not isinstance(token_metadata.get("output_sha256"), str):
@@ -411,7 +417,10 @@ class CategoryMixtureSampler:
                 "sampled_tokens": self.sampled_tokens[name],
                 "sampled_sequences": self.sampled_sequences[name],
                 "unique_tokens": self.unique_tokens[name],
-                "exposure": self.sampled_tokens[name] / self.unique_tokens[name],
+                "exposure": (
+                    self.sampled_tokens[name] / self.unique_tokens[name]
+                    if self.unique_tokens[name] > 0 else 0.0
+                ),
             }
             for name in self.category_names
         }

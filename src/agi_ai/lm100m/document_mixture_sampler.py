@@ -18,7 +18,7 @@ import torch
 from agi_ai.lm100m.mixture_sampler import CategoryMixtureSampler
 
 
-DOCUMENT_STATE_VERSION = "agi100m-document-sampler-state-v1"
+DOCUMENT_STATE_VERSION = "agi100m-document-sampler-state-v2"
 _DOCUMENT_RECORD = struct.Struct("<QQ")
 
 
@@ -53,16 +53,21 @@ class DocumentAwareCategoryMixtureSampler(CategoryMixtureSampler):
         expected_split: str = "train",
         verify_token_sha256: bool = False,
         require_document_index: bool = False,
+        require_disk_backed_tokens: bool = False,
     ) -> None:
         super().__init__(
             manifest_path,
             seed=seed,
             expected_split=expected_split,
             verify_token_sha256=verify_token_sha256,
+            require_disk_backed_tokens=require_disk_backed_tokens,
         )
         manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         self.document_index_hashes: dict[str, str] = {}
         self._window_cache: dict[tuple[str, int], torch.Tensor] = {}
+        self._eligible_unique_tokens_cache: dict[tuple[str, int], int] = {}
+        self._category_eligible_unique_tokens: dict[str, int] = {}
+        self.active_sequence_length: int | None = None
         found = 0
         total = 0
 
@@ -132,21 +137,32 @@ class DocumentAwareCategoryMixtureSampler(CategoryMixtureSampler):
             raise ValueError(f"{key} document index changed after sampler initialization")
         cache_root = Path(tempfile.gettempdir()) / "agi100m-document-window-index"
         cache_root.mkdir(parents=True, exist_ok=True)
-        cache_path = cache_root / f"{index_sha[:24]}-len{sequence_length}-v1.i64"
+        cache_path = cache_root / f"{index_sha[:24]}-len{sequence_length}-v2.i64"
         metadata_path = cache_path.with_suffix(".json")
 
         cache_valid = False
         if cache_path.is_file() and metadata_path.is_file():
             try:
                 cache_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-                expected_size = int(cache_metadata["eligible_documents"]) * _DOCUMENT_RECORD.size
+                eligible_documents = cache_metadata.get("eligible_documents")
+                eligible_unique_tokens = cache_metadata.get("eligible_unique_tokens")
+                cache_sha256 = cache_metadata.get("cache_sha256")
                 cache_valid = (
                     cache_metadata.get("schema_version") == DOCUMENT_STATE_VERSION
                     and cache_metadata.get("document_index_sha256") == index_sha
                     and cache_metadata.get("sequence_length") == sequence_length
-                    and cache_path.stat().st_size == expected_size
+                    and isinstance(eligible_documents, int)
+                    and not isinstance(eligible_documents, bool)
+                    and eligible_documents >= 0
+                    and isinstance(eligible_unique_tokens, int)
+                    and not isinstance(eligible_unique_tokens, bool)
+                    and eligible_unique_tokens >= 0
+                    and isinstance(cache_sha256, str)
+                    and len(cache_sha256) == 64
+                    and cache_path.stat().st_size == eligible_documents * _DOCUMENT_RECORD.size
+                    and _digest_file(cache_path) == cache_sha256
                 )
-            except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+            except (KeyError, TypeError, ValueError, json.JSONDecodeError, OSError):
                 cache_valid = False
 
         if not cache_valid:
@@ -155,6 +171,7 @@ class DocumentAwareCategoryMixtureSampler(CategoryMixtureSampler):
             )
             temporary_path = Path(temporary_name)
             eligible_documents = 0
+            eligible_unique_tokens = 0
             previous_end = 0
             documents_seen = 0
             token_count = shard["token_count"]
@@ -211,6 +228,7 @@ class DocumentAwareCategoryMixtureSampler(CategoryMixtureSampler):
                         if end - start >= sequence_length:
                             target.write(_DOCUMENT_RECORD.pack(start, end))
                             eligible_documents += 1
+                            eligible_unique_tokens += end - start
                         previous_end = end
                         documents_seen += 1
 
@@ -236,6 +254,8 @@ class DocumentAwareCategoryMixtureSampler(CategoryMixtureSampler):
                             "document_index_sha256": index_sha,
                             "sequence_length": sequence_length,
                             "eligible_documents": eligible_documents,
+                            "eligible_unique_tokens": eligible_unique_tokens,
+                            "cache_sha256": _digest_file(cache_path),
                         },
                         sort_keys=True,
                     ),
@@ -247,6 +267,7 @@ class DocumentAwareCategoryMixtureSampler(CategoryMixtureSampler):
 
         cache_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
         document_count = int(cache_metadata["eligible_documents"])
+        eligible_unique_tokens = int(cache_metadata["eligible_unique_tokens"])
         if document_count == 0:
             mapped = torch.empty((0, 2), dtype=torch.int64)
         else:
@@ -259,16 +280,41 @@ class DocumentAwareCategoryMixtureSampler(CategoryMixtureSampler):
                 dtype=torch.int64,
             ).view(document_count, 2)
         self._window_cache[cache_key] = mapped
+        self._eligible_unique_tokens_cache[cache_key] = eligible_unique_tokens
         return mapped
 
     def _category_document_shards(
         self, category: str, sequence_length: int
     ) -> list[tuple[dict[str, Any], torch.Tensor]]:
         eligible = []
+        eligible_unique_tokens = 0
         for index, shard in enumerate(self.categories[category]["shards"]):
             documents = self._build_document_windows(category, index, sequence_length)
+            eligible_unique_tokens += self._eligible_unique_tokens_cache[
+                (f"{category}:{index}", sequence_length)
+            ]
             if documents.shape[0]:
                 eligible.append((shard, documents))
+        self._category_eligible_unique_tokens[category] = eligible_unique_tokens
+        return eligible
+
+    def _prepare_sequence(
+        self, sequence_length: int
+    ) -> dict[str, list[tuple[dict[str, Any], torch.Tensor]]]:
+        if (
+            self.active_sequence_length is not None
+            and self.active_sequence_length != sequence_length
+            and any(self.sampled_tokens.values())
+        ):
+            raise ValueError(
+                "sequence_length cannot change after document-mixture sampling has started"
+            )
+        eligible = {
+            name: self._category_document_shards(name, sequence_length)
+            for name in self.category_names
+        }
+        self.unique_tokens = dict(self._category_eligible_unique_tokens)
+        self.active_sequence_length = sequence_length
         return eligible
 
     def sample_batch(
@@ -288,10 +334,7 @@ class DocumentAwareCategoryMixtureSampler(CategoryMixtureSampler):
             raise ValueError("batch_size must be positive and sequence_length must be at least 2")
 
         sequence_tokens = sequence_length - 1
-        eligible_by_category = {
-            name: self._category_document_shards(name, sequence_length)
-            for name in self.category_names
-        }
+        eligible_by_category = self._prepare_sequence(sequence_length)
         rows = []
         assignments = []
         for _ in range(batch_size):
@@ -354,6 +397,8 @@ class DocumentAwareCategoryMixtureSampler(CategoryMixtureSampler):
         state["document_sampler_schema_version"] = DOCUMENT_STATE_VERSION
         state["document_aware"] = self.document_aware
         state["document_index_hashes"] = dict(self.document_index_hashes)
+        state["document_sequence_length"] = self.active_sequence_length
+        state["document_eligible_unique_tokens"] = dict(self.unique_tokens)
         return state
 
     def load_state_dict(self, state: dict[str, Any]) -> None:
@@ -365,4 +410,30 @@ class DocumentAwareCategoryMixtureSampler(CategoryMixtureSampler):
             raise ValueError("checkpoint document sampling mode differs from the current manifest")
         if state.get("document_index_hashes") != self.document_index_hashes:
             raise ValueError("checkpoint document indexes do not match the current mixture")
+        sequence_length = state.get("document_sequence_length")
+        if sequence_length is not None and (
+            isinstance(sequence_length, bool)
+            or not isinstance(sequence_length, int)
+            or sequence_length < 2
+        ):
+            raise ValueError("checkpoint document sequence length is invalid")
+        saved_unique_tokens = state.get("document_eligible_unique_tokens")
+        if not isinstance(saved_unique_tokens, dict) or set(saved_unique_tokens) != set(self.category_names):
+            raise ValueError("checkpoint eligible unique-token counts are missing")
+        for category, count in saved_unique_tokens.items():
+            if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+                raise ValueError(
+                    f"checkpoint eligible unique-token count for {category!r} is invalid"
+                )
+        if sequence_length is None:
+            expected_unique_tokens = {
+                name: self.categories[name]["token_count"] for name in self.category_names
+            }
+        else:
+            self._prepare_sequence(sequence_length)
+            expected_unique_tokens = dict(self.unique_tokens)
+        if saved_unique_tokens != expected_unique_tokens:
+            raise ValueError("checkpoint eligible unique-token counts differ from document indexes")
         super().load_state_dict(state)
+        self.active_sequence_length = sequence_length
+        self.unique_tokens = dict(saved_unique_tokens)
