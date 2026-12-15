@@ -155,6 +155,7 @@ def parse_args() -> argparse.Namespace:
     mixture_strategy_group = parser.add_mutually_exclusive_group()
     mixture_strategy_group.add_argument("--mixture-plan", type=Path)
     mixture_strategy_group.add_argument("--mixture-schedule", type=Path)
+    parser.add_argument("--allow-mixture-schedule-transition", action="store_true")
     parser.add_argument("--tokens-format", choices=("auto", "torch", "raw-int32"), default="auto")
     parser.add_argument("--token-manifest", type=Path)
     parser.add_argument("--verify-token-sha256", action="store_true")
@@ -261,6 +262,8 @@ def main() -> None:
 
     if (args.mixture_plan or args.mixture_schedule) and not args.mixture_manifest:
         raise ValueError("--mixture-plan and --mixture-schedule require --mixture-manifest")
+    if args.allow_mixture_schedule_transition and not args.mixture_schedule:
+        raise ValueError("--allow-mixture-schedule-transition requires --mixture-schedule")
     if args.token_manifest and not args.tokens:
         raise ValueError("--token-manifest requires --tokens")
     if args.validation_mixture_manifest and not args.mixture_manifest:
@@ -282,6 +285,7 @@ def main() -> None:
     mixture_schedule = None
     mixture_schedule_sha256 = None
     mixture_schedule_index = 0
+    mixture_schedule_transition_history: list[dict[str, Any]] = []
     tokens = None
     token_metadata = None
     if args.mixture_manifest:
@@ -519,8 +523,6 @@ def main() -> None:
             raise ValueError("checkpoint was created with a category mixture manifest")
         if state.get("mixture_plan_sha256") != mixture_plan_sha256:
             raise ValueError("mixture plan must match the checkpoint when resuming")
-        if state.get("mixture_schedule_sha256") != mixture_schedule_sha256:
-            raise ValueError("mixture schedule must match the checkpoint when resuming")
         saved_schedule_index = state.get("mixture_schedule_index", 0)
         if (
             isinstance(saved_schedule_index, bool)
@@ -530,6 +532,57 @@ def main() -> None:
             or (mixture_schedule is None and saved_schedule_index != 0)
         ):
             raise ValueError("checkpoint mixture schedule index is invalid")
+
+        saved_schedule_sha256 = state.get("mixture_schedule_sha256")
+        saved_applied_prefix = state.get("mixture_schedule_applied_prefix")
+        saved_transition_history = state.get("mixture_schedule_transition_history", [])
+        if not isinstance(saved_transition_history, list) or any(
+            not isinstance(event, dict) for event in saved_transition_history
+        ):
+            raise ValueError("checkpoint mixture schedule transition history is invalid")
+        mixture_schedule_transition_history = list(saved_transition_history)
+
+        if saved_schedule_sha256 != mixture_schedule_sha256:
+            if not args.allow_mixture_schedule_transition:
+                raise ValueError(
+                    "mixture schedule must match the checkpoint when resuming; "
+                    "use --allow-mixture-schedule-transition for a future-only handoff"
+                )
+            if mixture_schedule is None or saved_schedule_sha256 is None:
+                raise ValueError(
+                    "schedule transition requires a previous and a replacement schedule"
+                )
+            if (
+                not isinstance(saved_applied_prefix, list)
+                or len(saved_applied_prefix) != saved_schedule_index
+                or saved_applied_prefix != mixture_schedule[:saved_schedule_index]
+            ):
+                raise ValueError(
+                    "replacement schedule must preserve every previously applied switch point"
+                )
+            next_threshold = (
+                mixture_schedule[saved_schedule_index]["at_tokens"]
+                if saved_schedule_index < len(mixture_schedule)
+                else None
+            )
+            if next_threshold is not None and next_threshold <= tokens_seen:
+                raise ValueError(
+                    "replacement schedule's first new switch point must be after tokens_seen"
+                )
+            mixture_schedule_transition_history.append({
+                "from_schedule_sha256": saved_schedule_sha256,
+                "to_schedule_sha256": mixture_schedule_sha256,
+                "at_tokens_seen": tokens_seen,
+                "applied_prefix_length": saved_schedule_index,
+                "first_new_switch_at_tokens": next_threshold,
+            })
+        elif saved_applied_prefix is not None and (
+            not isinstance(saved_applied_prefix, list)
+            or saved_applied_prefix != mixture_schedule[:saved_schedule_index]
+        ):
+            raise ValueError(
+                "checkpoint applied schedule prefix differs from the loaded schedule"
+            )
         mixture_schedule_index = saved_schedule_index
         expected_validation_sha = (
             validation_sampler.manifest_sha256 if validation_sampler is not None else None
@@ -685,6 +738,11 @@ def main() -> None:
         "mixture_plan_sha256": mixture_plan_sha256,
         "mixture_schedule_sha256": mixture_schedule_sha256,
         "mixture_schedule_index": mixture_schedule_index,
+        "mixture_schedule_applied_prefix": (
+            [dict(point) for point in mixture_schedule[:mixture_schedule_index]]
+            if mixture_schedule is not None else []
+        ),
+        "mixture_schedule_transition_history": mixture_schedule_transition_history,
         "validation_mixture_manifest_sha256": (
             validation_sampler.manifest_sha256 if validation_sampler is not None else None
         ),

@@ -182,3 +182,17 @@ python scripts/build_validation_loss_feedback.py \
 ```
 
 The emitted `validation_loss_ratio` is current per-category held-out loss divided by that category's step-0 baseline loss. This normalizes initial category difficulty and estimates relative learning progress. A higher ratio means less relative loss reduction; heuristic-v1 increases sampling influence for categories whose ratio is higher, subject to clipping and stage strength. This is candidate feedback, not an optimality proof.
+
+
+## Controlled schedule handoff between training phases
+
+A resumed run may replace only the future portion of a previously loaded schedule by passing `--allow-mixture-schedule-transition`. The checkpoint records the applied switch-point prefix, current schedule SHA, next switch index, and transition history.
+
+A replacement is accepted only when:
+
+1. The training mixture manifest is unchanged; the schedule loader still binds to its SHA-256.
+2. Every already-applied switch point is identical after schedule validation.
+3. The first unapplied switch point is strictly after the checkpoint's `tokens_seen`.
+4. The transition is explicitly enabled on the CLI.
+
+This supports phase-boundary iteration: train a segment, export fixed per-category validation trajectories, build merged audit/validation feedback, compile a replacement schedule with the same historical prefix, then resume. It cannot rewrite prior switch points or historical sample exposure.

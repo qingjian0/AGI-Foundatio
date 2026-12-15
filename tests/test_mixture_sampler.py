@@ -467,3 +467,123 @@ def test_pretraining_exports_fixed_domain_validation_history_and_resumes(
     with pytest.raises(ValueError, match="must match the checkpoint"):
         pretrain_main()
 
+
+def test_pretraining_allows_future_only_schedule_handoff(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    train_manifest = _build_manifest(tmp_path / "data", "train")
+    validation_manifest = _build_manifest(tmp_path / "data", "validation")
+    sampler = CategoryMixtureSampler(train_manifest, seed=27)
+    checkpoint = tmp_path / "handoff-pretrain.pt"
+
+    first_point = {
+        "at_tokens": 0,
+        "category_weights": {"zh-general": 0.75, "en-general": 0.25},
+        "max_l1_change": 2.0,
+    }
+    original_schedule = {
+        "schema_version": SCHEDULE_SCHEMA,
+        "status": SCHEDULE_STATUS,
+        "mixture_manifest_sha256": sampler.manifest_sha256,
+        "switch_points": [
+            first_point,
+            {
+                "at_tokens": 56,
+                "category_weights": {"zh-general": 0.75, "en-general": 0.25},
+                "max_l1_change": 2.0,
+            },
+        ],
+    }
+    original_path = tmp_path / "schedule-original.json"
+    original_path.write_text(
+        json.dumps(original_schedule, sort_keys=True), encoding="utf-8"
+    )
+    original_sha256 = _sha256(original_path)
+
+    arguments = [
+        "pretrain_lm100m.py",
+        "--mixture-manifest", str(train_manifest),
+        "--mixture-schedule", str(original_path),
+        "--validation-mixture-manifest", str(validation_manifest),
+        "--checkpoint", str(checkpoint),
+        "--steps", "2",
+        "--total-steps", "4",
+        "--batch-size", "2",
+        "--sequence-length", "8",
+        "--small-model",
+        "--device", "cpu",
+    ]
+    monkeypatch.setattr(sys, "argv", arguments)
+    pretrain_main()
+    first = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert first["tokens_seen"] == 28
+    assert first["mixture_schedule_index"] == 1
+    assert first["mixture_schedule_applied_prefix"] == [{
+        "at_tokens": 0,
+        "category_weights": {"zh-general": 0.75, "en-general": 0.25},
+        "max_l1_change": 2.0,
+    }]
+    assert first["mixture_schedule_sha256"] == original_sha256
+
+    replacement_schedule = {
+        "schema_version": SCHEDULE_SCHEMA,
+        "status": SCHEDULE_STATUS,
+        "mixture_manifest_sha256": sampler.manifest_sha256,
+        "switch_points": [
+            first_point,
+            {
+                "at_tokens": 42,
+                "category_weights": {"zh-general": 0.25, "en-general": 0.75},
+                "max_l1_change": 2.0,
+            },
+        ],
+    }
+    replacement_path = tmp_path / "schedule-replacement.json"
+    replacement_path.write_text(
+        json.dumps(replacement_schedule, sort_keys=True), encoding="utf-8"
+    )
+    replacement_sha256 = _sha256(replacement_path)
+    resumed_arguments = list(arguments)
+    resumed_arguments[resumed_arguments.index("--mixture-schedule") + 1] = str(replacement_path)
+    resumed_arguments[resumed_arguments.index("--steps") + 1] = "1"
+    resumed_arguments.extend(["--resume", "--allow-mixture-schedule-transition"])
+    monkeypatch.setattr(sys, "argv", resumed_arguments)
+    pretrain_main()
+
+    resumed = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert resumed["step"] == 3
+    assert resumed["tokens_seen"] == 42
+    assert resumed["mixture_schedule_sha256"] == replacement_sha256
+    assert resumed["mixture_schedule_index"] == 2
+    assert resumed["mixture_sampler"]["weights"]["zh-general"] == pytest.approx(0.25)
+    assert resumed["mixture_sampler"]["weights"]["en-general"] == pytest.approx(0.75)
+    assert resumed["mixture_schedule_transition_history"] == [{
+        "from_schedule_sha256": original_sha256,
+        "to_schedule_sha256": replacement_sha256,
+        "at_tokens_seen": 28,
+        "applied_prefix_length": 1,
+        "first_new_switch_at_tokens": 42,
+    }]
+
+    tampered_schedule = {
+        "schema_version": SCHEDULE_SCHEMA,
+        "status": SCHEDULE_STATUS,
+        "mixture_manifest_sha256": sampler.manifest_sha256,
+        "switch_points": [
+            {
+                "at_tokens": 0,
+                "category_weights": {"zh-general": 0.5, "en-general": 0.5},
+                "max_l1_change": 2.0,
+            },
+            replacement_schedule["switch_points"][1],
+        ],
+    }
+    tampered_path = tmp_path / "schedule-tampered-prefix.json"
+    tampered_path.write_text(
+        json.dumps(tampered_schedule, sort_keys=True), encoding="utf-8"
+    )
+    tampered_arguments = list(resumed_arguments)
+    tampered_arguments[tampered_arguments.index("--mixture-schedule") + 1] = str(tampered_path)
+    monkeypatch.setattr(sys, "argv", tampered_arguments)
+    with pytest.raises(ValueError, match="preserve every previously applied switch point"):
+        pretrain_main()
