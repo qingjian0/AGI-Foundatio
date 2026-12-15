@@ -4,11 +4,11 @@ import copy
 
 import pytest
 
-from scripts.build_weighted_audit_feedback import build_weighted_feedback
 from scripts.build_mixture_schedule import (
     MIXTURE_MANIFEST_SCHEMA,
     build_mixture_schedule,
 )
+from scripts.build_weighted_audit_feedback import build_weighted_feedback
 from scripts.dynamic_mixture_scheduler import build_dynamic_mix
 
 
