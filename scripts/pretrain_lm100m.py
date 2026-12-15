@@ -576,7 +576,7 @@ def main() -> None:
                 "applied_prefix_length": saved_schedule_index,
                 "first_new_switch_at_tokens": next_threshold,
             })
-        elif saved_applied_prefix is not None and (
+        elif mixture_schedule is not None and saved_applied_prefix is not None and (
             not isinstance(saved_applied_prefix, list)
             or saved_applied_prefix != mixture_schedule[:saved_schedule_index]
         ):
