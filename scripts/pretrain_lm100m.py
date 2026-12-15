@@ -218,6 +218,8 @@ def main() -> None:
         )
         if validation_sampler.category_names != mixture_sampler.category_names:
             raise ValueError("training and validation mixture categories must match")
+        if validation_sampler.tokenizer_sha256 != mixture_sampler.tokenizer_sha256:
+            raise ValueError("training and validation mixture tokenizer SHA-256 values must match")
     elif args.validation_tokens:
         validation_tokens, validation_metadata = load_token_tensor(
             args.validation_tokens,
@@ -233,6 +235,25 @@ def main() -> None:
             raise ValueError(f"validation tokens must use {RAW_INT32_FORMAT} storage")
         if validation_tokens.dtype not in (torch.int16, torch.int32, torch.int64, torch.uint16):
             raise ValueError("validation token tensor must use an integer dtype")
+        train_tokenizer_sha256 = (
+            token_metadata.get("tokenizer_sha256")
+            if isinstance(token_metadata, dict) else None
+        )
+        validation_tokenizer_sha256 = (
+            validation_metadata.get("tokenizer_sha256")
+            if isinstance(validation_metadata, dict) else None
+        )
+        if train_tokenizer_sha256 is not None or validation_tokenizer_sha256 is not None:
+            if (
+                not isinstance(train_tokenizer_sha256, str)
+                or len(train_tokenizer_sha256) != 64
+                or not isinstance(validation_tokenizer_sha256, str)
+                or len(validation_tokenizer_sha256) != 64
+                or train_tokenizer_sha256 != validation_tokenizer_sha256
+            ):
+                raise ValueError(
+                    "training and validation token manifests must share the same tokenizer SHA-256"
+                )
     if args.small_model:
         config = LMConfig(vocab_size=256, max_seq_len=max(args.sequence_length, 8),
                           n_layers=2, hidden_size=32, n_heads=4,

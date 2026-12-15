@@ -31,6 +31,7 @@ def snapshot() -> dict:
     }
     return {
         "snapshot_id": "fixture-v1",
+        "source_snapshot": {"tokenizer_sha256": "a" * 64},
         "target_training_tokens": 2_000_000_000,
         "categories": {
             name: {"target_tokens": target, "actual_tokens": actuals[name]}
@@ -152,3 +153,14 @@ def test_feedback_changes_schedule_weights_and_is_auditable(
     assert after["category_weights"]["zh-general"] > before["category_weights"]["zh-general"]
     assert result["stage_metadata"][1]["feedback_sha256"]
     assert result["policy"]["training_approval"] is False
+
+
+
+def test_builder_rejects_snapshot_and_train_manifest_tokenizer_mismatch(
+    snapshot: dict, training_manifest: dict
+) -> None:
+    training_manifest["tokenizer_sha256"] = "b" * 64
+    with pytest.raises(ValueError, match="same tokenizer SHA-256"):
+        build_mixture_schedule(snapshot, training_manifest, b"{}", b"{}", [
+            {"at_tokens": 0, "phase": "warmup"}
+        ])

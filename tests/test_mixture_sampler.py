@@ -48,6 +48,7 @@ def _build_manifest(
     alpha_max_exposure: float | None = None,
     review_status: str = "verified",
     storage_format: str = "torch",
+    tokenizer_sha256: str = TOKENIZER_SHA256,
 ) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     source_ids = {
@@ -88,7 +89,7 @@ def _build_manifest(
             "tokens": int(tokens.numel()),
             "dtype": "int32",
             **token_metadata,
-            "tokenizer_sha256": TOKENIZER_SHA256,
+            "tokenizer_sha256": tokenizer_sha256,
             "token_id_min": int(tokens.min()),
             "token_id_max": int(tokens.max()),
             "output_sha256": _sha256(token_path),
@@ -115,7 +116,7 @@ def _build_manifest(
 
     mixture_manifest = {
         "schema_version": "agi100m-category-mixture-manifest-v1",
-        "tokenizer_sha256": TOKENIZER_SHA256,
+        "tokenizer_sha256": tokenizer_sha256,
         "source_review_register": {
             "path": register_path.name,
             "sha256": _sha256(register_path),
@@ -388,4 +389,29 @@ def test_pretraining_cli_pins_disk_backed_train_and_validation_storage(
     ] + ["--resume"]
     monkeypatch.setattr(sys, "argv", without_disk_gate)
     with pytest.raises(ValueError, match="must match the checkpoint"):
+        pretrain_main()
+
+
+
+def test_pretraining_rejects_training_validation_tokenizer_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    train_manifest = _build_manifest(tmp_path / "data", "train")
+    validation_manifest = _build_manifest(
+        tmp_path / "data", "validation", tokenizer_sha256="b" * 64
+    )
+    arguments = [
+        "pretrain_lm100m.py",
+        "--mixture-manifest", str(train_manifest),
+        "--validation-mixture-manifest", str(validation_manifest),
+        "--checkpoint", str(tmp_path / "must-not-train.pt"),
+        "--steps", "1",
+        "--total-steps", "2",
+        "--batch-size", "1",
+        "--sequence-length", "8",
+        "--small-model",
+        "--device", "cpu",
+    ]
+    monkeypatch.setattr(sys, "argv", arguments)
+    with pytest.raises(ValueError, match="tokenizer SHA-256 values must match"):
         pretrain_main()

@@ -53,6 +53,16 @@ def build_mixture_schedule(
     tokenizer_sha = training_manifest.get("tokenizer_sha256")
     if not isinstance(tokenizer_sha, str) or len(tokenizer_sha) != 64:
         raise ValueError("training manifest requires tokenizer_sha256")
+    source_snapshot = snapshot.get("source_snapshot")
+    snapshot_tokenizer_sha = (
+        source_snapshot.get("tokenizer_sha256")
+        if isinstance(source_snapshot, dict)
+        else snapshot.get("tokenizer_sha256")
+    )
+    if not isinstance(snapshot_tokenizer_sha, str) or len(snapshot_tokenizer_sha) != 64:
+        raise ValueError("quota snapshot requires its tokenizer SHA-256")
+    if snapshot_tokenizer_sha != tokenizer_sha:
+        raise ValueError("quota snapshot and training mixture must use the same tokenizer SHA-256")
     if isinstance(budget, bool) or not isinstance(budget, int) or budget <= 0:
         raise ValueError("snapshot target_training_tokens must be a positive integer")
 
