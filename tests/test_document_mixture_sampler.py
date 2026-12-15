@@ -127,6 +127,8 @@ def test_samples_never_cross_document_boundaries_or_use_short_documents(tmp_path
     )
     batch, categories = sampler.sample_batch(256, 16, torch.device("cpu"))
     assert categories == ["zh-general"] * 256
+    assert sampler.unique_tokens["zh-general"] == 64
+    assert sampler.metrics()["zh-general"]["unique_tokens"] == 64
     for row in batch:
         values = torch.unique(row)
         assert values.numel() == 1

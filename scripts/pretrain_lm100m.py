@@ -19,7 +19,7 @@ from agi_ai.lm100m.document_mixture_sampler import (
 )
 from agi_ai.lm100m.mixture_schedule import apply_due_switches, load_mixture_schedule
 from agi_ai.lm100m.model import AGI100MLM, LMConfig
-from agi_ai.token_storage import load_token_tensor
+from agi_ai.token_storage import RAW_INT32_FORMAT, load_token_tensor
 
 
 def parse_args() -> argparse.Namespace:
@@ -51,6 +51,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--require-document-index", action="store_true")
+    parser.add_argument("--require-disk-backed-tokens", action="store_true")
     parser.add_argument("--small-model", action="store_true",
                         help="Use a tiny model for CI/smoke tests.")
     return parser.parse_args()
@@ -140,6 +141,8 @@ def main() -> None:
         raise ValueError("--validation-mixture-manifest requires --mixture-manifest")
     if args.validation_token_manifest and not args.validation_tokens:
         raise ValueError("--validation-token-manifest requires --validation-tokens")
+    if args.require_document_index and not args.mixture_manifest:
+        raise ValueError("--require-document-index requires --mixture-manifest")
 
     mixture_sampler = None
     mixture_plan_sha256 = None
@@ -154,6 +157,7 @@ def main() -> None:
             seed=args.seed,
             expected_split="train",
             require_document_index=args.require_document_index,
+            require_disk_backed_tokens=args.require_disk_backed_tokens,
             verify_token_sha256=args.verify_token_sha256,
         )
         if args.mixture_plan:
@@ -185,6 +189,10 @@ def main() -> None:
         )
         if tokens.numel() == 0:
             raise ValueError("token corpus must not be empty")
+        if args.require_disk_backed_tokens and (
+            token_metadata is None or token_metadata.get("storage_format") != RAW_INT32_FORMAT
+        ):
+            raise ValueError(f"training tokens must use {RAW_INT32_FORMAT} storage")
         if tokens.dtype not in (torch.int16, torch.int32, torch.int64, torch.uint16):
             raise ValueError("token tensor must use an integer dtype")
         train_token_min = (
@@ -205,6 +213,7 @@ def main() -> None:
             seed=args.seed + 1,
             expected_split="validation",
             require_document_index=args.require_document_index,
+            require_disk_backed_tokens=args.require_disk_backed_tokens,
             verify_token_sha256=args.verify_token_sha256,
         )
         if validation_sampler.category_names != mixture_sampler.category_names:
@@ -218,6 +227,10 @@ def main() -> None:
         )
         if validation_tokens.numel() == 0:
             raise ValueError("validation token corpus must not be empty")
+        if args.require_disk_backed_tokens and (
+            validation_metadata is None or validation_metadata.get("storage_format") != RAW_INT32_FORMAT
+        ):
+            raise ValueError(f"validation tokens must use {RAW_INT32_FORMAT} storage")
         if validation_tokens.dtype not in (torch.int16, torch.int32, torch.int64, torch.uint16):
             raise ValueError("validation token tensor must use an integer dtype")
     if args.small_model:
@@ -395,6 +408,7 @@ def main() -> None:
         "scheduler": scheduler.state_dict(),
         "config": config.__dict__,
         "seed": args.seed,
+        "training_disk_backed_tokens_required": args.require_disk_backed_tokens,
         "training_document_sampling_mode": (
             "document-contained" if mixture_sampler is not None and mixture_sampler.document_aware else (
                 "legacy-shard-window" if mixture_sampler is not None else "flat-token-window"

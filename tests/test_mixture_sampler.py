@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import struct
 import sys
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 import torch
 
 from agi_ai.lm100m.mixture_sampler import CategoryMixtureSampler
+from agi_ai.token_storage import RAW_INT32_FORMAT
 from agi_ai.lm100m.mixture_schedule import (
     SCHEDULE_SCHEMA,
     SCHEDULE_STATUS,
@@ -45,6 +47,7 @@ def _build_manifest(
     *,
     alpha_max_exposure: float | None = None,
     review_status: str = "verified",
+    storage_format: str = "torch",
 ) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     source_ids = {
@@ -63,14 +66,28 @@ def _build_manifest(
 
     categories = {}
     for category, (source_id, revision) in source_ids.items():
-        token_path = root / f"{split}-{category}.pt"
         tokens = (torch.arange(512, dtype=torch.int32) % 256).clone()
-        torch.save(tokens, token_path)
+        if storage_format == "torch":
+            token_path = root / f"{split}-{category}.pt"
+            torch.save(tokens, token_path)
+            token_metadata = {"storage_format": "torch"}
+            shard_storage_format = "torch"
+        elif storage_format == "raw-int32":
+            token_path = root / f"{split}-{category}.i32"
+            token_path.write_bytes(struct.pack("<" + "i" * tokens.numel(), *tokens.tolist()))
+            token_metadata = {
+                "storage_format": RAW_INT32_FORMAT,
+                "byte_order": "little",
+                "token_file_bytes": token_path.stat().st_size,
+            }
+            shard_storage_format = "raw-int32"
+        else:
+            raise ValueError(f"unsupported fixture storage format: {storage_format}")
         token_manifest = {
             "split": split,
             "tokens": int(tokens.numel()),
             "dtype": "int32",
-            "storage_format": "torch",
+            **token_metadata,
             "tokenizer_sha256": TOKENIZER_SHA256,
             "token_id_min": int(tokens.min()),
             "token_id_max": int(tokens.max()),
@@ -92,7 +109,7 @@ def _build_manifest(
                 "tokens_path": token_path.name,
                 "token_manifest_path": token_manifest_path.name,
                 "token_manifest_sha256": _sha256(token_manifest_path),
-                "storage_format": "torch",
+                "storage_format": shard_storage_format,
             }],
         }
 
@@ -308,3 +325,21 @@ def test_schedule_rejects_non_monotonic_token_thresholds(tmp_path: Path) -> None
     schedule_path.write_text(json.dumps(schedule), encoding="utf-8")
     with pytest.raises(ValueError, match="strictly increasing"):
         load_mixture_schedule(schedule_path, sampler)
+
+
+def test_disk_backed_gate_rejects_torch_and_accepts_raw_int32(tmp_path: Path) -> None:
+    torch_manifest = _build_manifest(tmp_path / "torch", "train")
+    with pytest.raises(ValueError, match="raw-int32-le storage"):
+        CategoryMixtureSampler(torch_manifest, require_disk_backed_tokens=True)
+
+    raw_manifest = _build_manifest(
+        tmp_path / "raw", "train", storage_format="raw-int32"
+    )
+    sampler = CategoryMixtureSampler(
+        raw_manifest, require_disk_backed_tokens=True, verify_token_sha256=True
+    )
+    assert all(
+        shard["tokens"].dtype == torch.int32
+        for category in sampler.categories.values()
+        for shard in category["shards"]
+    )
