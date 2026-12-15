@@ -118,3 +118,16 @@ def test_minimum_threshold_and_prior_rules_are_checked() -> None:
         build_weighted_feedback(rows, report, prior_rate=0.7)
     with pytest.raises(ValueError, match="min_labeled_records"):
         build_weighted_feedback(rows, report, min_labeled_records=0)
+
+
+def test_duplicate_or_missing_document_ids_fail() -> None:
+    rows, report = _fixtures()
+    changed = copy.deepcopy(rows)
+    changed[1]["document_id"] = changed[0]["document_id"]
+    with pytest.raises(ValueError, match="duplicate document_id"):
+        build_weighted_feedback(changed, report)
+
+    changed = copy.deepcopy(rows)
+    changed[0]["document_id"] = ""
+    with pytest.raises(TypeError, match="document_id"):
+        build_weighted_feedback(changed, report)

@@ -119,9 +119,13 @@ def _validate_report_binding(
     observed_counts: Counter[str] = Counter()
     for index, row in enumerate(rows, 1):
         stratum_name = row.get("audit_stratum")
-        spec = strata.get(stratum_name)
-        if not isinstance(spec, dict):
+        if not isinstance(stratum_name, str) or not stratum_name:
+            raise TypeError(f"row {index} audit_stratum must be a non-empty string")
+        if stratum_name not in strata:
             raise ValueError(f"row {index} audit_stratum is absent from audit report")
+        spec = strata[stratum_name]
+        if not isinstance(spec, dict):
+            raise TypeError(f"audit report stratum {stratum_name!r} must be an object")
         source = row["source"]
         expected = {
             "primary_category": spec.get("primary_category"),
@@ -231,8 +235,15 @@ def build_weighted_feedback(
             "for the current dynamic_mixture_scheduler"
         )
 
+    seen_document_ids: set[str] = set()
     for index, row in enumerate(rows, 1):
         _validate_row(row, index)
+        document_id = row.get("document_id")
+        if not isinstance(document_id, str) or not document_id.strip():
+            raise TypeError(f"row {index} document_id must be a non-empty string")
+        if document_id in seen_document_ids:
+            raise ValueError(f"duplicate document_id in annotated audit input: {document_id}")
+        seen_document_ids.add(document_id)
     _validate_report_binding(rows, audit_report)
 
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -331,7 +342,7 @@ def build_weighted_feedback(
             "source_run_id": audit_report.get("source_provenance", {}).get("workflow_run_id"),
             "source_artifact_id": audit_report.get("source_provenance", {}).get("artifact_id"),
             "source_artifact_digest": audit_report.get("source_provenance", {}).get("artifact_digest"),
-            "audit_sample_sha256": input_sha256,
+            "annotated_jsonl_sha256": input_sha256,
             "audit_seed": audit_report.get("seed"),
             "strata": len(audit_report["strata"]),
         },

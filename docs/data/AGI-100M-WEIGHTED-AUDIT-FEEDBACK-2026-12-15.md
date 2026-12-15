@@ -19,7 +19,7 @@
 - 分子：人工质量为 high/medium，且来源相关性为 relevant/partially_relevant 的样本权重之和。
 - 分母：质量和来源相关性都有明确标签的样本权重之和；irrelevant 内容仍留在分母中。
 - uncertain 和空白标签不进入该比率分母，并单独反映在覆盖率中。
-- 使用 Kish effective sample size 和 Wilson 95% 区间报告抽样不确定性。
+- 使用 Kish effective sample size 和基于该有效样本量的近似 Wilson 95% 区间报告抽样不确定性；该区间是审计估算，不等同于完整的设计型分层方差估计。
 - 为防止小样本反馈剧烈改变配比，估计值按有效样本量向 0.5 收缩，默认先验强度为 20 个有效样本。当前动态调度器在 quality rate=0.5 时对权重保持中性。
 - 默认至少 20 条有效标注且 Kish 有效样本量不少于 10，才输出该类别的调度器反馈；否则省略该字段，调度器按中性反馈处理。
 
@@ -52,7 +52,7 @@ python scripts/build_weighted_audit_feedback.py \
 - sample count、分层 population、样本数量、source/config/category、sampling weight 全部与原始 audit report 一致。
 - 不允许未知 document_id、重复 ID、错误标签、非正数权重或 uncertain 无备注。
 - 低覆盖/低有效样本量类别不产生调度字段。
-- 输出明确保留原始 acquisition run、artifact ID 和 digest。
+- 输出明确保留原始 acquisition run、artifact ID 和 source artifact digest，同时单独记录合并后 annotated JSONL 的 SHA-256。
 - 全部输出标记为 candidate feedback，不表示来源许可已审核，不表示语料 release 或训练已批准。
 
 ## 最新人工审计状态
