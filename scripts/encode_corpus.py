@@ -158,7 +158,7 @@ def main() -> None:
             "token_file_bytes": args.output.stat().st_size,
             "token_id_min": token_id_min,
             "token_id_max": token_id_max,
-            "document_index": str(document_index),
+            "document_index": str(document_index.resolve()),
             "document_index_sha256": sha256_file(document_index),
             "source_document_counts": source_counts,
             "output_sha256": sha256_file(args.output),

@@ -1,5 +1,7 @@
 """Document-bound category sampling with disk-backed, reproducible indexes."""
 
+# ruff: noqa: I001
+
 from __future__ import annotations
 
 import hashlib
@@ -172,13 +174,13 @@ class DocumentAwareCategoryMixtureSampler(CategoryMixtureSampler):
                                 f"{key} document index has invalid JSON at line {line_number}"
                             ) from error
                         if not isinstance(document, dict):
-                            raise ValueError(f"{key} document index line {line_number} is not an object")
+                            raise TypeError(f"{key} document index line {line_number} is not an object")
 
                         start = document.get("token_start")
                         end = document.get("token_end_exclusive")
                         for value, field in ((start, "token_start"), (end, "token_end_exclusive")):
                             if isinstance(value, bool) or not isinstance(value, int):
-                                raise ValueError(
+                                raise TypeError(
                                     f"{key} document index line {line_number} has invalid {field}"
                                 )
                         if start != previous_end or end <= start or end > token_count:
