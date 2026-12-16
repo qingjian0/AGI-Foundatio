@@ -86,7 +86,7 @@ def build_dynamic_schedule(
         "split_isolation_verified",
     )
     if not isinstance(gates, dict):
-        raise ValueError("release_gates object is required")
+        raise TypeError("release_gates object is required")
     unresolved = [name for name in required_gates if gates.get(name) is not True]
     if unresolved:
         raise ValueError(f"unresolved release gates: {', '.join(unresolved)}")
