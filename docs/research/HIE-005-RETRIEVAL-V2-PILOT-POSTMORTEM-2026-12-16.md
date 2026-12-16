@@ -74,3 +74,34 @@ The repeat run's answerable exact match was 0.00–0.46% across the five OOD spl
 | Alternate serialization | 21.99% | 0.46% | 50.46% |
 
 This is a second independent run, not an aggregate pooling of both runs. Keep both artifacts as separate provenance records.
+
+## Latest replay and source-diff audit (2026-12-16)
+
+A third completed HIE-005 run was collected on head `5a97b3a9de5694de5387800dbda20f2814d09aa0`:
+
+- Actions run: `49766068611` (completed successfully).
+- Artifact: `top30-retrieval-v2-HIE-005`, artifact ID `16984712108`.
+- Seeds and training protocol are unchanged: 17/29/43, 400 updates, batch 16, AdamW, learning rate 0.001.
+- Its per-seed manifest hashes, final losses, selected thresholds, and complete evaluation records match the prior repeat artifact `16980353640` exactly.
+
+The latest run therefore reproduces the second run, rather than introducing a third distinct outcome. The latest aggregate remains a failed model-promotion result: answerable EM is 0.00–0.46% across the five OOD splits, and balanced accuracy is 49.31–50.46%. The aggregate report's status `PASS` means the aggregation workflow completed its contract; it does not mean HIE-005 passed the model-quality gate.
+
+A Git commit comparison narrows the unresolved discrepancy:
+
+- `2819195bad9e2c1f81c59885cef22bc49c39e75d` → `d90ec85ebabcdad9cc1a5fca79774b894c39fa13`: only this postmortem and the Markdown aggregate header/test changed. No training runner, dataset, or architecture implementation changed.
+- `d90ec85ebabcdad9cc1a5fca79774b894c39fa13` → `5a97b3a9de5694de5387800dbda20f2814d09aa0`: only this report and the implementation-census workflow concurrency key changed. No training runner, dataset, or architecture implementation changed.
+
+Thus the first-versus-second training divergence is not explained by a source-code change in the training path. The current workflow installs an unpinned CPU PyTorch package and does not record the exact Python/PyTorch versions, runner image, deterministic-algorithm setting, or initial model-state digest. These are reproducibility audit gaps, not proven causes of the divergence.
+
+### Required deterministic replay instrumentation
+
+Before interpreting small architecture deltas, the runner should record for every seed:
+
+1. Python, PyTorch, platform, CPU, and GitHub runner image/version.
+2. Deterministic-algorithm and backend settings; enable deterministic algorithms where supported and fail on unsupported nondeterministic operations.
+3. SHA-256 of the initialized model state immediately before training, plus a digest of the sampled training-example IDs for every step or a reproducible sampler-state trace.
+4. A compact training trace digest over step losses and final model-state tensors.
+5. Exact dependency lock/version metadata in the uploaded artifact.
+
+Then run the same candidate/seed twice on the same pinned environment. Compare initial-state digests first, then per-step batch IDs, loss trace, final weights, validation margins, and threshold. This separates initialization, sampling, optimization, and evaluation drift. Until this gate passes, keep architecture ranking decisions provisional.
+
