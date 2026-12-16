@@ -268,33 +268,39 @@ def _target_nll_batch(
     examples: list[RetrievalExample],
     device: torch.device,
 ) -> list[float]:
-    """Compute per-example teacher-forced target NLL in one right-padded batch."""
+    """Compute teacher-forced NLL in exact-length batches.
+
+    Some candidate modules have sequence-length-sensitive internal state.
+    Grouping only equal-length examples preserves the single-example forward
+    contract while still batching prompts that share the same byte length.
+    """
     if not examples:
         return []
     sequences: list[torch.Tensor] = []
     targets: list[torch.Tensor] = []
     starts: list[int] = []
-    for example in examples:
+    groups: dict[int, list[int]] = defaultdict(list)
+    for index, example in enumerate(examples):
         prompt = encode(example.prompt, device)
-        target = encode(example.target + "\\n", device)
-        sequences.append(torch.cat((prompt, target[:-1])))
+        target = encode(example.target + "\n", device)
+        sequence = torch.cat((prompt, target[:-1]))
+        sequences.append(sequence)
         targets.append(target)
         starts.append(prompt.numel() - 1)
+        groups[sequence.numel()].append(index)
 
-    lengths = [row.numel() for row in sequences]
-    max_length = max(lengths)
-    input_ids = torch.zeros(
-        (len(sequences), max_length), dtype=torch.long, device=device
-    )
-    for index, row in enumerate(sequences):
-        input_ids[index, : row.numel()] = row
-    logits = model(input_ids)
-    result = []
-    for index, target in enumerate(targets):
-        selected = logits[index, starts[index] : starts[index] + target.numel()]
-        result.append(float(F.cross_entropy(selected, target).detach().cpu()))
-    return result
-
+    results = [0.0] * len(examples)
+    for indices in groups.values():
+        input_ids = torch.stack([sequences[index] for index in indices])
+        logits = model(input_ids)
+        for batch_index, example_index in enumerate(indices):
+            target = targets[example_index]
+            start = starts[example_index]
+            selected = logits[batch_index, start : start + target.numel()]
+            results[example_index] = float(
+                F.cross_entropy(selected, target).detach().cpu()
+            )
+    return results
 
 def _position_quartile(index: int, count: int) -> str:
     return f"Q{min(4, int(index * 4 / count) + 1)}"
