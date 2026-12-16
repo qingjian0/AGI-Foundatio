@@ -1,6 +1,6 @@
 # Top-30 Retrieval V2 — Matched Architecture Comparison
 
-**Status:** workflow implemented; manual dispatch required. No results are claimed until its aggregate artifact exists.
+**Status:** workflow implemented; path-filtered push and manual dispatch enabled. No results are claimed until its aggregate artifact exists.
 
 ## Objective
 
@@ -35,7 +35,7 @@ Workflow: \`.github/workflows/top30-retrieval-v2-matched-comparison.yml\`
 
 Trigger: manual \`workflow_dispatch\`.
 
-Three candidate jobs run in parallel, each uploads one report. The aggregation job downloads all three reports, validates pairing, and emits JSON plus Markdown with hierarchical paired bootstrap confidence intervals.
+Three candidate jobs run in parallel, each uploads one report. The aggregation job downloads all three reports, validates pairing, and emits JSON plus Markdown with hierarchical paired bootstrap confidence intervals. Its timeout is 90 minutes because the 5,000-replicate paired bootstrap exceeded the former 30-minute job limit in two completed training runs.
 
 ## Interpretation rules
 
