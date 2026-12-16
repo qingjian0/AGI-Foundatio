@@ -36,11 +36,17 @@ def payload() -> dict:
         "baseline_shares": copy.deepcopy(CATEGORIES),
         "release_gates": copy.deepcopy(GATES),
         "windows": [
-            {"validation_loss": {name: 2.0 for name in CATEGORIES}},
-            {"validation_loss": {
-                **{name: 2.0 for name in CATEGORIES},
-                "zh-general": 4.0,
-                "science-tech": 3.0,
+            {"validation_loss_by_seed": {
+                f"seed-{seed}": {name: 2.0 for name in CATEGORIES}
+                for seed in range(3)
+            }},
+            {"validation_loss_by_seed": {
+                f"seed-{seed}": {
+                    **{name: 2.0 for name in CATEGORIES},
+                    "zh-general": 4.0,
+                    "science-tech": 3.0,
+                }
+                for seed in range(3)
             }},
         ],
     }
@@ -82,14 +88,14 @@ def test_dynamic_schedule_rejects_unresolved_release_gate() -> None:
 
 def test_dynamic_schedule_rejects_missing_domain_loss() -> None:
     data = payload()
-    del data["windows"][0]["validation_loss"]["code"]
+    del data["windows"][0]["validation_loss_by_seed"]["seed-0"]["code"]
     with pytest.raises(ValueError, match="exactly"):
         build_dynamic_schedule(data)
 
 
 def test_dynamic_schedule_rejects_non_positive_or_non_finite_loss() -> None:
     data = payload()
-    data["windows"][0]["validation_loss"]["code"] = float("nan")
+    data["windows"][0]["validation_loss_by_seed"]["seed-0"]["code"] = float("nan")
     with pytest.raises(ValueError, match="finite"):
         build_dynamic_schedule(data)
 
@@ -106,3 +112,20 @@ def test_dynamic_schedule_requires_immutable_provenance_ids() -> None:
     data["corpus_snapshot_id"] = ""
     with pytest.raises(ValueError, match="immutable identifier"):
         build_dynamic_schedule(data)
+
+
+def test_dynamic_schedule_requires_actual_per_seed_loss_trajectories() -> None:
+    data = payload()
+    del data["windows"][0]["validation_loss_by_seed"]["seed-2"]
+    with pytest.raises(ValueError, match="exactly 3 distinct seed entries"):
+        build_dynamic_schedule(data)
+
+
+def test_dynamic_schedule_aggregates_seed_losses_geometrically() -> None:
+    data = payload()
+    data["windows"][0]["validation_loss_by_seed"]["seed-0"]["zh-general"] = 1.0
+    data["windows"][0]["validation_loss_by_seed"]["seed-1"]["zh-general"] = 4.0
+    data["windows"][0]["validation_loss_by_seed"]["seed-2"]["zh-general"] = 16.0
+    result = build_dynamic_schedule(data)
+    assert result["windows"][0]["validation_loss"]["zh-general"] == pytest.approx(4.0)
+    assert len(result["windows"][0]["validation_loss_by_seed"]) == 3
