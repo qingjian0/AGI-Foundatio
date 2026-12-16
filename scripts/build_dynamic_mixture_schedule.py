@@ -140,18 +140,39 @@ def build_dynamic_schedule(
     for index, window in enumerate(windows):
         if not isinstance(window, dict):
             raise TypeError(f"windows[{index}] must be an object")
-        losses = window.get("validation_loss")
-        if not isinstance(losses, dict) or set(losses) != categories:
+        seed_losses = window.get("validation_loss_by_seed")
+        if not isinstance(seed_losses, dict) or len(seed_losses) != seed_count:
             raise ValueError(
-                f"windows[{index}].validation_loss must contain exactly: {sorted(categories)}"
+                f"windows[{index}].validation_loss_by_seed must contain exactly "
+                f"{seed_count} distinct seed entries"
             )
+        numeric_seed_losses: dict[str, dict[str, float]] = {}
+        for seed_id, losses in sorted(seed_losses.items()):
+            if not isinstance(seed_id, str) or not seed_id.strip():
+                raise ValueError("every validation seed must have a non-empty identifier")
+            if not isinstance(losses, dict) or set(losses) != categories:
+                raise ValueError(
+                    f"windows[{index}].validation_loss_by_seed.{seed_id} must contain "
+                    f"exactly: {sorted(categories)}"
+                )
+            numeric_seed_losses[seed_id] = {
+                name: _finite_number(
+                    losses[name],
+                    f"windows[{index}].validation_loss_by_seed.{seed_id}.{name}",
+                )
+                for name in sorted(categories)
+            }
+            if any(value <= 0 for value in numeric_seed_losses[seed_id].values()):
+                raise ValueError("validation losses must be strictly positive")
+
+        # Geometric mean preserves the log-loss scale used by the weighting rule.
         numeric_losses = {
-            name: _finite_number(losses[name], f"windows[{index}].validation_loss.{name}")
+            name: math.exp(
+                sum(math.log(seed[name]) for seed in numeric_seed_losses.values())
+                / seed_count
+            )
             for name in sorted(categories)
         }
-        if any(value <= 0 for value in numeric_losses.values()):
-            raise ValueError("validation losses must be strictly positive")
-
         mean_log_loss = sum(math.log(value) for value in numeric_losses.values()) / len(categories)
         raw = {
             name: baseline[name]
@@ -189,6 +210,7 @@ def build_dynamic_schedule(
             "token_start": token_start,
             "token_end_exclusive": token_start + tokens_per_window,
             "validation_loss": numeric_losses,
+            "validation_loss_by_seed": numeric_seed_losses,
             "sampling_shares": final,
             "token_quotas": token_quotas,
             "sum_sampling_shares": sum(final.values()),
