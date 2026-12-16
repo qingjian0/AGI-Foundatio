@@ -63,6 +63,13 @@ def test_hie005_one_step_candidate_smoke() -> None:
         "unseen_value_ood", "format_ood",
     }
     assert run["threshold_selection"]["threshold_source"] == "mixed_validation_only"
+    assert run["runtime_fingerprint"]["deterministic_algorithms"] is True
+    assert run["runtime_fingerprint"]["torch"]
+    repro = run["reproducibility"]
+    for key in ("initial_model_state_sha256", "sampler_trace_sha256", "loss_trace_sha256", "final_model_state_sha256", "training_trace_sha256"):
+        assert len(repro[key]) == 64
+    assert repro["sampled_steps"] == 1
+    assert repro["sampled_presentations"] == 4
     for split in result["aggregate"]:
         metrics = run["evaluation"][split]["metrics"]
         assert metrics["examples"] == 12
@@ -113,3 +120,23 @@ def test_batched_generation_and_target_nll_match_single_example_paths() -> None:
         batch_nll = _target_nll_batch(model, examples, device)
         for expected, actual in zip(single_nll, batch_nll, strict=True):
             assert math.isclose(expected, actual, rel_tol=1e-5, abs_tol=1e-5)
+
+
+def test_model_state_digest_is_stable_and_sensitive_to_weights() -> None:
+    import torch
+    from torch import nn
+    from scripts.run_top30_retrieval_matrix_v2 import _model_state_sha256
+    torch.manual_seed(19)
+    model = nn.Linear(4, 3)
+    first = _model_state_sha256(model)
+    assert first == _model_state_sha256(model)
+    with torch.no_grad():
+        model.weight[0, 0].add_(1.0)
+    assert first != _model_state_sha256(model)
+
+
+def test_deterministic_algorithms_are_enabled() -> None:
+    import torch
+    from scripts.run_top30_retrieval_matrix_v2 import _configure_determinism
+    _configure_determinism()
+    assert torch.are_deterministic_algorithms_enabled()

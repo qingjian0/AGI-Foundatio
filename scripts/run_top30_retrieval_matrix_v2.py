@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
+import platform
 import random
 import statistics
+import struct
 import sys
 import time
 from collections import defaultdict
@@ -41,6 +45,55 @@ EVAL_SPLITS = (
 COMMON_CONTEXT_LENGTH = 512
 POSITIVE_BYTE = ord("P")
 NEGATIVE_BYTE = ord("U")
+
+
+def _configure_determinism() -> None:
+    """Fail fast if the selected backend cannot honor deterministic operations."""
+    torch.use_deterministic_algorithms(True)
+    if hasattr(torch.backends, "cudnn"):
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+
+
+def _runtime_fingerprint() -> dict[str, Any]:
+    cpu_model = platform.processor() or None
+    cpu_flags: list[str] = []
+    cpuinfo = Path("/proc/cpuinfo")
+    if cpuinfo.exists():
+        lines = cpuinfo.read_text(encoding="utf-8", errors="replace").splitlines()
+        for line in lines:
+            if line.lower().startswith(("model name", "hardware")) and ":" in line:
+                cpu_model = line.split(":", 1)[1].strip()
+                break
+        for line in lines:
+            if line.lower().startswith("flags") and ":" in line:
+                cpu_flags = line.split(":", 1)[1].split()
+                break
+    return {
+        "python": sys.version, "python_implementation": platform.python_implementation(),
+        "platform": platform.platform(), "machine": platform.machine(),
+        "processor": cpu_model, "cpu_flags": cpu_flags, "torch": torch.__version__,
+        "torch_config": torch.__config__.show(), "torch_num_threads": torch.get_num_threads(),
+        "torch_num_interop_threads": torch.get_num_interop_threads(),
+        "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+        "deterministic_debug_mode": torch.get_deterministic_debug_mode(),
+        "mkldnn_enabled": bool(torch.backends.mkldnn.enabled),
+        "environment": {key: os.environ.get(key) for key in (
+            "GITHUB_ACTIONS", "ImageOS", "ImageVersion", "RUNNER_OS", "RUNNER_ARCH",
+            "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "PYTHONHASHSEED",
+        )},
+    }
+
+
+def _model_state_sha256(model: nn.Module) -> str:
+    digest = hashlib.sha256()
+    for name, tensor in sorted(model.state_dict().items()):
+        value = tensor.detach().cpu().contiguous()
+        digest.update(name.encode("utf-8"))
+        digest.update(str(value.dtype).encode("ascii"))
+        digest.update(repr(tuple(value.shape)).encode("ascii"))
+        digest.update(bytes(value.reshape(-1).view(torch.uint8).tolist()))
+    return digest.hexdigest()
 
 
 def _catalog(catalog: str) -> list[dict[str, Any]]:
@@ -470,6 +523,7 @@ def run_candidate(
     device_name: str = "cpu",
     max_new_bytes: int = 16,
 ) -> dict[str, Any]:
+    _configure_determinism()
     if not candidate_id:
         raise ValueError("candidate_id is required")
     if not seeds or len(set(seeds)) != len(seeds) or any(seed not in SEEDS for seed in seeds):
@@ -502,16 +556,25 @@ def run_candidate(
         native_context = int(model.context_length)
         model.context_length = COMMON_CONTEXT_LENGTH
         _set_training_retrieval_index(model, item, train, device)
+        runtime_fingerprint = _runtime_fingerprint()
+        initial_model_sha256 = _model_state_sha256(model)
         untrained_baseline = _untrained_random_baseline(
             model, suite, device, max_new_bytes
         )
         optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
         losses: list[float] = []
+        sampler_digest = hashlib.sha256()
+        loss_digest = hashlib.sha256()
         processed_tokens = 0
         started = time.perf_counter()
         model.train()
         for step in range(steps):
             batch = random.choices(train, k=batch_size)
+            sampler_digest.update(str(step).encode("ascii"))
+            sampler_digest.update(b"\0")
+            for example in batch:
+                sampler_digest.update(example.sample_id.encode("utf-8"))
+                sampler_digest.update(b"\0")
             loss, token_count = batch_loss(model, batch, device)
             if not torch.isfinite(loss):
                 raise FloatingPointError(f"non-finite loss at {candidate_id}/{seed}/{step}")
@@ -519,9 +582,17 @@ def run_candidate(
             loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             optimizer.step()
-            losses.append(float(loss.detach().cpu()))
+            loss_value = float(loss.detach().cpu())
+            losses.append(loss_value)
+            loss_digest.update(struct.pack("<d", loss_value))
             processed_tokens += token_count
         train_seconds = time.perf_counter() - started
+        final_model_sha256 = _model_state_sha256(model)
+        sampler_sha256 = sampler_digest.hexdigest()
+        loss_trace_sha256 = loss_digest.hexdigest()
+        training_trace_sha256 = hashlib.sha256(
+            (initial_model_sha256 + sampler_sha256 + loss_trace_sha256 + final_model_sha256).encode("ascii")
+        ).hexdigest()
         print(f"[{candidate_id}] seed={seed} train complete in {train_seconds:.1f}s; evaluation starts", flush=True)
         model.eval()
 
@@ -556,6 +627,16 @@ def run_candidate(
         runs.append({
             "seed": seed,
             "manifest_sha256": dataset_sha,
+            "runtime_fingerprint": runtime_fingerprint,
+            "reproducibility": {
+                "initial_model_state_sha256": initial_model_sha256,
+                "sampler_trace_sha256": sampler_sha256,
+                "loss_trace_sha256": loss_trace_sha256,
+                "final_model_state_sha256": final_model_sha256,
+                "training_trace_sha256": training_trace_sha256,
+                "sampled_steps": steps,
+                "sampled_presentations": steps * batch_size,
+            },
             "dataset_contract": contract,
             "untrained_random_model_baseline": untrained_baseline,
             "threshold_selection": {
