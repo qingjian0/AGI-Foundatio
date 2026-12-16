@@ -151,8 +151,10 @@ Implemented in `scripts/build_dynamic_mixture_schedule.py` with regression tests
 Input contract:
 - `baseline_shares`: exact category map summing to 1.0.
 - `release_gates`: all six booleans must be true: source rights, privacy review, human quality review, deduplication, benchmark-contamination review and split isolation.
-- `windows`: ordered proxy windows, each containing a positive finite `validation_loss` for every category.
-- Optional `tokens_per_window`, `corpus_snapshot_id`, `proxy_experiment_id` and `seed_count`.
+- `windows`: ordered proxy windows, each containing `validation_loss_by_seed`, a mapping from at least three immutable seed IDs to complete positive finite category-loss maps.
+- `seed_count` must equal the number of supplied seed trajectories; it is no longer accepted as metadata without the underlying per-seed evidence.
+- Category losses are aggregated by geometric mean across seeds before calculating weights; both aggregate and per-seed losses are retained in the output.
+- `corpus_snapshot_id` and `proxy_experiment_id` are required non-empty immutable identifiers; `tokens_per_window` is optional.
 
 Default planner:
 - Temperature 0.20 on centered log validation loss.
@@ -167,13 +169,15 @@ CLI:
 
 The six release gates intentionally block schedule emission until the candidate pool has passed the stated corpus review. The planner does not itself verify those reviews; it requires their explicit upstream result. The schedule is report-only and is not a document selector.
 
-Tests cover deterministic output, exact per-window budget conservation, baseline-relative bounds, loss-responsive weights, unresolved-gate rejection, missing-domain rejection and non-finite loss rejection.
+Tests cover deterministic output, exact per-window budget conservation, baseline-relative bounds, loss-responsive weights, unresolved-gate rejection, missing-domain rejection, non-finite loss rejection, missing seed trajectories and geometric aggregation. Input structure is specified in `schemas/agi100m-dynamic-mixture-input.schema.json`; `examples/agi100m-dynamic-mixture-input.template.json` is intentionally blocked (all release gates false and no proxy windows).
 
 ## Updated implementation status
 
 - Dynamic-mixture research protocol: documented.
 - Report-only planner: implemented on the research branch.
-- Planner regression tests: added; latest Foundation CI is running on PR #30 head `a2464ad2829abed02964ba358e7b6fa850627838`.
+- Planner regression tests: added; latest Foundation CI is running on PR #30 head `9ad0e0eeb3f1a9b1b4b8ef7680d6a2208f7e41a4`.
+- Multi-seed contract: implemented; per-window loss evidence must include at least three actual seed trajectories.
+- Input JSON Schema and a deliberately blocked template: added for reproducible handoff.
 - Proxy validation trajectories: not yet available.
 - Human annotation and source-rights promotion: still pending.
 - Dynamic-versus-static three-seed comparison: not run.
