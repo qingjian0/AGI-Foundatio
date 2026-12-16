@@ -92,3 +92,17 @@ def test_dynamic_schedule_rejects_non_positive_or_non_finite_loss() -> None:
     data["windows"][0]["validation_loss"]["code"] = float("nan")
     with pytest.raises(ValueError, match="finite"):
         build_dynamic_schedule(data)
+
+
+def test_dynamic_schedule_requires_three_seed_proxy_evidence() -> None:
+    data = payload()
+    data["seed_count"] = 2
+    with pytest.raises(ValueError, match="at least 3"):
+        build_dynamic_schedule(data)
+
+
+def test_dynamic_schedule_requires_immutable_provenance_ids() -> None:
+    data = payload()
+    data["corpus_snapshot_id"] = ""
+    with pytest.raises(ValueError, match="immutable identifier"):
+        build_dynamic_schedule(data)
