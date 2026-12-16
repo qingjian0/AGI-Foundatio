@@ -105,3 +105,15 @@ Before interpreting small architecture deltas, the runner should record for ever
 
 Then run the same candidate/seed twice on the same pinned environment. Compare initial-state digests first, then per-step batch IDs, loss trace, final weights, validation margins, and threshold. This separates initialization, sampling, optimization, and evaluation drift. Until this gate passes, keep architecture ranking decisions provisional.
 
+### Environment-log cross-check
+
+The workflow job logs for the first run `49747232663` and second run `49757072175` were inspected after the source-diff audit. Both report the same visible software environment:
+
+- GitHub runner version: `2.338.2`.
+- Runner image: `ubuntu-26.04`, image release `ubuntu26/20261129.15`.
+- CPython: `3.11.18`.
+- PyTorch: `2.15.0+cpu`.
+
+Therefore, although the workflow currently installs PyTorch without an exact version pin, **PyTorch-version drift is not supported as the explanation for these two observed runs**: both logs show the same resolved version and runner image. The physical CPU model/features and numerical backend details were not recorded, and the run artifacts do not contain per-step batch IDs, loss traces, or initial/final state digests. The source and visible environment comparisons have narrowed the unexplained difference, but have not identified its cause.
+
+The next controlled replay must capture CPU model/features and backend configuration, enable deterministic-algorithm enforcement, and record initial-state, sampler, loss-trace, and final-state digests. If two replays still diverge under an identical captured environment, bisect the training trace to the first differing step before changing the model or benchmark.
