@@ -33,7 +33,7 @@ All candidates receive the same seed-specific manifests and paired sample IDs. T
 
 Workflow: \`.github/workflows/top30-retrieval-v2-matched-comparison.yml\`
 
-Trigger: manual \`workflow_dispatch\`.
+Triggers: push to `research/top30-unified-research-v01` when benchmark, runner, compiler, candidate-generation, test, or workflow paths change; manual `workflow_dispatch` is also available.
 
 Three candidate jobs run in parallel, each uploads one report. The aggregation job downloads all three reports, validates pairing, and emits JSON plus Markdown with hierarchical paired bootstrap confidence intervals. Its timeout is 90 minutes because the 5,000-replicate paired bootstrap exceeded the former 30-minute job limit in two completed training runs.
 
