@@ -45,3 +45,32 @@ The original Markdown aggregate table emitted ten metric cells but declared only
 ## Scope
 
 This is a synthetic key-value retrieval diagnostic. It does not measure Chinese or English language modeling, code generation, mathematics, or general AGI capability.
+
+
+## Independent repeat run and reproducibility finding
+
+A second completed run on the same commit `d90ec85ebabcdad9cc1a5fca79774b894c39fa13` was collected through PR-triggered Actions run `49757072175` (artifact `16980353640`). It used the same seeds, protocol, and per-seed dataset manifest hashes as the first run `49747232663` (artifact `16979700321`).
+
+The second run independently confirms the failed retrieval result, while exposing a reproducibility issue:
+
+| Seed | First-run final loss | Repeat final loss | First threshold | Repeat threshold |
+|---:|---:|---:|---:|---:|
+| 17 | 0.3479 | 0.3539 | +1.4451 | -2.3546 |
+| 29 | 0.2888 | 0.2966 | +1.3375 | +1.4420 |
+| 43 | 0.3111 | 0.3111 | -1.9634 | -1.9634 |
+
+The dataset SHA-256 manifests match exactly across the two runs for each seed. Nevertheless, seed 17's selected threshold changes sign and seed 29's threshold shifts, with corresponding changes in the OOD metrics. This means the current run is not yet demonstrated to be bitwise/reliably reproducible from the recorded seed alone. The cause has not yet been isolated; do not attribute it to a specific kernel or random source without a controlled replay.
+
+The repeat run's answerable exact match was 0.00–0.46% across the five OOD splits, and balanced accuracy remained 49.31–50.46%. The repeat therefore does not change the no-promotion decision. It does strengthen the case for adding an explicit deterministic replay check before interpreting small candidate deltas.
+
+### Repeat-run metric snapshot
+
+| OOD split | Raw EM | Answerable EM | Balanced accuracy |
+|---|---:|---:|---:|
+| Assignment remapping | 19.79% | 0.46% | 49.77% |
+| Unseen numeric key ID | 25.12% | 0.23% | 49.31% |
+| Unseen key prefix | 30.21% | 0.00% | 50.46% |
+| Unseen value vocabulary | 25.23% | 0.00% | 49.77% |
+| Alternate serialization | 21.99% | 0.46% | 50.46% |
+
+This is a second independent run, not an aggregate pooling of both runs. Keep both artifacts as separate provenance records.
