@@ -68,3 +68,48 @@ def test_hie005_one_step_candidate_smoke() -> None:
         assert metrics["examples"] == 12
         assert metrics["false_accept_rate"] is not None
         assert metrics["false_unknown_rate"] is not None
+
+
+def test_batched_generation_and_target_nll_match_single_example_paths() -> None:
+    import math
+
+    import torch
+
+    from agi_ai.architecture_modules import instantiate_candidate
+    from scripts.run_top30_retrieval_matrix_v2 import (
+        _catalog,
+        _generate_and_score,
+        _generate_and_score_batch,
+        _target_nll,
+        _target_nll_batch,
+    )
+    from scripts.top30_retrieval_dataset_v2 import build_suite
+
+    suite = build_suite(seed=17, examples_per_fact_count=1)
+    examples = suite["assignment_ood"][:2] + suite["assignment_ood"][-2:]
+    device = torch.device("cpu")
+
+    # Exercise one representative from each mechanism family retained in Top-30.
+    for candidate_id in ("HIE-005", "EPI-005", "TRA-010"):
+        item = next(row for row in _catalog("v1") if row["candidate_id"] == candidate_id)
+        torch.manual_seed(123)
+        model = instantiate_candidate(item).to(device)
+        model.context_length = 512
+        model.eval()
+
+        singles = [
+            _generate_and_score(model, row.prompt, device, max_new_bytes=8)
+            for row in examples
+        ]
+        batched = _generate_and_score_batch(
+            model, [row.prompt for row in examples], device, max_new_bytes=8
+        )
+        for expected, actual in zip(singles, batched, strict=True):
+            assert expected[0] == actual[0]
+            assert expected[2] == actual[2]
+            assert math.isclose(expected[1], actual[1], rel_tol=1e-6, abs_tol=1e-6)
+
+        single_nll = [_target_nll(model, row, device) for row in examples]
+        batch_nll = _target_nll_batch(model, examples, device)
+        for expected, actual in zip(single_nll, batch_nll, strict=True):
+            assert math.isclose(expected, actual, rel_tol=1e-5, abs_tol=1e-5)

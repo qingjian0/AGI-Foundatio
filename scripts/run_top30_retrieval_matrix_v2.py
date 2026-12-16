@@ -173,6 +173,129 @@ def _target_nll(model: nn.Module, example: RetrievalExample, device: torch.devic
     return float(F.cross_entropy(logits[start:start + target.numel()], target).detach().cpu())
 
 
+EVAL_BATCH_SIZE = 16
+
+
+@torch.no_grad()
+def _first_byte_margins_batch(
+    model: nn.Module, prompts: list[str], device: torch.device
+) -> list[float]:
+    """Score first-byte answerability for a right-padded prompt batch."""
+    if not prompts:
+        return []
+    encoded = [encode(prompt, device) for prompt in prompts]
+    lengths = torch.tensor([row.numel() for row in encoded], device=device)
+    input_ids = torch.zeros(
+        (len(encoded), int(lengths.max().item())), dtype=torch.long, device=device
+    )
+    for index, row in enumerate(encoded):
+        input_ids[index, : row.numel()] = row
+    logits = model(input_ids)
+    rows = torch.arange(len(encoded), device=device)
+    last = logits[rows, lengths - 1]
+    margins = last[:, POSITIVE_BYTE] - last[:, NEGATIVE_BYTE]
+    return [float(value) for value in margins.detach().cpu().tolist()]
+
+
+@torch.no_grad()
+def _generate_and_score_batch(
+    model: nn.Module,
+    prompts: list[str],
+    device: torch.device,
+    max_new_bytes: int,
+) -> list[tuple[str, float, list[int]]]:
+    """Batched greedy byte generation with right-padding and per-row stop states."""
+    if not prompts:
+        return []
+    if max_new_bytes < 1:
+        raise ValueError("max_new_bytes must be positive")
+    encoded = [encode(prompt, device) for prompt in prompts]
+    lengths = torch.tensor([row.numel() for row in encoded], device=device)
+    batch_size = len(encoded)
+    max_prompt = int(lengths.max().item())
+    input_ids = torch.zeros(
+        (batch_size, max_prompt + max_new_bytes - 1), dtype=torch.long, device=device
+    )
+    for index, row in enumerate(encoded):
+        input_ids[index, : row.numel()] = row
+
+    outputs: list[list[int]] = [[] for _ in prompts]
+    active = torch.ones(batch_size, dtype=torch.bool, device=device)
+    logits_all = model(input_ids[:, :max_prompt])
+    row_indices = torch.arange(batch_size, device=device)
+    positions = lengths - 1
+    logits = logits_all[row_indices, positions]
+    margins = (
+        logits[:, POSITIVE_BYTE] - logits[:, NEGATIVE_BYTE]
+    ).detach().cpu().tolist()
+
+    for step in range(max_new_bytes):
+        tokens = logits.argmax(dim=-1)
+        token_values = tokens.detach().cpu().tolist()
+        active_values = active.detach().cpu().tolist()
+        for index, (is_active, token) in enumerate(zip(active_values, token_values, strict=True)):
+            if is_active and token != 10:
+                outputs[index].append(int(token))
+
+        continue_mask = active & tokens.ne(10)
+        if step + 1 >= max_new_bytes:
+            break
+        next_positions = lengths + step
+        continue_mask &= next_positions + 1 < COMMON_CONTEXT_LENGTH
+        if not bool(continue_mask.any()):
+            break
+
+        selected = torch.nonzero(continue_mask, as_tuple=False).flatten()
+        input_ids[selected, next_positions[selected]] = tokens[selected]
+        active = continue_mask
+        current_max = max(
+            max_prompt,
+            int((next_positions[selected] + 1).max().item()),
+        )
+        logits_all = model(input_ids[:, :current_max])
+        safe_positions = torch.clamp(next_positions, max=current_max - 1)
+        logits = logits_all[row_indices, safe_positions]
+
+    return [
+        (bytes(row).decode("utf-8", errors="replace"), float(margin), row)
+        for row, margin in zip(outputs, margins, strict=True)
+    ]
+
+
+@torch.no_grad()
+def _target_nll_batch(
+    model: nn.Module,
+    examples: list[RetrievalExample],
+    device: torch.device,
+) -> list[float]:
+    """Compute per-example teacher-forced target NLL in one right-padded batch."""
+    if not examples:
+        return []
+    sequences: list[torch.Tensor] = []
+    targets: list[torch.Tensor] = []
+    starts: list[int] = []
+    for example in examples:
+        prompt = encode(example.prompt, device)
+        target = encode(example.target + "\\n", device)
+        sequences.append(torch.cat((prompt, target[:-1])))
+        targets.append(target)
+        starts.append(prompt.numel() - 1)
+
+    lengths = [row.numel() for row in sequences]
+    max_length = max(lengths)
+    input_ids = torch.zeros(
+        (len(sequences), max_length), dtype=torch.long, device=device
+    )
+    for index, row in enumerate(sequences):
+        input_ids[index, : row.numel()] = row
+    logits = model(input_ids)
+    result = []
+    for index, target in enumerate(targets):
+        selected = logits[index, starts[index] : starts[index] + target.numel()]
+        result.append(float(F.cross_entropy(selected, target).detach().cpu()))
+    return result
+
+
 def _position_quartile(index: int, count: int) -> str:
     return f"Q{min(4, int(index * 4 / count) + 1)}"
 
@@ -225,29 +348,38 @@ def _evaluate_split(
     model.eval()
     controls = _controls(examples, seed)
     records: list[dict[str, Any]] = []
-    for index, example in enumerate(examples):
-        prediction, margin, prediction_bytes = _generate_and_score(
-            model, example.prompt, device, max_new_bytes
+    for start in range(0, len(examples), EVAL_BATCH_SIZE):
+        batch = examples[start : start + EVAL_BATCH_SIZE]
+        generated = _generate_and_score_batch(
+            model, [row.prompt for row in batch], device, max_new_bytes
         )
-        answerable = example.metadata["answerable"] == "true"
-        facts, _ = parse_prompt(example.prompt)
-        target_index = int(example.metadata["target_index"])
-        records.append({
-            "sample_id": example.sample_id,
-            "fact_count": int(example.metadata["fact_count"]),
-            "target_index": target_index,
-            "target_position_quartile": (
-                _position_quartile(target_index, len(facts)) if answerable else "UNKNOWN"
-            ),
-            "answerable": int(answerable),
-            "target": example.target,
-            "raw_prediction": prediction,
-            "raw_prediction_bytes": prediction_bytes,
-            "gated_prediction": prediction if margin >= threshold else "UNKNOWN",
-            "answerability_margin": margin,
-            "target_nll_nats": _target_nll(model, example, device),
-            "controls": controls[index],
-        })
+        nlls = _target_nll_batch(model, batch, device)
+        for example, (prediction, margin, prediction_bytes), target_nll in zip(
+            batch, generated, nlls, strict=True
+        ):
+            answerable = example.metadata["answerable"] == "true"
+            facts, _ = parse_prompt(example.prompt)
+            target_index = int(example.metadata["target_index"])
+            records.append({
+                "sample_id": example.sample_id,
+                "fact_count": int(example.metadata["fact_count"]),
+                "target_index": target_index,
+                "target_position_quartile": (
+                    _position_quartile(target_index, len(facts)) if answerable else "UNKNOWN"
+                ),
+                "answerable": int(answerable),
+                "target": example.target,
+                "raw_prediction": prediction,
+                "raw_prediction_bytes": prediction_bytes,
+                "gated_prediction": prediction if margin >= threshold else "UNKNOWN",
+                "answerability_margin": margin,
+                "target_nll_nats": target_nll,
+                "controls": controls[start + len(records) - start - (len(records) - len(records))] if False else None,
+            })
+
+    # Attach controls by stable example order after all batches are evaluated.
+    for index, row in enumerate(records):
+        row["controls"] = controls[index]
 
     by_fact_count: dict[str, list[dict[str, Any]]] = defaultdict(list)
     by_position: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -279,7 +411,6 @@ def _evaluate_split(
     }
 
 
-
 @torch.no_grad()
 def _untrained_random_baseline(
     model: nn.Module,
@@ -287,33 +418,30 @@ def _untrained_random_baseline(
     device: torch.device,
     max_new_bytes: int,
 ) -> dict[str, Any]:
-    """Measure the randomly initialized model before any optimizer updates.
-
-    Threshold zero is a descriptive reference only; it is not calibrated on
-    validation data and must not be compared as if it were the trained gate.
-    """
+    """Measure the randomly initialized model before any optimizer updates."""
     model.eval()
     baseline: dict[str, Any] = {}
     for split in EVAL_SPLITS:
-        labels: list[int] = []
-        scores: list[float] = []
-        exact = 0
-        unknown_correct = 0
-        answerable_correct = 0
-        for example in suite[split]:
-            prediction, margin, _ = _generate_and_score(
-                model, example.prompt, device, max_new_bytes
+        examples = suite[split]
+        labels = [int(row.metadata["answerable"] == "true") for row in examples]
+        margins: list[float] = []
+        exact = unknown_correct = answerable_correct = 0
+        for start in range(0, len(examples), EVAL_BATCH_SIZE):
+            batch = examples[start : start + EVAL_BATCH_SIZE]
+            generated = _generate_and_score_batch(
+                model, [row.prompt for row in batch], device, max_new_bytes
             )
-            label = int(example.metadata["answerable"] == "true")
-            labels.append(label)
-            scores.append(margin)
-            exact += int(prediction == example.target)
-            if not label:
-                unknown_correct += int(prediction == "UNKNOWN")
-            else:
-                answerable_correct += int(prediction == example.target)
+            for example, (prediction, _margin, _raw_bytes) in zip(
+                batch, generated, strict=True
+            ):
+                exact += int(prediction == example.target)
+                if example.metadata["answerable"] == "true":
+                    answerable_correct += int(prediction == example.target)
+                else:
+                    unknown_correct += int(prediction == "UNKNOWN")
+                margins.append(_margin)
         baseline[split] = {
-            "raw_exact_match": exact / len(suite[split]),
+            "raw_exact_match": exact / len(examples),
             "answerable_exact_match": (
                 answerable_correct / sum(labels) if sum(labels) else 0.0
             ),
@@ -322,13 +450,12 @@ def _untrained_random_baseline(
                 if len(labels) > sum(labels) else 0.0
             ),
             "untrained_margin_metrics_at_zero": _classification_metrics(
-                labels, scores, 0.0
+                labels, margins, 0.0
             ),
-            "examples": len(suite[split]),
+            "examples": len(examples),
             "threshold_source": "fixed_zero_untrained_reference_not_calibrated",
         }
     return baseline
-
 
 def run_candidate(
     candidate_id: str,
@@ -367,6 +494,7 @@ def run_candidate(
         if max_prompt_bytes > COMMON_CONTEXT_LENGTH:
             raise ValueError(f"dataset prompt length {max_prompt_bytes} exceeds {COMMON_CONTEXT_LENGTH}")
 
+        print(f"[{candidate_id}] seed={seed} building model and untrained baseline", flush=True)
         model = instantiate_candidate(item).to(device)
         actual_parameters = model.trainable_parameter_count()
         native_context = int(model.context_length)
@@ -392,13 +520,19 @@ def run_candidate(
             losses.append(float(loss.detach().cpu()))
             processed_tokens += token_count
         train_seconds = time.perf_counter() - started
+        print(f"[{candidate_id}] seed={seed} train complete in {train_seconds:.1f}s; evaluation starts", flush=True)
         model.eval()
 
-        validation = [
-            (int(row.metadata["answerable"] == "true"),
-             _generate_and_score(model, row.prompt, device, max_new_bytes)[1])
-            for row in suite["validation"]
+        validation_labels = [
+            int(row.metadata["answerable"] == "true") for row in suite["validation"]
         ]
+        validation_scores: list[float] = []
+        for start in range(0, len(suite["validation"]), EVAL_BATCH_SIZE):
+            batch = suite["validation"][start : start + EVAL_BATCH_SIZE]
+            validation_scores.extend(
+                _first_byte_margins_batch(model, [row.prompt for row in batch], device)
+            )
+        validation = list(zip(validation_labels, validation_scores, strict=True))
         selected = _select_threshold(
             [label for label, _ in validation],
             [score for _, score in validation],
@@ -415,6 +549,7 @@ def run_candidate(
             )
             for split in EVAL_SPLITS
         }
+        print(f"[{candidate_id}] seed={seed} evaluation complete", flush=True)
         presentations = steps * batch_size
         runs.append({
             "seed": seed,
