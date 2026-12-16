@@ -30,6 +30,7 @@ jobs:
       matrix:
         include:
           - shard: fineweb2-cmn
+            shuffle_buffer_size: 256
             dataset: HuggingFaceFW/fineweb-2
             config: cmn_Hani
             revision: af9c13333eb981300149d5ca60a8e9d659b276b9
@@ -139,6 +140,12 @@ jobs:
         run: python -m pip install -e '.[data]'
       - name: Collect small pinned candidate sample
         env:
+          ARROW_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          HF_HUB_DISABLE_XET: "1"
+          HF_HUB_DOWNLOAD_TIMEOUT: "120"
+          HF_HUB_ETAG_TIMEOUT: "30"
+          HF_DATASETS_DISABLE_PROGRESS_BARS: "1"
           DATASET: ${{ matrix.dataset }}
           CONFIG: ${{ matrix.config }}
           SPLIT: ${{ matrix.split || 'train' }}
@@ -182,13 +189,26 @@ jobs:
           if [ -n "$MIN_QUALITY_SCORE" ]; then filter_args+=(--min-quality-score "$MIN_QUALITY_SCORE"); fi
           if [ -n "$MIN_SCORE" ]; then filter_args+=(--min-score "$MIN_SCORE"); fi
           if [ -n "$MAX_TOXICITY_SCORE" ]; then filter_args+=(--max-toxicity-score "$MAX_TOXICITY_SCORE"); fi
-          python scripts/collect_hf_corpus.py \
+          attempt=1
+          while true; do
+            if python scripts/collect_hf_corpus.py \
             --dataset "$DATASET" "${config_args[@]}" \
             --split "$SPLIT" --revision "$REVISION" --category "$CATEGORY" \
             --source-language "$SOURCE_LANGUAGE" --language "$LANGUAGE" "${language_args[@]}" \
             --declared-license "$DECLARED_LICENSE" "${filter_args[@]}" "${text_args[@]}" \
             "${column_args[@]}" "${shuffle_args[@]}" --max-records "$MAX_RECORDS" --max-bytes "$MAX_BYTES" --seed 20261213 \
-            --output "out/$SHARD.jsonl"
+            --output "out/$SHARD.jsonl"; then
+              break
+            fi
+            if [ "$attempt" -ge 3 ]; then
+              echo "Collection failed after $attempt attempts for $SHARD" >&2
+              exit 1
+            fi
+            echo "Collection attempt $attempt failed for $SHARD; retrying from a clean output."
+            rm -f "out/$SHARD.jsonl" "out/$SHARD.jsonl.metadata.json"
+            sleep $((attempt * 15))
+            attempt=$((attempt + 1))
+          done
       - name: Upload candidate shard
         if: always()
         uses: actions/upload-artifact@v4
