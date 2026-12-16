@@ -140,3 +140,27 @@ def test_deterministic_algorithms_are_enabled() -> None:
     from scripts.run_top30_retrieval_matrix_v2 import _configure_determinism
     _configure_determinism()
     assert torch.are_deterministic_algorithms_enabled()
+
+
+def test_same_seed_replay_matches_all_training_stage_digests() -> None:
+    from scripts.run_top30_retrieval_matrix_v2 import run_candidate
+
+    kwargs = {
+        "candidate_id": "HIE-005",
+        "catalog": "v1",
+        "seeds": (17,),
+        "steps": 2,
+        "batch_size": 4,
+        "examples_per_fact_count": 1,
+        "device_name": "cpu",
+        "max_new_bytes": 4,
+    }
+    first = run_candidate(**kwargs)["runs"][0]
+    second = run_candidate(**kwargs)["runs"][0]
+
+    assert first["manifest_sha256"] == second["manifest_sha256"]
+    assert first["runtime_fingerprint"] == second["runtime_fingerprint"]
+    assert first["reproducibility"] == second["reproducibility"]
+    assert first["threshold_selection"] == second["threshold_selection"]
+    for split in ("assignment_ood", "key_id_ood", "key_prefix_ood", "unseen_value_ood", "format_ood"):
+        assert first["evaluation"][split]["metrics"] == second["evaluation"][split]["metrics"]
