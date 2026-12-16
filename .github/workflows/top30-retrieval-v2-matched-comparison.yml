@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   train-candidates:
-    name: Train \${{ matrix.candidate }} on paired seeds
+    name: Train ${{ matrix.candidate }} on paired seeds
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -38,7 +38,7 @@ jobs:
       - name: Train and evaluate candidate on identical paired seeds
         run: |
           python -u scripts/run_top30_retrieval_matrix_v2.py \
-            --candidate-id "\${{ matrix.candidate }}" \
+            --candidate-id "${{ matrix.candidate }}" \
             --catalog v1 \
             --seeds 17 29 43 \
             --steps 400 \
@@ -47,12 +47,12 @@ jobs:
             --examples-per-fact-count 24 \
             --device cpu \
             --max-new-bytes 16 \
-            --output "artifacts/reports/\${{ matrix.candidate }}.json"
+            --output "artifacts/reports/${{ matrix.candidate }}.json"
       - name: Upload candidate report
         uses: actions/upload-artifact@v4
         with:
-          name: top30-retrieval-v2-\${{ matrix.candidate }}
-          path: artifacts/reports/\${{ matrix.candidate }}.json
+          name: top30-retrieval-v2-${{ matrix.candidate }}
+          path: artifacts/reports/${{ matrix.candidate }}.json
           if-no-files-found: error
           retention-days: 14
 
