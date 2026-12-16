@@ -129,3 +129,4 @@ def test_markdown_contains_absolute_and_paired_results() -> None:
     assert "95% intervals" in markdown
     assert "V2-021 vs HIE-005" in markdown
     assert "raw_exact_match" in markdown
+    assert "| Byte Accuracy | AUROC | AUPRC |" in markdown

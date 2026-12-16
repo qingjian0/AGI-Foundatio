@@ -384,7 +384,7 @@ def render_markdown(result: dict[str, Any]) -> str:
         lines.extend([
             f"## {candidate}", "",
             f"Family: {block['family']} | Parameters: {block['actual_parameter_count']:,}", "",
-            "| Split | Raw EM | Gated EM | Answerable EM | Unknown EM | Balanced Acc. | False Accept | False Unknown | AUROC | AUPRC |",
+            "| Split | Raw EM | Gated EM | Answerable EM | Unknown EM | Balanced Acc. | False Accept | False Unknown | Byte Accuracy | AUROC | AUPRC |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ])
         for split, split_block in block["splits"].items():
