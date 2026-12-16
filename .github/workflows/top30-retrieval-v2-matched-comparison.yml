@@ -1,6 +1,16 @@
 name: Top-30 retrieval benchmark v2 matched architecture comparison
 
 on:
+  push:
+    branches: [research/top30-unified-research-v01]
+    paths:
+      - "scripts/run_top30_retrieval_matrix_v2.py"
+      - "scripts/aggregate_top30_retrieval_matrix_v2.py"
+      - "scripts/top30_retrieval_dataset_v2.py"
+      - "scripts/compile_architecture_candidates.py"
+      - "scripts/generate_architecture_candidates.py"
+      - "tests/test_top30_retrieval_matrix_v2.py"
+      - ".github/workflows/top30-retrieval-v2-matched-comparison.yml"
   workflow_dispatch:
 
 concurrency:
