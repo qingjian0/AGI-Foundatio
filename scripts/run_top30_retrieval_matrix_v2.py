@@ -354,8 +354,8 @@ def _evaluate_split(
             model, [row.prompt for row in batch], device, max_new_bytes
         )
         nlls = _target_nll_batch(model, batch, device)
-        for example, (prediction, margin, prediction_bytes), target_nll in zip(
-            batch, generated, nlls, strict=True
+        for offset, (example, (prediction, margin, prediction_bytes), target_nll) in enumerate(
+            zip(batch, generated, nlls, strict=True)
         ):
             answerable = example.metadata["answerable"] == "true"
             facts, _ = parse_prompt(example.prompt)
@@ -374,12 +374,8 @@ def _evaluate_split(
                 "gated_prediction": prediction if margin >= threshold else "UNKNOWN",
                 "answerability_margin": margin,
                 "target_nll_nats": target_nll,
-                "controls": controls[start + len(records) - start - (len(records) - len(records))] if False else None,
+                "controls": controls[start + offset],
             })
-
-    # Attach controls by stable example order after all batches are evaluated.
-    for index, row in enumerate(records):
-        row["controls"] = controls[index]
 
     by_fact_count: dict[str, list[dict[str, Any]]] = defaultdict(list)
     by_position: dict[str, list[dict[str, Any]]] = defaultdict(list)
