@@ -32,7 +32,6 @@ def _bounded_normalize(
     free = set(names)
     remaining = 1.0
 
-    # Iterative proportional water filling; deterministic category ordering.
     while free:
         total_raw = sum(raw[name] for name in free)
         if total_raw <= 0 or not math.isfinite(total_raw):
@@ -55,7 +54,7 @@ def _bounded_normalize(
         if not clipped:
             result.update(proposed)
             break
-    # Correct floating point drift on a deterministic category without crossing bounds.
+
     drift = 1.0 - sum(result.values())
     if abs(drift) > 1e-12:
         for name in names:
@@ -92,6 +91,22 @@ def build_dynamic_schedule(
     if unresolved:
         raise ValueError(f"unresolved release gates: {', '.join(unresolved)}")
 
+    for identity_field in ("corpus_snapshot_id", "proxy_experiment_id"):
+        identity = payload.get(identity_field)
+        if not isinstance(identity, str) or not identity.strip():
+            raise ValueError(f"{identity_field} must be a non-empty immutable identifier")
+    seed_count = payload.get("seed_count")
+    if isinstance(seed_count, bool) or not isinstance(seed_count, int) or seed_count < 3:
+        raise ValueError("seed_count must be an integer of at least 3")
+
+    tokens_per_window = payload.get("tokens_per_window", 100_000_000)
+    if (
+        isinstance(tokens_per_window, bool)
+        or not isinstance(tokens_per_window, int)
+        or tokens_per_window <= 0
+    ):
+        raise ValueError("tokens_per_window must be a positive integer")
+
     raw_baseline = payload.get("baseline_shares")
     if not isinstance(raw_baseline, dict) or not raw_baseline:
         raise ValueError("baseline_shares must be a non-empty object")
@@ -101,8 +116,7 @@ def build_dynamic_schedule(
     }
     if any(value <= 0 for value in baseline.values()):
         raise ValueError("every baseline share must be positive")
-    baseline_total = sum(baseline.values())
-    if not math.isclose(baseline_total, 1.0, rel_tol=0, abs_tol=1e-8):
+    if not math.isclose(sum(baseline.values()), 1.0, rel_tol=0, abs_tol=1e-8):
         raise ValueError("baseline_shares must sum to 1.0")
 
     lower = _finite_number(lower_multiplier, "lower_multiplier")
@@ -141,7 +155,12 @@ def build_dynamic_schedule(
         mean_log_loss = sum(math.log(value) for value in numeric_losses.values()) / len(categories)
         raw = {
             name: baseline[name]
-            * math.exp(temp * max(-1.0, min(1.0, math.log(numeric_losses[name]) - mean_log_loss)))
+            * math.exp(
+                temp * max(
+                    -1.0,
+                    min(1.0, math.log(numeric_losses[name]) - mean_log_loss),
+                )
+            )
             for name in sorted(categories)
         }
         target = _bounded_normalize(raw, baseline, lower, upper)
@@ -150,15 +169,19 @@ def build_dynamic_schedule(
             for name in sorted(categories)
         }
         final = _bounded_normalize(smoothed, baseline, lower, upper)
-        token_start = index * int(payload.get("tokens_per_window", 100_000_000))
-        tokens_per_window = payload.get("tokens_per_window", 100_000_000)
-        if isinstance(tokens_per_window, bool) or not isinstance(tokens_per_window, int) or tokens_per_window <= 0:
-            raise ValueError("tokens_per_window must be a positive integer")
+        token_start = index * tokens_per_window
         token_quotas = {
             name: int(tokens_per_window * final[name]) for name in sorted(categories)
         }
         remainder = tokens_per_window - sum(token_quotas.values())
-        for name in sorted(categories, key=lambda item: (-(tokens_per_window * final[item] - token_quotas[item]), item))[:remainder]:
+        order = sorted(
+            categories,
+            key=lambda name: (
+                -(tokens_per_window * final[name] - token_quotas[name]),
+                name,
+            ),
+        )
+        for name in order[:remainder]:
             token_quotas[name] += 1
 
         output_windows.append({
@@ -173,15 +196,14 @@ def build_dynamic_schedule(
         })
         previous = final
 
-    total_tokens = len(windows) * payload.get("tokens_per_window", 100_000_000)
     manifest = {
         "schema_version": "agi100m-dynamic-mixture-schedule-v1",
         "status": "bounded_proxy_schedule_report_only",
-        "corpus_snapshot_id": payload.get("corpus_snapshot_id"),
-        "proxy_experiment_id": payload.get("proxy_experiment_id"),
-        "seed_count": payload.get("seed_count"),
-        "target_training_tokens": total_tokens,
-        "tokens_per_window": payload.get("tokens_per_window", 100_000_000),
+        "corpus_snapshot_id": payload["corpus_snapshot_id"],
+        "proxy_experiment_id": payload["proxy_experiment_id"],
+        "seed_count": seed_count,
+        "target_training_tokens": len(windows) * tokens_per_window,
+        "tokens_per_window": tokens_per_window,
         "bounds": {"lower_multiplier": lower, "upper_multiplier": upper},
         "temperature": temp,
         "smoothing": smooth,
@@ -217,7 +239,10 @@ def main() -> None:
         smoothing=args.smoothing,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    args.output.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
     print(json.dumps({
         "status": manifest["status"],
         "target_training_tokens": manifest["target_training_tokens"],
