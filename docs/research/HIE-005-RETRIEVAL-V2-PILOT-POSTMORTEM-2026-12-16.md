@@ -117,3 +117,49 @@ The workflow job logs for the first run `49747232663` and second run `4975707217
 Therefore, although the workflow currently installs PyTorch without an exact version pin, **PyTorch-version drift is not supported as the explanation for these two observed runs**: both logs show the same resolved version and runner image. The physical CPU model/features and numerical backend details were not recorded, and the run artifacts do not contain per-step batch IDs, loss traces, or initial/final state digests. The source and visible environment comparisons have narrowed the unexplained difference, but have not identified its cause.
 
 The next controlled replay must capture CPU model/features and backend configuration, enable deterministic-algorithm enforcement, and record initial-state, sampler, loss-trace, and final-state digests. If two replays still diverge under an identical captured environment, bisect the training trace to the first differing step before changing the model or benchmark.
+
+
+## Fourth completed run: replay still diverges (2026-12-16)
+
+A fourth HIE-005 run was collected from PR workflow run `49776631560` on head `b5632ee7ce96c168618fce16561a6d804623c3e9` (artifact `16994750642`). The run completed successfully as a workflow, but this is not a model-quality pass.
+
+The fourth run reuses the same per-seed dataset manifests as the earlier runs:
+- seed 17: `325338f6e4f4f932ebffb44a76c4dd455a3b204d9c2b1e5c04dd728977d84e77`
+- seed 29: `89e18cfa7a8eeba33356cd0ae5f397a6ebe376a82df333b24917dc4ed09fa8e0`
+- seed 43: `24b67569226f6b1b197dfaaa368d2ffd7c90eb19326a50f7f92b4323c8dbed3f`
+
+### Seed-level replay comparison
+
+| Seed | Second-run final loss | Fourth-run final loss | Second-run threshold | Fourth-run threshold |
+|---:|---:|---:|---:|---:|
+| 17 | 0.3538724 | 0.3478810 | -2.3545854 | +1.4451449 |
+| 29 | 0.2966255 | 0.2966255 | +1.4419880 | +1.4419894 |
+| 43 | 0.3111131 | 0.2901252 | -1.9634054 | +5.3312201 |
+
+Seed 29 is effectively identical across these two runs. Seeds 17 and 43 diverge despite matching manifests. Seed 43's threshold moves by more than seven logit-margin units, while its final loss also changes.
+
+### Fourth-run aggregate snapshot
+
+| OOD split | Raw EM | Answerable EM | Balanced accuracy | Gated EM |
+|---|---:|---:|---:|---:|
+| Assignment remapping | 19.10% | 0.69% | 49.42% | 48.96% |
+| Unseen numeric key ID | 24.88% | 0.00% | 48.50% | 45.95% |
+| Unseen key prefix | 29.75% | 0.23% | 50.00% | 49.77% |
+| Unseen value vocabulary | 23.73% | 0.00% | 50.00% | 49.31% |
+| Alternate serialization | 20.72% | 0.00% | 49.88% | 49.88% |
+
+The benchmark's answerable exact-match metric remains effectively zero. The workflow's `status: PASS` indicates that the aggregation contract completed; it does not indicate retrieval capability or promotion eligibility.
+
+### Updated diagnosis and next gate
+
+The earlier statement that the third run matched the second run is not a stable conclusion across subsequent reruns. The fourth run demonstrates seed-dependent replay divergence again. Dataset generation is stable at the manifest level, but that alone does not establish identical optimizer batches, initialization, training trajectory, or evaluation state.
+
+The next implementation increment must instrument the actual training path rather than add more reruns:
+1. Record Python/PyTorch versions, OS image, CPU model/features, thread settings, and deterministic backend flags in each seed report.
+2. Record an initial model-state SHA-256 immediately after candidate instantiation and before optimizer updates.
+3. Record the exact sampled example IDs (or a per-step sampler digest) for all 400 updates.
+4. Record a per-step loss trace digest and final model-state SHA-256.
+5. Record validation answerability margins and the selected threshold inputs, so calibration drift can be separated from training drift.
+6. Add a same-seed replay test that compares these stage digests and reports the first divergent stage.
+
+Do not widen the architecture leaderboard or promote HIE-005 until replay stability is demonstrated. Keep the paired HIE-005/EPI-005/TRA-010 comparison as a separate, still-untriggered experiment; its workflow must not be conflated with this HIE-005-only pilot.
