@@ -177,5 +177,23 @@ def test_same_seed_replay_matches_all_training_stage_digests() -> None:
     assert first["runtime_fingerprint"] == second["runtime_fingerprint"]
     assert first["reproducibility"] == second["reproducibility"]
     assert first["threshold_selection"] == second["threshold_selection"]
+    from scripts.run_top30_retrieval_matrix_v2 import _json_sha256
+
     for split in ("assignment_ood", "key_id_ood", "key_prefix_ood", "unseen_value_ood", "format_ood"):
         assert first["evaluation"][split]["metrics"] == second["evaluation"][split]["metrics"]
+        assert first["reproducibility"]["evaluation_prediction_sha256"][split] == _json_sha256(
+            first["evaluation"][split]["predictions"]
+        )
+        assert first["reproducibility"]["evaluation_metrics_sha256"][split] == _json_sha256(
+            first["evaluation"][split]["metrics"]
+        )
+
+    threshold_selection = {
+        "threshold": first["threshold_selection"]["threshold"],
+        "validation_balanced_accuracy": first["threshold_selection"]["validation_balanced_accuracy"],
+    }
+    assert first["reproducibility"]["threshold_selection_sha256"] == _json_sha256({
+        "validation_scores_sha256": first["reproducibility"]["validation_scores_sha256"],
+        "selected_threshold": threshold_selection,
+        "validation_metrics": first["threshold_selection"]["validation_metrics"],
+    })
