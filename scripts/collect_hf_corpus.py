@@ -243,6 +243,15 @@ def load_source_stream(
     return load_dataset(dataset, **kwargs)
 
 
+def shuffle_source_stream(stream, *, seed: int, buffer_size: int):
+    """Shuffle a streaming source with an explicit, memory-bounded buffer."""
+    if buffer_size < 1:
+        raise ValueError("shuffle buffer size must be positive")
+    if hasattr(stream, "shuffle"):
+        return stream.shuffle(seed=seed, buffer_size=buffer_size)
+    return stream
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True)
@@ -269,6 +278,11 @@ def main() -> None:
     parser.add_argument("--max-toxicity-score", type=float)
     parser.add_argument("--max-records", type=int, default=1000)
     parser.add_argument("--max-bytes", type=int, default=50 * 1024 * 1024)
+    parser.add_argument(
+        "--shuffle-buffer-size",
+        type=int,
+        help="Streaming shuffle buffer; defaults to min(max_records * 10, 10000)",
+    )
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--dry-run", action="store_true")
@@ -276,6 +290,13 @@ def main() -> None:
 
     if args.max_records < 1 or args.max_bytes < 1:
         parser.error("record and byte limits must be positive")
+    if args.shuffle_buffer_size is not None and args.shuffle_buffer_size < 1:
+        parser.error("shuffle buffer size must be positive")
+    shuffle_buffer_size = (
+        args.shuffle_buffer_size
+        if args.shuffle_buffer_size is not None
+        else min(args.max_records * 10, 10_000)
+    )
     if args.language != "all" and not args.language_field:
         parser.error("--language-field is required when --language is zh or en")
     for name in ("min_language_score", "min_quality_score", "min_score", "max_toxicity_score"):
@@ -318,6 +339,7 @@ def main() -> None:
             "filters": filter_config,
             "max_records": args.max_records,
             "max_bytes": args.max_bytes,
+            "shuffle_buffer_size": shuffle_buffer_size,
             "columns": args.columns,
         }, ensure_ascii=False))
         return
@@ -337,8 +359,9 @@ def main() -> None:
         columns=args.columns,
     )
     source_id = args.source_id or args.dataset
-    if hasattr(stream, "shuffle"):
-        stream = stream.shuffle(seed=args.seed, buffer_size=min(args.max_records * 10, 10_000))
+    stream = shuffle_source_stream(
+        stream, seed=args.seed, buffer_size=shuffle_buffer_size
+    )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     count = size = skipped_empty = 0
@@ -400,6 +423,7 @@ def main() -> None:
         "split": args.split,
         "revision": args.revision,
         "seed": args.seed,
+        "shuffle_buffer_size": shuffle_buffer_size,
         "records": count,
         "bytes": size,
         "skipped_empty": skipped_empty,

@@ -60,6 +60,7 @@ jobs:
             license: ODC-BY
             records: 2000
             max_bytes: 20000000
+            shuffle_buffer_size: 256
             text_fields: ""
           - shard: ultrafineweb-zh
             dataset: openbmb/Ultra-FineWeb
@@ -154,6 +155,7 @@ jobs:
           DECLARED_LICENSE: ${{ matrix.license }}
           MAX_RECORDS: ${{ matrix.records }}
           MAX_BYTES: ${{ matrix.max_bytes }}
+          SHUFFLE_BUFFER_SIZE: ${{ matrix.shuffle_buffer_size }}
           TEXT_FIELDS: ${{ matrix.text_fields }}
           DATA_COLUMNS: ${{ matrix.columns }}
         run: |
@@ -174,6 +176,8 @@ jobs:
             column_args=(--columns "${selected_columns[@]}")
           fi
           filter_args=()
+          shuffle_args=()
+          if [ -n "$SHUFFLE_BUFFER_SIZE" ]; then shuffle_args+=(--shuffle-buffer-size "$SHUFFLE_BUFFER_SIZE"); fi
           if [ -n "$MIN_LANGUAGE_SCORE" ]; then filter_args+=(--min-language-score "$MIN_LANGUAGE_SCORE"); fi
           if [ -n "$MIN_QUALITY_SCORE" ]; then filter_args+=(--min-quality-score "$MIN_QUALITY_SCORE"); fi
           if [ -n "$MIN_SCORE" ]; then filter_args+=(--min-score "$MIN_SCORE"); fi
@@ -183,7 +187,7 @@ jobs:
             --split "$SPLIT" --revision "$REVISION" --category "$CATEGORY" \
             --source-language "$SOURCE_LANGUAGE" --language "$LANGUAGE" "${language_args[@]}" \
             --declared-license "$DECLARED_LICENSE" "${filter_args[@]}" "${text_args[@]}" \
-            "${column_args[@]}" --max-records "$MAX_RECORDS" --max-bytes "$MAX_BYTES" --seed 20261213 \
+            "${column_args[@]}" "${shuffle_args[@]}" --max-records "$MAX_RECORDS" --max-bytes "$MAX_BYTES" --seed 20261213 \
             --output "out/$SHARD.jsonl"
       - name: Upload candidate shard
         if: always()

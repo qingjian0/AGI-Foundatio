@@ -1,6 +1,6 @@
 """Tests for bounded corpus acquisition metadata."""
 
-from scripts.collect_hf_corpus import build_record
+from scripts.collect_hf_corpus import build_record, shuffle_source_stream
 
 
 def test_collector_preserves_declared_license_without_approving_source() -> None:
@@ -238,3 +238,27 @@ def test_column_projection_rejects_missing_text_and_filter_fields() -> None:
             min_score=None,
             max_toxicity_score=None,
         )
+
+
+
+def test_stream_shuffle_uses_explicit_memory_bounded_buffer() -> None:
+    class FakeStream:
+        def __init__(self):
+            self.call = None
+
+        def shuffle(self, *, seed: int, buffer_size: int):
+            self.call = (seed, buffer_size)
+            return self
+
+    stream = FakeStream()
+    result = shuffle_source_stream(stream, seed=20261213, buffer_size=256)
+
+    assert result is stream
+    assert stream.call == (20261213, 256)
+
+
+def test_stream_shuffle_rejects_non_positive_buffer() -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="positive"):
+        shuffle_source_stream([], seed=17, buffer_size=0)
