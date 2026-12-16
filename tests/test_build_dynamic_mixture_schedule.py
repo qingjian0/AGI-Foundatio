@@ -129,3 +129,15 @@ def test_dynamic_schedule_aggregates_seed_losses_geometrically() -> None:
     result = build_dynamic_schedule(data)
     assert result["windows"][0]["validation_loss"]["zh-general"] == pytest.approx(4.0)
     assert len(result["windows"][0]["validation_loss_by_seed"]) == 3
+
+
+
+def test_dynamic_schedule_requires_same_seed_ids_across_windows() -> None:
+    data = payload()
+    data["windows"][1]["validation_loss_by_seed"]["seed-2"] = (
+        data["windows"][1]["validation_loss_by_seed"].pop("seed-3")
+        if "seed-3" in data["windows"][1]["validation_loss_by_seed"]
+        else {name: 2.0 for name in CATEGORIES}
+    )
+    with pytest.raises(ValueError, match="same seed IDs"):
+        build_dynamic_schedule(data)
