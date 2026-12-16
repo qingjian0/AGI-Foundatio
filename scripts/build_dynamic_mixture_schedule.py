@@ -136,6 +136,7 @@ def build_dynamic_schedule(
     categories = set(baseline)
     previous = dict(baseline)
     output_windows: list[dict[str, Any]] = []
+    expected_seed_ids: set[str] | None = None
 
     for index, window in enumerate(windows):
         if not isinstance(window, dict):
@@ -145,6 +146,14 @@ def build_dynamic_schedule(
             raise ValueError(
                 f"windows[{index}].validation_loss_by_seed must contain exactly "
                 f"{seed_count} distinct seed entries"
+            )
+        seed_ids = set(seed_losses)
+        if expected_seed_ids is None:
+            expected_seed_ids = seed_ids
+        elif seed_ids != expected_seed_ids:
+            raise ValueError(
+                f"windows[{index}].validation_loss_by_seed must use the same seed IDs "
+                "across every proxy window"
             )
         numeric_seed_losses: dict[str, dict[str, float]] = {}
         for seed_id, losses in sorted(seed_losses.items()):
