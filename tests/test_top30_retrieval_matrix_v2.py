@@ -68,6 +68,14 @@ def test_hie005_one_step_candidate_smoke() -> None:
     repro = run["reproducibility"]
     for key in ("initial_model_state_sha256", "sampler_trace_sha256", "loss_trace_sha256", "final_model_state_sha256", "training_trace_sha256"):
         assert len(repro[key]) == 64
+    for key in ("validation_scores_sha256", "threshold_selection_sha256"):
+        assert len(repro[key]) == 64
+    for key in ("evaluation_prediction_sha256", "evaluation_metrics_sha256"):
+        assert set(repro[key]) == {
+            "assignment_ood", "key_id_ood", "key_prefix_ood",
+            "unseen_value_ood", "format_ood",
+        }
+        assert all(len(value) == 64 for value in repro[key].values())
     assert repro["sampled_steps"] == 1
     assert repro["sampled_presentations"] == 4
     for split in result["aggregate"]:
@@ -140,6 +148,13 @@ def test_deterministic_algorithms_are_enabled() -> None:
     from scripts.run_top30_retrieval_matrix_v2 import _configure_determinism
     _configure_determinism()
     assert torch.are_deterministic_algorithms_enabled()
+
+
+def test_json_sha256_is_canonical_and_order_sensitive_for_lists() -> None:
+    from scripts.run_top30_retrieval_matrix_v2 import _json_sha256
+
+    assert _json_sha256({"b": 2, "a": 1}) == _json_sha256({"a": 1, "b": 2})
+    assert _json_sha256([1, 2]) != _json_sha256([2, 1])
 
 
 def test_same_seed_replay_matches_all_training_stage_digests() -> None:

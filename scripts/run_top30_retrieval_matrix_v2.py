@@ -96,6 +96,14 @@ def _model_state_sha256(model: nn.Module) -> str:
     return digest.hexdigest()
 
 
+def _json_sha256(value: Any) -> str:
+    """Hash JSON-compatible stage data with canonical key ordering."""
+    payload = json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
 def _catalog(catalog: str) -> list[dict[str, Any]]:
     if catalog == "v1":
         return compile_portfolio(generate_candidates())
@@ -606,6 +614,17 @@ def run_candidate(
                 _first_byte_margins_batch(model, [row.prompt for row in batch], device)
             )
         validation = list(zip(validation_labels, validation_scores, strict=True))
+        validation_digest_rows = [
+            {
+                "sample_id": row.sample_id,
+                "answerable": label,
+                "margin": score,
+            }
+            for row, (label, score) in zip(
+                suite["validation"], validation, strict=True
+            )
+        ]
+        validation_scores_sha256 = _json_sha256(validation_digest_rows)
         selected = _select_threshold(
             [label for label, _ in validation],
             [score for _, score in validation],
@@ -616,11 +635,24 @@ def run_candidate(
             [score for _, score in validation],
             threshold,
         )
+        threshold_selection_sha256 = _json_sha256({
+            "validation_scores_sha256": validation_scores_sha256,
+            "selected_threshold": selected,
+            "validation_metrics": validation_metrics,
+        })
         evaluation = {
             split: _evaluate_split(
                 model, suite[split], device, threshold, seed, max_new_bytes
             )
             for split in EVAL_SPLITS
+        }
+        evaluation_prediction_sha256 = {
+            split: _json_sha256(result["predictions"])
+            for split, result in evaluation.items()
+        }
+        evaluation_metrics_sha256 = {
+            split: _json_sha256(result["metrics"])
+            for split, result in evaluation.items()
         }
         print(f"[{candidate_id}] seed={seed} evaluation complete", flush=True)
         presentations = steps * batch_size
@@ -634,6 +666,10 @@ def run_candidate(
                 "loss_trace_sha256": loss_trace_sha256,
                 "final_model_state_sha256": final_model_sha256,
                 "training_trace_sha256": training_trace_sha256,
+                "validation_scores_sha256": validation_scores_sha256,
+                "threshold_selection_sha256": threshold_selection_sha256,
+                "evaluation_prediction_sha256": evaluation_prediction_sha256,
+                "evaluation_metrics_sha256": evaluation_metrics_sha256,
                 "sampled_steps": steps,
                 "sampled_presentations": steps * batch_size,
             },
