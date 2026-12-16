@@ -140,5 +140,41 @@ A lower aggregate validation loss alone is insufficient if it hides a large regr
 - Existing acquisition snapshot: measured, not released.
 - Human audit: sample package exists; annotation pending.
 - Candidate source review: documented; no source promoted.
-- Dynamic schedule: protocol specified; implementation and proxy evidence pending.
+- Dynamic schedule: bounded report-only planner implemented; proxy evidence and release gates pending.
 - Formal pretraining: not established by current evidence.
+
+
+## 8. Planner implementation — 2026-12-16
+
+Implemented in `scripts/build_dynamic_mixture_schedule.py` with regression tests in `tests/test_build_dynamic_mixture_schedule.py`.
+
+Input contract:
+- `baseline_shares`: exact category map summing to 1.0.
+- `release_gates`: all six booleans must be true: source rights, privacy review, human quality review, deduplication, benchmark-contamination review and split isolation.
+- `windows`: ordered proxy windows, each containing a positive finite `validation_loss` for every category.
+- Optional `tokens_per_window`, `corpus_snapshot_id`, `proxy_experiment_id` and `seed_count`.
+
+Default planner:
+- Temperature 0.20 on centered log validation loss.
+- Exponential multiplier around the baseline, clipped to 0.75x–1.25x.
+- Adjacent-window EMA smoothing 0.50.
+- Deterministic bounded-simplex projection.
+- Largest-remainder integer token allocation per window.
+- SHA-256 over the canonical JSON manifest.
+
+CLI:
+`python scripts/build_dynamic_mixture_schedule.py --input proxy-mixture-input.json --output dynamic-mixture-schedule.json`
+
+The six release gates intentionally block schedule emission until the candidate pool has passed the stated corpus review. The planner does not itself verify those reviews; it requires their explicit upstream result. The schedule is report-only and is not a document selector.
+
+Tests cover deterministic output, exact per-window budget conservation, baseline-relative bounds, loss-responsive weights, unresolved-gate rejection, missing-domain rejection and non-finite loss rejection.
+
+## Updated implementation status
+
+- Dynamic-mixture research protocol: documented.
+- Report-only planner: implemented on the research branch.
+- Planner regression tests: added; latest Foundation CI is running on PR #30 head `a2464ad2829abed02964ba358e7b6fa850627838`.
+- Proxy validation trajectories: not yet available.
+- Human annotation and source-rights promotion: still pending.
+- Dynamic-versus-static three-seed comparison: not run.
+- Formal corpus release and full pretraining: not established.
