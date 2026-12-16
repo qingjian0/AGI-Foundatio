@@ -121,3 +121,56 @@ def test_observation_loader_requires_baseline_and_context_consistency(tmp_path) 
     path.write_text(json.dumps(rows[1]) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="step-0 baseline"):
         load_observations(path)
+
+def test_validation_feedback_flows_into_mixture_schedule() -> None:
+    from scripts.build_mixture_schedule import build_mixture_schedule
+
+    observations = _observations()
+    observations[-1]["domain_validation_loss"] = {
+        "zh-general": 6.0,
+        "en-general": 3.2,
+    }
+    feedback = build_validation_feedback(observations)
+
+    snapshot = {
+        "snapshot_id": "integration-fixture-v1",
+        "source_snapshot": {"tokenizer_sha256": "c" * 64},
+        "target_training_tokens": 1_000,
+        "categories": {
+            "zh-general": {"target_tokens": 500, "actual_tokens": 100},
+            "en-general": {"target_tokens": 500, "actual_tokens": 100},
+        },
+    }
+    training_manifest = {
+        "schema_version": "agi100m-category-mixture-manifest-v1",
+        "tokenizer_sha256": "c" * 64,
+        "categories": {
+            "zh-general": {"weight": 0.5, "shards": [{}]},
+            "en-general": {"weight": 0.5, "shards": [{}]},
+        },
+    }
+    stages = [
+        {"at_tokens": 0, "phase": "late", "progress": 0.2},
+        {
+            "at_tokens": 500,
+            "phase": "late",
+            "progress": 0.8,
+            "feedback": feedback,
+        },
+    ]
+    schedule = build_mixture_schedule(
+        snapshot,
+        training_manifest,
+        b'{"snapshot":"fixture"}',
+        b'{"manifest":"fixture"}',
+        stages,
+    )
+
+    initial, updated = schedule["switch_points"]
+    assert initial["category_weights"]["zh-general"] == pytest.approx(0.5)
+    assert updated["category_weights"]["zh-general"] > initial["category_weights"]["zh-general"]
+    assert updated["category_weights"]["en-general"] < initial["category_weights"]["en-general"]
+    assert sum(updated["category_weights"].values()) == pytest.approx(1.0)
+    assert schedule["stage_metadata"][1]["feedback_sha256"]
+    assert schedule["stage_metadata"][1]["diagnostics"]["zh-general"]["validation_loss_factor"] == pytest.approx(1.2)
+    assert schedule["stage_metadata"][1]["diagnostics"]["en-general"]["validation_loss_factor"] == pytest.approx(0.8)
