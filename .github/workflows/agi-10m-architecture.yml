@@ -137,7 +137,7 @@ jobs:
       - name: Run one-step training smoke for all seven 10M candidates
         run: |
           python scripts/run_agi_10m_matched_matrix.py --corpus /tmp/agi-10m-ci-corpus.bin --candidates R10 M10 T10 F10-TRF-026 F10-SSM-001 F10-RWKV-003 F10-LIN-019 --seeds 17 --token-budget 4 --batch-size 1 --sequence-length 4 --eval-batches 1 --threads 3 --output-dir /tmp/agi-10m-ci-training-smoke
-      - name: Assert stable initial byte-LM loss for all six candidates
+      - name: Assert stable initial byte-LM loss for all seven candidates
         run: |
           python -c "import json, math; from pathlib import Path; root=Path('/tmp/agi-10m-ci-training-smoke'); ids=('R10','M10','T10','F10-TRF-026','F10-SSM-001','F10-RWKV-003','F10-LIN-019'); rows=[json.loads((root/name/'seed-17'/'report.json').read_text()) for name in ids]; losses=[float(row['training']['last_training_loss_nats_per_byte']) for row in rows]; stats={name:{'loss':loss,'logits_std':row['training']['last_logits_std'],'logits_abs_max':row['training']['last_logits_abs_max'],'embedding_std':row['training']['embedding_weight_std']} for name,row,loss in zip(ids,rows,losses)}; assert all(math.isfinite(loss) and loss < 8.0 for loss in losses), stats; assert all(float(row['training']['last_logits_abs_max']) < 8.0 for row in rows), stats; print(json.dumps(stats, indent=2))"
       - name: Validate AGI corpus source registry and exact byte mixture
