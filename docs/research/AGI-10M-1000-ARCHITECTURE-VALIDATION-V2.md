@@ -2,7 +2,7 @@
 
 **Branch:** `research/agi-10m-1000-architecture-v2`  
 **Base:** current repository `main` at refresh time.  
-**Status:** 1,000-candidate registry imported; two exact-10M reference prototypes added; all 1,000 variants still require candidate-specific compilation; training has not been run.
+**Status:** 1,000-candidate registry imported; three exact-10M reference prototypes added; all 1,000 variants still require candidate-specific compilation; training has not been run.
 
 ## 1. Mainline refresh
 
@@ -21,7 +21,7 @@ The registry is a research search space. A candidate ID or factor signature is n
 
 ## 3. Exact 10M reference prototypes
 
-Two exact-budget scale-ups are implemented in `src/agi_ai/scale10m.py`. These establish two 10M implementation baselines; they do not implement all 40 factor variants in their corresponding registry families.
+Three exact-budget reference models are implemented in `src/agi_ai/scale10m.py`. These establish three 10M implementation baselines; they do not implement all 40 factor variants in their corresponding registry families.
 
 ### R10 — low-rank recurrent model
 
@@ -40,13 +40,26 @@ Two exact-budget scale-ups are implemented in `src/agi_ai/scale10m.py`. These es
 
 The episodic memory buffer is runtime state and is not included in trainable parameter count. Both models tie the input embedding and output projection through the same parameter storage.
 
+### T10 — one-block causal Transformer decoder
+
+- Byte embedding/output table: 256 × 711 = 182,016
+- Input/output RMS scale vectors: 2 × 711 = 1,422
+- QKV projection: 3 × 711 × 711 + 3 × 711 = 1,518,696
+- Attention output projection: 711 × 711 + 711 = 506,232
+- Two affine RMS pre-norms: 4 × 711 = 2,844
+- FFN up projection: 711 × 5,473 + 5,473 = 3,896,776
+- FFN down projection: 5,473 × 711 + 711 = 3,892,014
+- **Total: exactly 10,000,000 trainable parameters**
+
+T10 uses three attention heads of dimension 237, rotary encoding over 236 dimensions per head, causal masking, a single Transformer block, and tied byte input/output weights. The wide FFN is the exact-budget solution for this one-block reference; it is not presented as an optimal shape.
+
 ## 4. Coverage truth table
 
-- Exact-10M reference prototypes: 2.
-- Candidate families with a reference prototype: recurrent and memory-augmented.
+- Exact-10M reference prototypes: 3.
+- Candidate families with a reference prototype: Transformer, recurrent, and memory-augmented.
 - Candidate variants individually implemented: **0 of 1,000**.
 - Candidate variants still requiring compilation and runtime-factor validation: **1,000**.
-- The other 23 families do not yet have a corresponding 10M reference prototype.
+- The other 22 families do not yet have a corresponding 10M reference prototype.
 
 The coverage report distinguishes reference-family coverage from candidate-level implementation. This prevents the 40 recurrent or memory-memory candidate specifications from being misreported as 40 implemented variants.
 
