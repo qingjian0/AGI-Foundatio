@@ -37,18 +37,20 @@
     "original": 200
   },
   "target_trainable_parameters": 10000000,
-  "reference_prototype_count": 2,
+  "reference_prototype_count": 3,
   "reference_prototypes": {
     "recurrent": "Recurrent10M",
-    "memory_augmented": "EpisodicMemory10M"
+    "memory_augmented": "EpisodicMemory10M",
+    "transformer": "Transformer10M"
   },
   "candidate_variants_individually_implemented": 0,
   "candidate_variants_pending": 1000,
   "candidate_families_with_reference_prototype": [
     "memory_augmented",
-    "recurrent"
+    "recurrent",
+    "transformer"
   ],
-  "candidate_count_in_reference_prototype_families": 80,
+  "candidate_count_in_reference_prototype_families": 120,
   "families_without_reference_prototype": [
     "active_experimenter",
     "active_inference",
@@ -71,9 +73,9 @@
     "rwkv",
     "self_modeling",
     "state_space",
-    "transformer",
     "world_model_latent"
   ],
-  "status": "registry_audited_two_exact_10m_reference_prototypes; all_1000_variants_pending_compilation",
-  "training_status": "not_run"
+  "status": "registry_audited_three_exact_10m_reference_prototypes; all_1000_variants_pending_compilation",
+  "training_status": "not_run",
+  "interpretation": "Three exact-10M reference prototypes exist for Transformer, recurrent, and episodic-memory families. They do not implement the 40 factor variants in any reference family. All 1,000 registry variants still require candidate-specific compilation, runtime-factor fidelity tests, and training."
 }
