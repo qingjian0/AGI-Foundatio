@@ -1,0 +1,356 @@
+"""Prepare the exact-byte AGI corpus from approved source JSONL staging files.
+
+Input files are named <source_id>.jsonl. Each row contains source_id,
+document_id, text, license, url and optional language. Files are streamed,
+normalized, globally exact-deduplicated through SQLite, quota-limited per
+source, then merged with weighted round-robin blocks. Raw corpora remain
+outside Git.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sqlite3
+import tempfile
+import unicodedata
+from pathlib import Path
+from typing import Any, BinaryIO
+
+try:
+    from scripts.validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
+except ModuleNotFoundError:
+    from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
+
+
+def canonical_license(value: Any) -> str:
+    if not isinstance(value, str):
+        return ""
+    normalized = value.strip().lower().replace("_", "-").replace(" ", "-")
+    if normalized.startswith("license:"):
+        normalized = normalized.split(":", 1)[1]
+    aliases = {
+        "public-domain": "public-domain-us",
+        "public-domain-us": "public-domain-us",
+        "us-public-domain": "public-domain-us",
+        "cc0": "cc0-1.0",
+        "cc0-1.0": "cc0-1.0",
+        "cc-by": "cc-by-4.0",
+        "cc-by-4.0": "cc-by-4.0",
+        "mit-license": "mit",
+        "apache-license-2.0": "apache-2.0",
+    }
+    return aliases.get(normalized, normalized)
+
+
+def normalize_text(value: str) -> str:
+    normalized = unicodedata.normalize("NFC", value)
+    normalized = normalized.replace("\r\n", "\n").replace("\r", "\n")
+    return normalized.strip()
+
+
+def truncate_utf8(payload: bytes, limit: int) -> bytes:
+    """Return a valid UTF-8 prefix no longer than limit bytes."""
+    if limit <= 0:
+        return b""
+    prefix = payload[:limit]
+    while prefix:
+        try:
+            prefix.decode("utf-8")
+            return prefix
+        except UnicodeDecodeError as error:
+            prefix = prefix[:error.start]
+    return b""
+
+
+def _approved_source_map(approvals: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {
+        row["source_id"]: row
+        for row in approvals.get("approved_sources", [])
+        if isinstance(row, dict) and row.get("source_id")
+    }
+
+
+def _write_exact_quota(
+    spool: BinaryIO,
+    text: str,
+    remaining: int,
+) -> int:
+    """Write UTF-8 record plus newline separator, exactly capped at quota."""
+    if remaining <= 0:
+        return 0
+    payload = (text + "\n").encode("utf-8")
+    if len(payload) <= remaining:
+        spool.write(payload)
+        return len(payload)
+    prefix = truncate_utf8(payload, remaining)
+    spool.write(prefix)
+    padding = remaining - len(prefix)
+    if padding:
+        spool.write(b" " * padding)
+    return remaining
+
+
+def _iter_jsonl(path: Path):
+    with path.open("r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as error:
+                raise ValueError(f"{path}:{line_number}: invalid JSON: {error}") from error
+            if not isinstance(row, dict):
+                raise ValueError(f"{path}:{line_number}: each JSONL row must be an object")
+            yield line_number, row
+
+
+def _mix_spools(
+    spool_paths: dict[str, Path],
+    quotas: dict[str, int],
+    output_path: Path,
+    block_bytes: int,
+) -> None:
+    """Interleave bounded blocks by least-served quota ratio."""
+    handles = {source_id: path.open("rb") for source_id, path in spool_paths.items()}
+    written = {source_id: 0 for source_id in spool_paths}
+    try:
+        with output_path.open("wb") as output:
+            while True:
+                active = [
+                    source_id for source_id, handle in handles.items()
+                    if written[source_id] < quotas[source_id]
+                ]
+                if not active:
+                    break
+                source_id = min(
+                    active,
+                    key=lambda key: (written[key] / quotas[key], key),
+                )
+                count = min(block_bytes, quotas[source_id] - written[source_id])
+                chunk = handles[source_id].read(count)
+                if len(chunk) != count:
+                    raise RuntimeError(
+                        f"spool size mismatch for {source_id}: expected {count}, got {len(chunk)}"
+                    )
+                output.write(chunk)
+                written[source_id] += count
+            output.flush()
+    finally:
+        for handle in handles.values():
+            handle.close()
+
+
+def prepare_corpus(
+    inbox: Path,
+    output_path: Path,
+    manifest_path: Path,
+    *,
+    registry_path: Path = REGISTRY,
+    mixture_path: Path = MIXTURE,
+    approvals_path: Path = APPROVALS,
+    block_bytes: int = 64 * 1024,
+) -> dict[str, Any]:
+    registry = load_json(registry_path)
+    mixture = load_json(mixture_path)
+    approvals = load_json(approvals_path)
+    audit = validate_plan(registry, mixture, approvals, strict_approved=True)
+    if audit["status"] == "failed":
+        raise ValueError("invalid source plan: " + "; ".join(audit["errors"]))
+
+    source_map = {row["source_id"]: row for row in registry["sources"]}
+    allocations = {
+        item["source_id"]: {
+            "category": category["category"],
+            "target_bytes": int(item["target_bytes"]),
+        }
+        for category in mixture["categories"]
+        for item in category["allocations"]
+    }
+    approved = _approved_source_map(approvals)
+    used_sources = sorted(allocations)
+    if block_bytes < 1:
+        raise ValueError("block_bytes must be positive")
+    if not inbox.is_dir():
+        raise FileNotFoundError(f"staging inbox not found: {inbox}")
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    if output_path.exists():
+        raise FileExistsError(f"refusing to overwrite existing corpus: {output_path}")
+
+    expected_bytes = sum(item["target_bytes"] for item in allocations.values())
+    input_hashes: dict[str, str] = {}
+    source_stats: dict[str, dict[str, Any]] = {}
+    duplicate_count = 0
+    rejected_count = 0
+    accepted_count = 0
+
+    with tempfile.TemporaryDirectory(prefix="agi-corpus-", dir=output_path.parent) as tmp:
+        tmp_dir = Path(tmp)
+        database_path = tmp_dir / "dedup.sqlite3"
+        spool_paths = {
+            source_id: tmp_dir / f"{source_id}.bytes"
+            for source_id in used_sources
+        }
+        with sqlite3.connect(database_path) as database:
+            database.execute(
+                "CREATE TABLE seen (digest TEXT PRIMARY KEY, source_id TEXT, document_id TEXT)"
+            )
+            for source_id in used_sources:
+                source = source_map[source_id]
+                input_path = inbox / f"{source_id}.jsonl"
+                if not input_path.is_file():
+                    raise FileNotFoundError(f"missing staged source input: {input_path}")
+                digest = hashlib.sha256()
+                quota = allocations[source_id]["target_bytes"]
+                written = 0
+                rows_seen = 0
+                rows_accepted = 0
+                rows_rejected = 0
+                rows_duplicate = 0
+                with input_path.open("rb") as raw_handle:
+                    for raw_chunk in iter(lambda: raw_handle.read(8 * 1024 * 1024), b""):
+                        digest.update(raw_chunk)
+                input_hashes[source_id] = digest.hexdigest()
+
+                with spool_paths[source_id].open("wb") as spool:
+                    for line_number, row in _iter_jsonl(input_path):
+                        rows_seen += 1
+                        if row.get("source_id") != source_id:
+                            raise ValueError(
+                                f"{input_path}:{line_number}: source_id must be {source_id}"
+                            )
+                        text = row.get("text")
+                        if not isinstance(text, str):
+                            rows_rejected += 1
+                            rejected_count += 1
+                            continue
+                        normalized = normalize_text(text)
+                        encoded = normalized.encode("utf-8")
+                        if len(encoded) < int(mixture["data_policy"]["minimum_record_bytes"]):
+                            rows_rejected += 1
+                            rejected_count += 1
+                            continue
+
+                        if source.get("record_license_required"):
+                            license_id = canonical_license(row.get("license"))
+                            allowed = {
+                                canonical_license(value)
+                                for value in source.get("allowed_record_licenses", [])
+                            }
+                            if not license_id or license_id not in allowed:
+                                rows_rejected += 1
+                                rejected_count += 1
+                                continue
+
+                        if source.get("required_domain_label"):
+                            if row.get("domain_label") != source["required_domain_label"]:
+                                rows_rejected += 1
+                                rejected_count += 1
+                                continue
+
+                        record_digest = hashlib.sha256(encoded).hexdigest()
+                        try:
+                            database.execute(
+                                "INSERT INTO seen(digest, source_id, document_id) VALUES (?, ?, ?)",
+                                (record_digest, source_id, str(row.get("document_id", ""))),
+                            )
+                        except sqlite3.IntegrityError:
+                            rows_duplicate += 1
+                            duplicate_count += 1
+                            continue
+
+                        remaining = quota - written
+                        if remaining <= 0:
+                            break
+                        consumed = _write_exact_quota(spool, normalized, remaining)
+                        written += consumed
+                        rows_accepted += 1
+                        accepted_count += 1
+                        if written == quota:
+                            break
+
+                if written != quota:
+                    raise RuntimeError(
+                        f"{source_id} quota underfilled: wrote {written:,} / {quota:,} bytes; "
+                        f"accepted rows={rows_accepted}, rejected={rows_rejected}"
+                    )
+                source_stats[source_id] = {
+                    "category": allocations[source_id]["category"],
+                    "target_bytes": quota,
+                    "written_bytes": written,
+                    "rows_seen": rows_seen,
+                    "rows_accepted": rows_accepted,
+                    "rows_rejected": rows_rejected,
+                    "rows_duplicate": rows_duplicate,
+                    "input_sha256": input_hashes[source_id],
+                    "dataset_id": source["dataset_id"],
+                    "revision": source["revision"],
+                    "license_status": source["license_status"],
+                    "approval_id": approved[source_id]["approval_id"],
+                }
+            database.commit()
+
+        _mix_spools(spool_paths, {key: value["target_bytes"] for key, value in allocations.items()},
+                    output_path, block_bytes)
+
+    final_size = output_path.stat().st_size
+    if final_size != expected_bytes:
+        output_path.unlink(missing_ok=True)
+        raise RuntimeError(f"final corpus size {final_size} != target {expected_bytes}")
+    final_digest = hashlib.sha256()
+    with output_path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(8 * 1024 * 1024), b""):
+            final_digest.update(chunk)
+
+    manifest = {
+        "manifest_version": "agi-corpus-release-v1",
+        "status": "prepared",
+        "corpus_path_label": output_path.name,
+        "target_bytes": expected_bytes,
+        "actual_bytes": final_size,
+        "unit": "utf8_byte_tokens",
+        "encoding": "UTF-8",
+        "sha256": final_digest.hexdigest(),
+        "mixture_version": mixture["schema_version"],
+        "source_registry_version": registry["schema_version"],
+        "split_policy": mixture["data_policy"]["global_split"],
+        "deduplication": mixture["data_policy"]["deduplication"],
+        "source_approvals": sorted(
+            approved[source_id]["approval_id"] for source_id in used_sources
+        ),
+        "accepted_records": accepted_count,
+        "rejected_records": rejected_count,
+        "duplicate_records": duplicate_count,
+        "source_stats": source_stats,
+    }
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    return manifest
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--inbox", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--block-bytes", type=int, default=64 * 1024)
+    args = parser.parse_args()
+    manifest = prepare_corpus(
+        args.inbox, args.output, args.manifest, block_bytes=args.block_bytes
+    )
+    print(json.dumps({
+        "status": manifest["status"],
+        "bytes": manifest["actual_bytes"],
+        "sha256": manifest["sha256"],
+        "accepted_records": manifest["accepted_records"],
+        "rejected_records": manifest["rejected_records"],
+        "duplicate_records": manifest["duplicate_records"],
+        "manifest": str(args.manifest),
+    }, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

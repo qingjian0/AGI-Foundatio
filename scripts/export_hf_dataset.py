@@ -1,0 +1,202 @@
+"""Export one pinned Hugging Face dataset source to normalized staging JSONL.
+
+Install the optional dependency with: python -m pip install datasets
+This script requires an explicit approval-manifest entry before any download.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any, Iterable
+
+try:
+    from scripts.validate_corpus_plan import APPROVALS, REGISTRY, load_json
+except ModuleNotFoundError:
+    from validate_corpus_plan import APPROVALS, REGISTRY, load_json
+
+
+MULTILINGUAL_SELECTOR = "multilingual_non_zh_en"
+
+
+def source_is_approved(source_id: str, approvals: dict[str, Any]) -> bool:
+    return any(
+        row.get("source_id") == source_id
+        and row.get("decision") == "approved"
+        and all(row.get(field) for field in (
+            "approval_id", "reviewer", "reviewed_at", "license_basis", "permitted_use"
+        ))
+        for row in approvals.get("approved_sources", [])
+        if isinstance(row, dict)
+    )
+
+
+def _nested(record: dict[str, Any], key: str) -> Any:
+    metadata = record.get("metadata") or record.get("meta") or {}
+    if not isinstance(metadata, dict):
+        metadata = {}
+    return record.get(key) or metadata.get(key)
+
+
+def normalize_export_record(
+    record: dict[str, Any],
+    source: dict[str, Any],
+) -> dict[str, Any] | None:
+    text = record.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return None
+    row = {
+        "source_id": source["source_id"],
+        "document_id": str(record.get("id") or record.get("document_id") or ""),
+        "text": text,
+        "license": _nested(record, "license") or source.get("dataset_license"),
+        "url": _nested(record, "url"),
+        "language": record.get("language") or _nested(record, "language"),
+    }
+    domain_label = record.get("domain_label") or _nested(record, "domain_label")
+    if domain_label:
+        row["domain_label"] = domain_label
+    if source.get("record_license_required") and not _nested(record, "license"):
+        row["license"] = None
+    return row
+
+
+def iter_dataset_records(
+    dataset_id: str,
+    revision: str,
+    config: str | None,
+    split: str,
+) -> Iterable[dict[str, Any]]:
+    try:
+        from datasets import get_dataset_config_names, load_dataset
+    except ImportError as error:
+        raise RuntimeError(
+            "Hugging Face export requires the optional 'datasets' package"
+        ) from error
+
+    if config == MULTILINGUAL_SELECTOR:
+        names = get_dataset_config_names(dataset_id, revision=revision)
+        selected = [
+            name for name in names
+            if not any(code in name.lower() for code in ("cmn", "zho", "eng"))
+        ]
+        if not selected:
+            raise RuntimeError("multilingual selector resolved to zero configs")
+        for name in sorted(selected):
+            dataset = load_dataset(
+                dataset_id, name, split=split, streaming=True, revision=revision
+            )
+            for record in dataset:
+                yield dict(record)
+        return
+
+    kwargs: dict[str, Any] = {
+        "path": dataset_id,
+        "split": split,
+        "streaming": True,
+        "revision": revision,
+    }
+    if config and config != "default":
+        kwargs["name"] = config
+    dataset = load_dataset(**kwargs)
+    for record in dataset:
+        yield dict(record)
+
+
+def export_source(
+    source: dict[str, Any],
+    output_path: Path,
+    *,
+    approvals: dict[str, Any],
+    max_records: int = 0,
+    expected_language: str | None = None,
+    min_language_score: float = 0.0,
+) -> dict[str, Any]:
+    source_id = source["source_id"]
+    if max_records < 0 or min_language_score < 0:
+        raise ValueError("max_records and min_language_score must be non-negative")
+    if not source_is_approved(source_id, approvals):
+        raise PermissionError(f"source {source_id} has no complete approved entry")
+    revision = source.get("revision")
+    if not isinstance(revision, str) or len(revision) != 40:
+        raise ValueError(f"source {source_id} has no pinned 40-character revision")
+    if source.get("access_status") != "public":
+        raise PermissionError(f"source {source_id} access status is not public")
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    if output_path.exists():
+        raise FileExistsError(f"refusing to overwrite {output_path}")
+    count = 0
+    text_bytes = 0
+    skipped = 0
+    try:
+        with output_path.open("w", encoding="utf-8") as output:
+            for raw in iter_dataset_records(
+                source["dataset_id"],
+                revision,
+                source.get("config"),
+                source.get("split", "train"),
+            ):
+                if expected_language and raw.get("language") != expected_language:
+                    skipped += 1
+                    continue
+                language_score = raw.get("language_score")
+                if language_score is not None and float(language_score) < min_language_score:
+                    skipped += 1
+                    continue
+                normalized = normalize_export_record(raw, source)
+                if normalized is None:
+                    skipped += 1
+                    continue
+                encoded = normalized["text"].encode("utf-8")
+                output.write(json.dumps(normalized, ensure_ascii=False) + "\n")
+                count += 1
+                text_bytes += len(encoded)
+                if max_records and count >= max_records:
+                    break
+    except Exception:
+        output_path.unlink(missing_ok=True)
+        raise
+
+    return {
+        "source_id": source_id,
+        "dataset_id": source["dataset_id"],
+        "revision": revision,
+        "exported_records": count,
+        "exported_text_bytes": text_bytes,
+        "skipped_records": skipped,
+        "staging_path": output_path.name,
+        "approval_required": True,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-id", required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--max-records", type=int, default=0)
+    parser.add_argument("--expected-language", default=None)
+    parser.add_argument("--min-language-score", type=float, default=0.0)
+    args = parser.parse_args()
+    registry = load_json(REGISTRY)
+    approvals = load_json(APPROVALS)
+    source = next(
+        (row for row in registry["sources"] if row["source_id"] == args.source_id),
+        None,
+    )
+    if source is None:
+        raise SystemExit(f"unknown source_id: {args.source_id}")
+    output_path = args.output_dir / f"{args.source_id}.jsonl"
+    result = export_source(
+        source,
+        output_path,
+        approvals=approvals,
+        max_records=args.max_records,
+        expected_language=args.expected_language,
+        min_language_score=args.min_language_score,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
