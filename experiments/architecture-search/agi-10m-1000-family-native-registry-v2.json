@@ -36,7 +36,7 @@
       "family": "state_space",
       "provenance_type": "established",
       "readiness_status": "legacy_module_available_requires_10m_adapter",
-      "compiler_status": "legacy_adapter_pending",
+      "compiler_status": "diagonal_ssm_reference_compiler_implemented_ci_pending",
       "axis_count": 7
     },
     {
@@ -194,7 +194,7 @@
       "axis_count": 6
     }
   ],
-  "execution_status": "family_native_specs_generated; candidate_variants_not_compiled_or_trained",
+  "execution_status": "family_native_specs_generated; one_transformer_and_one_ssm_candidate_compiler_implemented; training_not_run",
   "candidates": [
     {
       "candidate_id": "F10-TRF-001",
@@ -2457,13 +2457,13 @@
         "family_index": 2,
         "variant_index": 1
       },
-      "compiler_status": "legacy_adapter_pending",
+      "compiler_status": "family_compiler_implemented_ci_pending",
       "parameter_target": 10000000,
       "parameter_tolerance_pct": 1,
-      "parameter_status": "not_compiled",
-      "implementation_status": "schema_generated_only",
+      "parameter_status": "budget_solver_implemented_ci_pending",
+      "implementation_status": "reference_implementation_added_ci_pending",
       "training_status": "not_run",
-      "evidence_status": "unvalidated"
+      "evidence_status": "unvalidated_until_ci"
     },
     {
       "candidate_id": "F10-SSM-002",

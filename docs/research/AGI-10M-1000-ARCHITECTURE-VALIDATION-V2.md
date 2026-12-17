@@ -86,3 +86,12 @@ No architecture is ranked as a winner until it is implemented, parameter-audited
 ## 7. Immediate next milestone
 
 Run clean-checkout CI for all three exact-10M reference prototypes, then run a matched R10/M10/T10 training pilot. In parallel, port and adapt the architecture compiler as a separately versioned implementation layer, preserving the current Foundation mainline and its exact 129,600-parameter baseline.
+
+
+## 8. First state-space family compiler
+
+Candidate \`F10-SSM-001\` is the first state-space candidate selected for an executable family adapter. Its declared factors are \`s4_like\`, \`chunked_sequential\`, state dimension 32, convolution kernel 4, fixed-dt parameterization, depth 3, and context 8192.
+
+The implementation is explicitly a **diagonal recurrent SSM reference design** under the registry's \`s4_like\` family label. It is not an exact S4, S5, or Mamba reproduction. Unsupported variants, scan algorithms, and dt parameterizations are rejected rather than silently translated.
+
+The parameter solver selects width 1243 and predicts 9,997,449 trainable parameters (−0.02551% from 10M). The PyTorch model ties byte input/output embeddings and checks formula-vs-instantiated parameter equality. CI performs forward/backward, finite-gradient, and causal-prefix tests. This candidate remains unvalidated until the current CI run passes; no training has been run.

@@ -25,6 +25,9 @@ on:
       - "src/agi_ai/transformer_family.py"
       - "scripts/compile_agi_10m_transformer_candidates.py"
       - "tests/test_agi_10m_transformer_compiler.py"
+      - "src/agi_ai/ssm_family.py"
+      - "scripts/compile_agi_10m_ssm_candidates.py"
+      - "tests/test_agi_10m_ssm_compiler.py"
       - ".github/workflows/agi-10m-architecture.yml"
   pull_request:
     branches: [main]
@@ -49,6 +52,9 @@ on:
       - "src/agi_ai/transformer_family.py"
       - "scripts/compile_agi_10m_transformer_candidates.py"
       - "tests/test_agi_10m_transformer_compiler.py"
+      - "src/agi_ai/ssm_family.py"
+      - "scripts/compile_agi_10m_ssm_candidates.py"
+      - "tests/test_agi_10m_ssm_compiler.py"
       - ".github/workflows/agi-10m-architecture.yml"
 
 permissions:
@@ -80,8 +86,10 @@ jobs:
         run: python scripts/generate_agi_10m_family_native_registry.py --check
       - name: Compile and smoke-test Transformer candidate F10-TRF-026
         run: python scripts/compile_agi_10m_transformer_candidates.py --candidate-ids F10-TRF-026 --smoke
+      - name: Compile and smoke-test SSM candidate F10-SSM-001
+        run: python scripts/compile_agi_10m_ssm_candidates.py --candidate-ids F10-SSM-001 --smoke
       - name: Test exact parameter budgets, runtime paths, and v2 candidate design
-        run: python -m pytest -q tests/test_scale10m.py tests/test_agi_10m_registry.py tests/test_agi_10m_factor_grid.py tests/test_agi_10m_family_contracts.py tests/test_agi_10m_factor_applicability.py tests/test_agi_10m_family_native_registry.py tests/test_agi_10m_transformer_compiler.py
+        run: python -m pytest -q tests/test_scale10m.py tests/test_agi_10m_registry.py tests/test_agi_10m_factor_grid.py tests/test_agi_10m_family_contracts.py tests/test_agi_10m_factor_applicability.py tests/test_agi_10m_family_native_registry.py tests/test_agi_10m_transformer_compiler.py tests/test_agi_10m_ssm_compiler.py
       - name: Upload stage-1 and factor-grid reports
         uses: actions/upload-artifact@v4
         with:
@@ -92,5 +100,6 @@ jobs:
             reports/agi-10m-family-readiness-v1.json
             reports/agi-10m-factor-applicability-v1.json
             reports/agi-10m-transformer-compiler-v1.json
+            reports/agi-10m-ssm-compiler-v1.json
           if-no-files-found: error
           retention-days: 90
