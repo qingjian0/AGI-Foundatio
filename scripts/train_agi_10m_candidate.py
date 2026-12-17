@@ -19,6 +19,7 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
+from agi_ai.linear_attention_family import LinearAttentionFamilyModel
 from agi_ai.rwkv_family import RWKVFamilyModel
 from agi_ai.scale10m import EpisodicMemory10M, Recurrent10M, Transformer10M
 from agi_ai.ssm_family import DiagonalSSMFamilyModel
@@ -29,7 +30,7 @@ REGISTRY_PATH = ROOT / "experiments/architecture-search/agi-10m-1000-family-nati
 TARGET_PARAMETERS = 10_000_000
 SUPPORTED_CANDIDATES = (
     "R10", "M10", "T10",
-    "F10-TRF-026", "F10-SSM-001", "F10-RWKV-003",
+    "F10-TRF-026", "F10-SSM-001", "F10-RWKV-003", "F10-LIN-019",
 )
 
 
@@ -129,7 +130,7 @@ def training_steps(token_budget: int, batch_size: int, sequence_length: int) -> 
 
 
 def build_model(candidate_id: str) -> nn.Module:
-    """Instantiate one of three 10M reference or three family-native candidates."""
+    """Instantiate one of three 10M references or four family-native candidates."""
     if candidate_id == "R10":
         return Recurrent10M()
     if candidate_id == "M10":
@@ -147,6 +148,7 @@ def build_model(candidate_id: str) -> nn.Module:
         "F10-TRF-026": TransformerFamilyModel,
         "F10-SSM-001": DiagonalSSMFamilyModel,
         "F10-RWKV-003": RWKVFamilyModel,
+        "F10-LIN-019": LinearAttentionFamilyModel,
     }
     factory = factories.get(candidate_id)
     if factory is None:
