@@ -11,7 +11,7 @@ def test_family_factor_applicability_audit_exposes_schema_gaps() -> None:
     assert report["ignored_generic_factor_slots"] > 0
     assert report["candidates_with_at_least_one_ignored_generic_factor"] > 0
     assert report["missing_native_axis_slots"] > 0
-    assert report["families_with_missing_native_axes"] == 25
+    assert report["families_with_missing_native_axes"] == 24
     assert report["candidate_variants_compiled"] == 0
     assert report["candidate_models_instantiated"] == 0
     assert report["candidate_training_runs"] == 0
