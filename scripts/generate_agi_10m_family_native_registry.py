@@ -125,7 +125,7 @@ def build_registry() -> dict[str, Any]:
     if dict(provenance_counts) != expected_provenance:
         raise ValueError(f"Provenance allocation changed: {dict(provenance_counts)}")
 
-    return {
+    registry = {
         "schema_version": "agi-10m-family-native-candidate-registry-v2",
         "source_registry": schema["source_registry"],
         "family_native_schema": SCHEMA_PATH.relative_to(ROOT).as_posix(),
@@ -144,6 +144,16 @@ def build_registry() -> dict[str, Any]:
         "execution_status": "family_native_specs_generated; candidate_variants_not_compiled_or_trained",
         "candidates": candidates,
     }
+    overrides = schema.get("registry_overrides", {})
+    if "execution_status" in overrides:
+        registry["execution_status"] = overrides["execution_status"]
+    family_overrides = overrides.get("family_status", {})
+    for row in registry["family_status"]:
+        row.update(family_overrides.get(row["family"], {}))
+    candidate_overrides = overrides.get("candidates", {})
+    for row in registry["candidates"]:
+        row.update(candidate_overrides.get(row["candidate_id"], {}))
+    return registry
 
 
 def main() -> None:
