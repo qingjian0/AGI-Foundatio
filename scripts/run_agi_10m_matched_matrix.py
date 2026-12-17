@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from train_agi_10m_candidate import SUPPORTED_CANDIDATES, training_steps
+from train_agi_10m_candidate import SUPPORTED_CANDIDATES, corpus_sha256, training_steps
 
 
 def parse_args() -> argparse.Namespace:
@@ -61,6 +61,7 @@ def main() -> None:
                 sys.executable, str(trainer),
                 "--candidate", candidate,
                 "--corpus", str(args.corpus),
+                "--corpus-sha256", expected_corpus_hash,
                 "--token-budget", str(args.token_budget),
                 "--batch-size", str(args.batch_size),
                 "--sequence-length", str(args.sequence_length),
@@ -91,6 +92,7 @@ def main() -> None:
         return
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    expected_corpus_hash = corpus_sha256(args.corpus)
     output_rows: list[dict[str, Any]] = []
     for command in commands:
         subprocess.run(command, check=True)
@@ -99,8 +101,8 @@ def main() -> None:
 
     corpus_hashes = {row["corpus"]["sha256"] for row in output_rows}
     token_budgets = {row["training"]["tokens_processed"] for row in output_rows}
-    if len(corpus_hashes) != 1:
-        raise RuntimeError("matrix runs did not use the same corpus bytes")
+    if corpus_hashes != {expected_corpus_hash}:
+        raise RuntimeError("matrix runs did not use the expected identical corpus bytes")
     if token_budgets != {args.token_budget}:
         raise RuntimeError(f"matrix token budgets differ: {sorted(token_budgets)}")
 

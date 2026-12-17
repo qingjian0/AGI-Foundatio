@@ -263,7 +263,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
             f"{args.candidate} has {parameter_count:,} parameters; outside 10M ±1%"
         )
     optimizer = optimizer_for(model, args.learning_rate, args.weight_decay)
-    corpus_hash = corpus_sha256(args.corpus)
+    corpus_hash = args.corpus_sha256 or corpus_sha256(args.corpus)
     started = time.perf_counter()
     last_loss = float("nan")
     last_grad_norm = float("nan")
@@ -396,6 +396,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", choices=SUPPORTED_CANDIDATES, required=True)
     parser.add_argument("--corpus", type=Path, required=True)
+    parser.add_argument("--corpus-sha256", default=None)
     parser.add_argument("--token-budget", type=int, default=262_144)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--sequence-length", type=int, default=128)
