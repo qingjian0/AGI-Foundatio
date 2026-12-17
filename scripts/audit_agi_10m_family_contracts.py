@@ -50,15 +50,12 @@ def build_report() -> dict:
             raise ValueError(f"incomplete mechanism contract for {row['family']}")
 
     status_counts = Counter(row["readiness_status"] for row in families)
-    candidate_status_counts = {
-        status: sum(
-            candidate_counts[row["family"]]
-            for row in families
-            if row["readiness_status"] == status
-        )
-        for status in sorted(VALID_STATUSES)
-        if any(row["readiness_status"] == status for row in families)
-    }
+    candidate_implementation_counts = dict(sorted(Counter(
+        row.get("implementation_status", "unknown") for row in candidates
+    ).items()))
+    candidate_parameter_status_counts = dict(sorted(Counter(
+        row.get("parameter_status", "unknown") for row in candidates
+    ).items()))
     reference_families = sorted(
         row["family"]
         for row in families
@@ -100,7 +97,7 @@ def build_report() -> dict:
         "family_candidate_counts": dict(sorted(candidate_counts.items())),
         "registry_provenance_counts": dict(sorted(provenance.items())),
         "family_readiness_counts": dict(sorted(status_counts.items())),
-        "candidate_readiness_counts": candidate_status_counts,
+        "candidate_implementation_counts": candidate_implementation_counts,\n        "candidate_parameter_status_counts": candidate_parameter_status_counts,
         "families_with_exact_10m_reference_prototype": reference_families,
         "families_with_legacy_module_but_no_10m_adapter": legacy_families,
         "family_compiler_status": family_compilers,
