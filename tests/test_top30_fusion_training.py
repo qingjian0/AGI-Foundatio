@@ -39,3 +39,20 @@ def test_f1_training_loss_has_finite_gradients_for_mixed_batch() -> None:
     assert model.language_model.embedding.weight.grad is not None
     assert model.retriever.key_encoder.embedding.weight.grad.abs().sum().item() > 0
     assert model.language_model.embedding.weight.grad.abs().sum().item() > 0
+
+
+def test_one_step_training_writes_f0_f1_and_reuses_f2_checkpoint(tmp_path) -> None:
+    from scripts.run_top30_fusion_training import run_training
+
+    result = run_training(
+        seeds=(17,), steps=1, batch_size=2, examples_per_fact_count=1,
+        output_dir=tmp_path,
+    )
+    assert result["status"] == "COMPLETED"
+    seed_result = result["runs"][0]
+    assert [row["variant"] for row in seed_result["candidates"]] == ["F0", "F1"]
+    assert seed_result["f2_reuse"]["matches_f1_final_state"] is True
+    assert seed_result["f2_reuse"]["trained_separately"] is False
+    assert (tmp_path / "f0_seed17.pt").exists()
+    assert (tmp_path / "f1_seed17.pt").exists()
+    assert (tmp_path / "fusion-training-summary.json").exists()
