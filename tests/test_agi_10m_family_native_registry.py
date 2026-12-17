@@ -74,6 +74,7 @@ def test_family_constraints_and_parameter_accounting_are_explicit() -> None:
         assert row["evidence_status"] in {
             "unvalidated",
             "runtime_smoke_passed_no_training",
+            "extended_runtime_validation_passed_no_training",
         }
 
 
