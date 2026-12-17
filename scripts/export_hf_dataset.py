@@ -18,6 +18,7 @@ except ModuleNotFoundError:
 
 
 MULTILINGUAL_SELECTOR = "multilingual_non_zh_en"
+EXCLUDED_LANGUAGE_CODES = frozenset({"cmn", "zho", "yue", "eng"})
 
 
 def source_is_approved(source_id: str, approvals: dict[str, Any]) -> bool:
@@ -72,28 +73,50 @@ def normalize_export_record(
     return row
 
 
+def resolve_multilingual_configs(config_names: Iterable[str]) -> list[str]:
+    """Select non-Chinese/non-Cantonese/non-English configs by exact language code."""
+    selected = []
+    for name in config_names:
+        language_code = name.lower().split("_", 1)[0].split("-", 1)[0]
+        if language_code not in EXCLUDED_LANGUAGE_CODES:
+            selected.append(name)
+    return sorted(selected)
+
+
+def get_resolved_multilingual_configs(dataset_id: str, revision: str) -> list[str]:
+    try:
+        from datasets import get_dataset_config_names
+    except ImportError as error:
+        raise RuntimeError(
+            "Hugging Face export requires the optional 'datasets' package"
+        ) from error
+    names = get_dataset_config_names(dataset_id, revision=revision)
+    selected = resolve_multilingual_configs(names)
+    if not selected:
+        raise RuntimeError("multilingual selector resolved to zero configs")
+    return selected
+
+
 def iter_dataset_records(
     dataset_id: str,
     revision: str,
     config: str | None,
     split: str,
+    *,
+    resolved_configs: list[str] | None = None,
 ) -> Iterable[dict[str, Any]]:
     try:
-        from datasets import get_dataset_config_names, load_dataset
+        from datasets import load_dataset
     except ImportError as error:
         raise RuntimeError(
             "Hugging Face export requires the optional 'datasets' package"
         ) from error
 
     if config == MULTILINGUAL_SELECTOR:
-        names = get_dataset_config_names(dataset_id, revision=revision)
-        selected = [
-            name for name in names
-            if not any(code in name.lower() for code in ("cmn", "zho", "yue", "eng"))
-        ]
+        selected = resolved_configs or get_resolved_multilingual_configs(dataset_id, revision)
         if not selected:
             raise RuntimeError("multilingual selector resolved to zero configs")
-        for name in sorted(selected):
+        for name in selected:
             dataset = load_dataset(
                 dataset_id, name, split=split, streaming=True, revision=revision
             )
@@ -134,6 +157,10 @@ def export_source(
     if source.get("access_status") != "public":
         raise PermissionError(f"source {source_id} access status is not public")
 
+    resolved_configs = None
+    if source.get("config") == MULTILINGUAL_SELECTOR:
+        resolved_configs = get_resolved_multilingual_configs(source["dataset_id"], revision)
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     if output_path.exists():
         raise FileExistsError(f"refusing to overwrite {output_path}")
@@ -147,6 +174,7 @@ def export_source(
                 revision,
                 source.get("config"),
                 source.get("split", "train"),
+                resolved_configs=resolved_configs,
             ):
                 if expected_language and raw.get("language") != expected_language:
                     skipped += 1
@@ -169,16 +197,26 @@ def export_source(
         output_path.unlink(missing_ok=True)
         raise
 
-    return {
+    result = {
         "source_id": source_id,
         "dataset_id": source["dataset_id"],
         "revision": revision,
+        "config_selector": source.get("config"),
+        "resolved_configs": resolved_configs,
+        "split": source.get("split", "train"),
         "exported_records": count,
         "exported_text_bytes": text_bytes,
         "skipped_records": skipped,
         "staging_path": output_path.name,
         "approval_required": True,
     }
+    manifest_path = output_path.with_suffix(output_path.suffix + ".manifest.json")
+    manifest_path.write_text(
+        json.dumps(result, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    result["manifest_path"] = manifest_path.name
+    return result
 
 
 def main() -> None:
