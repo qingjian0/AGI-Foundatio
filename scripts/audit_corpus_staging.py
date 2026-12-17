@@ -104,8 +104,18 @@ def audit_staging(
                     if canonical_license(row.get("license")) not in allowed:
                         license_rejections += 1
                 required_domain = source.get("required_domain_label")
-                if required_domain and row.get("domain_label") != required_domain:
-                    domain_rejections += 1
+                if required_domain:
+                    evidence = row.get("domain_label_evidence")
+                    confidence = row.get("domain_label_confidence")
+                    method = row.get("domain_label_method")
+                    auditable_label = (
+                        row.get("domain_label") == required_domain
+                        and isinstance(method, str) and bool(method)
+                        and isinstance(confidence, (int, float)) and confidence >= 0.8
+                        and isinstance(evidence, list) and bool(evidence)
+                    )
+                    if not auditable_label:
+                        domain_rejections += 1
         missing_count = sum(missing.values())
         issues = invalid_json + invalid_records + missing_count + license_rejections + domain_rejections
         status = "ready_for_quota_assembly" if text_bytes >= quota and issues == 0 else "needs_repair"
