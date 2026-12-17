@@ -2,41 +2,44 @@
 
 **Scope:** audit the existing 1,000-entry registry without changing candidate identity or claiming model implementation.
 
-## Result
+## Verified result
 
-The catalogue has a useful balanced structure:
+The catalogue is balanced by family count, but it is **not** a matched cross-family factorial design:
 
-- 25 architecture families × 40 factor templates = 1,000 candidate entries.
-- The 40 factor vectors are repeated once in every one of the 25 families.
-- Every family therefore has 40 candidates and every factor template has 25 family instances.
-- Candidate IDs and family-plus-factor signatures remain unique.
+- 25 architecture families × 40 candidates per family = 1,000 entries.
+- Each family has 40 unique factor vectors.
+- All 1,000 factor vectors are unique across the complete catalogue.
+- No factor vector is shared by two different families.
+- Therefore there are zero matched cross-family factor vectors.
 
-This means the registry is best interpreted as a **cross-family factorial comparison design**, not as 1,000 unrelated parameterized architectures. It can support controlled comparisons of family effects under a shared set of factor templates.
+The earlier interpretation that 40 factor templates repeat across all 25 families was incorrect. The audit script, test, and report now encode the verified result.
 
-## Important semantic boundary
+## Consequence for architecture comparisons
 
-The same generic factor name does not guarantee the same executable mechanism across families. For example, an `attention` factor in a Transformer, RWKV, convolutional model, world model, or liquid network cannot be wired to the same module by default. Likewise, `memory`, `routing`, and `state_update` require family-specific semantics.
+A direct comparison of family averages would mix architecture-family effects with different factor combinations. For example, a Transformer candidate and an RWKV candidate do not currently share an identical factor vector. A measured difference could therefore come from the core family, the factor choices, or their interaction.
 
-Therefore this audit deliberately records:
+The current 1,000-entry list is useful as a broad exploratory catalogue, but it cannot yet support clean matched family-effect estimates.
 
-- 1,000 catalogue entries audited;
-- 40 shared factor templates identified;
+## Corrected S4 compiler and experiment contract
+
+Build a new matched design with two distinct factor layers:
+
+1. **Cross-family controls:** parameters that can be defined comparably across families, such as trainable-parameter budget, context budget, training tokens, optimizer, seed, data split, and evaluation suite.
+2. **Family-native mechanisms:** architecture-specific choices such as attention form, state-space scan, RWKV time-mixing, convolution kernel, world-model latent transition, causal intervention operator, or workspace routing. These must remain native to each family rather than being forced into one universal module.
+
+Then create family-aware candidate builders. Each builder must declare which factor axes are applicable, not applicable, or require a native translation. A matched comparison should pair candidates only when the shared controls and declared comparable factors agree.
+
+## Evidence boundary
+
+This audit records:
+
+- 1,000 catalogue entries checked;
+- 25 families with 40 candidates each;
+- 1,000 unique factor vectors;
+- 0 cross-family matched factor vectors;
 - 0 candidate-specific graphs compiled by this audit;
 - 0 candidate models instantiated by this audit;
 - 0 candidate training runs.
-
-## S4 compiler contract
-
-The next compiler layer must use two explicit stages:
-
-1. **Family mechanism builder:** one builder per family, with a declared core topology and native mechanisms. The builder must reject unsupported factor combinations rather than silently substitute another architecture.
-2. **Factor application and budget solver:** apply only the factors declared meaningful for that family, solve dimensions against the 10,000,000 trainable-parameter target, then instantiate the actual PyTorch module and compare measured parameter count with the formula.
-
-Every candidate report must include candidate ID, family, factor template ID, applied factors, ignored/not-applicable factors, exact formula count, measured trainable count, runtime-state size, forward/backward result, mechanism-fidelity tests, and status.
-
-## Promotion gates
-
-A candidate becomes `compiled` only after graph construction; `instantiated` only after actual module construction and parameter audit; `runtime_validated` only after forward/backward and family-specific mechanism tests; and `trained` only after a recorded training run. These statuses must never be collapsed into one boolean.
 
 ## Reproduction
 
