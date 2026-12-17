@@ -17,6 +17,7 @@ from agi_ai.rwkv_family import RWKVFamilyModel
 from agi_ai.ssm_family import DiagonalSSMFamilyModel
 from agi_ai.transformer_family import TransformerFamilyModel
 
+ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PLAN = (
     ROOT / "experiments/architecture-search/agi-100m-matched-family-reference-v1.json"
 )
@@ -26,8 +27,6 @@ FACTORIES = {
     "rwkv": RWKVFamilyModel,
     "linear_attention": LinearAttentionFamilyModel,
 }
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def _peak_rss_bytes() -> int:
