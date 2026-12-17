@@ -33,6 +33,7 @@ on:
       - "tests/test_agi_10m_linear_attention_compiler.py"
       - "experiments/architecture-search/agi-100m-linear-attention-reference-v1.json"
       - "experiments/architecture-search/agi-100m-matched-family-reference-v1.json"
+      - "scripts/smoke_test_agi_100m_family_runtime.py"
       - "scripts/audit_agi_100m_family_budgets.py"
       - "tests/test_agi_100m_architecture_budgets.py"
       - "docs/research/AGI-100M-MATCHED-FAMILY-REFERENCE-CANDIDATES-V1.md"
@@ -92,6 +93,7 @@ on:
       - "tests/test_agi_10m_linear_attention_compiler.py"
       - "experiments/architecture-search/agi-100m-linear-attention-reference-v1.json"
       - "experiments/architecture-search/agi-100m-matched-family-reference-v1.json"
+      - "scripts/smoke_test_agi_100m_family_runtime.py"
       - "scripts/audit_agi_100m_family_budgets.py"
       - "tests/test_agi_100m_architecture_budgets.py"
       - "docs/research/AGI-100M-MATCHED-FAMILY-REFERENCE-CANDIDATES-V1.md"
@@ -159,6 +161,27 @@ jobs:
         run: python scripts/compile_agi_10m_linear_attention_candidates.py --candidate-ids F10-LIN-019 --smoke
       - name: Audit matched 100M family-native parameter budgets
         run: python scripts/audit_agi_100m_family_budgets.py --output reports/agi-100m-family-budget-audit-v1.json
+      - name: Smoke-test 100M Transformer forward/backward on CPU
+        run: >-
+          python scripts/smoke_test_agi_100m_family_runtime.py
+          --candidate-id A100-TRF-001
+          --sequence-length 8
+          --threads 1
+          --output reports/agi-100m-family-runtime-transformer-v1.json
+      - name: Smoke-test 100M diagonal SSM forward/backward on CPU
+        run: >-
+          python scripts/smoke_test_agi_100m_family_runtime.py
+          --candidate-id A100-SSM-001
+          --sequence-length 8
+          --threads 1
+          --output reports/agi-100m-family-runtime-ssm-v1.json
+      - name: Smoke-test 100M RWKV-inspired forward/backward on CPU
+        run: >-
+          python scripts/smoke_test_agi_100m_family_runtime.py
+          --candidate-id A100-RWKV-001
+          --sequence-length 8
+          --threads 1
+          --output reports/agi-100m-family-runtime-rwkv-v1.json
       - name: Run real 100M CPU forward/backward smoke
         run: >-
           python scripts/smoke_test_agi_100m_linear_attention.py
@@ -216,6 +239,9 @@ jobs:
             reports/agi-10m-linear-attention-compiler-v1.json
             reports/agi-100m-linear-attention-runtime-v1.json
             reports/agi-100m-family-budget-audit-v1.json
+            reports/agi-100m-family-runtime-transformer-v1.json
+            reports/agi-100m-family-runtime-ssm-v1.json
+            reports/agi-100m-family-runtime-rwkv-v1.json
             reports/agi-100m-linear-attention-chunk64-profile-v1.json
             reports/agi-100m-linear-attention-context2048-profile-v1.json
             reports/corpus-plan-audit-v1.json
