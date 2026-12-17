@@ -112,3 +112,35 @@ def test_linear_attention_compiler_rejects_unimplemented_mechanisms() -> None:
 def test_linear_attention_parameter_count_rejects_invalid_dimensions() -> None:
     with pytest.raises(ValueError):
         linear_attention_parameter_count(0, 384, 1354, 3)
+
+
+
+def test_100m_reference_budget_instantiates_exact_parameter_count_on_meta_device() -> None:
+    candidate = {
+        "family": "linear_attention",
+        "parameter_target": 100_000_000,
+        "parameter_tolerance_pct": 1.0,
+        "factors": {
+            "kernel_map": "elu_plus_one",
+            "feature_dim": 384,
+            "recurrent_update": "additive_accumulator",
+            "position": "none",
+            "depth": 3,
+            "context": 2048,
+        },
+    }
+    solution = solve_linear_attention_budget(candidate)
+    assert solution.hidden_width == 2286
+    assert solution.feed_forward_width == 4572
+    assert solution.trainable_parameters_formula == 99_971_370
+    assert solution.relative_error_pct == pytest.approx(0.02863)
+
+    # Meta tensors exercise the real module constructor and parameter shapes
+    # without allocating roughly 400 MB of model weights in CI.
+    with torch.device("meta"):
+        model = LinearAttentionFamilyModel(candidate)
+    manifest = model.parameter_manifest()
+    assert model.count_parameters() == 99_971_370
+    assert manifest["trainable_parameters"] == 99_971_370
+    assert manifest["runtime_state_elements_per_sequence"] == 2_634_624
+    assert manifest["runtime_state_bytes_per_sequence_float32"] == 10_538_496
