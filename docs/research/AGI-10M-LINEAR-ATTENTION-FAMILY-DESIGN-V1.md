@@ -100,3 +100,12 @@ The shared trainer and seven-candidate CI matrix include F10-LIN-019. Its measur
 ## 8. CI validation result (2026-12-17)
 
 Architecture workflow run 50053114131 completed successfully. The instantiated parameter count matches the formula at 10,000,917. All 45 trainable tensors receive finite gradients. Forward output, chunked streaming equivalence, causal-prefix invariance, state reset, batch isolation, and long-sequence finite-state gates passed. The same CI workflow also completed the one-step training-path smoke for all seven matrix candidates. F10-LIN-019's 4-byte/one-update smoke loss was 5.8286219 nats per byte with maximum absolute logit 1.7396600. Formal matched-budget training remains unrun.
+
+
+## 9. Final integrated verification
+
+Architecture workflow run **50055530046** passed on 2026-12-17, including the deterministic 1,000-spec registry check, family-contract and factor-applicability audits, all four selected family compiler/runtime steps, seven-candidate one-step training smoke, calibration checks, and the targeted 60-test pytest suite.
+
+The final candidate-level audit distinguishes catalogue rows from implementations: F10-LIN-019 is one of 40 linear-attention specifications; only that selected linear-attention candidate is runtime-smoke validated. Across the whole registry, 4 candidate variants are instantiated and runtime validated (3 ordinary smoke, 1 RWKV extended validation), 996 are schema-generated only, and formal matched-budget training remains unrun.
+
+The CI artifact includes the reproducible linear-attention compiler report: https://github.com/qingjian0/AGI-Foundatio/actions/runs/50055530046/artifacts/17117436766
