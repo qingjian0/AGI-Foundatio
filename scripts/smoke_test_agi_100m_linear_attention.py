@@ -53,13 +53,18 @@ def run_smoke(
     threads: int,
     optimizer_step: bool = False,
 ) -> dict[str, Any]:
-    if sequence_length < 1 or sequence_length > 8:
-        raise ValueError("sequence_length must be between 1 and 8")
+    if sequence_length < 1:
+        raise ValueError("sequence_length must be positive")
     if threads < 1:
         raise ValueError("threads must be positive")
 
     torch.set_num_threads(threads)
     manifest, candidate = _candidate_from_manifest(manifest_path)
+    context_limit = int(manifest["architecture"]["context_length"])
+    if sequence_length > context_limit:
+        raise ValueError(
+            f"sequence_length {sequence_length} exceeds model context {context_limit}"
+        )
     target = int(manifest["target_trainable_parameters"])
     expected = int(manifest["parameter_accounting"]["formula_trainable_parameters"])
 
@@ -215,6 +220,8 @@ def run_smoke(
             manifest_result["runtime_state_bytes_per_sequence_float32"]
         ),
         "loss": float(loss.detach()),
+        "forward_tokens_per_second": sequence_length / max(forward_seconds, 1e-9),
+        "backward_tokens_per_second": sequence_length / max(backward_seconds, 1e-9),
         "model_initialization_seconds": model_init_seconds,
         "forward_seconds": forward_seconds,
         "backward_seconds": backward_seconds,

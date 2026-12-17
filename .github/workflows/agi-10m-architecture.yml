@@ -156,6 +156,12 @@ jobs:
           --threads 1
           --optimizer-step
           --output reports/agi-100m-linear-attention-runtime-v1.json
+      - name: Profile one full 64-token checkpoint chunk on 100M CPU
+        run: >-
+          python scripts/smoke_test_agi_100m_linear_attention.py
+          --sequence-length 64
+          --threads 1
+          --output reports/agi-100m-linear-attention-chunk64-profile-v1.json
       - name: Validate matched-training matrix dry-run
         run: |
           python -c "from pathlib import Path; Path('/tmp/agi-10m-ci-corpus.bin').write_bytes(bytes(range(256)) * 1000)"
@@ -193,6 +199,7 @@ jobs:
             reports/agi-10m-rwkv-compiler-v1.json
             reports/agi-10m-linear-attention-compiler-v1.json
             reports/agi-100m-linear-attention-runtime-v1.json
+            reports/agi-100m-linear-attention-chunk64-profile-v1.json
             reports/corpus-plan-audit-v1.json
           if-no-files-found: error
           retention-days: 90
