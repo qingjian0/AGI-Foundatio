@@ -7,6 +7,7 @@ from scripts.enrich_arxiv_categories import (
     ArxivMetadataClient,
     normalize_arxiv_id,
     parse_atom_feed,
+    enrich_jsonl,
 )
 
 
@@ -47,3 +48,30 @@ def test_client_cache_hit_avoids_network(tmp_path: Path) -> None:
     cache.write_text(json.dumps({"2301.01234": {"arxiv_id": "2301.01234"}}), encoding="utf-8")
     client = ArxivMetadataClient(cache, opener=lambda *a, **k: (_ for _ in ()).throw(AssertionError("network called")))
     assert client.fetch(["2301.01234"]) == {"2301.01234": {"arxiv_id": "2301.01234"}}
+
+
+def test_enrichment_writes_domain_label_and_provenance(tmp_path: Path) -> None:
+    source = tmp_path / "source.jsonl"
+    source.write_text(
+        json.dumps({"document_id": "2301.01234", "text": "Abstract"}) + "\\n",
+        encoding="utf-8",
+    )
+    cache = tmp_path / "cache.json"
+    cache.write_text(
+        json.dumps({
+            "2301.01234": {
+                "arxiv_id": "2301.01234",
+                "primary_category": "math.NT",
+                "categories": ["math.NT"],
+                "metadata_url": "https://export.arxiv.org/api/query?id_list=2301.01234",
+            }
+        }),
+        encoding="utf-8",
+    )
+    output = tmp_path / "enriched.jsonl"
+    manifest = enrich_jsonl(source, output, cache)
+    row = json.loads(output.read_text(encoding="utf-8"))
+    assert manifest["records_enriched"] == 1
+    assert row["domain_label"] == "math_logic"
+    assert row["domain_label_method"] == "explicit_taxonomy_metadata_v1"
+    assert row["domain_label_provenance"]["provider"] == "arXiv Atom API"
