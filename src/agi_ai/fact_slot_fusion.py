@@ -33,38 +33,52 @@ class ParsedRetrievalPrompt:
 def parse_canonical_retrieval_prompt(
     prompt: str | bytes, context_length: int | None = None
 ) -> ParsedRetrievalPrompt:
-    """Parse the canonical F:key=value;key=value;Q=query <A> format."""
+    """Parse canonical or alternate fact/query serialization into byte offsets."""
     source = prompt.encode("utf-8") if isinstance(prompt, str) else bytes(prompt)
-    if not source.startswith(b"F:") or not source.endswith(b" <A>"):
-        raise ValueError("prompt must use canonical F:... <A> format")
     if context_length is not None and len(source) > context_length:
         raise ValueError("prompt exceeds the configured context length")
 
     answer_position = len(source) - 3
-    query_separator = source.rfind(b";Q=", 2, len(source) - 4)
-    if query_separator < 0:
-        raise ValueError("prompt is missing the ;Q= query separator")
-    query_bytes = source[query_separator + 3 : len(source) - 4]
+    if source.startswith(b"F:") and source.endswith(b" <A>"):
+        fact_start = 2
+        query_separator = source.rfind(b";Q=", fact_start, len(source) - 4)
+        if query_separator < 0:
+            raise ValueError("prompt is missing the ;Q= query separator")
+        fact_end = query_separator
+        query_start = query_separator + 3
+        query_end = len(source) - 4
+    elif source.startswith(b"FACTS[") and source.endswith(b"] <A>"):
+        fact_start = len(b"FACTS[")
+        query_separator = source.find(b"] QUERY[", fact_start, len(source) - 5)
+        if query_separator < 0:
+            raise ValueError("alternate prompt is missing the ] QUERY[ separator")
+        fact_end = query_separator
+        query_start = query_separator + len(b"] QUERY[")
+        query_end = len(source) - 5
+    else:
+        raise ValueError("prompt must use canonical or alternate retrieval format")
+
+    query_bytes = source[query_start:query_end]
     if not query_bytes:
         raise ValueError("query key must not be empty")
 
-    if query_separator > 0 and source[query_separator - 1 : query_separator] == b";":
-        raise ValueError("fact slots must be non-empty")
-
+    facts_bytes = source[fact_start:fact_end]
+    if not facts_bytes:
+        raise ValueError("prompt must contain at least one fact")
     fact_keys: list[str] = []
     value_spans: list[tuple[int, int]] = []
     value_token_ids: list[tuple[int, ...]] = []
     seen_keys: set[bytes] = set()
-    cursor = 2
-    while cursor < query_separator:
-        separator = source.find(b";", cursor, query_separator)
-        segment_end = query_separator if separator < 0 else separator
+    cursor = fact_start
+    while cursor < fact_end:
+        separator = source.find(b";", cursor, fact_end)
+        segment_end = fact_end if separator < 0 else separator
         segment = source[cursor:segment_end]
         equals = segment.find(b"=")
         if equals <= 0 or equals == len(segment) - 1:
             raise ValueError("each fact must contain a non-empty key and value")
         key_bytes = segment[:equals]
-        value_bytes = segment[equals + 1 :]
+        value_bytes = segment[equals + 1:]
         if key_bytes in seen_keys:
             raise ValueError("fact keys must be unique")
         seen_keys.add(key_bytes)
@@ -72,14 +86,10 @@ def parse_canonical_retrieval_prompt(
             fact_keys.append(key_bytes.decode("utf-8"))
         except UnicodeDecodeError as error:
             raise ValueError("fact keys must be valid UTF-8") from error
-        value_start = cursor + equals + 1
-        value_end = segment_end
-        value_spans.append((value_start, value_end))
+        value_spans.append((cursor + equals + 1, segment_end))
         value_token_ids.append(tuple(value_bytes))
         cursor = segment_end + 1
 
-    if not fact_keys:
-        raise ValueError("prompt must contain at least one fact")
     try:
         query_key = query_bytes.decode("utf-8")
     except UnicodeDecodeError as error:
@@ -93,11 +103,10 @@ def parse_canonical_retrieval_prompt(
         answer_position=answer_position,
     )
 
-
 def collate_canonical_retrieval_prompts(
     prompts: Sequence[str | bytes], pad_to: int | None = None
 ) -> dict[str, object]:
-    """Build byte IDs and non-target metadata; targets remain outside model inputs."""
+    """Build byte IDs and non-target metadata for canonical or alternate prompts."""
     if not prompts:
         raise ValueError("at least one prompt is required")
     parsed = [parse_canonical_retrieval_prompt(prompt) for prompt in prompts]
