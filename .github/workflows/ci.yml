@@ -43,6 +43,28 @@ jobs:
         run: python -m pip install -e ".[dev,data]"
       - name: Run tests
         run: python -m pytest
+      - name: Generate and validate 1,000 static architecture candidates
+        run: |
+          python scripts/generate_architecture_candidates.py \
+            --output-jsonl /tmp/agi100m-architecture-search/candidates.jsonl \
+            --output-summary /tmp/agi100m-architecture-search/summary.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("/tmp/agi100m-architecture-search")
+          rows = [json.loads(line) for line in (root / "candidates.jsonl").read_text().splitlines()]
+          summary = json.loads((root / "summary.json").read_text())
+          assert len(rows) == 1000
+          assert summary["unique_topology_count"] == 1000
+          assert all(row["status"] == "static_candidate_not_trained" for row in rows)
+          print(f"architecture candidates validated: {len(rows)}")
+          PY
+      - name: Upload static architecture candidate manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi100m-1000-architecture-candidates-10m-v1
+          path: /tmp/agi100m-architecture-search/
+          if-no-files-found: error
       - name: Smoke-train both candidates
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
