@@ -36,9 +36,9 @@ def _smoke(model: LinearAttentionFamilyModel) -> dict[str, Any]:
     sequence = torch.tensor([[11, 12, 13, 14]], dtype=torch.long)
     changed_suffix = torch.tensor([[11, 12, 99, 98]], dtype=torch.long)
     with torch.no_grad():
-        full, full_state = model(sequence, return_state=True)
+        full, _full_state = model(sequence, return_state=True)
         left, state = model(sequence[:, :2], return_state=True)
-        right, chunked_state = model(sequence[:, 2:], state, return_state=True)
+        right, _chunked_state = model(sequence[:, 2:], state, return_state=True)
         changed = model(changed_suffix)
         reset = model(sequence, model.initial_state(batch_size=1))
         batch_tokens = torch.tensor([[11, 12, 13], [21, 22, 23]], dtype=torch.long)
