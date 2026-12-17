@@ -5,9 +5,9 @@ from pathlib import Path
 
 from scripts.enrich_arxiv_categories import (
     ArxivMetadataClient,
+    enrich_jsonl,
     normalize_arxiv_id,
     parse_atom_feed,
-    enrich_jsonl,
 )
 
 
