@@ -494,7 +494,7 @@
         "kernel map and feature dimension define the recurrent key-value accumulator",
         "causal normalization must prevent future-token leakage"
       ],
-      "compiler_status": "linear_attention_family_compiler_runtime_smoke_passed"
+      "compiler_status": "linear_attention_family_compiler_available_selected_candidate_only"
     },
     {
       "family": "convolution",
