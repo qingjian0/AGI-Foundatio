@@ -307,7 +307,9 @@ class Transformer10M(nn.Module):
         if length == 0:
             return self.embedding.weight.new_empty((batch, 0, VOCAB_SIZE))
 
-        hidden = self.input_norm(self.embedding(input_ids))
+        # Preserve the small tied-embedding scale on the residual stream.
+        # The attention/FFN pre-norms normalize only their sublayer inputs.
+        hidden = self.input_norm(self.embedding(input_ids)) * 0.02
         qkv = self.qkv(self.attention_norm(hidden))
         qkv = qkv.view(
             batch,

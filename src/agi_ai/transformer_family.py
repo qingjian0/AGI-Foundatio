@@ -360,7 +360,9 @@ class TransformerFamilyModel(nn.Module):
         if length == 0:
             return self.embedding.weight.new_empty((batch, 0, VOCAB_SIZE))
 
-        hidden = self.input_norm(self.embedding(input_ids))
+        # Keep the residual stream at the initialized embedding scale; the
+        # block-local norms handle attention and feed-forward normalization.
+        hidden = self.input_norm(self.embedding(input_ids)) * 0.02
         for block in self.blocks:
             hidden = block(hidden)
         hidden = self.output_norm(hidden)

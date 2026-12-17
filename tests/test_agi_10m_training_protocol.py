@@ -68,6 +68,13 @@ def test_all_candidates_use_stable_tied_embedding_initialization(candidate_id: s
     assert sum(parameter.numel() for parameter in model.parameters()) == pytest.approx(
         10_000_000, rel=0.01
     )
+    tokens = torch.tensor([[0, 1, 2, 3]], dtype=torch.long)
+    targets = torch.tensor([[1, 2, 3, 4]], dtype=torch.long)
+    logits = forward_logits(model, tokens)
+    initial_loss = torch.nn.functional.cross_entropy(logits.reshape(-1, 256), targets.reshape(-1))
+    assert torch.isfinite(initial_loss)
+    assert float(initial_loss) < 8.0
+    assert float(logits.abs().max()) < 8.0
     del model
 
 
