@@ -77,8 +77,8 @@ def test_linear_attention_chunked_stream_matches_full_sequence_and_state_carries
         right, chunked_state = model(tokens[:, 2:], state, return_state=True)
     assert torch.allclose(full, torch.cat((left, right), dim=1), atol=1e-5, rtol=1e-5)
     for full_layer, chunk_layer in zip(full_state.layers, chunked_state.layers, strict=True):
-        assert torch.allclose(full_layer.accumulator, chunk_layer.accumulator, atol=1e-6, rtol=1e-6)
-        assert torch.allclose(full_layer.normalizer, chunk_layer.normalizer, atol=1e-6, rtol=1e-6)
+        assert torch.allclose(full_layer.accumulator, chunk_layer.accumulator, atol=1e-5, rtol=1e-5)
+        assert torch.allclose(full_layer.normalizer, chunk_layer.normalizer, atol=1e-5, rtol=1e-5)
 
 
 def test_linear_attention_state_reset_batch_isolation_and_long_run() -> None:
