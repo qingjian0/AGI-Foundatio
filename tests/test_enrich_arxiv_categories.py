@@ -53,7 +53,7 @@ def test_client_cache_hit_avoids_network(tmp_path: Path) -> None:
 def test_enrichment_writes_domain_label_and_provenance(tmp_path: Path) -> None:
     source = tmp_path / "source.jsonl"
     source.write_text(
-        json.dumps({"document_id": "2301.01234", "text": "Abstract"}) + "\\n",
+        json.dumps({"document_id": "2301.01234", "text": "Abstract"}) + "\n",
         encoding="utf-8",
     )
     cache = tmp_path / "cache.json"
