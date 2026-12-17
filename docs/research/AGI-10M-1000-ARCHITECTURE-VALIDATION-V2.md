@@ -72,7 +72,7 @@ pytest -q tests/test_scale10m.py tests/test_agi_10m_registry.py
 ## 5. Validation gates
 
 1. Registry integrity: 1,000 unique IDs and runtime signatures, 25 families, correct provenance allocation.
-2. Exact parameter audit: both R10 and M10 equal 10,000,000 trainable scalars.
+2. Exact parameter audit: R10, M10, and T10 each equal 10,000,000 trainable scalars.
 3. Runtime audit: forward shapes, finite outputs, gradients for every trainable tensor, and streaming-state equivalence.
 4. Training pilot: one optimizer update, then matched short training for R10/M10 using the same data, seeds, optimizer, and token budget.
 5. Candidate compilation: instantiate each of the 1,000 factor configurations; report exact parameter count, active parameters, runtime memory, and unsupported mechanisms.
@@ -85,4 +85,4 @@ No architecture is ranked as a winner until it is implemented, parameter-audited
 
 ## 7. Immediate next milestone
 
-Run clean-checkout CI for the two exact-10M reference prototypes, then run a matched R10-versus-M10 training pilot. In parallel, port and adapt the architecture compiler as a separately versioned implementation layer, preserving the current Foundation mainline and its exact 129,600-parameter baseline.
+Run clean-checkout CI for all three exact-10M reference prototypes, then run a matched R10/M10/T10 training pilot. In parallel, port and adapt the architecture compiler as a separately versioned implementation layer, preserving the current Foundation mainline and its exact 129,600-parameter baseline.
