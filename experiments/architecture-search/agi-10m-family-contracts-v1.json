@@ -28,11 +28,11 @@
       "family": "transformer",
       "provenance_type": "established",
       "core_mechanism": "causal self-attention with position-aware token mixing and feed-forward blocks",
-      "readiness_status": "legacy_module_available_requires_10m_adapter",
-      "reference_module": "TransformerBlock in legacy architecture_modules.py",
-      "supported_mechanisms": "full/local/linear attention; rotary, ALiBi, and relative-position paths",
-      "semantic_boundary": "block_sparse, latent, and none attention variants need explicit native definitions; absolute position embeddings are not currently implemented",
-      "next_gate": "Implement factor-specific attention backends and 10M measured-parameter calibration."
+      "readiness_status": "exact_10m_reference_prototype",
+      "reference_module": "Transformer10M in current v2 branch; TransformerBlock components in legacy modules",
+      "supported_mechanisms": "One-block causal multi-head self-attention with rotary positions, affine RMS pre-norm, SwiGLU-like SiLU feed-forward, and tied byte input/output weights",
+      "semantic_boundary": "This exact-10M reference is one concrete Transformer baseline, not 40 individually compiled factor variants; block_sparse, latent, and none attention variants remain unsupported.",
+      "next_gate": "Compile factor-specific Transformer candidates and audit actual attention/position variants and exact parameter counts."
     },
     {
       "family": "recurrent",
