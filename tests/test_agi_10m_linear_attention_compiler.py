@@ -9,6 +9,7 @@ torch = pytest.importorskip("torch")
 
 from agi_ai.linear_attention_family import (
     LinearAttentionFamilyModel,
+    LinearAttentionLayerState,
     UnsupportedLinearAttentionCandidateError,
     linear_attention_parameter_count,
     solve_linear_attention_budget,
@@ -112,6 +113,70 @@ def test_linear_attention_compiler_rejects_unimplemented_mechanisms() -> None:
 def test_linear_attention_parameter_count_rejects_invalid_dimensions() -> None:
     with pytest.raises(ValueError):
         linear_attention_parameter_count(0, 384, 1354, 3)
+
+
+
+def test_linear_attention_vectorized_scan_matches_step_recurrence_and_gradients() -> None:
+    torch.manual_seed(29)
+    model = LinearAttentionFamilyModel(_candidate())
+    block = model.blocks[0]
+    batch_size, sequence_length = 2, 5
+    hidden = torch.randn(batch_size, sequence_length, block.width, requires_grad=True)
+    initial = block.initial_state(
+        batch_size, device=hidden.device, dtype=hidden.dtype
+    )
+    initial_accumulator = torch.rand_like(initial.accumulator) * 0.01
+    initial_normalizer = torch.rand_like(initial.normalizer) * 0.01
+
+    reference_state = LinearAttentionLayerState(
+        initial_accumulator.clone(), initial_normalizer.clone()
+    )
+    reference_outputs = []
+    for token_hidden in hidden.unbind(dim=1):
+        token_output, reference_state = block.step(token_hidden, reference_state)
+        reference_outputs.append(token_output)
+    reference_hidden = torch.stack(reference_outputs, dim=1)
+    reference_loss = (
+        reference_hidden.square().mean()
+        + reference_state.accumulator.square().mean() * 1e-8
+        + reference_state.normalizer.square().mean() * 1e-8
+    )
+    reference_loss.backward()
+    reference_parameter_gradients = [
+        parameter.grad.detach().clone() for parameter in block.parameters()
+    ]
+    reference_input_gradient = hidden.grad.detach().clone()
+
+    block.zero_grad(set_to_none=True)
+    hidden.grad = None
+    actual_hidden, actual_accumulator, actual_normalizer = block.scan_chunk(
+        hidden,
+        initial_accumulator,
+        initial_normalizer,
+    )
+    actual_loss = (
+        actual_hidden.square().mean()
+        + actual_accumulator.square().mean() * 1e-8
+        + actual_normalizer.square().mean() * 1e-8
+    )
+    actual_loss.backward()
+
+    assert torch.allclose(actual_hidden, reference_hidden, atol=2e-5, rtol=2e-5)
+    assert torch.allclose(
+        actual_accumulator, reference_state.accumulator, atol=2e-5, rtol=2e-5
+    )
+    assert torch.allclose(
+        actual_normalizer, reference_state.normalizer, atol=2e-5, rtol=2e-5
+    )
+    assert torch.allclose(hidden.grad, reference_input_gradient, atol=5e-5, rtol=5e-5)
+    for parameter, reference_gradient in zip(
+        block.parameters(), reference_parameter_gradients, strict=True
+    ):
+        assert parameter.grad is not None
+        assert torch.isfinite(parameter.grad).all()
+        assert torch.allclose(
+            parameter.grad, reference_gradient, atol=5e-5, rtol=5e-5
+        )
 
 
 def test_linear_attention_chunk_checkpoint_matches_eager_logits_and_gradients() -> None:

@@ -218,13 +218,35 @@ class _LinearAttentionBlock(nn.Module):
         accumulator: Tensor,
         normalizer: Tensor,
     ) -> tuple[Tensor, Tensor, Tensor]:
-        """Run a causal token chunk and return its outputs and recurrent boundary."""
-        state = LinearAttentionLayerState(accumulator, normalizer)
-        outputs = []
-        for token_hidden in hidden.unbind(dim=1):
-            token_output, state = self.step(token_hidden, state)
-            outputs.append(token_output)
-        return torch.stack(outputs, dim=1), state.accumulator, state.normalizer
+        """Vectorize a causal chunk and return its outputs and recurrent boundary."""
+        if hidden.shape[1] == 0:
+            return hidden, accumulator, normalizer
+
+        normalized = self.attention_norm(hidden)
+        query = F.elu(self.query(normalized)) + 1.0
+        key = F.elu(self.key(normalized)) + 1.0
+        value = self.value(normalized)
+
+        # [batch, time, feature, hidden] stores each token's k ⊗ v update.
+        # Prefix sums reproduce the per-token recurrent state without a Python
+        # loop over time; the outer model still checkpoints bounded chunks.
+        key_value = key.unsqueeze(-1) * value.unsqueeze(-2)
+        prefix_accumulator = torch.cumsum(key_value, dim=1)
+        prefix_accumulator = prefix_accumulator + accumulator.unsqueeze(1)
+        prefix_normalizer = torch.cumsum(key, dim=1) + normalizer.unsqueeze(1)
+
+        numerator = torch.einsum("btm,btmd->btd", query, prefix_accumulator)
+        denominator = (query * prefix_normalizer).sum(dim=-1)
+        attended = numerator / denominator.unsqueeze(-1).clamp_min(EPSILON)
+        hidden = hidden + self.attention_output(attended)
+
+        feed_forward = self.feed_forward_norm(hidden)
+        feed_forward = F.silu(self.feed_forward_up(feed_forward))
+        hidden = hidden + self.feed_forward_down(feed_forward)
+
+        next_accumulator = accumulator + key_value.sum(dim=1)
+        next_normalizer = normalizer + key.sum(dim=1)
+        return hidden, next_accumulator, next_normalizer
 
 
 class LinearAttentionFamilyModel(nn.Module):
