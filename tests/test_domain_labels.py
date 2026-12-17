@@ -61,3 +61,17 @@ def test_exporter_leaves_unclassifiable_record_unlabeled() -> None:
     )
     assert row is not None
     assert "domain_label" not in row
+
+def test_exporter_reads_top_level_taxonomy_fields() -> None:
+    source = {
+        "source_id": "fixture_math",
+        "dataset_license": "cc0-1.0",
+        "required_domain_label": "math_logic",
+    }
+    row = normalize_export_record(
+        {"id": "paper-3", "text": "A paper.", "categories": ["math.NT"]},
+        source,
+    )
+    assert row is not None
+    assert row["domain_label"] == "math_logic"
+    assert row["domain_label_evidence"] == [{"field": "categories", "value": "math.NT"}]
