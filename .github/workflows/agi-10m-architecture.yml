@@ -12,6 +12,9 @@ on:
       - "experiments/architecture-search/agi-10m-family-contracts-v1.json"
       - "scripts/audit_agi_10m_family_contracts.py"
       - "tests/test_agi_10m_family_contracts.py"
+      - "experiments/architecture-search/agi-10m-family-factor-schema-v1.json"
+      - "scripts/audit_agi_10m_factor_applicability.py"
+      - "tests/test_agi_10m_factor_applicability.py"
       - "tests/test_scale10m.py"
       - "tests/test_agi_10m_registry.py"
       - "tests/test_agi_10m_factor_grid.py"
@@ -54,8 +57,10 @@ jobs:
         run: python scripts/audit_agi_10m_factor_grid.py
       - name: Audit 25 family-native mechanism contracts
         run: python scripts/audit_agi_10m_family_contracts.py
+      - name: Audit family-specific factor applicability
+        run: python scripts/audit_agi_10m_factor_applicability.py
       - name: Test exact parameter budgets and runtime paths
-        run: python -m pytest -q tests/test_scale10m.py tests/test_agi_10m_registry.py tests/test_agi_10m_factor_grid.py tests/test_agi_10m_family_contracts.py
+        run: python -m pytest -q tests/test_scale10m.py tests/test_agi_10m_registry.py tests/test_agi_10m_factor_grid.py tests/test_agi_10m_family_contracts.py tests/test_agi_10m_factor_applicability.py
       - name: Upload stage-1 and factor-grid reports
         uses: actions/upload-artifact@v4
         with:
@@ -64,5 +69,6 @@ jobs:
             reports/agi-10m-stage1-coverage-v1.json
             reports/agi-10m-factor-grid-audit-v1.json
             reports/agi-10m-family-readiness-v1.json
+            reports/agi-10m-factor-applicability-v1.json
           if-no-files-found: error
           retention-days: 90
