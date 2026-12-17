@@ -23,3 +23,24 @@ def test_threshold_uses_validation_balanced_accuracy() -> None:
     result = _select_threshold([1, 1, 0, 0], [0.9, 0.8, 0.2, 0.1])
     assert result["validation_balanced_accuracy"] == 1.0
     assert 0.2 <= result["threshold"] <= 0.8
+
+
+def test_one_step_checkpoint_evaluates_paired_f1_f2_on_format_ood(tmp_path) -> None:
+    from scripts.evaluate_top30_fusion_checkpoint import evaluate_checkpoint
+    from scripts.run_top30_fusion_training import run_training
+
+    trained = run_training(
+        seeds=(17,), steps=1, batch_size=2, examples_per_fact_count=1,
+        output_dir=tmp_path,
+    )
+    checkpoint = tmp_path / "f1_seed17.pt"
+    result = evaluate_checkpoint(
+        checkpoint=checkpoint, seed=17, examples_per_fact_count=1,
+    )
+    assert result["checkpoint_state_sha256"] == trained["runs"][0]["candidates"][1]["final_state_sha256"]
+    format_pair = result["f1_f2_pairing"]["format_ood"]
+    assert format_pair["same_route_predictions"] is True
+    assert format_pair["same_slot_predictions"] is True
+    assert format_pair["same_route_probabilities"] is True
+    assert "raw_exact_match" in result["variants"]["F1"]["splits"]["format_ood"]["metrics"]
+    assert "localization_accuracy" in result["variants"]["F2"]["splits"]["format_ood"]["metrics"]
