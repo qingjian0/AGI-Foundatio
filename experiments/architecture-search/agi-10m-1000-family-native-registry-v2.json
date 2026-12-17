@@ -42,7 +42,7 @@
     {
       "family": "linear_attention",
       "provenance_type": "established",
-      "readiness_status": "component_available_family_wrapper_required",
+      "readiness_status": "family_native_compiler_runtime_validated",
       "compiler_status": "linear_attention_family_compiler_runtime_smoke_passed",
       "axis_count": 6
     },
