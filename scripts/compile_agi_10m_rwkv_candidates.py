@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import resource
+import sys
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 
 import torch
@@ -52,7 +55,42 @@ def _smoke(model: RWKVFamilyModel) -> dict[str, Any]:
     }
 
 
-def build_report(candidate_ids: list[str], smoke: bool) -> dict[str, Any]:
+def _benchmark(
+    model: RWKVFamilyModel,
+    *,
+    batch_size: int = 1,
+    sequence_length: int = 24,
+    iterations: int = 2,
+) -> dict[str, Any]:
+    """Measure CPU throughput and process-wide peak RSS (not model-only RSS)."""
+    tokens = torch.arange(batch_size * sequence_length, dtype=torch.long).view(
+        batch_size, sequence_length
+    ).remainder(256)
+    model.eval()
+    with torch.no_grad():
+        model(tokens)
+        started = perf_counter()
+        for _ in range(iterations):
+            model(tokens)
+        elapsed = perf_counter() - started
+    peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    peak_rss_bytes = int(peak_rss * (1024 if sys.platform.startswith("linux") else 1))
+    total_tokens = batch_size * sequence_length * iterations
+    manifest = model.parameter_manifest()
+    return {
+        "device": "cpu",
+        "batch_size": batch_size,
+        "sequence_length": sequence_length,
+        "iterations": iterations,
+        "elapsed_seconds": elapsed,
+        "tokens_per_second": total_tokens / max(elapsed, 1e-9),
+        "process_peak_rss_bytes": peak_rss_bytes,
+        "rss_measurement_scope": "process-wide high-water mark; includes interpreter and model",
+        "state_bytes_per_sequence_float32": manifest["state_bytes_per_sequence_float32"],
+    }
+
+
+def build_report(candidate_ids: list[str], smoke: bool, benchmark: bool = False) -> dict[str, Any]:
     registry = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
     candidates = {
         row["candidate_id"]: row
@@ -77,6 +115,8 @@ def build_report(candidate_ids: list[str], smoke: bool) -> dict[str, Any]:
             if smoke:
                 row["runtime_smoke"] = _smoke(model)
                 row["status"] = "instantiated_runtime_smoke_passed"
+            if benchmark:
+                row["cpu_benchmark"] = _benchmark(model)
             results.append(row)
         except UnsupportedRWKVCandidateError as error:
             results.append({
@@ -113,8 +153,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate-ids", nargs="+", default=["F10-RWKV-003"])
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--benchmark", action="store_true")
     args = parser.parse_args()
-    report = build_report(args.candidate_ids, args.smoke)
+    if args.benchmark and not args.smoke:
+        parser.error("--benchmark requires --smoke")
+    report = build_report(args.candidate_ids, args.smoke, args.benchmark)
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({

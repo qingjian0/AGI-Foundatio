@@ -196,6 +196,13 @@ class _RWKVBlock(nn.Module):
             channel_shift=torch.zeros(batch_size, self.width, device=device, dtype=dtype),
         )
 
+    def _decay_values(self, shifted_input: Tensor) -> Tensor:
+        """Return finite, strictly bounded input-conditioned decay per head channel."""
+        shape = (shifted_input.shape[0], self.heads, self.head_size)
+        logits = self.decay_base.unsqueeze(0) + self.decay_projection(shifted_input).view(shape)
+        logits = logits.clamp(min=-5.0, max=5.0)
+        return torch.exp(-torch.exp(logits))
+
     def step(self, x: Tensor, state: RWKVLayerState) -> tuple[Tensor, RWKVLayerState]:
         batch = x.shape[0]
         time_input = self.time_norm(x)
@@ -221,9 +228,7 @@ class _RWKVBlock(nn.Module):
 
         # Rows of the matrix-valued K^T V state decay independently.
         # The bounded double-exponential keeps every decay in (0, 1).
-        decay_logits = self.decay_base.unsqueeze(0) + self.decay_projection(xg).view(shape)
-        decay_logits = decay_logits.clamp(min=-5.0, max=5.0)
-        decay = torch.exp(-torch.exp(decay_logits))
+        decay = self._decay_values(xg)
         kv = (
             key.unsqueeze(-1) * value.unsqueeze(-2)
         ) / math.sqrt(self.head_size)

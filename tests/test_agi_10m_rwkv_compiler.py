@@ -77,6 +77,38 @@ def test_rwkv_chunked_stream_matches_full_sequence_and_state_carries() -> None:
         assert torch.allclose(a.channel_shift, b.channel_shift)
 
 
+def test_rwkv_state_reset_batch_isolation_and_bounded_long_run() -> None:
+    model = RWKVFamilyModel(_candidate())
+    model.eval()
+    tokens = torch.tensor([[11, 12, 13, 14], [21, 22, 23, 24]], dtype=torch.long)
+    with torch.no_grad():
+        batched = model(tokens)
+        reset = model(tokens, model.initial_state(batch_size=2))
+        separate = torch.cat(
+            [model(tokens[index:index + 1]) for index in range(2)], dim=0
+        )
+        changed = tokens.clone()
+        changed[1, 2:] = torch.tensor([99, 98])
+        changed_batch = model(changed)
+        long_tokens = (
+            torch.arange(128, dtype=torch.long).remainder(256).unsqueeze(0).repeat(2, 1)
+        )
+        long_logits, long_state = model(long_tokens, return_state=True)
+        probe = torch.randn(8, model.solution.hidden_width) * 1e4
+        decay = model.blocks[0]._decay_values(probe)
+
+    assert torch.allclose(batched, reset, atol=1e-6, rtol=1e-6)
+    assert torch.allclose(batched, separate, atol=1e-6, rtol=1e-6)
+    assert torch.allclose(batched[0], changed_batch[0], atol=1e-5, rtol=1e-5)
+    assert torch.isfinite(long_logits).all()
+    assert all(torch.isfinite(layer.time_shift).all() for layer in long_state.layers)
+    assert all(torch.isfinite(layer.wkv).all() for layer in long_state.layers)
+    assert all(torch.isfinite(layer.channel_shift).all() for layer in long_state.layers)
+    assert torch.isfinite(decay).all()
+    assert torch.all(decay > 0.0)
+    assert torch.all(decay < 1.0)
+
+
 def test_rwkv_compiler_rejects_unsupported_mechanisms() -> None:
     unsupported = _candidate("F10-RWKV-001")
     with pytest.raises(UnsupportedRWKVCandidateError, match="time_mix"):
