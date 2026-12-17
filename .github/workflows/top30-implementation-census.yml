@@ -36,6 +36,8 @@ on:
       - "src/agi_ai/fact_slot_retriever.py"
       - "src/agi_ai/fact_slot_fusion.py"
       - "scripts/audit_top30_fusion_budgets.py"
+      - "scripts/run_top30_fusion_training.py"
+      - "tests/test_top30_fusion_training.py"
       - "tests/test_fact_slot_retriever.py"
       - "tests/test_fact_slot_fusion.py"
       - "tests/test_top30_fusion_budget.py"
