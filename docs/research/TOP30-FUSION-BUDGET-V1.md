@@ -61,7 +61,23 @@ The current implementation is in `src/agi_ai/fact_slot_fusion.py`.
 
 Relevant tests: `tests/test_fact_slot_fusion.py`, `tests/test_fact_slot_retriever.py`, and `tests/test_top30_fusion_budget.py`.
 
-## 5. Remaining validation gates
+## 5. Matched F0/F1/F2 training design
+
+F1 and F2 have the same trainable modules and identical `forward()` behavior. The `variant` setting changes inference behavior: F1 autoregressively generates answer bytes, while F2 copies the value span selected by the same learned retriever. Therefore, train one F1 checkpoint per seed and load that exact state into an F2 instance for paired decoding evaluation. A separate F2 optimization run would duplicate the same parameter graph and introduce avoidable training noise.
+
+Per seed:
+
+1. Train F0 (HIE-005 width 92) and F1 (HIE-005 width 80 + Fact-Slot Retriever) on the same generated suite, manifest, sample order, update count, batch size, and optimizer settings.
+2. F0 uses the causal language-model target loss. F1 uses the causal language-model loss plus slot cross-entropy on answerable rows and answerability BCE on all rows. Keep the loss weights fixed and report each component separately.
+3. Save F1 initialization, sampler, per-step loss components, final state, and training-trace hashes.
+4. Instantiate F2 and load the exact F1 state dict with strict key matching. Evaluate F1 autoregressive decoding and F2 source-span copying against the same examples and thresholds.
+5. Compare F0 vs F1 as a combined architecture-plus-auxiliary-supervision treatment; compare F1 vs F2 as a decoding-policy ablation using identical learned weights.
+
+This distinction matters: F0 vs F1 is not a pure architecture-only comparison because F1 receives explicit slot and answerability supervision. A follow-up ablation should remove or vary those auxiliary loss terms to measure their contribution.
+
+All metadata supplied to F1/F2 must be derived from the prompt's own canonical bytes. Gold slot indices and answerability labels are training targets only; they must never enter model inputs or evaluation-time metadata.
+
+## 6. Remaining validation gates
 
 Still required:
 
@@ -74,11 +90,11 @@ Still required:
 
 The Top-30 V2 matched run `49860559329` evaluates HIE-005, EPI-005, and TRA-010 base candidates; it does **not** train or evaluate F1/F2. Its aggregate artifact is separate from the fusion experiment.
 
-## 6. Claim boundary
+## 7. Claim boundary
 
 The parameter audit establishes parameter-count feasibility. The forward, gradient, and generation tests establish software-path integration. Neither establishes retrieval accuracy, language capability, or architecture superiority. F1/F2 remain untrained end-to-end and unpromoted.
 
-## 7. Reproducibility
+## 8. Reproducibility
 
 Run:
 
