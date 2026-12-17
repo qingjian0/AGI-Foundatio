@@ -169,3 +169,169 @@ class EpisodicMemory10M(nn.Module):
             logits = self.embedding.weight.new_empty((batch, 0, VOCAB_SIZE))
             return logits, state, memory
         return torch.stack(outputs, dim=1), state, memory
+
+
+TRANSFORMER10M_WIDTH = 711
+TRANSFORMER10M_HEADS = 3
+TRANSFORMER10M_FFN = 5_473
+TRANSFORMER10M_HEAD_DIM = TRANSFORMER10M_WIDTH // TRANSFORMER10M_HEADS
+TRANSFORMER10M_ROTARY_DIM = TRANSFORMER10M_HEAD_DIM - TRANSFORMER10M_HEAD_DIM % 2
+
+
+class _RMSScaleNorm(nn.Module):
+    """RMS normalization with a learned scale and no bias."""
+
+    def __init__(self, width: int) -> None:
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(width))
+
+    def forward(self, x: Tensor) -> Tensor:
+        scale = torch.rsqrt(x.float().pow(2).mean(dim=-1, keepdim=True) + 1e-6)
+        return x * scale.to(x.dtype) * self.weight
+
+
+class _AffineRMSNorm(nn.Module):
+    """RMS normalization with learned scale and bias."""
+
+    def __init__(self, width: int) -> None:
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(width))
+        self.bias = nn.Parameter(torch.zeros(width))
+
+    def forward(self, x: Tensor) -> Tensor:
+        scale = torch.rsqrt(x.float().pow(2).mean(dim=-1, keepdim=True) + 1e-6)
+        return x * scale.to(x.dtype) * self.weight + self.bias
+
+
+class Transformer10M(nn.Module):
+    """Exact-budget causal Transformer decoder with tied byte input/output weights.
+
+    This is a one-block reference architecture. Its wide feed-forward layer is
+    selected by an explicit integer parameter budget, not claimed as an optimal
+    Transformer shape. Rotary positions are applied without adding parameters.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        width = TRANSFORMER10M_WIDTH
+        self.embedding = nn.Embedding(VOCAB_SIZE, width)
+        self.input_norm = _RMSScaleNorm(width)
+        self.output_norm = _RMSScaleNorm(width)
+        self.attention_norm = _AffineRMSNorm(width)
+        self.feed_forward_norm = _AffineRMSNorm(width)
+        self.qkv = nn.Linear(width, 3 * width, bias=True)
+        self.attention_output = nn.Linear(width, width, bias=True)
+        self.feed_forward_up = nn.Linear(width, TRANSFORMER10M_FFN, bias=True)
+        self.feed_forward_down = nn.Linear(TRANSFORMER10M_FFN, width, bias=True)
+        self._assert_budget()
+
+    def count_parameters(self) -> int:
+        return sum(
+            parameter.numel()
+            for parameter in self.parameters()
+            if parameter.requires_grad
+        )
+
+    def _assert_budget(self) -> None:
+        actual = self.count_parameters()
+        if actual != TARGET_PARAMETERS:
+            raise RuntimeError(
+                f"Transformer10M has {actual:,} parameters, expected {TARGET_PARAMETERS:,}"
+            )
+
+    def parameter_manifest(self) -> dict[str, Any]:
+        return {
+            "architecture": "causal_transformer_10m",
+            "target_parameters": TARGET_PARAMETERS,
+            "trainable_parameters": self.count_parameters(),
+            "tied_input_output_embedding": True,
+            "width": TRANSFORMER10M_WIDTH,
+            "heads": TRANSFORMER10M_HEADS,
+            "head_dim": TRANSFORMER10M_HEAD_DIM,
+            "rotary_dim": TRANSFORMER10M_ROTARY_DIM,
+            "feed_forward_dim": TRANSFORMER10M_FFN,
+            "layers": 1,
+            "causal_attention": True,
+            "parameters": [
+                {
+                    "name": name,
+                    "shape": list(parameter.shape),
+                    "numel": parameter.numel(),
+                }
+                for name, parameter in self.named_parameters()
+            ],
+        }
+
+    @staticmethod
+    def _apply_rope(x: Tensor) -> Tensor:
+        rotary_dim = TRANSFORMER10M_ROTARY_DIM
+        if rotary_dim == 0 or x.shape[-2] == 0:
+            return x
+        length = x.shape[-2]
+        inv_freq = torch.exp(
+            torch.arange(
+                0,
+                rotary_dim,
+                2,
+                device=x.device,
+                dtype=torch.float32,
+            )
+            * (-math.log(10_000.0) / rotary_dim)
+        )
+        positions = torch.arange(length, device=x.device, dtype=torch.float32)
+        angles = positions[:, None] * inv_freq[None, :]
+        cos = angles.cos().to(x.dtype)[None, None, :, :]
+        sin = angles.sin().to(x.dtype)[None, None, :, :]
+        paired = x[..., :rotary_dim].reshape(
+            *x.shape[:-1], rotary_dim // 2, 2
+        )
+        even, odd = paired[..., 0], paired[..., 1]
+        rotated = torch.stack(
+            (even * cos - odd * sin, even * sin + odd * cos),
+            dim=-1,
+        ).flatten(-2)
+        if rotary_dim == x.shape[-1]:
+            return rotated
+        return torch.cat((rotated, x[..., rotary_dim:]), dim=-1)
+
+    def forward(self, input_ids: Tensor) -> Tensor:
+        if input_ids.ndim != 2 or input_ids.dtype != torch.long:
+            raise ValueError("input_ids must be torch.long with shape [batch, sequence]")
+        if input_ids.numel() and (
+            input_ids.min() < 0 or input_ids.max() >= VOCAB_SIZE
+        ):
+            raise ValueError("byte IDs must be in [0, 255]")
+
+        batch, length = input_ids.shape
+        if length == 0:
+            return self.embedding.weight.new_empty((batch, 0, VOCAB_SIZE))
+
+        hidden = self.input_norm(self.embedding(input_ids))
+        qkv = self.qkv(self.attention_norm(hidden))
+        qkv = qkv.view(
+            batch,
+            length,
+            3,
+            TRANSFORMER10M_HEADS,
+            TRANSFORMER10M_HEAD_DIM,
+        ).permute(2, 0, 3, 1, 4)
+        query, key, value = qkv.unbind(dim=0)
+        query, key = self._apply_rope(query), self._apply_rope(key)
+
+        scores = (
+            query @ key.transpose(-2, -1)
+        ) * (TRANSFORMER10M_HEAD_DIM ** -0.5)
+        future = torch.triu(
+            torch.ones((length, length), device=input_ids.device, dtype=torch.bool),
+            diagonal=1,
+        )
+        scores = scores.masked_fill(future, torch.finfo(scores.dtype).min)
+        attention = torch.softmax(scores, dim=-1) @ value
+        attention = attention.transpose(1, 2).contiguous().view(
+            batch, length, TRANSFORMER10M_WIDTH
+        )
+        hidden = hidden + self.attention_output(attention)
+        feed_forward = self.feed_forward_up(self.feed_forward_norm(hidden))
+        hidden = hidden + self.feed_forward_down(torch.nn.functional.silu(feed_forward))
+        normalized = self.output_norm(hidden)
+        return normalized @ self.embedding.weight.transpose(0, 1)
