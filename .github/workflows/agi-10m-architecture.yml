@@ -147,6 +147,7 @@ jobs:
           python scripts/smoke_test_agi_100m_linear_attention.py
           --sequence-length 2
           --threads 1
+          --optimizer-step
           --output reports/agi-100m-linear-attention-runtime-v1.json
       - name: Validate matched-training matrix dry-run
         run: |
