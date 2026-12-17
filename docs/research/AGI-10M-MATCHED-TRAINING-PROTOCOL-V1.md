@@ -1,10 +1,10 @@
 # AGI-10M Matched Training Protocol v1
 
-**Status:** training protocol and runner added. CI has completed one real optimizer-step smoke for each of the six candidates; no candidate-specific matched-budget training experiment has been performed.
+**Status:** training protocol and runner added. CI has completed one real optimizer-step smoke for each of the seven candidates; no candidate-specific matched-budget training experiment has been performed.
 
 ## 1. Purpose
 
-Compare three exact-budget reference models and three family-native compiled candidates under the same byte corpus, tokenizer, target-token budget, sequence length, optimizer, schedule, seed list, and held-out splits. This is an engineering pilot protocol, not a claim that byte-language-model loss alone establishes general intelligence.
+Compare three exact-budget reference models and four family-native compiled candidates under the same byte corpus, tokenizer, target-token budget, sequence length, optimizer, schedule, seed list, and held-out splits. This is an engineering pilot protocol, not a claim that byte-language-model loss alone establishes general intelligence.
 
 ## 2. Candidate matrix
 
@@ -15,7 +15,7 @@ Compare three exact-budget reference models and three family-native compiled can
 | T10 | One-block causal Transformer 10M reference |
 | F10-TRF-026 | Family-native causal Transformer |
 | F10-SSM-001 | Diagonal recurrent SSM reference |
-| F10-RWKV-003 | Matrix-state RWKV-inspired variant |
+| F10-RWKV-003 | Matrix-state RWKV-inspired variant |\n| F10-LIN-019 | ELU+1 causal linear-attention reference |
 
 All candidates must remain within 10M ±1% trainable parameters. Their parameter formulas and instantiated PyTorch counts have passed compiler CI.
 
@@ -52,7 +52,7 @@ The token budget must be divisible by batch size × sequence length. The 262,144
 ## 5. Execution and evidence
 
 - scripts/train_agi_10m_candidate.py runs one candidate/seed and saves a checkpoint plus machine-readable report.
-- scripts/run_agi_10m_matched_matrix.py runs the six-by-three matrix sequentially to bound RAM and CPU contention, then aggregates validation/test bits-per-byte and throughput across seeds.
+- scripts/run_agi_10m_matched_matrix.py runs the seven-by-three matrix sequentially to bound RAM and CPU contention, then aggregates validation/test bits-per-byte and throughput across seeds.
 - Every report records corpus hash, candidate parameter count, exact tokens processed, optimizer settings, throughput, validation loss, and test loss.
 - Validation and test bytes are not used for gradient updates. Every sampled training window starts with the model's default reset state; all candidates use the same 128-byte context-window policy.
 - The orchestrator's --dry-run prints all commands and total token requirements without training.
@@ -98,12 +98,12 @@ The architecture workflow completed one real training step for each of R10, M10,
 
 Foundation CI reported **68 passed** in 5.32 seconds and Ruff reported **All checks passed**.
 
-This six-model one-step smoke is an interface/engineering gate only. It is not the 262,144-byte-per-seed pilot, not a learning-curve result, and not an architecture ranking. The full default matrix remains 7 candidates × 3 seeds × 262,144 target bytes = **4,718,592 target bytes** in total, executed sequentially. Candidate-specific matched-budget training experiment count remains **0**.
+This seven-model one-step smoke is an interface/engineering gate only. It is not the 262,144-byte-per-seed pilot, not a learning-curve result, and not an architecture ranking. The full default matrix remains 7 candidates × 3 seeds × 262,144 target bytes = **5,505,024 target bytes** in total, executed sequentially. Candidate-specific matched-budget training experiment count remains **0**.
 
 
 ## 8. Initialization and smoke calibration gate
 
-All six candidates use tied byte embeddings initialized from a normal distribution with standard deviation 0.02. The Transformer reference and family Transformer preserve this scale after their outer input normalization by multiplying the normalized embedding stream by 0.02 before entering the residual block. Attention and feed-forward pre-norms still normalize their respective sublayer inputs.
+All seven candidates use tied byte embeddings initialized from a normal distribution with standard deviation 0.02. The Transformer reference and family Transformer preserve this scale after their outer input normalization by multiplying the normalized embedding stream by 0.02 before entering the residual block. Attention and feed-forward pre-norms still normalize their respective sublayer inputs.
 
 Every single-candidate report records:
 - embedding weight standard deviation;
@@ -126,3 +126,10 @@ F10-LIN-019 now has a standalone LinearAttentionFamilyModel adapter in the share
 The runtime carries one key/value accumulator and one key-normalizer per layer. Its expected state is 781,056 float32 values (3,124,224 bytes) per sequence. The compiler tests full-vs-chunked equivalence, causal-prefix invariance, explicit reset, batch isolation, finite gradients, and rejection of unsupported kernel/update/position variants.
 
 The default matched pilot is now **7 candidates × 3 seeds × 262,144 target bytes = 5,505,024 target bytes**. Execution remains sequential to bound CPU and RAM usage. The one-step CI smoke is still only an adapter/initialization gate; formal matched-budget training remains a separate, not-yet-run experiment.
+
+
+## 13. Corpus staging audit gate (2026-12-17)
+
+A pre-assembly audit has been added at `scripts/audit_corpus_staging.py`, with unit coverage in `tests/test_corpus_staging_audit.py`. It checks each active source's staged JSONL against its declared required fields, record-level license allowlist, required domain label, source identity, and byte quota. It reports missing sources separately from malformed or incomplete staged records. It does not download, approve, or assemble data.
+
+The audit returns `ready_for_assembly_preflight` only when all 14 active sources have sufficient staged bytes, all checked records pass the source-specific checks, the plan has no errors, and all 14 source approvals are present. The current approval manifest remains empty, and no real source shards have been staged. The next corpus work is source-by-source review and staged sample QA; formal training remains blocked on a complete, approved corpus release.
