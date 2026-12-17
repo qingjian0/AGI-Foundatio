@@ -21,7 +21,8 @@
     "component_available_family_wrapper_required",
     "native_module_required",
     "theory_specification_required",
-    "original_hypothesis_specification_required"
+    "original_hypothesis_specification_required",
+    "family_native_compiler_runtime_validated"
   ],
   "families": [
     {
@@ -58,11 +59,11 @@
       "family": "linear_attention",
       "provenance_type": "established",
       "core_mechanism": "causal kernelized attention with recurrent feature accumulators",
-      "readiness_status": "component_available_family_wrapper_required",
-      "reference_module": "TransformerBlock(attention=linear) in legacy architecture_modules.py",
-      "supported_mechanisms": "ELU+1 feature-map causal linear attention reference",
-      "semantic_boundary": "A component path is not a standalone RetNet/GLA/DeltaNet family implementation; each target variant needs its own mechanism specification.",
-      "next_gate": "Build a standalone linear-attention family and tests for causality and sequence-length scaling."
+      "readiness_status": "family_native_compiler_runtime_validated",
+      "reference_module": "LinearAttentionFamilyModel in src/agi_ai/linear_attention_family.py",
+      "supported_mechanisms": "Standalone ELU+1 positive-feature causal linear attention with additive key/value matrix and key-normalizer accumulators, explicit recurrent state, tied byte embeddings, RMS pre-norm, and 2x SiLU feed-forward residual.",
+      "semantic_boundary": "F10-LIN-019 is a candidate-specific ELU+1 causal linear-attention reference; it is not an exact RetNet, GLA, or DeltaNet implementation. Other kernel maps, recurrent updates, and positional mechanisms are explicitly rejected.",
+      "next_gate": "Run formal matched-token-budget training on the approved corpus, measure context scaling and throughput/memory, then evaluate held-out delayed recall, causal interventions, and compositional generalization."
     },
     {
       "family": "convolution",
