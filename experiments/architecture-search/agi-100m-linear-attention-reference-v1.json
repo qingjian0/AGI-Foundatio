@@ -1,0 +1,55 @@
+{
+  "schema_version": "agi-100m-linear-attention-reference-v1",
+  "status": "parameter_budget_solved_not_instantiated_or_trained",
+  "source_candidate": "F10-LIN-019",
+  "family": "linear_attention",
+  "target_trainable_parameters": 100000000,
+  "parameter_tolerance_pct": 1,
+  "architecture": {
+    "kernel_map": "elu_plus_one",
+    "feature_dim": 384,
+    "recurrent_update": "additive_accumulator",
+    "position": "none",
+    "layer_count": 3,
+    "context_length": 2048,
+    "hidden_width": 2286,
+    "feed_forward_width": 4572,
+    "vocabulary_size": 256,
+    "tied_input_output_embeddings": true
+  },
+  "parameter_accounting": {
+    "formula": "V*d + 2*d + L*(2*d*m + 2*m + 2*d*d + 5*d + 2*d*f + f)",
+    "variables": {
+      "V": 256,
+      "d": 2286,
+      "m": 384,
+      "L": 3,
+      "f": 4572
+    },
+    "formula_trainable_parameters": 99971370,
+    "absolute_error": 28630,
+    "relative_error_pct": 0.02863,
+    "instantiated_parameter_count": null
+  },
+  "recurrent_state": {
+    "elements_per_sequence": 2634624,
+    "bytes_per_sequence_float32": 10538496,
+    "note": "Excludes activations, gradients, optimizer state, and allocator overhead."
+  },
+  "training_memory_estimate": {
+    "fp32_parameters_bytes": 399885480,
+    "fp32_gradients_bytes": 399885480,
+    "adam_two_moment_bytes": 799770960,
+    "subtotal_bytes": 1599541920,
+    "subtotal_gib": 1.49,
+    "note": "Lower-bound parameter/gradient/Adam-state subtotal; excludes activations, temporary buffers, recurrent state, and allocator overhead."
+  },
+  "evidence": {
+    "source_10m_candidate_runtime_validated": true,
+    "parameter_formula_solved": true,
+    "model_instantiated": false,
+    "forward_backward_validated": false,
+    "training_runs": 0,
+    "promotion_status": "not_promoted"
+  }
+}
