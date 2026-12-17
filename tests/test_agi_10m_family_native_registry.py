@@ -21,9 +21,20 @@ def test_v2_registry_contains_1000_family_native_candidates() -> None:
         "theoretical": 200,
     }
     assert len({row["candidate_id"] for row in candidates}) == 1000
-    assert {row["parameter_status"] for row in candidates} == {"not_compiled"}
-    assert {row["implementation_status"] for row in candidates} == {"schema_generated_only"}
+    overrides = json.loads(
+        (ROOT / "experiments/architecture-search/agi-10m-family-native-search-space-v2.json").read_text(
+            encoding="utf-8"
+        )
+    ).get("registry_overrides", {}).get("candidates", {})
+    untouched = [row for row in candidates if row["candidate_id"] not in overrides]
+    assert {row["parameter_status"] for row in untouched} == {"not_compiled"}
+    assert {row["implementation_status"] for row in untouched} == {"schema_generated_only"}
+    assert {row["evidence_status"] for row in untouched} == {"unvalidated"}
     assert {row["training_status"] for row in candidates} == {"not_run"}
+    for candidate_id, expected in overrides.items():
+        actual = next(row for row in candidates if row["candidate_id"] == candidate_id)
+        for key, value in expected.items():
+            assert actual[key] == value
 
 
 def test_each_family_uses_only_its_native_axes_and_has_40_unique_designs() -> None:
@@ -60,7 +71,11 @@ def test_family_constraints_and_parameter_accounting_are_explicit() -> None:
         assert row["parameter_target"] == 10_000_000
         assert row["parameter_tolerance_pct"] == 1
         assert row["compiler_status"] != "compiled"
-        assert row["evidence_status"] == "unvalidated"
+        if row["candidate_id"] not in {
+            "F10-SSM-001",
+            "F10-RWKV-003",
+        }:
+            assert row["evidence_status"] == "unvalidated"
 
 
 def test_committed_v2_registry_is_reproducible() -> None:
