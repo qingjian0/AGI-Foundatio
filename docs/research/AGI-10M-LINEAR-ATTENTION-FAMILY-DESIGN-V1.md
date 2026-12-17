@@ -1,0 +1,87 @@
+# AGI-10M Linear-Attention Family Design — F10-LIN-019
+
+**Status:** candidate-specific design selected; compiler and runtime implementation are pending.  
+**Candidate:** `F10-LIN-019`  
+**Claim boundary:** ELU+1 causal linear-attention reference, not an exact RetNet, GLA, or DeltaNet reproduction.
+
+## 1. Candidate factors
+
+| Axis | Value |
+|---|---|
+| kernel_map | `elu_plus_one` |
+| feature_dim | 384 |
+| recurrent_update | `additive_accumulator` |
+| position | `none` |
+| depth | 3 |
+| context | 2048 |
+
+This candidate matches the family contract's currently supported ELU+1 additive-accumulator path. Other kernel maps, delta-rule updates, and position mechanisms remain unsupported until their equations and tests are implemented.
+
+## 2. Recurrence
+
+For each layer and time step:
+
+[
+q_t = phi(W_q operatorname{Norm}(x_t)),quad
+k_t = phi(W_k operatorname{Norm}(x_t)),quad
+v_t = W_v operatorname{Norm}(x_t)
+]
+
+[
+phi(u)=operatorname{ELU}(u)+1
+]
+
+[
+S_t=S_{t-1}+k_t v_t^	op,qquad
+z_t=z_{t-1}+k_t
+]
+
+[
+o_t=rac{q_t^	op S_t}{q_t^	op z_t+epsilon},qquad epsilon=10^{-6}
+]
+
+The state consists of a feature/value accumulator (S_tinmathbb{R}^{384	imes d_v}) and a feature normalizer (z_tinmathbb{R}^{384}). Both are reset to zero for a new sequence. Positive ELU+1 features keep the normalization denominator non-negative.
+
+The layer applies an output projection and residual connection, followed by a 2× SiLU feed-forward residual. No (T	imes T) attention matrix is materialized; execution uses the recurrent token-step form.
+
+## 3. Exact parameter budget
+
+The proposed model uses one attention head, tied byte input/output embeddings, RMSNorm vectors, and a 2× FFN. For hidden width (d), feature dimension (m), FFN width (f=2d), and depth (L):
+
+[
+P=256d+2d+
+Lleft(2dm+2m+2d^2+5d+2df+fight)
+]
+
+For the registry values (m=384), (L=3), the integer budget search selects:
+- hidden width (d=677);
+- feature dimension (m=384);
+- FFN width (f=1,354);
+- depth (L=3);
+- **10,000,917 trainable parameters (+0.00917%)**.
+
+The recurrent state uses (3(384	imes677+384)=781,056) float32 values, or **3,124,224 bytes per sequence**. This is runtime state, not trainable parameters.
+
+The parameter count is an algebraic design calculation. It becomes validated only after a compiler confirms equality with instantiated PyTorch parameter tensors.
+
+## 4. Runtime gates
+
+- Formula count equals instantiated PyTorch trainable parameter count.
+- Forward output is finite and shaped ([B,T,256]).
+- Every trainable tensor receives a finite gradient.
+- Full-sequence output equals chunked streaming output with carried state.
+- Causal-prefix invariance: changing a suffix does not change earlier logits.
+- Reset state produces deterministic independent sequences.
+- Batch isolation: processing two streams together equals processing each independently.
+- Unsupported kernel/update/position axes fail explicitly.
+- Tied embedding initialization and initial byte-LM logits remain within the shared smoke calibration gate.
+
+## 5. Research basis and semantic boundary
+
+Katharopoulos et al., *Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention* (ICML 2020), derive causal kernelized attention as recurrent updates to a key/value matrix and key normalizer. The ELU+1 positive feature map is the reference choice in that formulation. This candidate uses that recurrence with registry-selected dimensions and a small FFN; it does not reproduce the separate retention, gated-linear, or delta-rule mechanisms.
+
+Reference: https://proceedings.mlr.press/v119/katharopoulos20a.html
+
+## 6. Promotion gates
+
+A successful compiler/runtime pass would make this a fourth executable family candidate. It would not establish a performance win. F10-LIN-019 must pass its own parameter and runtime tests, join the shared matched-token-budget pilot, and then enter the held-out long-context, delayed-recall, causal-intervention, and compositional-generalization suite.

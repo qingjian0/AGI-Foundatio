@@ -216,3 +216,15 @@ All three workflows passed for commit `b43fd328d0bcc1435af2e445f5ec1e7931a55823`
 - The 1,000-candidate registry remains 1,000 specifications, not 1,000 compiled models.
 - **Formal matched-token-budget AGI-10M training runs: 0.**
 - No architecture winner is declared. The 4-byte smoke is not a model benchmark and cannot establish language competence, reasoning, memory, causal discovery, tool use, autonomous exploration, or general intelligence.
+
+
+## 14. Next family candidate selected: causal linear attention
+
+The next candidate selected from the family-native registry is `F10-LIN-019`: ELU+1 feature map, feature dimension 384, additive key/value accumulation, no positional encoding, depth 3, context 2048. The recurrence maintains a key/value matrix and key-normalization vector per layer.
+
+The design-level integer budget solution is hidden width 677 and FFN width 1,354:
+- Estimated formula count: **10,000,917** (+0.00917%).
+- Estimated recurrent state: 781,056 float32 values, or **3,124,224 bytes per sequence**.
+- Reference design: `docs/research/AGI-10M-LINEAR-ATTENTION-FAMILY-DESIGN-V1.md`.
+
+**Evidence boundary:** this is a selected design and algebraic budget calculation only. No linear-attention compiler, instantiated model, runtime test, or training run has been committed. The executable family count remains 3 until the implementation and CI gates pass. The selected design follows the ELU+1 causal linear-attention recurrence in Katharopoulos et al. (ICML 2020); it is not an exact RetNet, GLA, or DeltaNet reproduction.
