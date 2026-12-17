@@ -59,7 +59,7 @@ The current implementation is in `src/agi_ai/fact_slot_fusion.py`.
 - F2 can copy the exact source value span selected by the model; its indexed-output mode emits the slot pointer and copied UTF-8 bytes. Unknown routes use the configured abstention output.
 - The executable budget audit checks component sums against the instantiated joint model's actual trainable parameter count.
 
-Relevant tests: `tests/test_fact_slot_fusion.py`, `tests/test_fact_slot_retriever.py`, `tests/test_top30_fusion_budget.py`, and `tests/test_top30_fusion_training.py`.
+Relevant tests: `tests/test_fact_slot_fusion.py`, `tests/test_fact_slot_retriever.py`, `tests/test_top30_fusion_budget.py`, `tests/test_top30_fusion_training.py`, and `tests/test_evaluate_top30_fusion_checkpoint.py`.
 
 ## 5. Matched F0/F1/F2 training design
 
