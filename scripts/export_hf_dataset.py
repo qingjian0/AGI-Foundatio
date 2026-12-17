@@ -46,6 +46,9 @@ def normalize_export_record(
     text = record.get("text")
     if not isinstance(text, str) or not text.strip():
         return None
+    metadata = record.get("metadata") or record.get("meta") or {}
+    if not isinstance(metadata, dict):
+        metadata = {}
     row = {
         "source_id": source["source_id"],
         "document_id": str(record.get("id") or record.get("document_id") or ""),
@@ -54,6 +57,13 @@ def normalize_export_record(
         "url": _nested(record, "url"),
         "language": record.get("language") or _nested(record, "language"),
     }
+    if metadata:
+        row["source_metadata"] = metadata
+    score = record.get("score")
+    if score is None:
+        score = metadata.get("score")
+    if score is not None:
+        row["score"] = score
     domain_label = record.get("domain_label") or _nested(record, "domain_label")
     if domain_label:
         row["domain_label"] = domain_label
