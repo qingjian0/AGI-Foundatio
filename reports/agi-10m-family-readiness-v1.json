@@ -1,0 +1,71 @@
+{
+  "report_version": "agi-10m-family-readiness-v1",
+  "candidate_count": 1000,
+  "family_count": 25,
+  "family_candidate_counts": {
+    "active_experimenter": 40,
+    "active_inference": 40,
+    "adaptive_cognitive_router": 40,
+    "causal_memory_world": 40,
+    "causal_structural": 40,
+    "cognitive_workspace": 40,
+    "compositional_program": 40,
+    "convolution": 40,
+    "diffusion_autoregressive": 40,
+    "graph_relational": 40,
+    "hierarchical_memory": 40,
+    "hybrid_sequence": 40,
+    "linear_attention": 40,
+    "liquid_continuous": 40,
+    "memory_augmented": 40,
+    "meta_learning_controller": 40,
+    "mixture_of_experts": 40,
+    "neurosymbolic": 40,
+    "recurrent": 40,
+    "retrieval_neural": 40,
+    "rwkv": 40,
+    "self_modeling": 40,
+    "state_space": 40,
+    "transformer": 40,
+    "world_model_latent": 40
+  },
+  "registry_provenance_counts": {
+    "established": 600,
+    "original": 200,
+    "theoretical": 200
+  },
+  "family_readiness_counts": {
+    "component_available_family_wrapper_required": 1,
+    "exact_10m_reference_prototype": 3,
+    "legacy_module_available_requires_10m_adapter": 5,
+    "native_module_required": 6,
+    "original_hypothesis_specification_required": 5,
+    "theory_specification_required": 5
+  },
+  "candidate_readiness_counts": {
+    "component_available_family_wrapper_required": 40,
+    "exact_10m_reference_prototype": 120,
+    "legacy_module_available_requires_10m_adapter": 200,
+    "native_module_required": 240,
+    "original_hypothesis_specification_required": 200,
+    "theory_specification_required": 200
+  },
+  "families_with_exact_10m_reference_prototype": [
+    "memory_augmented",
+    "recurrent",
+    "transformer"
+  ],
+  "families_with_legacy_module_but_no_10m_adapter": [
+    "hierarchical_memory",
+    "hybrid_sequence",
+    "mixture_of_experts",
+    "retrieval_neural",
+    "state_space"
+  ],
+  "candidate_variants_compiled": 0,
+  "candidate_models_instantiated": 0,
+  "candidate_variants_runtime_validated": 0,
+  "candidate_training_runs": 0,
+  "principle": "A family-level reference module is not candidate-level implementation. Only exact family-native mechanisms count; unsupported factor semantics must fail closed rather than silently substitute a different architecture.",
+  "status": "family_contracts_audited_candidate_compilation_not_started"
+}
