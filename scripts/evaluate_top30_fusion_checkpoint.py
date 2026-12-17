@@ -90,7 +90,7 @@ def _infer_split(
             fact_keys=batch["fact_keys"],
             value_token_ids=batch["value_token_ids"],
             answer_positions=batch["answer_positions"],
-            max_new_bytes=32,
+            max_new_bytes=12,
             answerable_threshold=0.0,
             include_slot_pointer=True,
         )[0].decode("utf-8", errors="replace")
