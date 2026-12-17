@@ -65,6 +65,8 @@ def parse_canonical_retrieval_prompt(
     facts_bytes = source[fact_start:fact_end]
     if not facts_bytes:
         raise ValueError("prompt must contain at least one fact")
+    if facts_bytes.endswith(b";"):
+        raise ValueError("fact slots must be non-empty")
     fact_keys: list[str] = []
     value_spans: list[tuple[int, int]] = []
     value_token_ids: list[tuple[int, ...]] = []
