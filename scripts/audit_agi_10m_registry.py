@@ -11,6 +11,7 @@ OUTPUT = Path("reports/agi-10m-stage1-coverage-v1.json")
 # These are reference prototypes for two families, not 80 separately implemented variants.
 REFERENCE_PROTOTYPES = {
     "recurrent": "Recurrent10M",
+    "transformer": "Transformer10M",
     "memory_augmented": "EpisodicMemory10M",
 }
 
@@ -43,11 +44,11 @@ def build_report() -> dict:
         "candidate_families_with_reference_prototype": prototype_families,
         "candidate_count_in_reference_prototype_families": reference_coverage,
         "families_without_reference_prototype": sorted(set(family_counts) - set(prototype_families)),
-        "status": "registry_audited_two_exact_10m_reference_prototypes; all_1000_variants_pending_compilation",
+        "status": "registry_audited_three_exact_10m_reference_prototypes; all_1000_variants_pending_compilation",
         "training_status": "not_run",
         "interpretation": (
-            "Two exact-10M reference prototypes exist for recurrent and episodic-memory "
-            "families. They do not implement the 40 factor variants in either family. "
+            "Three exact-10M reference prototypes exist for Transformer, recurrent, and episodic-memory "
+            "families. They do not implement the 40 factor variants in any reference family. "
             "All 1,000 registry variants still require candidate-specific compilation, "
             "runtime-factor fidelity tests, and training."
         ),
