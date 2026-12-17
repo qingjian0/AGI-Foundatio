@@ -13,16 +13,16 @@ import mmap
 import random
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
+from agi_ai.rwkv_family import RWKVFamilyModel
 from agi_ai.scale10m import EpisodicMemory10M, Recurrent10M, Transformer10M
 from agi_ai.ssm_family import DiagonalSSMFamilyModel
 from agi_ai.transformer_family import TransformerFamilyModel
-from agi_ai.rwkv_family import RWKVFamilyModel
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY_PATH = ROOT / "experiments/architecture-search/agi-10m-1000-family-native-registry-v2.json"
@@ -70,7 +70,7 @@ class ByteCorpus:
         self.validation_end = int(self.size_bytes * (train_fraction + validation_fraction))
         self.mapping = mmap.mmap(self.handle.fileno(), 0, access=mmap.ACCESS_READ)
 
-    def __enter__(self) -> "ByteCorpus":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
