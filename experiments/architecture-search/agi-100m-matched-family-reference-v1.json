@@ -1,0 +1,169 @@
+{
+  "schema_version": "agi-100m-matched-family-reference-v1",
+  "status": "parameter_budget_solved_meta_instantiation_pending_ci",
+  "target_trainable_parameters": 100000000,
+  "parameter_tolerance_pct": 1,
+  "shared_training_contract": {
+    "tokenizer": "identity_utf8_byte_v1",
+    "vocabulary_size": 256,
+    "context_length": 2048,
+    "tied_input_output_embeddings": true,
+    "corpus_release_target_bytes": 2000000000,
+    "full_training_token_budget_candidate": 1999998976,
+    "training_token_budget_status": "candidate_baseline_not_run",
+    "matched_seed_set": [
+      17,
+      29,
+      43
+    ],
+    "optimizer": "AdamW",
+    "evaluation_protocol": "same corpus SHA, same byte windows, same token budget, same validation/test splits",
+    "comparison_status": "parameter_budget_only; runtime and matched training not yet complete"
+  },
+  "candidates": [
+    {
+      "candidate_id": "A100-TRF-001",
+      "family": "transformer",
+      "architecture_label": "pre_norm_full_mha_rope_rmsnorm",
+      "parameter_target": 100000000,
+      "parameter_tolerance_pct": 1,
+      "factors": {
+        "attention": "full_mha",
+        "position": "rope",
+        "norm": "rmsnorm",
+        "depth": 12,
+        "context": 2048,
+        "inner_expansion_ratio": 4
+      },
+      "expected": {
+        "trainable_parameters": 100024704,
+        "relative_error_pct": 0.024704,
+        "hidden_width": 832,
+        "feed_forward_width": 3328,
+        "layer_count": 12,
+        "head_count": 13,
+        "head_dim": 64,
+        "rotary_dim": 64
+      },
+      "compute_characteristics": {
+        "attention_complexity": "quadratic_in_sequence_length",
+        "score_tensor_bytes_per_layer_batch1_fp32": 218103808,
+        "score_tensor_mib_per_layer_batch1_fp32": 208,
+        "measured_100m_runtime": false,
+        "notes": "The score-matrix figure is one [heads, context, context] FP32 tensor per layer; complete activation peak is larger and unmeasured."
+      },
+      "evidence_status": "parameter_budget_solution_only"
+    },
+    {
+      "candidate_id": "A100-SSM-001",
+      "family": "state_space",
+      "architecture_label": "diagonal_s4_like_fixed_dt_chunked_sequential",
+      "parameter_target": 100000000,
+      "parameter_tolerance_pct": 1,
+      "factors": {
+        "ssm_variant": "s4_like",
+        "scan_algorithm": "chunked_sequential",
+        "state_dim": 128,
+        "conv_kernel": 4,
+        "dt_parameterization": "fixed_dt",
+        "depth": 12,
+        "context": 2048
+      },
+      "expected": {
+        "trainable_parameters": 99999240,
+        "relative_error_pct": 0.00076,
+        "hidden_width": 1940,
+        "state_dim": 128,
+        "depth": 12,
+        "conv_kernel": 4
+      },
+      "compute_characteristics": {
+        "recurrence": "chunked_sequential_diagonal_state_scan",
+        "attention_complexity": "not_full_attention",
+        "measured_100m_runtime": false,
+        "notes": "S4-like diagonal reference implementation; not an exact S4, S5, or Mamba reproduction."
+      },
+      "evidence_status": "parameter_budget_solution_only"
+    },
+    {
+      "candidate_id": "A100-RWKV-001",
+      "family": "rwkv",
+      "architecture_label": "input_conditioned_time_decay_matrix_wkv",
+      "parameter_target": 100000000,
+      "parameter_tolerance_pct": 1,
+      "factors": {
+        "time_mix": "time_decay",
+        "channel_mix": "squared_relu_mlp",
+        "decay_parameterization": "input_conditioned",
+        "head_size": 64,
+        "depth": 12
+      },
+      "expected": {
+        "trainable_parameters": 99999672,
+        "relative_error_pct": 0.000328,
+        "hidden_width": 832,
+        "feed_forward_width": 2074,
+        "depth": 12,
+        "head_size": 64,
+        "head_count": 13,
+        "state_elements_per_sequence": 658944,
+        "state_bytes_per_sequence_float32": 2635776
+      },
+      "compute_characteristics": {
+        "recurrence": "token_step_matrix_wkv",
+        "attention_complexity": "not_full_attention",
+        "measured_100m_runtime": false,
+        "notes": "RWKV-inspired reference; not an exact RWKV-4/5/6/7 reproduction."
+      },
+      "evidence_status": "parameter_budget_solution_only"
+    },
+    {
+      "candidate_id": "A100-LIN-001",
+      "family": "linear_attention",
+      "architecture_label": "elu_plus_one_causal_linear_attention",
+      "parameter_target": 100000000,
+      "parameter_tolerance_pct": 1,
+      "factors": {
+        "kernel_map": "elu_plus_one",
+        "feature_dim": 384,
+        "recurrent_update": "additive_key_value_accumulator",
+        "position": "none",
+        "depth": 3,
+        "context": 2048
+      },
+      "expected": {
+        "trainable_parameters": 99971370,
+        "relative_error_pct": 0.02863,
+        "hidden_width": 2286,
+        "feature_dim": 384,
+        "feed_forward_width": 4572,
+        "depth": 3,
+        "recurrent_state_elements_per_sequence": 2634624,
+        "recurrent_state_bytes_per_sequence_float32": 10538496
+      },
+      "compute_characteristics": {
+        "recurrence": "vectorized_causal_prefix_sum_in_64_token_checkpoint_chunks",
+        "attention_complexity": "linear_in_sequence_length",
+        "measured_100m_runtime": true,
+        "forward_seconds_context2048_cpu": 55.303396502,
+        "backward_seconds_context2048_cpu": 147.475925874,
+        "peak_rss_bytes_context2048_cpu": 3037753344,
+        "notes": "Full-context CPU profile passed; separate AdamW step validated at sequence length 2."
+      },
+      "evidence_status": "full_context_cpu_forward_backward_passed; optimizer_step_passed_separately_at_sequence_2"
+    }
+  ],
+  "promotion_rule": {
+    "no_winner_before": "matched token-budget training across at least three seeds plus held-out evaluation",
+    "required_measurements": [
+      "actual instantiated parameter count",
+      "full-context forward/backward runtime",
+      "full-context peak memory",
+      "optimizer-step peak memory",
+      "tokens per second on the same accelerator",
+      "validation bits per byte versus processed tokens",
+      "held-out source/category evaluation",
+      "seed variance"
+    ]
+  }
+}
