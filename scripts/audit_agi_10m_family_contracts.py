@@ -57,6 +57,7 @@ def build_report() -> dict:
             if row["readiness_status"] == status
         )
         for status in sorted(VALID_STATUSES)
+        if any(row["readiness_status"] == status for row in families)
     }
     reference_families = sorted(
         row["family"]
