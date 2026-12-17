@@ -2840,7 +2840,7 @@
     }
   ],
   "registry_overrides": {
-    "execution_status": "family_native_specs_generated; one_transformer_and_one_ssm_candidate_compiler_implemented; training_not_run",
+    "execution_status": "family_native_specs_generated; transformer_ssm_rwkv_family_compilers_implemented_pending_ci; training_not_run",
     "family_status": {
       "state_space": {
         "compiler_status": "diagonal_ssm_reference_compiler_implemented_ci_pending"
