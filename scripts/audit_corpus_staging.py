@@ -120,7 +120,7 @@ def audit_staging(
     missing_sources = sum(row["status"] == "not_staged" for row in results)
     repair_sources = sum(row["status"] == "needs_repair" for row in results)
     ready_sources = sum(row["status"] == "ready_for_quota_assembly" for row in results)
-    status = "ready_for_assembly_preflight" if ready_sources == len(results) and not plan["errors"] else "staging_incomplete"
+    status = "ready_for_assembly_preflight" if ready_sources == len(results) and not plan["errors"] and plan["pending_source_approval_count"] == 0 else "staging_incomplete"
     return {
         "report_version": "agi-corpus-staging-audit-v1",
         "status": status,
