@@ -60,7 +60,8 @@ on:
       - "tests/test_agi_10m_rwkv_compiler.py"
       - "src/agi_ai/ssm_family.py"
       - "scripts/compile_agi_10m_ssm_candidates.py"
-      - "tests/test_agi_10m_ssm_compiler.py tests/test_agi_10m_rwkv_compiler.py"
+      - "tests/test_agi_10m_ssm_compiler.py"
+      - "tests/test_agi_10m_rwkv_compiler.py"
       - ".github/workflows/agi-10m-architecture.yml"
 
 permissions:
@@ -97,7 +98,7 @@ jobs:
       - name: Compile and smoke-test RWKV candidate F10-RWKV-003
         run: python scripts/compile_agi_10m_rwkv_candidates.py --candidate-ids F10-RWKV-003 --smoke
       - name: Test exact parameter budgets, runtime paths, and v2 candidate design
-        run: python -m pytest -q tests/test_scale10m.py tests/test_agi_10m_registry.py tests/test_agi_10m_factor_grid.py tests/test_agi_10m_family_contracts.py tests/test_agi_10m_factor_applicability.py tests/test_agi_10m_family_native_registry.py tests/test_agi_10m_transformer_compiler.py tests/test_agi_10m_ssm_compiler.py
+        run: python -m pytest -q tests/test_scale10m.py tests/test_agi_10m_registry.py tests/test_agi_10m_factor_grid.py tests/test_agi_10m_family_contracts.py tests/test_agi_10m_factor_applicability.py tests/test_agi_10m_family_native_registry.py tests/test_agi_10m_transformer_compiler.py tests/test_agi_10m_ssm_compiler.py tests/test_agi_10m_rwkv_compiler.py
       - name: Upload stage-1 and factor-grid reports
         uses: actions/upload-artifact@v4
         with:
