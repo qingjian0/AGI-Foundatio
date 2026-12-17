@@ -66,12 +66,15 @@ def solve_ssm_budget(
         "scan_algorithm": "chunked_sequential",
         "dt_parameterization": "fixed_dt",
     }
-    for key, expected in supported.items():
-        actual = factors.get(key)
-        if actual != expected:
-            raise UnsupportedSSMCandidateError(
-                f"{key}={actual!r} is unsupported; this compiler requires {expected!r}"
-            )
+    unsupported = [
+        f"{key}={factors.get(key)!r} is unsupported; this compiler requires {expected!r}"
+        for key, expected in supported.items()
+        if factors.get(key) != expected
+    ]
+    if unsupported:
+        # Report every unsupported axis so callers can diagnose a candidate
+        # without relying on validation-order-dependent first-error behavior.
+        raise UnsupportedSSMCandidateError("; ".join(unsupported))
     state_dim = int(factors.get("state_dim", 0))
     depth = int(factors.get("depth", 0))
     conv_kernel = int(factors.get("conv_kernel", 0))
