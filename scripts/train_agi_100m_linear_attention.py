@@ -47,6 +47,7 @@ DEFAULT_MODEL_MANIFEST = (
 DEFAULT_OUTPUT_DIR = Path("agi-100m-run")
 DEFAULT_SOURCE_REGISTRY = ROOT / "corpus/source-registry-v1.json"
 DEFAULT_MIXTURE = ROOT / "corpus/mixture-v1.json"
+DEFAULT_APPROVALS = ROOT / "corpus/approvals-v1.json"
 EXPECTED_CORPUS_BYTES = 2_000_000_000
 EXPECTED_ACTIVE_APPROVALS = 14
 
@@ -99,11 +100,13 @@ def validate_release_manifest(
     required_approvals: int = EXPECTED_ACTIVE_APPROVALS,
     registry_path: Path = DEFAULT_SOURCE_REGISTRY,
     mixture_path: Path = DEFAULT_MIXTURE,
+    approvals_path: Path = DEFAULT_APPROVALS,
 ) -> dict[str, Any]:
     """Validate exact corpus bytes, all active approvals, source pins, quotas, and hash."""
     release = json.loads(release_manifest_path.read_text(encoding="utf-8"))
     registry = json.loads(registry_path.read_text(encoding="utf-8"))
     mixture = json.loads(mixture_path.read_text(encoding="utf-8"))
+    approval_manifest = json.loads(approvals_path.read_text(encoding="utf-8"))
     if release.get("status") != "prepared":
         raise ValueError("corpus release status must be 'prepared'")
     target_bytes = int(release.get("target_bytes", -1))
@@ -148,6 +151,17 @@ def validate_release_manifest(
     if len(set(approvals)) != required_approvals:
         raise ValueError("source approval identifiers must be unique")
 
+    approval_rows = approval_manifest.get("approved_sources", [])
+    approval_map = {
+        row.get("source_id"): row
+        for row in approval_rows
+        if isinstance(row, dict) and row.get("source_id")
+    }
+    if len(approval_map) != len(approval_rows):
+        raise ValueError("approval source IDs must be unique and non-empty")
+    if set(approval_map) != set(allocations):
+        raise ValueError("approvals-v1.json must approve every active source and no inactive source")
+
     source_stats = release.get("source_stats")
     if not isinstance(source_stats, dict) or set(source_stats) != set(allocations):
         raise ValueError("release source_stats must cover every active source exactly once")
@@ -159,13 +173,31 @@ def validate_release_manifest(
             raise ValueError(f"{source_id} does not meet its exact source byte quota")
         if stats.get("category") != category:
             raise ValueError(f"{source_id} category does not match the current mixture")
+        if source.get("access_status") != "public":
+            raise ValueError(f"{source_id} is not marked publicly accessible in the source registry")
+        revision = source.get("revision")
+        if not isinstance(revision, str) or len(revision) != 40:
+            raise ValueError(f"{source_id} does not have a pinned 40-character source revision")
         if stats.get("dataset_id") != source.get("dataset_id"):
             raise ValueError(f"{source_id} dataset ID does not match the source registry")
-        if stats.get("revision") != source.get("revision"):
+        if stats.get("revision") != revision:
             raise ValueError(f"{source_id} pinned revision does not match the source registry")
         approval_id = stats.get("approval_id")
         if not isinstance(approval_id, str) or not approval_id.strip():
             raise ValueError(f"{source_id} is missing its source approval ID")
+        approval = approval_map[source_id]
+        required_fields = (
+            "approval_id", "reviewer", "reviewed_at", "license_basis", "permitted_use"
+        )
+        missing = [field for field in required_fields if not approval.get(field)]
+        if missing:
+            raise ValueError(
+                f"{source_id} approval is missing fields: {', '.join(missing)}"
+            )
+        if approval.get("decision") != "approved":
+            raise ValueError(f"{source_id} approval decision is not approved")
+        if approval.get("approval_id") != approval_id:
+            raise ValueError(f"{source_id} release approval ID does not match approvals-v1.json")
         pinned_approval_ids.append(approval_id)
     if set(pinned_approval_ids) != set(approvals):
         raise ValueError("source approval list does not match per-source approval records")

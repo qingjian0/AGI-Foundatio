@@ -34,9 +34,10 @@ Every real run requires `--corpus-manifest`. Before allocating the model for tra
 1. release status is `prepared` and the corpus is exactly 2,000,000,000 bytes;
 2. release registry and mixture versions match the current pinned repository files;
 3. the release contains exactly the 14 source IDs active in the current mixture;
-4. every source has its exact byte quota, category, dataset ID, and pinned revision;
-5. all 14 unique approval IDs match the per-source approval records;
-6. the corpus SHA-256 matches the release manifest.
+4. every source has its exact byte quota, category, dataset ID, public-access marker, and pinned revision;
+5. current approvals-v1.json contains an approved decision and reviewer, review time, license basis, permitted use, and matching approval ID for every active source;
+6. all release approval IDs match the current per-source approval records;
+7. the corpus SHA-256 matches the release manifest.
 
 A synthetic CI file cannot pass the formal release gate. `--dry-run` is the only mode that skips the release approval gate; it validates meta-device model parameter count, 90/5/5 byte split sizes, and exact update-budget arithmetic without training.
 
