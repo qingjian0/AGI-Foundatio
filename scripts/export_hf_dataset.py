@@ -12,8 +12,10 @@ from pathlib import Path
 from typing import Any
 
 try:
+    from scripts.domain_labels import classify_domain_from_metadata
     from scripts.validate_corpus_plan import APPROVALS, REGISTRY, load_json
 except ModuleNotFoundError:
+    from domain_labels import classify_domain_from_metadata
     from validate_corpus_plan import APPROVALS, REGISTRY, load_json
 
 
@@ -68,6 +70,13 @@ def normalize_export_record(
     domain_label = record.get("domain_label") or _nested(record, "domain_label")
     if domain_label:
         row["domain_label"] = domain_label
+        row["domain_label_method"] = "upstream_declared_v1"
+        row["domain_label_confidence"] = 1.0
+        row["domain_label_evidence"] = [{"field": "domain_label", "value": str(domain_label)}]
+    elif source.get("required_domain_label"):
+        inferred = classify_domain_from_metadata(metadata)
+        if inferred:
+            row.update(inferred)
     if source.get("record_license_required") and not _nested(record, "license"):
         row["license"] = None
     return row
