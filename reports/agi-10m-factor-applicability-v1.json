@@ -136,7 +136,7 @@
     "write_policy": 40
   },
   "families_with_candidate_level_ignored_factors": 24,
-  "families_with_missing_native_axes": 25,
+  "families_with_missing_native_axes": 24,
   "families": [
     {
       "family": "transformer",
