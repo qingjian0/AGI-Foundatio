@@ -57,7 +57,7 @@
       "family": "rwkv",
       "provenance_type": "established",
       "readiness_status": "native_module_required",
-      "compiler_status": "native_module_pending",
+      "compiler_status": "rwkv_matrix_state_reference_compiler_added_ci_pending",
       "axis_count": 5
     },
     {
@@ -194,7 +194,7 @@
       "axis_count": 6
     }
   ],
-  "execution_status": "family_native_specs_generated; one_transformer_and_one_ssm_candidate_compiler_implemented; training_not_run",
+  "execution_status": "family_native_specs_generated; transformer_ssm_rwkv_family_compilers_implemented_pending_ci; training_not_run",
   "candidates": [
     {
       "candidate_id": "F10-TRF-001",
@@ -5909,13 +5909,13 @@
         "family_index": 5,
         "variant_index": 3
       },
-      "compiler_status": "native_module_pending",
+      "compiler_status": "family_compiler_implemented_ci_pending",
       "parameter_target": 10000000,
       "parameter_tolerance_pct": 1,
-      "parameter_status": "not_compiled",
-      "implementation_status": "schema_generated_only",
+      "parameter_status": "budget_solver_implemented_ci_pending",
+      "implementation_status": "reference_implementation_added_ci_pending",
       "training_status": "not_run",
-      "evidence_status": "unvalidated"
+      "evidence_status": "unvalidated_until_ci"
     },
     {
       "candidate_id": "F10-RWKV-004",
