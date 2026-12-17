@@ -8,8 +8,8 @@
 
 | Readiness status | Families | Candidate entries | Meaning |
 |---|---:|---:|---|
-| Exact 10M reference prototype | 2 | 80 | A family-level 10M reference exists; none of the 80 factor variants is thereby individually implemented. |
-| Legacy module available; 10M adapter required | 6 | 240 | Related native modules exist on the older research branch, but they are not wired into the current 10M registry compiler. |
+| Exact 10M reference prototype | 3 | 120 | A family-level 10M reference exists; none of the 120 factor variants is thereby individually implemented. |
+| Legacy module available; 10M adapter required | 5 | 200 | Related native modules exist on the older research branch, but they are not wired into the current 10M registry compiler. |
 | Component available; family wrapper required | 1 | 40 | Linear attention exists as a Transformer component, not as a complete standalone family implementation. |
 | Native module required | 6 | 240 | The inspected legacy stack has no family-native module. |
 | Theory specification required | 5 | 200 | Theoretical families need executable mathematical and runtime contracts before compilation. |
