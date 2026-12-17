@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
 
 REGISTRY = Path("experiments/architecture-search/agi-10m-1000-registry-v1.json")

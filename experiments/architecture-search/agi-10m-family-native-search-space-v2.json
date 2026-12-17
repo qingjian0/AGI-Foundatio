@@ -1,0 +1,2842 @@
+{
+  "schema_version": "agi-10m-family-native-search-space-v2",
+  "purpose": "Deterministic family-native factor domains and constraints for migrating the historical 1,000-entry v1 architecture catalogue.",
+  "source_registry": "experiments/architecture-search/agi-10m-1000-registry-v1.json",
+  "source_family_contracts": "experiments/architecture-search/agi-10m-family-contracts-v1.json",
+  "source_factor_contract": "experiments/architecture-search/agi-10m-family-factor-schema-v1.json",
+  "target_trainable_parameters": 10000000,
+  "parameter_tolerance_pct": 1,
+  "candidates_per_family": 40,
+  "random_seed": 20261217,
+  "sampling_method": "coprime_stride_cyclic_design",
+  "sampling_semantics": "Each family axis cycles through its declared domain with a deterministic stride coprime to the domain size. This creates a reproducible 40-point design, not a full factorial design or a trained-model ranking.",
+  "parameter_budget_policy": "family_specific_graph_compiler_must_solve_trainable_width_and_depth; runtime memory and active parameters must be reported separately",
+  "execution_boundary": "Registry generation is specification-only. No candidate graph compilation, PyTorch instantiation, parameter measurement, or training is implied.",
+  "families": [
+    {
+      "family": "transformer",
+      "prefix": "TRF",
+      "provenance_type": "established",
+      "base_architecture": "Transformer / attention",
+      "readiness_status": "exact_10m_reference_prototype",
+      "core_mechanism": "causal self-attention with position-aware token mixing and feed-forward blocks",
+      "supported_mechanisms": "One-block causal multi-head self-attention with rotary positions, affine RMS pre-norm, SiLU feed-forward MLP, and tied byte input/output weights",
+      "semantic_boundary": "This exact-10M reference is one concrete Transformer baseline, not 40 individually compiled factor variants; block_sparse, latent, and none attention variants remain unsupported.",
+      "next_gate": "Compile factor-specific Transformer candidates and audit actual attention/position variants and exact parameter counts.",
+      "applicable_generic_factors": [
+        "attention",
+        "position",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "attention",
+        "position",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "compiler_outputs": [
+        "attention_impl",
+        "position_impl",
+        "block_count",
+        "hidden_width",
+        "ffn_width",
+        "head_count"
+      ],
+      "axes": [
+        {
+          "name": "attention",
+          "values": [
+            "full_mha",
+            "sliding_window_mha",
+            "kernel_linear",
+            "block_sparse",
+            "latent_attention"
+          ],
+          "sampling_stride": 1,
+          "sampling_offset": 0
+        },
+        {
+          "name": "position",
+          "values": [
+            "rope",
+            "alibi",
+            "relative_bias",
+            "xpos",
+            "learned_rotary",
+            "sinusoidal",
+            "none"
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 2
+        },
+        {
+          "name": "depth",
+          "values": [
+            1,
+            2
+          ],
+          "sampling_stride": 5,
+          "sampling_offset": 0
+        },
+        {
+          "name": "context",
+          "values": [
+            512,
+            1024,
+            2048,
+            4096,
+            8192,
+            16384,
+            32768
+          ],
+          "sampling_stride": 8,
+          "sampling_offset": 6
+        },
+        {
+          "name": "norm",
+          "values": [
+            "rmsnorm",
+            "layernorm"
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 0
+        },
+        {
+          "name": "inner_expansion_ratio",
+          "values": [
+            1.5,
+            2,
+            2.5,
+            3,
+            4
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 0
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "head_count must divide hidden_width; rotary dimension must be even",
+        "attention implementation controls score/scan complexity"
+      ],
+      "compiler_status": "reference_baseline_only_family_compiler_pending"
+    },
+    {
+      "family": "recurrent",
+      "prefix": "RNN",
+      "provenance_type": "established",
+      "base_architecture": "RNN / GRU / LSTM / xLSTM",
+      "readiness_status": "exact_10m_reference_prototype",
+      "core_mechanism": "persistent hidden-state transition using a recurrent cell",
+      "supported_mechanisms": "10M low-rank recurrent baseline exists; legacy RNN/GRU/LSTM modules are available",
+      "semantic_boundary": "Registry state_update labels are not direct cell-type declarations; each mapping needs a documented transition equation.",
+      "next_gate": "Compile candidate-specific cells and audit actual state transitions and exact parameter count.",
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "cell_type",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "hidden_expansion_ratio"
+      ],
+      "compiler_outputs": [
+        "cell_type",
+        "gate_layout",
+        "state_handoff",
+        "hidden_width",
+        "layer_count"
+      ],
+      "axes": [
+        {
+          "name": "cell_type",
+          "values": [
+            "simple_rnn",
+            "gru",
+            "lstm",
+            "minimal_gru",
+            "sru"
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 3
+        },
+        {
+          "name": "depth",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            6,
+            8,
+            12
+          ],
+          "sampling_stride": 5,
+          "sampling_offset": 5
+        },
+        {
+          "name": "context",
+          "values": [
+            512,
+            2048
+          ],
+          "sampling_stride": 7,
+          "sampling_offset": 1
+        },
+        {
+          "name": "norm",
+          "values": [
+            "rmsnorm",
+            "layernorm"
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 1
+        },
+        {
+          "name": "state_update",
+          "values": [
+            "additive",
+            "gated",
+            "multiplicative",
+            "low_rank",
+            "input_conditioned"
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 1
+        },
+        {
+          "name": "hidden_expansion_ratio",
+          "values": [
+            1.5,
+            2,
+            2.5,
+            3,
+            4,
+            5,
+            6
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 6
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "cell_type fixes gate equations and per-step state update",
+        "state handoff is runtime state, not trainable parameter count"
+      ],
+      "compiler_status": "reference_baseline_only_family_compiler_pending"
+    },
+    {
+      "family": "state_space",
+      "prefix": "SSM",
+      "provenance_type": "established",
+      "base_architecture": "S4 / S5 / Mamba / DSS",
+      "readiness_status": "legacy_module_available_requires_10m_adapter",
+      "core_mechanism": "input-conditioned state-space transition with causal scan",
+      "supported_mechanisms": "selective/gated/diagonal variants and sequential/chunked/parallel reference scans",
+      "semantic_boundary": "This is a research SSM implementation, not a claim of exact Mamba/S4 reproduction; registry state_update values need explicit translation.",
+      "next_gate": "Port SSM reference, calibrate to 10M, and test scan equivalence/stability.",
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "ssm_variant",
+        "scan_algorithm",
+        "state_dim",
+        "conv_kernel",
+        "dt_parameterization",
+        "depth",
+        "context"
+      ],
+      "compiler_outputs": [
+        "ssm_variant",
+        "scan_algorithm",
+        "state_dim",
+        "conv_kernel",
+        "selective_dt",
+        "layer_count"
+      ],
+      "axes": [
+        {
+          "name": "ssm_variant",
+          "values": [
+            "diagonal_ssm",
+            "s4_like",
+            "s5_like",
+            "selective_ssm",
+            "gated_ssm"
+          ],
+          "sampling_stride": 6,
+          "sampling_offset": 1
+        },
+        {
+          "name": "scan_algorithm",
+          "values": [
+            "sequential",
+            "chunked_sequential",
+            "parallel_reference",
+            "associative_scan",
+            "selective_scan",
+            "block_scan",
+            "hybrid_scan"
+          ],
+          "sampling_stride": 8,
+          "sampling_offset": 1
+        },
+        {
+          "name": "state_dim",
+          "values": [
+            32,
+            64
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 0
+        },
+        {
+          "name": "conv_kernel",
+          "values": [
+            2,
+            3,
+            4,
+            5,
+            7
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 2
+        },
+        {
+          "name": "dt_parameterization",
+          "values": [
+            "fixed_dt",
+            "learned_global_dt",
+            "per_channel_dt",
+            "input_selective_dt",
+            "bounded_dt",
+            "log_dt",
+            "hybrid_dt"
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 0
+        },
+        {
+          "name": "depth",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            6,
+            8,
+            12
+          ],
+          "sampling_stride": 19,
+          "sampling_offset": 2
+        },
+        {
+          "name": "context",
+          "values": [
+            512,
+            1024,
+            2048,
+            4096,
+            8192,
+            16384,
+            32768
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 4
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "state_dim, conv_kernel and dt parameterization jointly define the transition",
+        "scan implementation must pass sequential/chunked equivalence or declare reference-only"
+      ],
+      "compiler_status": "legacy_adapter_pending"
+    },
+    {
+      "family": "linear_attention",
+      "prefix": "LIN",
+      "provenance_type": "established",
+      "base_architecture": "RetNet / GLA / DeltaNet",
+      "readiness_status": "component_available_family_wrapper_required",
+      "core_mechanism": "causal kernelized attention with recurrent feature accumulators",
+      "supported_mechanisms": "ELU+1 feature-map causal linear attention reference",
+      "semantic_boundary": "A component path is not a standalone RetNet/GLA/DeltaNet family implementation; each target variant needs its own mechanism specification.",
+      "next_gate": "Build a standalone linear-attention family and tests for causality and sequence-length scaling.",
+      "applicable_generic_factors": [
+        "attention",
+        "position",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "kernel_map",
+        "feature_dim",
+        "recurrent_update",
+        "position",
+        "depth",
+        "context"
+      ],
+      "compiler_outputs": [
+        "kernel_map",
+        "feature_dim",
+        "update_rule",
+        "causal_scan",
+        "layer_count"
+      ],
+      "axes": [
+        {
+          "name": "kernel_map",
+          "values": [
+            "elu_plus_one",
+            "relu_squared",
+            "softmax_kernel",
+            "fourier_features",
+            "tanh_kernel"
+          ],
+          "sampling_stride": 7,
+          "sampling_offset": 4
+        },
+        {
+          "name": "feature_dim",
+          "values": [
+            32,
+            64,
+            96,
+            128,
+            192,
+            256,
+            384
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 4
+        },
+        {
+          "name": "recurrent_update",
+          "values": [
+            "delta_rule",
+            "additive_accumulator"
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 1
+        },
+        {
+          "name": "position",
+          "values": [
+            "rope",
+            "alibi",
+            "relative_bias",
+            "xpos",
+            "learned_rotary",
+            "sinusoidal",
+            "none"
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 1
+        },
+        {
+          "name": "depth",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            6,
+            8,
+            12
+          ],
+          "sampling_stride": 19,
+          "sampling_offset": 3
+        },
+        {
+          "name": "context",
+          "values": [
+            512,
+            2048
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 1
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "kernel map and feature dimension define the recurrent key-value accumulator",
+        "causal normalization must prevent future-token leakage"
+      ],
+      "compiler_status": "component_available_wrapper_pending"
+    },
+    {
+      "family": "convolution",
+      "prefix": "CNV",
+      "provenance_type": "established",
+      "base_architecture": "TCN / Hyena / long convolution",
+      "readiness_status": "native_module_required",
+      "core_mechanism": "causal temporal convolution or long-convolution sequence model",
+      "supported_mechanisms": "Depthwise causal convolution is only a subcomponent inside the SSM reference",
+      "semantic_boundary": "Do not promote the SSM depthwise convolution component as a TCN/Hyena implementation.",
+      "next_gate": "Implement a native TCN/long-convolution block and causal tests.",
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "position"
+      ],
+      "required_native_axes": [
+        "conv_variant",
+        "kernel_size",
+        "dilation",
+        "gating",
+        "depth",
+        "context"
+      ],
+      "compiler_outputs": [
+        "conv_variant",
+        "kernel_size",
+        "dilation",
+        "padding",
+        "gating",
+        "layer_count"
+      ],
+      "axes": [
+        {
+          "name": "conv_variant",
+          "values": [
+            "depthwise_causal",
+            "dilated_causal",
+            "gated_causal",
+            "long_filter",
+            "fft_long_conv"
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 2
+        },
+        {
+          "name": "kernel_size",
+          "values": [
+            3,
+            5,
+            7,
+            9,
+            15,
+            31,
+            63
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 0
+        },
+        {
+          "name": "dilation",
+          "values": [
+            1,
+            2
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 0
+        },
+        {
+          "name": "gating",
+          "values": [
+            "none",
+            "sigmoid_gate",
+            "glu",
+            "silu_gate",
+            "highway_gate"
+          ],
+          "sampling_stride": 19,
+          "sampling_offset": 3
+        },
+        {
+          "name": "depth",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            6,
+            8,
+            12
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 6
+        },
+        {
+          "name": "context",
+          "values": [
+            512,
+            1024,
+            2048,
+            4096,
+            8192,
+            16384,
+            32768
+          ],
+          "sampling_stride": 29,
+          "sampling_offset": 1
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "kernel size, dilation and causal padding jointly determine receptive field",
+        "FFT/long-filter options require an implementation-specific complexity audit"
+      ],
+      "compiler_status": "native_module_pending"
+    },
+    {
+      "family": "rwkv",
+      "prefix": "RWKV",
+      "provenance_type": "established",
+      "base_architecture": "RWKV family",
+      "readiness_status": "native_module_required",
+      "core_mechanism": "time-mixing and channel-mixing recurrent sequence architecture",
+      "supported_mechanisms": "None recorded",
+      "semantic_boundary": "A generic RNN/GRU is not an RWKV-equivalent implementation.",
+      "next_gate": "Implement RWKV-style time/channel mixing and recurrent-state equivalence tests.",
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "time_mix",
+        "channel_mix",
+        "decay_parameterization",
+        "head_size",
+        "depth"
+      ],
+      "compiler_outputs": [
+        "time_mix",
+        "channel_mix",
+        "decay_parameterization",
+        "state_layout",
+        "layer_count"
+      ],
+      "axes": [
+        {
+          "name": "time_mix",
+          "values": [
+            "channel_shift",
+            "time_decay",
+            "data_dependent_mix",
+            "multi_scale_mix",
+            "token_shift"
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 0
+        },
+        {
+          "name": "channel_mix",
+          "values": [
+            "relu_squared",
+            "gated_mlp",
+            "squared_relu_mlp",
+            "key_value_mix",
+            "channel_attention",
+            "low_rank_mlp",
+            "expert_channel_mix"
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 3
+        },
+        {
+          "name": "decay_parameterization",
+          "values": [
+            "fixed_exponential",
+            "input_conditioned"
+          ],
+          "sampling_stride": 19,
+          "sampling_offset": 1
+        },
+        {
+          "name": "head_size",
+          "values": [
+            32,
+            64,
+            96,
+            128,
+            256
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 1
+        },
+        {
+          "name": "depth",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            6,
+            8,
+            12
+          ],
+          "sampling_stride": 29,
+          "sampling_offset": 2
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "time-mix and channel-mix are separate mechanisms",
+        "decay parameterization must remain numerically stable on long sequences"
+      ],
+      "compiler_status": "native_module_pending"
+    },
+    {
+      "family": "hybrid_sequence",
+      "prefix": "HYB",
+      "provenance_type": "established",
+      "base_architecture": "Transformer-SSM-RNN hybrids",
+      "readiness_status": "legacy_module_available_requires_10m_adapter",
+      "core_mechanism": "explicit composition of two or more sequence-model mechanisms",
+      "supported_mechanisms": "Transformer+GRU, SSM+retrieval, transformer+memory, and selected hybrid compositions",
+      "semantic_boundary": "Only enumerated compositions have module paths; do not assume every arbitrary cross-family pairing is executable.",
+      "next_gate": "Port supported composition registry, then reject unimplemented combinations.",
+      "applicable_generic_factors": [
+        "attention",
+        "memory",
+        "routing",
+        "position",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [],
+      "required_native_axes": [
+        "component_pair",
+        "component_order",
+        "interface_type",
+        "fusion_policy",
+        "depth"
+      ],
+      "compiler_outputs": [
+        "component_pair",
+        "component_order",
+        "interface_type",
+        "fusion_policy",
+        "layer_count"
+      ],
+      "axes": [
+        {
+          "name": "component_pair",
+          "values": [
+            "transformer_ssm",
+            "transformer_rnn",
+            "ssm_rnn",
+            "attention_memory",
+            "conv_attention"
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 3
+        },
+        {
+          "name": "component_order",
+          "values": [
+            "attention_then_state",
+            "state_then_attention",
+            "parallel_residual",
+            "alternating",
+            "memory_before_sequence",
+            "sequence_before_memory",
+            "interleaved"
+          ],
+          "sampling_stride": 19,
+          "sampling_offset": 6
+        },
+        {
+          "name": "interface_type",
+          "values": [
+            "residual_tensor",
+            "explicit_state_tuple"
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 0
+        },
+        {
+          "name": "fusion_policy",
+          "values": [
+            "additive_residual",
+            "gated_sum",
+            "cross_attention",
+            "concat_projection",
+            "learned_router"
+          ],
+          "sampling_stride": 29,
+          "sampling_offset": 4
+        },
+        {
+          "name": "depth",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            6,
+            8,
+            12
+          ],
+          "sampling_stride": 31,
+          "sampling_offset": 5
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "component order is not equivalent to component pair",
+        "fusion interface must declare tensor/state handoff semantics"
+      ],
+      "compiler_status": "legacy_adapter_pending"
+    },
+    {
+      "family": "mixture_of_experts",
+      "prefix": "MOE",
+      "provenance_type": "established",
+      "base_architecture": "MoE / Soft-MoE / expert routing",
+      "readiness_status": "legacy_module_available_requires_10m_adapter",
+      "core_mechanism": "sparse token routing to conditionally active expert networks",
+      "supported_mechanisms": "token-choice top-k and expert-choice dispatch reference paths",
+      "semantic_boundary": "Generic module_choice/dense routing labels need distinct semantics; routing must prove unselected experts are not executed.",
+      "next_gate": "Port MoE and audit total/active parameters, routing loads, and balance loss.",
+      "applicable_generic_factors": [
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "attention",
+        "memory"
+      ],
+      "required_native_axes": [
+        "expert_count",
+        "router_type",
+        "top_k",
+        "balance_objective",
+        "expert_expansion_ratio",
+        "depth"
+      ],
+      "compiler_outputs": [
+        "expert_count",
+        "router_type",
+        "top_k",
+        "balance_objective",
+        "expert_width",
+        "shared_attention"
+      ],
+      "axes": [
+        {
+          "name": "expert_count",
+          "values": [
+            4,
+            8,
+            16,
+            32,
+            64
+          ],
+          "sampling_stride": 19,
+          "sampling_offset": 1
+        },
+        {
+          "name": "router_type",
+          "values": [
+            "token_topk",
+            "switch",
+            "expert_choice",
+            "hash",
+            "soft_routing",
+            "sinkhorn",
+            "hierarchical_router"
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 2
+        },
+        {
+          "name": "top_k",
+          "values": [
+            1,
+            2
+          ],
+          "sampling_stride": 29,
+          "sampling_offset": 1
+        },
+        {
+          "name": "balance_objective",
+          "values": [
+            "auxiliary_load_loss",
+            "router_z_loss",
+            "entropy_regularization",
+            "capacity_penalty",
+            "expert_usage_kl"
+          ],
+          "sampling_stride": 31,
+          "sampling_offset": 2
+        },
+        {
+          "name": "expert_expansion_ratio",
+          "values": [
+            1.5,
+            2,
+            2.5,
+            3,
+            4,
+            5,
+            6
+          ],
+          "sampling_stride": 1,
+          "sampling_offset": 1
+        },
+        {
+          "name": "depth",
+          "values": [
+            2,
+            4
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 1
+        }
+      ],
+      "constraints": [
+        {
+          "type": "less_than_or_equal",
+          "left": "top_k",
+          "right": "expert_count"
+        }
+      ],
+      "interaction_rules": [
+        "top_k must be no greater than expert_count",
+        "active parameters per token and routing FLOPs must be reported separately"
+      ],
+      "compiler_status": "legacy_adapter_pending"
+    },
+    {
+      "family": "memory_augmented",
+      "prefix": "MEM",
+      "provenance_type": "established",
+      "base_architecture": "Neural Turing Machine / fast memory",
+      "readiness_status": "exact_10m_reference_prototype",
+      "core_mechanism": "neural state controller with differentiable episodic read/write",
+      "supported_mechanisms": "Exact 10M recurrent+episodic retrieval reference; FIFO/ring/key-value memory component paths in legacy modules",
+      "semantic_boundary": "The M10 baseline does not instantiate the 40 catalog variants individually.",
+      "next_gate": "Compile memory-policy variants and test read/write semantics, capacity, and streaming state.",
+      "applicable_generic_factors": [
+        "memory",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "routing"
+      ],
+      "required_native_axes": [
+        "controller_type",
+        "memory_type",
+        "read_policy",
+        "write_policy",
+        "capacity",
+        "key_dim",
+        "top_k"
+      ],
+      "compiler_outputs": [
+        "controller_type",
+        "memory_type",
+        "read_policy",
+        "write_policy",
+        "capacity",
+        "key_dim",
+        "retrieval_top_k"
+      ],
+      "axes": [
+        {
+          "name": "controller_type",
+          "values": [
+            "feed_forward",
+            "recurrent",
+            "transformer",
+            "state_space",
+            "hybrid_controller"
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 4
+        },
+        {
+          "name": "memory_type",
+          "values": [
+            "key_value_slots",
+            "fast_weights",
+            "differentiable_slots",
+            "episodic_ring",
+            "compressed_memory",
+            "product_key_memory",
+            "associative_memory"
+          ],
+          "sampling_stride": 29,
+          "sampling_offset": 5
+        },
+        {
+          "name": "read_policy",
+          "values": [
+            "content_addressed",
+            "content_and_location"
+          ],
+          "sampling_stride": 31,
+          "sampling_offset": 0
+        },
+        {
+          "name": "write_policy",
+          "values": [
+            "append_only",
+            "gated_update",
+            "erase_then_write",
+            "least_recently_used",
+            "surprise_triggered"
+          ],
+          "sampling_stride": 1,
+          "sampling_offset": 0
+        },
+        {
+          "name": "capacity",
+          "values": [
+            16,
+            32,
+            64,
+            128,
+            256,
+            512,
+            1024
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 4
+        },
+        {
+          "name": "key_dim",
+          "values": [
+            32,
+            64
+          ],
+          "sampling_stride": 5,
+          "sampling_offset": 0
+        },
+        {
+          "name": "top_k",
+          "values": [
+            1,
+            2
+          ],
+          "sampling_stride": 7,
+          "sampling_offset": 0
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "memory capacity and key dimension contribute runtime-state cost, not automatically trainable weights",
+        "read and write policies require separate behavioral tests"
+      ],
+      "compiler_status": "reference_baseline_only_family_compiler_pending"
+    },
+    {
+      "family": "hierarchical_memory",
+      "prefix": "HMM",
+      "provenance_type": "established",
+      "base_architecture": "working / episodic / semantic memory",
+      "readiness_status": "legacy_module_available_requires_10m_adapter",
+      "core_mechanism": "multi-tier working, episodic, and long-term memory with consolidation",
+      "supported_mechanisms": "Working/episodic/long-term tier and consolidation pathways",
+      "semantic_boundary": "Catalog memory labels alone do not specify tier counts or consolidation policy.",
+      "next_gate": "Port tier policies and validate isolation, promotion, and consolidation behavior.",
+      "applicable_generic_factors": [
+        "memory",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "routing"
+      ],
+      "required_native_axes": [
+        "tier_layout",
+        "consolidation_policy",
+        "working_capacity",
+        "episodic_capacity",
+        "long_term_capacity",
+        "retrieval_policy"
+      ],
+      "compiler_outputs": [
+        "tier_layout",
+        "consolidation_policy",
+        "working_capacity",
+        "episodic_capacity",
+        "long_term_capacity"
+      ],
+      "axes": [
+        {
+          "name": "tier_layout",
+          "values": [
+            "working_episodic_semantic",
+            "working_episodic",
+            "episodic_semantic",
+            "short_mid_long",
+            "two_level_with_cache"
+          ],
+          "sampling_stride": 29,
+          "sampling_offset": 2
+        },
+        {
+          "name": "consolidation_policy",
+          "values": [
+            "time_based",
+            "frequency_based",
+            "surprise_based",
+            "reward_weighted",
+            "usage_weighted",
+            "replay_distillation",
+            "hybrid_consolidation"
+          ],
+          "sampling_stride": 31,
+          "sampling_offset": 1
+        },
+        {
+          "name": "working_capacity",
+          "values": [
+            8,
+            16
+          ],
+          "sampling_stride": 1,
+          "sampling_offset": 1
+        },
+        {
+          "name": "episodic_capacity",
+          "values": [
+            32,
+            64,
+            128,
+            256,
+            512
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 3
+        },
+        {
+          "name": "long_term_capacity",
+          "values": [
+            1024,
+            2048,
+            4096,
+            8192,
+            16384,
+            32768,
+            65536
+          ],
+          "sampling_stride": 5,
+          "sampling_offset": 0
+        },
+        {
+          "name": "retrieval_policy",
+          "values": [
+            "recency_plus_similarity",
+            "similarity_only"
+          ],
+          "sampling_stride": 7,
+          "sampling_offset": 1
+        }
+      ],
+      "constraints": [
+        {
+          "type": "strictly_increasing",
+          "keys": [
+            "working_capacity",
+            "episodic_capacity",
+            "long_term_capacity"
+          ]
+        }
+      ],
+      "interaction_rules": [
+        "working_capacity < episodic_capacity < long_term_capacity",
+        "consolidation must preserve provenance and permit retrieval audits"
+      ],
+      "compiler_status": "legacy_adapter_pending"
+    },
+    {
+      "family": "retrieval_neural",
+      "prefix": "RET",
+      "provenance_type": "established",
+      "base_architecture": "Neural retrieval / key-value retrieval",
+      "readiness_status": "legacy_module_available_requires_10m_adapter",
+      "core_mechanism": "external dense/sparse retrieval followed by neural fusion",
+      "supported_mechanisms": "Dense/sparse/hybrid scoring, learned/BM25/hybrid retrieval and gated/cross-attention fusion",
+      "semantic_boundary": "Current v2 factor schema lacks a complete retriever/index/fusion tuple.",
+      "next_gate": "Define explicit retriever, index, and fusion factors before compilation.",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "retriever_type",
+        "index_type",
+        "fusion_type",
+        "top_k",
+        "chunking_policy",
+        "refresh_policy"
+      ],
+      "compiler_outputs": [
+        "retriever_type",
+        "index_type",
+        "fusion_type",
+        "top_k",
+        "chunking_policy",
+        "refresh_policy"
+      ],
+      "axes": [
+        {
+          "name": "retriever_type",
+          "values": [
+            "dual_encoder",
+            "cross_encoder",
+            "late_interaction",
+            "query_language_model",
+            "hybrid_dense_sparse"
+          ],
+          "sampling_stride": 31,
+          "sampling_offset": 0
+        },
+        {
+          "name": "index_type",
+          "values": [
+            "flat_inner_product",
+            "hnsw",
+            "ivf_pq",
+            "product_key",
+            "learned_index",
+            "sparse_inverted",
+            "temporal_index"
+          ],
+          "sampling_stride": 1,
+          "sampling_offset": 4
+        },
+        {
+          "name": "fusion_type",
+          "values": [
+            "additive",
+            "cross_attention"
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 0
+        },
+        {
+          "name": "top_k",
+          "values": [
+            1,
+            2
+          ],
+          "sampling_stride": 5,
+          "sampling_offset": 0
+        },
+        {
+          "name": "chunking_policy",
+          "values": [
+            "fixed_tokens",
+            "sentence_boundary",
+            "semantic_chunks",
+            "hierarchical_chunks",
+            "adaptive_chunks"
+          ],
+          "sampling_stride": 7,
+          "sampling_offset": 3
+        },
+        {
+          "name": "refresh_policy",
+          "values": [
+            "static_snapshot",
+            "per_step",
+            "per_epoch",
+            "drift_triggered",
+            "time_to_live",
+            "write_through",
+            "hybrid_refresh"
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 5
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "index type, chunking and refresh policy determine retrieval latency and staleness",
+        "external index memory is reported separately from trainable parameters"
+      ],
+      "compiler_status": "legacy_adapter_pending"
+    },
+    {
+      "family": "world_model_latent",
+      "prefix": "WLD",
+      "provenance_type": "established",
+      "base_architecture": "JEPA / RSSM / latent world models",
+      "readiness_status": "native_module_required",
+      "core_mechanism": "latent-state transition model with predictive observation/reward objectives",
+      "supported_mechanisms": "None recorded",
+      "semantic_boundary": "A recurrent language model is not a latent world model without predictive latent objectives and transition tests.",
+      "next_gate": "Implement latent dynamics, prediction heads, and multi-step rollout evaluation.",
+      "applicable_generic_factors": [
+        "memory",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention",
+        "position"
+      ],
+      "required_native_axes": [
+        "latent_state_dim",
+        "transition_model",
+        "prediction_target",
+        "rollout_horizon",
+        "stochasticity",
+        "reward_head"
+      ],
+      "compiler_outputs": [
+        "latent_state_dim",
+        "transition_model",
+        "prediction_target",
+        "rollout_horizon",
+        "stochasticity",
+        "reward_head"
+      ],
+      "axes": [
+        {
+          "name": "latent_state_dim",
+          "values": [
+            32,
+            64,
+            96,
+            128,
+            256
+          ],
+          "sampling_stride": 1,
+          "sampling_offset": 3
+        },
+        {
+          "name": "transition_model",
+          "values": [
+            "deterministic_mlp",
+            "stochastic_rssm",
+            "transformer_dynamics",
+            "state_space_dynamics",
+            "ensemble_transition",
+            "object_centric_dynamics",
+            "causal_transition"
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 0
+        },
+        {
+          "name": "prediction_target",
+          "values": [
+            "next_latent",
+            "joint_latent_and_reward"
+          ],
+          "sampling_stride": 5,
+          "sampling_offset": 1
+        },
+        {
+          "name": "rollout_horizon",
+          "values": [
+            1,
+            3,
+            5,
+            8,
+            16
+          ],
+          "sampling_stride": 7,
+          "sampling_offset": 4
+        },
+        {
+          "name": "stochasticity",
+          "values": [
+            "deterministic",
+            "stochastic"
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 1
+        },
+        {
+          "name": "reward_head",
+          "values": [
+            "none",
+            "scalar_reward",
+            "vector_reward",
+            "distributional_reward",
+            "multi_task_reward",
+            "preference_reward",
+            "utility_reward"
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 1
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "transition model and prediction target define latent dynamics semantics",
+        "rollout horizon must be separated from observed training context"
+      ],
+      "compiler_status": "native_module_pending"
+    },
+    {
+      "family": "graph_relational",
+      "prefix": "GRF",
+      "provenance_type": "established",
+      "base_architecture": "GNN / graph transformer",
+      "readiness_status": "native_module_required",
+      "core_mechanism": "message passing or relational attention over explicit graph structure",
+      "supported_mechanisms": "None recorded",
+      "semantic_boundary": "Sequence attention alone does not implement graph message passing or edge-conditioned relations.",
+      "next_gate": "Implement graph batch interface, message passing, and permutation/edge tests.",
+      "applicable_generic_factors": [
+        "attention",
+        "depth",
+        "context",
+        "norm"
+      ],
+      "optional_generic_factors": [
+        "memory",
+        "routing"
+      ],
+      "required_native_axes": [
+        "graph_operator",
+        "edge_conditioning",
+        "aggregation",
+        "graph_position",
+        "sampling_policy"
+      ],
+      "compiler_outputs": [
+        "graph_operator",
+        "edge_conditioning",
+        "aggregation",
+        "graph_position",
+        "sampling_policy"
+      ],
+      "axes": [
+        {
+          "name": "graph_operator",
+          "values": [
+            "gcn",
+            "gat",
+            "gin",
+            "graph_transformer",
+            "relational_message_passing"
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 1
+        },
+        {
+          "name": "edge_conditioning",
+          "values": [
+            "static_edges",
+            "typed_edges",
+            "edge_mlp",
+            "edge_attention",
+            "edge_gating",
+            "causal_edges",
+            "temporal_edges"
+          ],
+          "sampling_stride": 5,
+          "sampling_offset": 3
+        },
+        {
+          "name": "aggregation",
+          "values": [
+            "sum",
+            "attention"
+          ],
+          "sampling_stride": 7,
+          "sampling_offset": 0
+        },
+        {
+          "name": "graph_position",
+          "values": [
+            "node_only",
+            "edge_and_node",
+            "laplacian",
+            "random_walk",
+            "relative_graph_bias"
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 2
+        },
+        {
+          "name": "sampling_policy",
+          "values": [
+            "full_graph",
+            "neighbor_sampling",
+            "subgraph_sampling",
+            "importance_sampling",
+            "temporal_sampling",
+            "adaptive_sampling",
+            "frontier_sampling"
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 2
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "edge conditioning and aggregation jointly define message passing",
+        "graph sampling must preserve the evaluation graph split"
+      ],
+      "compiler_status": "native_module_pending"
+    },
+    {
+      "family": "liquid_continuous",
+      "prefix": "LIQ",
+      "provenance_type": "established",
+      "base_architecture": "Liquid neural networks / LTC / CfC",
+      "readiness_status": "native_module_required",
+      "core_mechanism": "continuous-time recurrent dynamics with input-dependent time constants",
+      "supported_mechanisms": "None recorded",
+      "semantic_boundary": "A conventional gated RNN is not equivalent to liquid continuous-time dynamics.",
+      "next_gate": "Implement stable time-constant integration and step-size sensitivity tests.",
+      "applicable_generic_factors": [
+        "state_update",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "dynamics_type",
+        "time_constant_policy",
+        "solver",
+        "integration_step",
+        "state_dim"
+      ],
+      "compiler_outputs": [
+        "dynamics_type",
+        "time_constant_policy",
+        "solver",
+        "integration_step",
+        "state_dim"
+      ],
+      "axes": [
+        {
+          "name": "dynamics_type",
+          "values": [
+            "ltc",
+            "cfc",
+            "neural_ode",
+            "gated_ode",
+            "piecewise_linear_dynamics"
+          ],
+          "sampling_stride": 6,
+          "sampling_offset": 4
+        },
+        {
+          "name": "time_constant_policy",
+          "values": [
+            "global_learned",
+            "per_neuron_learned",
+            "input_conditioned",
+            "state_conditioned",
+            "bounded_adaptive",
+            "multi_timescale",
+            "event_triggered"
+          ],
+          "sampling_stride": 8,
+          "sampling_offset": 6
+        },
+        {
+          "name": "solver",
+          "values": [
+            "euler",
+            "rk4"
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 1
+        },
+        {
+          "name": "integration_step",
+          "values": [
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.2
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 0
+        },
+        {
+          "name": "state_dim",
+          "values": [
+            32,
+            64,
+            96,
+            128,
+            256,
+            512,
+            1024
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 5
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "solver and integration step jointly determine numerical error and compute",
+        "time constants require stability checks across long trajectories"
+      ],
+      "compiler_status": "native_module_pending"
+    },
+    {
+      "family": "diffusion_autoregressive",
+      "prefix": "DIF",
+      "provenance_type": "established",
+      "base_architecture": "Diffusion / masked / autoregressive hybrids",
+      "readiness_status": "native_module_required",
+      "core_mechanism": "iterative denoising model coupled to autoregressive generation",
+      "supported_mechanisms": "None recorded",
+      "semantic_boundary": "A causal decoder without a denoising objective is not a diffusion architecture.",
+      "next_gate": "Implement noise schedule, denoiser, and autoregressive coupling objective.",
+      "applicable_generic_factors": [
+        "attention",
+        "memory",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "position"
+      ],
+      "required_native_axes": [
+        "diffusion_process",
+        "noise_schedule",
+        "denoiser",
+        "denoising_steps",
+        "coupling_policy",
+        "prediction_type"
+      ],
+      "compiler_outputs": [
+        "diffusion_process",
+        "noise_schedule",
+        "denoiser",
+        "denoising_steps",
+        "coupling_policy",
+        "prediction_type"
+      ],
+      "axes": [
+        {
+          "name": "diffusion_process",
+          "values": [
+            "masked_discrete_diffusion",
+            "absorbing_state_diffusion",
+            "continuous_diffusion",
+            "categorical_diffusion",
+            "hybrid_diffusion"
+          ],
+          "sampling_stride": 7,
+          "sampling_offset": 2
+        },
+        {
+          "name": "noise_schedule",
+          "values": [
+            "linear",
+            "cosine",
+            "sigmoid",
+            "sqrt",
+            "polynomial",
+            "learned",
+            "data_adaptive"
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 2
+        },
+        {
+          "name": "denoiser",
+          "values": [
+            "transformer_denoiser",
+            "convolutional_denoiser"
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 0
+        },
+        {
+          "name": "denoising_steps",
+          "values": [
+            1,
+            2,
+            4,
+            8,
+            16
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 3
+        },
+        {
+          "name": "coupling_policy",
+          "values": [
+            "independent",
+            "shared_latent",
+            "cross_step_attention",
+            "autoregressive_coupling",
+            "alternating_blocks",
+            "joint_score",
+            "adaptive_coupling"
+          ],
+          "sampling_stride": 19,
+          "sampling_offset": 1
+        },
+        {
+          "name": "prediction_type",
+          "values": [
+            "epsilon",
+            "velocity"
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 0
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "noise schedule and denoising steps jointly define inference cost",
+        "prediction target and diffusion process must be compatible"
+      ],
+      "compiler_status": "native_module_pending"
+    },
+    {
+      "family": "causal_structural",
+      "prefix": "CSM",
+      "provenance_type": "theoretical",
+      "base_architecture": "Structural causal / intervention-aware networks",
+      "readiness_status": "theory_specification_required",
+      "core_mechanism": "structural causal variables, mechanisms, and explicit intervention operators",
+      "supported_mechanisms": "Concept-level research target only",
+      "semantic_boundary": "Must define graph variables, structural equations, interventions, and identifiability assumptions before model compilation.",
+      "next_gate": "Write an executable SCM specification and intervention invariance tests.",
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm"
+      ],
+      "optional_generic_factors": [
+        "memory",
+        "routing"
+      ],
+      "required_native_axes": [
+        "causal_graph",
+        "structural_mechanism",
+        "intervention_operator",
+        "identifiability_assumption",
+        "counterfactual_objective"
+      ],
+      "compiler_outputs": [
+        "causal_graph",
+        "structural_mechanism",
+        "intervention_operator",
+        "identifiability_assumption",
+        "counterfactual_objective"
+      ],
+      "axes": [
+        {
+          "name": "causal_graph",
+          "values": [
+            "chain",
+            "fork",
+            "collider",
+            "diamond",
+            "sparse_random_dag"
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 0
+        },
+        {
+          "name": "structural_mechanism",
+          "values": [
+            "linear_scm",
+            "nonlinear_additive_noise",
+            "post_nonlinear",
+            "discrete_cpt",
+            "piecewise_scm",
+            "neural_scm",
+            "hybrid_scm"
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 5
+        },
+        {
+          "name": "intervention_operator",
+          "values": [
+            "node_do",
+            "edge_surgery"
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 1
+        },
+        {
+          "name": "identifiability_assumption",
+          "values": [
+            "causal_sufficiency",
+            "known_order",
+            "instrument_available",
+            "restricted_confounding",
+            "invariant_mechanisms"
+          ],
+          "sampling_stride": 19,
+          "sampling_offset": 1
+        },
+        {
+          "name": "counterfactual_objective",
+          "values": [
+            "abduction_action_prediction",
+            "individual_effect",
+            "minimal_change",
+            "policy_counterfactual",
+            "recourse",
+            "contrastive_counterfactual",
+            "distributional_counterfactual"
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 4
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "causal graph and structural mechanism define the assumed data-generating process",
+        "intervention operator must distinguish observation from do-intervention"
+      ],
+      "compiler_status": "theory_specification_only"
+    },
+    {
+      "family": "active_inference",
+      "prefix": "AIF",
+      "provenance_type": "theoretical",
+      "base_architecture": "Active-inference / predictive-processing networks",
+      "readiness_status": "theory_specification_required",
+      "core_mechanism": "belief-state inference and policy selection under expected free energy",
+      "supported_mechanisms": "Concept-level research target only",
+      "semantic_boundary": "Predictive loss alone does not establish active inference; belief updates and policy objectives must be explicit.",
+      "next_gate": "Specify generative model, belief update, policy space, and free-energy terms.",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "generative_model",
+        "belief_update",
+        "policy_selection",
+        "free_energy_terms",
+        "precision_policy",
+        "planning_horizon"
+      ],
+      "compiler_outputs": [
+        "generative_model",
+        "belief_update",
+        "policy_selection",
+        "free_energy_terms",
+        "precision_policy",
+        "planning_horizon"
+      ],
+      "axes": [
+        {
+          "name": "generative_model",
+          "values": [
+            "latent_state_model",
+            "hierarchical_state_model",
+            "object_centric_model",
+            "causal_generative_model",
+            "predictive_coding_model"
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 3
+        },
+        {
+          "name": "belief_update",
+          "values": [
+            "bayesian_filter",
+            "variational_update",
+            "particle_update",
+            "kalman_like_update",
+            "amortized_update",
+            "predictive_coding_update",
+            "hybrid_update"
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 1
+        },
+        {
+          "name": "policy_selection",
+          "values": [
+            "expected_free_energy",
+            "softmax_policy"
+          ],
+          "sampling_stride": 19,
+          "sampling_offset": 0
+        },
+        {
+          "name": "free_energy_terms",
+          "values": [
+            "state_surprise",
+            "state_and_observation",
+            "epistemic_plus_pragmatic",
+            "risk_plus_ambiguity",
+            "full_expected_free_energy"
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 4
+        },
+        {
+          "name": "precision_policy",
+          "values": [
+            "fixed_precision",
+            "learned_global",
+            "state_dependent",
+            "observation_dependent",
+            "hierarchical_precision",
+            "uncertainty_gated",
+            "adaptive_precision"
+          ],
+          "sampling_stride": 29,
+          "sampling_offset": 0
+        },
+        {
+          "name": "planning_horizon",
+          "values": [
+            4,
+            8
+          ],
+          "sampling_stride": 31,
+          "sampling_offset": 0
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "belief update, precision and policy selection are separate components",
+        "free-energy terms must be explicitly computed, not inferred from language loss"
+      ],
+      "compiler_status": "theory_specification_only"
+    },
+    {
+      "family": "neurosymbolic",
+      "prefix": "NSY",
+      "provenance_type": "theoretical",
+      "base_architecture": "Neural-symbolic compositional architectures",
+      "readiness_status": "theory_specification_required",
+      "core_mechanism": "neural representation coupled to typed symbolic operators or execution",
+      "supported_mechanisms": "Concept-level research target only",
+      "semantic_boundary": "Token-level reasoning or tool calls alone do not establish symbolic execution semantics.",
+      "next_gate": "Define operator type system, executor, grounding interface, and compositionality tests.",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "symbol_representation",
+        "operator_system",
+        "executor",
+        "grounding_interface",
+        "composition_policy"
+      ],
+      "compiler_outputs": [
+        "symbol_representation",
+        "operator_system",
+        "executor",
+        "grounding_interface",
+        "composition_policy"
+      ],
+      "axes": [
+        {
+          "name": "symbol_representation",
+          "values": [
+            "typed_ast",
+            "lambda_terms",
+            "graph_symbols",
+            "relational_tokens",
+            "program_tokens"
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 1
+        },
+        {
+          "name": "operator_system",
+          "values": [
+            "typed_primitives",
+            "compositional_functions",
+            "stateful_operators",
+            "differentiable_operators",
+            "verified_operators",
+            "hybrid_symbolic_neural",
+            "domain_specific_operators"
+          ],
+          "sampling_stride": 19,
+          "sampling_offset": 4
+        },
+        {
+          "name": "executor",
+          "values": [
+            "stack_vm",
+            "typed_graph_executor"
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 1
+        },
+        {
+          "name": "grounding_interface",
+          "values": [
+            "paired_examples",
+            "environment_observations",
+            "tool_feedback",
+            "perception_alignment",
+            "symbolic_constraints"
+          ],
+          "sampling_stride": 29,
+          "sampling_offset": 2
+        },
+        {
+          "name": "composition_policy",
+          "values": [
+            "left_to_right",
+            "tree_composition",
+            "type_directed",
+            "search_guided",
+            "grammar_guided",
+            "learned_composition",
+            "constraint_guided"
+          ],
+          "sampling_stride": 31,
+          "sampling_offset": 3
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "operator system, executor and grounding interface form a typed execution contract",
+        "symbolic validity must be tested on unseen compositions"
+      ],
+      "compiler_status": "theory_specification_only"
+    },
+    {
+      "family": "cognitive_workspace",
+      "prefix": "CWS",
+      "provenance_type": "theoretical",
+      "base_architecture": "Global-workspace / modular cognition networks",
+      "readiness_status": "theory_specification_required",
+      "core_mechanism": "competition for a limited workspace and broadcast to specialist modules",
+      "supported_mechanisms": "Concept-level research target only",
+      "semantic_boundary": "A generic router is not a workspace unless access competition and broadcast dynamics are measurable.",
+      "next_gate": "Specify workspace capacity, arbitration, broadcast, and module-response tests.",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "workspace_capacity",
+        "arbitration_policy",
+        "broadcast_policy",
+        "specialist_registry",
+        "competition_rule"
+      ],
+      "compiler_outputs": [
+        "workspace_capacity",
+        "arbitration_policy",
+        "broadcast_policy",
+        "specialist_registry",
+        "competition_rule"
+      ],
+      "axes": [
+        {
+          "name": "workspace_capacity",
+          "values": [
+            1,
+            2,
+            4,
+            8,
+            16
+          ],
+          "sampling_stride": 19,
+          "sampling_offset": 4
+        },
+        {
+          "name": "arbitration_policy",
+          "values": [
+            "winner_take_all",
+            "soft_competition",
+            "priority_queue",
+            "confidence_weighted",
+            "resource_auction",
+            "round_robin",
+            "learned_arbitration"
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 0
+        },
+        {
+          "name": "broadcast_policy",
+          "values": [
+            "all_registered_modules",
+            "selected_subscribers"
+          ],
+          "sampling_stride": 29,
+          "sampling_offset": 0
+        },
+        {
+          "name": "specialist_registry",
+          "values": [
+            "fixed_specialists",
+            "dynamic_specialists",
+            "task_conditioned",
+            "hierarchical_specialists",
+            "learned_registry"
+          ],
+          "sampling_stride": 31,
+          "sampling_offset": 0
+        },
+        {
+          "name": "competition_rule",
+          "values": [
+            "highest_score",
+            "softmax_competition",
+            "threshold_and_priority",
+            "budgeted_winners",
+            "novelty_weighted",
+            "confidence_weighted",
+            "two_stage_arbitration"
+          ],
+          "sampling_stride": 1,
+          "sampling_offset": 6
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "workspace capacity and arbitration jointly limit access",
+        "broadcast policy must identify receiving specialists and measurable effects"
+      ],
+      "compiler_status": "theory_specification_only"
+    },
+    {
+      "family": "compositional_program",
+      "prefix": "CPR",
+      "provenance_type": "theoretical",
+      "base_architecture": "Program-induction / compositional operator networks",
+      "readiness_status": "theory_specification_required",
+      "core_mechanism": "structured latent program generation and execution over reusable operators",
+      "supported_mechanisms": "Concept-level research target only",
+      "semantic_boundary": "Latent iterative refinement is not program execution without typed operators and execution traces.",
+      "next_gate": "Define program representation, interpreter, operator library, and held-out composition tasks.",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "program_representation",
+        "operator_library",
+        "interpreter",
+        "search_policy",
+        "execution_feedback",
+        "composition_depth"
+      ],
+      "compiler_outputs": [
+        "program_representation",
+        "operator_library",
+        "interpreter",
+        "search_policy",
+        "execution_feedback",
+        "composition_depth"
+      ],
+      "axes": [
+        {
+          "name": "program_representation",
+          "values": [
+            "typed_tree",
+            "bytecode_sequence",
+            "graph_program",
+            "lambda_program",
+            "neural_program_latent"
+          ],
+          "sampling_stride": 23,
+          "sampling_offset": 2
+        },
+        {
+          "name": "operator_library",
+          "values": [
+            "arithmetic_logic",
+            "control_flow",
+            "memory_access",
+            "causal_operators",
+            "tool_operators",
+            "domain_specific",
+            "mixed_operator_library"
+          ],
+          "sampling_stride": 29,
+          "sampling_offset": 3
+        },
+        {
+          "name": "interpreter",
+          "values": [
+            "tree_interpreter",
+            "bytecode_vm"
+          ],
+          "sampling_stride": 31,
+          "sampling_offset": 1
+        },
+        {
+          "name": "search_policy",
+          "values": [
+            "beam_search",
+            "best_first",
+            "monte_carlo_tree_search",
+            "learned_proposal",
+            "constraint_guided_search"
+          ],
+          "sampling_stride": 1,
+          "sampling_offset": 3
+        },
+        {
+          "name": "execution_feedback",
+          "values": [
+            "binary_success",
+            "stepwise_trace",
+            "runtime_reward",
+            "counterexample_feedback",
+            "gradient_through_execution",
+            "hybrid_feedback",
+            "self_debug_trace"
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 2
+        },
+        {
+          "name": "composition_depth",
+          "values": [
+            2,
+            4
+          ],
+          "sampling_stride": 5,
+          "sampling_offset": 1
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "program representation, interpreter and operator library must share a typed contract",
+        "search cost and execution feedback are measured separately"
+      ],
+      "compiler_status": "theory_specification_only"
+    },
+    {
+      "family": "meta_learning_controller",
+      "prefix": "MLC",
+      "provenance_type": "original",
+      "base_architecture": "Original meta-learning controller",
+      "readiness_status": "original_hypothesis_specification_required",
+      "core_mechanism": "controller that learns update strategies across task distributions",
+      "supported_mechanisms": "Original architecture hypothesis; no executable module yet",
+      "semantic_boundary": "Must distinguish inner-loop adaptation, outer-loop objective, and task-distribution sampling.",
+      "next_gate": "Specify bi-level objective and demonstrate adaptation on held-out tasks.",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "inner_update_rule",
+        "outer_objective",
+        "task_distribution",
+        "adaptation_steps",
+        "meta_optimizer"
+      ],
+      "compiler_outputs": [
+        "inner_update_rule",
+        "outer_objective",
+        "task_distribution",
+        "adaptation_steps",
+        "meta_optimizer"
+      ],
+      "axes": [
+        {
+          "name": "inner_update_rule",
+          "values": [
+            "gradient_descent",
+            "first_order_meta_update",
+            "hebbian_update",
+            "learned_optimizer",
+            "gradient_free_update"
+          ],
+          "sampling_stride": 29,
+          "sampling_offset": 0
+        },
+        {
+          "name": "outer_objective",
+          "values": [
+            "query_loss",
+            "few_shot_generalization",
+            "adaptation_efficiency",
+            "transfer_reward",
+            "regret_minimization",
+            "multi_task_pareto",
+            "validation_meta_loss"
+          ],
+          "sampling_stride": 31,
+          "sampling_offset": 6
+        },
+        {
+          "name": "task_distribution",
+          "values": [
+            "uniform_task_mixture",
+            "curriculum_task_mixture"
+          ],
+          "sampling_stride": 1,
+          "sampling_offset": 0
+        },
+        {
+          "name": "adaptation_steps",
+          "values": [
+            1,
+            2,
+            4,
+            8,
+            16
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 1
+        },
+        {
+          "name": "meta_optimizer",
+          "values": [
+            "adamw",
+            "learned_optimizer",
+            "reptile_like",
+            "implicit_gradient",
+            "evolution_strategy",
+            "hypernetwork_update",
+            "low_rank_adaptation"
+          ],
+          "sampling_stride": 5,
+          "sampling_offset": 5
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "inner update and outer objective must be distinct",
+        "task distribution split must be held out at task level"
+      ],
+      "compiler_status": "original_hypothesis_only"
+    },
+    {
+      "family": "active_experimenter",
+      "prefix": "AEX",
+      "provenance_type": "original",
+      "base_architecture": "Original active-experimentation architecture",
+      "readiness_status": "original_hypothesis_specification_required",
+      "core_mechanism": "agent that chooses experiments/actions to reduce uncertainty or improve a model",
+      "supported_mechanisms": "Original architecture hypothesis; no executable module yet",
+      "semantic_boundary": "Must define action space, intervention interface, information-gain/reward objective, and budget.",
+      "next_gate": "Build an experiment environment and test decision quality against random/oracle policies.",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "action_space",
+        "experiment_policy",
+        "acquisition_objective",
+        "intervention_interface",
+        "experiment_budget"
+      ],
+      "compiler_outputs": [
+        "action_space",
+        "experiment_policy",
+        "acquisition_objective",
+        "intervention_interface",
+        "experiment_budget"
+      ],
+      "axes": [
+        {
+          "name": "action_space",
+          "values": [
+            "discrete_interventions",
+            "continuous_controls",
+            "tool_calls",
+            "query_and_measure",
+            "hybrid_actions"
+          ],
+          "sampling_stride": 31,
+          "sampling_offset": 3
+        },
+        {
+          "name": "experiment_policy",
+          "values": [
+            "random_baseline",
+            "greedy_information_gain",
+            "bayesian_optimization",
+            "causal_bandit",
+            "model_based_planning",
+            "active_learning",
+            "cost_sensitive_experimentation"
+          ],
+          "sampling_stride": 1,
+          "sampling_offset": 2
+        },
+        {
+          "name": "acquisition_objective",
+          "values": [
+            "expected_information_gain",
+            "expected_intervention_value"
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 1
+        },
+        {
+          "name": "intervention_interface",
+          "values": [
+            "simulator_api",
+            "structural_equation_api",
+            "tool_environment",
+            "human_feedback",
+            "differentiable_environment"
+          ],
+          "sampling_stride": 6,
+          "sampling_offset": 4
+        },
+        {
+          "name": "experiment_budget",
+          "values": [
+            4,
+            8,
+            16,
+            32,
+            64,
+            128,
+            256
+          ],
+          "sampling_stride": 8,
+          "sampling_offset": 1
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "action space and intervention interface must be executable",
+        "acquisition objective must be compared with random and oracle policies"
+      ],
+      "compiler_status": "original_hypothesis_only"
+    },
+    {
+      "family": "self_modeling",
+      "prefix": "SLF",
+      "provenance_type": "original",
+      "base_architecture": "Original self-model / self-repair architecture",
+      "readiness_status": "original_hypothesis_specification_required",
+      "core_mechanism": "explicit model of internal competence/state with error-triggered repair",
+      "supported_mechanisms": "Original architecture hypothesis; no executable module yet",
+      "semantic_boundary": "A monitoring metric is not self-modeling unless it predicts capability/error and controls repair actions.",
+      "next_gate": "Specify self-state variables, prediction targets, repair operators, and recovery tests.",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "self_state_schema",
+        "capability_predictor",
+        "error_detector",
+        "repair_operator",
+        "confidence_calibration"
+      ],
+      "compiler_outputs": [
+        "self_state_schema",
+        "capability_predictor",
+        "error_detector",
+        "repair_operator",
+        "confidence_calibration"
+      ],
+      "axes": [
+        {
+          "name": "self_state_schema",
+          "values": [
+            "capability_vector",
+            "module_state_graph",
+            "belief_and_skill_state",
+            "uncertainty_profile",
+            "resource_and_error_state"
+          ],
+          "sampling_stride": 1,
+          "sampling_offset": 1
+        },
+        {
+          "name": "capability_predictor",
+          "values": [
+            "calibrated_classifier",
+            "multi_task_predictor",
+            "bayesian_capability_model",
+            "online_regressor",
+            "ensemble_predictor",
+            "contrastive_predictor",
+            "meta_predictor"
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 5
+        },
+        {
+          "name": "error_detector",
+          "values": [
+            "residual_threshold",
+            "learned_anomaly_detector"
+          ],
+          "sampling_stride": 5,
+          "sampling_offset": 0
+        },
+        {
+          "name": "repair_operator",
+          "values": [
+            "retry_with_different_strategy",
+            "module_replacement",
+            "parameter_patch",
+            "memory_repair",
+            "tool_delegation"
+          ],
+          "sampling_stride": 7,
+          "sampling_offset": 2
+        },
+        {
+          "name": "confidence_calibration",
+          "values": [
+            "temperature_scaling",
+            "isotonic",
+            "ensemble_variance",
+            "conformal_prediction",
+            "online_calibration",
+            "bayesian_calibration",
+            "risk_controlled_calibration"
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 4
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "capability prediction and error detection must be independently measurable",
+        "repair operator must produce a verifiable recovery trace"
+      ],
+      "compiler_status": "original_hypothesis_only"
+    },
+    {
+      "family": "causal_memory_world",
+      "prefix": "CMW",
+      "provenance_type": "original",
+      "base_architecture": "Original causal-memory-world hybrid",
+      "readiness_status": "original_hypothesis_specification_required",
+      "core_mechanism": "integrated causal model, episodic memory, and latent world dynamics",
+      "supported_mechanisms": "Original architecture hypothesis; no executable module yet",
+      "semantic_boundary": "Combining labels does not define interaction semantics between causal graph, memory, and world transition.",
+      "next_gate": "Specify interfaces and ablations for each mechanism before implementation.",
+      "applicable_generic_factors": [
+        "attention",
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [],
+      "required_native_axes": [
+        "causal_graph",
+        "memory_policy",
+        "latent_transition",
+        "retrieval_policy",
+        "intervention_operator",
+        "rollout_horizon"
+      ],
+      "compiler_outputs": [
+        "causal_graph",
+        "memory_policy",
+        "latent_transition",
+        "retrieval_policy",
+        "intervention_operator",
+        "rollout_horizon"
+      ],
+      "axes": [
+        {
+          "name": "causal_graph",
+          "values": [
+            "chain",
+            "fork",
+            "collider",
+            "diamond",
+            "sparse_random_dag"
+          ],
+          "sampling_stride": 3,
+          "sampling_offset": 4
+        },
+        {
+          "name": "memory_policy",
+          "values": [
+            "episodic_replay",
+            "semantic_consolidation",
+            "causal_trace_memory",
+            "key_value_memory",
+            "compressed_experience",
+            "hierarchical_memory",
+            "counterfactual_memory"
+          ],
+          "sampling_stride": 5,
+          "sampling_offset": 1
+        },
+        {
+          "name": "latent_transition",
+          "values": [
+            "causal_state_space",
+            "object_centric_transition"
+          ],
+          "sampling_stride": 7,
+          "sampling_offset": 1
+        },
+        {
+          "name": "retrieval_policy",
+          "values": [
+            "recency_plus_similarity",
+            "similarity_only"
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 1
+        },
+        {
+          "name": "intervention_operator",
+          "values": [
+            "node_do",
+            "edge_surgery"
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 1
+        },
+        {
+          "name": "rollout_horizon",
+          "values": [
+            1,
+            3,
+            5,
+            8,
+            16
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 4
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "causal graph, memory and latent transition require explicit interfaces",
+        "ablation must isolate memory, causal and world-transition contributions"
+      ],
+      "compiler_status": "original_hypothesis_only"
+    },
+    {
+      "family": "adaptive_cognitive_router",
+      "prefix": "ACR",
+      "provenance_type": "original",
+      "base_architecture": "Original adaptive cognitive routing network",
+      "readiness_status": "original_hypothesis_specification_required",
+      "core_mechanism": "learned allocation of tasks to heterogeneous cognitive modules",
+      "supported_mechanisms": "Original architecture hypothesis; no executable module yet",
+      "semantic_boundary": "Must define module contracts, routing observations/actions, feedback objective, and non-routing fallback.",
+      "next_gate": "Specify module API, router loss, execution accounting, and held-out task routing tests.",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "module_registry",
+        "router_policy",
+        "routing_granularity",
+        "feedback_signal",
+        "load_balance_objective",
+        "compute_budget"
+      ],
+      "compiler_outputs": [
+        "module_registry",
+        "router_policy",
+        "routing_granularity",
+        "feedback_signal",
+        "load_balance_objective",
+        "compute_budget"
+      ],
+      "axes": [
+        {
+          "name": "module_registry",
+          "values": [
+            "language_reasoner_memory_tools",
+            "heterogeneous_cognitive_modules",
+            "typed_module_graph",
+            "dynamic_module_pool",
+            "hierarchical_module_registry"
+          ],
+          "sampling_stride": 6,
+          "sampling_offset": 2
+        },
+        {
+          "name": "router_policy",
+          "values": [
+            "contextual_bandit",
+            "policy_gradient_router",
+            "mixture_router",
+            "graph_router",
+            "budgeted_router",
+            "meta_controller",
+            "hierarchical_router"
+          ],
+          "sampling_stride": 8,
+          "sampling_offset": 4
+        },
+        {
+          "name": "routing_granularity",
+          "values": [
+            "task_level",
+            "token_level"
+          ],
+          "sampling_stride": 11,
+          "sampling_offset": 0
+        },
+        {
+          "name": "feedback_signal",
+          "values": [
+            "task_reward",
+            "module_success_rate",
+            "uncertainty_reduction",
+            "latency_quality_tradeoff",
+            "counterfactual_value"
+          ],
+          "sampling_stride": 13,
+          "sampling_offset": 3
+        },
+        {
+          "name": "load_balance_objective",
+          "values": [
+            "uniform_usage",
+            "loss_aware_balance",
+            "latency_aware_balance",
+            "capacity_regularization",
+            "entropy_balance",
+            "utility_weighted_balance",
+            "pareto_balance"
+          ],
+          "sampling_stride": 17,
+          "sampling_offset": 3
+        },
+        {
+          "name": "compute_budget",
+          "values": [
+            1,
+            2
+          ],
+          "sampling_stride": 19,
+          "sampling_offset": 0
+        }
+      ],
+      "constraints": [],
+      "interaction_rules": [
+        "module registry and routing policy must expose per-module execution traces",
+        "load balance and compute budget are jointly measured"
+      ],
+      "compiler_status": "original_hypothesis_only"
+    }
+  ]
+}
