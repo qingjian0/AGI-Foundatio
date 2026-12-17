@@ -37,7 +37,7 @@ qquad
 y_t = r_t\left(S_{t-1}+\operatorname{diag}(u)k_t^\top v_t\right).
 ]
 
-The candidate's input-conditioned decay must be produced by a documented, bounded projection of the current shifted input (for example (w_t=\exp(-\exp(d_t))) with bounded (d_t)). The implementation must define whether decay is applied on rows or columns and keep that convention consistent in both full-sequence and token-step paths.
+The reference implementation produces input-conditioned row decay as `decay = exp(-exp(clamp(decay_base + decay_projection(xg), -5, 5)))`. The row convention is explicit: the decay vector multiplies the first WKV matrix axis. This is a compact Finch-inspired dynamic-decay variant, not the exact LoRA parameterization used by published RWKV-V6.
 
 This recurrence is the compact recurrent form of the RWKV matrix-valued WKV update. It must not be replaced with generic attention or a generic RNN cell.
 
