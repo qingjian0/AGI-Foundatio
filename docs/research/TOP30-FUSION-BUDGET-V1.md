@@ -104,3 +104,21 @@ python -m pytest tests/test_fact_slot_retriever.py tests/test_fact_slot_fusion.p
 ```
 
 CI: `.github/workflows/top30-implementation-census.yml` runs the budget audit with the implementation census and uploads the machine-readable report.
+
+
+## 9. Paired checkpoint evaluation and delivery status
+
+Evaluator: `scripts/evaluate_top30_fusion_checkpoint.py`.
+
+- Loads the same trained F1 state dict into F1 and F2 and verifies the state hash.
+- Calibrates the answerability threshold using validation only.
+- Evaluates validation and all five OOD splits: assignment, key-ID, key-prefix, unseen-value, and alternate-format.
+- Reports raw/gated exact match, answerable/unknown exact match, slot localization accuracy, routing confusion counts, false-accept/false-unknown rates, and per-example paired predictions.
+- Uses a 12-byte generation cap, which covers the benchmark's pointer-plus-value answer format.
+- Gold target indices and answerability labels are used only for scoring, never supplied as inference metadata.
+
+The implementation census workflow runs full three-seed F0/F1 training on qualifying pushes after the smoke/test job succeeds. It then evaluates F1 and F2 on all held-out splits and uploads the checkpoints and JSON reports. The separate `.github/workflows/top30-fusion-training.yml` remains a manually configurable workflow-dispatch entry point.
+
+CI record: run `49966325723` completed successfully with 65 tests passing, including the one-step F0/F1 training and exact F2 checkpoint-reuse smoke test. The newer end-to-end OOD evaluator smoke test is included in the latest CI path and awaits its own completed run.
+
+The full three-seed training and OOD metrics are still pending. No architecture is promoted until those measured results and paired confidence intervals are reviewed.
