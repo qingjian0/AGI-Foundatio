@@ -63,3 +63,23 @@ def test_enrichment_emits_mesh_label_and_provenance(tmp_path: Path) -> None:
     assert manifest["records_enriched"] == 1
     assert row["domain_label"] == "science_technology"
     assert row["domain_label_provenance"]["provider"] == "NCBI PubMed E-utilities"
+
+
+def test_cached_pmcid_mapping_reuses_cached_pmid_metadata(tmp_path: Path) -> None:
+    cache = tmp_path / "cache.json"
+    cache.write_text(json.dumps({
+        "pmcid:PMC176545": {"pmid": "12345678"},
+        "pmid:12345678": {
+            "pmid": "12345678",
+            "mesh_descriptors": ["Medicine"],
+            "mesh_headings": [],
+        },
+    }), encoding="utf-8")
+    client = PubMedMetadataClient(
+        cache,
+        email="test@example.org",
+        opener=lambda *a, **k: (_ for _ in ()).throw(AssertionError("network called")),
+    )
+    result = client.fetch([("pmcid", "PMC176545")])
+    assert result["pmcid:PMC176545"]["pmid"] == "12345678"
+    assert result["pmcid:PMC176545"]["mesh_descriptors"] == ["Medicine"]
