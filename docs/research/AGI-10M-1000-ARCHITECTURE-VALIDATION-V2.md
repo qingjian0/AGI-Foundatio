@@ -255,3 +255,16 @@ The follow-up integrated workflow **50055530046** completed successfully on 2026
 - Full targeted pytest command passed: **60 tests**.
 - The audit artifact reports **4 candidate variants compiled, instantiated, and runtime-validated; 996 remain schema-generated only; formal matched-budget training runs = 0**. The four validated rows comprise three `runtime_smoke_passed` and one `extended_runtime_validation_passed` (RWKV). This is deliberately not counted as 40 validated variants merely because the linear-attention family has 40 catalogue specifications.
 - Artifact: https://github.com/qingjian0/AGI-Foundatio/actions/runs/50055530046/artifacts/17117436766
+
+
+### 15.2 Corpus staging preflight
+
+A staged-data audit now exists at `scripts/audit_corpus_staging.py`, with three tests in `tests/test_corpus_staging_audit.py`. It checks the 14 active source JSONL files for required source metadata, IDs/URLs/language fields, record-level license allowlists, required domain labels, source identity, and byte-quota coverage before assembly. It reports missing shards separately from records needing repair. The HF exporter preserves nested source metadata and FineWeb-Edu scores so these checks are executable rather than documentary.
+
+The gate reports assembly readiness only when every active source meets its quota, every checked record satisfies source-specific metadata/license/domain constraints, the source plan is valid, and all 14 approvals are recorded. It does not acquire or assemble data. Current corpus state remains 0 approved sources, 0 real staged shards, 0 assembled bytes, and 0 formal matched-budget training runs.
+
+Verification at commit `b7c075349904a4eb891bd9ec0d3d58cb91399867`:
+- Architecture Push `50057502054`: success.
+- Architecture PR `50057511412`: success.
+- Foundation validation `50057511481`: success, including tests and Ruff lint.
+- Matched pilot budget remains 7 candidates × 3 seeds × 262,144 bytes = 5,505,024 target bytes.
