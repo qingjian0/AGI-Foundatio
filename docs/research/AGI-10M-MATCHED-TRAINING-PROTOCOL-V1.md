@@ -1,6 +1,6 @@
 # AGI-10M Matched Training Protocol v1
 
-**Status:** training protocol and runner added; no AGI-10M candidate-specific training run has been performed.
+**Status:** training protocol and runner added. CI has completed one real optimizer-step smoke for each of the six candidates; no candidate-specific matched-budget training experiment has been performed.
 
 ## 1. Purpose
 
@@ -84,3 +84,18 @@ Train one candidate/seed for diagnosis:
 ~~~bash
 python scripts/train_agi_10m_candidate.py --candidate F10-RWKV-003 --corpus /path/to/corpus.txt --seed 17
 ~~~
+
+
+## 8. CI execution smoke (2026-12-17)
+
+The architecture workflow now validates both matrix dry-run and the actual training path. On commit `2da0885d8dc57856e6dd19390cc0215c236a6b4e`, all three workflows passed:
+
+- Architecture Push: `50022720820`.
+- Architecture PR: `50022729825`.
+- Foundation PR: `50022729861`.
+
+The architecture workflow completed one real training step for each of R10, M10, T10, F10-TRF-026, F10-SSM-001, and F10-RWKV-003. Each smoke run used a temporary synthetic byte corpus, batch size 1, sequence length 4, and exactly 4 target bytes (one optimizer update), followed by one validation batch and one test batch. This verifies model construction, forward, loss, backward, finite-gradient checks, AdamW update, checkpoint/report serialization, and held-out forward execution for each adapter.
+
+Foundation CI reported **68 passed** in 5.32 seconds and Ruff reported **All checks passed**.
+
+This six-model one-step smoke is an interface/engineering gate only. It is not the 262,144-byte-per-seed pilot, not a learning-curve result, and not an architecture ranking. The full default matrix remains 6 candidates × 3 seeds × 262,144 target bytes = **4,718,592 target bytes** in total, executed sequentially. Candidate-specific matched-budget training experiment count remains **0**.

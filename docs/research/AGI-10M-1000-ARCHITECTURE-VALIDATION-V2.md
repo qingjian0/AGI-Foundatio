@@ -142,4 +142,17 @@ RWKV CPU benchmark (batch 1, sequence length 24, two measured iterations):
 
 RSS is process-wide and includes the Python interpreter and model. The very short CPU benchmark varies with runner load; it is a smoke measurement, not a controlled comparison or an architecture ranking.
 
-**Candidate-specific AGI-10M matched-budget training runs remain 0.** Foundation CI smoke training is not an AGI-10M matched-budget training result. No architecture winner is declared.
+**Candidate-specific AGI-10M matched-budget training runs remain 0.** CI has now completed a one-step training-path smoke for each of the six candidates (4 target bytes per candidate); this validates the common trainer adapter, not learning quality. Foundation CI smoke training is not an AGI-10M matched-budget training result. No architecture winner is declared.
+
+
+## 12. Matched-training system and six-candidate execution smoke
+
+- Added `scripts/train_agi_10m_candidate.py`: read-only mmap byte corpus, deterministic 90/5/5 split, shared AdamW/schedule/gradient clipping, exact token-budget enforcement, SHA-256 provenance, validation/test bits-per-byte, checkpoint and JSON report.
+- Added `scripts/run_agi_10m_matched_matrix.py`: sequential six-candidate × three-seed orchestrator; checks identical corpus SHA-256 and exact token counts before writing the aggregate summary.
+- Added `tests/test_agi_10m_training_protocol.py` and `docs/research/AGI-10M-MATCHED-TRAINING-PROTOCOL-V1.md`.
+- The CI dry-run and actual one-step train smoke passed for all six candidates on commit `2da0885d8dc57856e6dd19390cc0215c236a6b4e`.
+- Clean workflows: Push `50022720820`, Architecture PR `50022729825`, Foundation PR `50022729861`.
+- Foundation suite: **68 passed**; Ruff: **All checks passed**.
+- One-step smoke budget: 4 target bytes per candidate, batch 1, sequence 4, one AdamW update, one validation batch and one test batch. This uses temporary synthetic CI data.
+- Default research pilot: 262,144 target bytes per candidate per seed; three seeds; six candidates; 4,718,592 total target bytes; sequential execution.
+- **Formal AGI-10M matched-budget training runs remain 0.** The corpus path and full research data must be provided to run the 18-run pilot. The CI smoke does not measure learning quality or establish an architecture winner.
