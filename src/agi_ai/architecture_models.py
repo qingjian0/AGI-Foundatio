@@ -32,6 +32,20 @@ def _norm(width: int) -> nn.Module:
     return nn.RMSNorm(width)
 
 
+def _sinusoidal_positions(length: int, width: int, device: torch.device, dtype: torch.dtype) -> Tensor:
+    positions = torch.arange(length, device=device, dtype=torch.float32).unsqueeze(1)
+    frequencies = torch.exp(
+        torch.arange(0, width, 2, device=device, dtype=torch.float32)
+        * (-math.log(10_000.0) / width)
+    )
+    angles = positions * frequencies.unsqueeze(0)
+    encoding = torch.zeros((length, width), device=device, dtype=torch.float32)
+    encoding[:, 0::2] = torch.sin(angles)
+    if width > 1:
+        encoding[:, 1::2] = torch.cos(angles[:, : encoding[:, 1::2].shape[1]])
+    return encoding.to(dtype=dtype).unsqueeze(0)
+
+
 class SwiGLU(nn.Module):
     def __init__(self, width: int, inner: int) -> None:
         super().__init__()
@@ -119,8 +133,9 @@ class StateSpaceBlock(nn.Module):
         self.inner = inner
         self.state_size = state_size
         self.in_proj = nn.Linear(width, inner * 2, bias=False)
-        self.state_proj = nn.Linear(inner, inner, bias=False)
-        self.decay_logit = nn.Parameter(torch.zeros(inner))
+        self.state_proj = nn.Linear(inner, state_size, bias=False)
+        self.state_expand = nn.Linear(state_size, inner, bias=False)
+        self.decay_logit = nn.Parameter(torch.zeros(state_size))
         self.out_proj = nn.Linear(inner, width, bias=False)
         self.norm = _norm(width)
 
@@ -128,12 +143,12 @@ class StateSpaceBlock(nn.Module):
         source = self.norm(x)
         drive, gate = self.in_proj(source).chunk(2, dim=-1)
         decay = torch.sigmoid(self.decay_logit).view(1, -1)
-        state = torch.zeros_like(drive[:, 0])
+        state = drive.new_zeros((drive.shape[0], self.state_size))
         outputs = []
         for token in drive.unbind(dim=1):
             candidate = torch.tanh(self.state_proj(token))
             state = decay * state + (1 - decay) * candidate
-            outputs.append(state)
+            outputs.append(self.state_expand(state))
         recurrent = torch.stack(outputs, dim=1) if outputs else drive
         return x + self.out_proj(recurrent * torch.sigmoid(gate))
 
@@ -321,6 +336,9 @@ class ArchitectureCandidateLM(nn.Module):
         if input_ids.shape[1] > self.max_seq_len:
             raise ValueError("sequence exceeds max_seq_len")
         x = self.embedding(input_ids)
+        x = x + _sinusoidal_positions(
+            x.shape[1], x.shape[2], x.device, x.dtype
+        )
         for block in self.blocks:
             x = block(x)
         logits = self.lm_head(self.final_norm(x))
@@ -359,7 +377,8 @@ class _StateFFNBlock(nn.Module):
         self.ffn = SwiGLU(width, ffn)
 
     def forward(self, x: Tensor) -> Tensor:
-        return self.core(x) + self.ffn(self.norm(self.core(x)))
+        y = self.core(x)
+        return y + self.ffn(self.norm(y))
 
 
 class _RWKVFFNBlock(nn.Module):
