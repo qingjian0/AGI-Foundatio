@@ -17,6 +17,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+try:
+    from scripts.domain_labels import classify_domain_from_metadata
+except ModuleNotFoundError:
+    from domain_labels import classify_domain_from_metadata
+
 ATOM = "http://www.w3.org/2005/Atom"
 ARXIV = "http://arxiv.org/schemas/atom"
 API_URL = "https://export.arxiv.org/api/query"
@@ -164,12 +169,20 @@ def enrich_jsonl(input_path: Path, output_path: Path, cache_path: Path, *, batch
             item = metadata.get(arxiv_id) if arxiv_id else None
             if item:
                 row["arxiv_metadata"] = item
-                row["arxiv_metadata_provenance"] = {
+                provenance = {
                     "provider": "arXiv Atom API",
                     "retrieved_at": datetime.now(timezone.utc).isoformat(),
                     "api_url": item["metadata_url"],
                     "mapping_version": "arxiv-category-map-v1",
                 }
+                row["arxiv_metadata_provenance"] = provenance
+                label = classify_domain_from_metadata({
+                    "primary_category": item.get("primary_category"),
+                    "categories": item.get("categories", []),
+                })
+                if label:
+                    row.update(label)
+                    row["domain_label_provenance"] = provenance
                 enriched += 1
             output.write(json.dumps(row, ensure_ascii=False) + "\n")
 
