@@ -156,3 +156,63 @@ RSS is process-wide and includes the Python interpreter and model. The very shor
 - One-step smoke budget: 4 target bytes per candidate, batch 1, sequence 4, one AdamW update, one validation batch and one test batch. This uses temporary synthetic CI data.
 - Default research pilot: 262,144 target bytes per candidate per seed; three seeds; six candidates; 4,718,592 total target bytes; sequential execution.
 - **Formal AGI-10M matched-budget training runs remain 0.** The corpus path and full research data must be provided to run the 18-run pilot. The CI smoke does not measure learning quality or establish an architecture winner.
+
+
+## 13. Latest training-path, initialization, and corpus checkpoint (2026-12-17)
+
+**Latest validated commit:** `b43fd328d0bcc1435af2e445f5ec1e7931a55823`  
+**PR #47:** open, Draft, unmerged.  
+**Branch comparison:** 93 commits ahead of `main`, 0 behind.
+
+### 13.1 Six-candidate one-step training-path gate
+
+The shared trainer completed one optimizer update for all six candidates using the same synthetic CI byte fixture, with one validation and one test batch per candidate. The smoke budget was deliberately tiny: 4 target bytes, batch size 1, sequence length 4, one step. It checks model adapters, finite loss/gradients, checkpoint/report generation, and output calibration. It is not a learning-quality benchmark.
+
+| Candidate | Initial train loss (nats/byte) | Initial logits std | Max absolute logit |
+|---|---:|---:|---:|
+| R10 | 5.5567 | 0.1128 | 1.0539 |
+| M10 | 5.7596 | 0.2566 | 5.2252 |
+| T10 | 6.0611 | 0.5377 | 1.9916 |
+| F10-TRF-026 | 6.0639 | 0.5975 | 1.9621 |
+| F10-SSM-001 | 5.8956 | 0.7544 | 6.0166 |
+| F10-RWKV-003 | 5.3265 | 0.3719 | 1.5747 |
+
+The CI gate requires finite loss, loss below 8 nats/byte, and maximum absolute logit below 8 for all six smoke reports. The dedicated training-protocol test also checks the same initialization and calibration envelope.
+
+### 13.2 Tied-embedding scale correction
+
+The first one-step smoke exposed an output-scale issue in T10 and the family Transformer: their outer input RMSNorm expanded the small tied embedding vectors to unit RMS before the residual stream, allowing the current-token embedding to dominate tied output logits. The diagnostic smoke measured initial losses of 13.5681 and 15.0846 nats/byte respectively.
+
+The corrected path preserves the initialized byte-embedding scale after outer normalization:
+- tied byte embedding initialization: normal distribution, standard deviation 0.02;
+- Transformer outer input-normalized embedding is multiplied by 0.02 before entering the residual stream;
+- attention and feed-forward pre-norms continue to normalize their own sublayer inputs;
+- tied output projection remains shared and unchanged.
+
+After correction, T10 and F10-TRF-026 smoke losses fell to 6.0611 and 6.0639 nats/byte, with maximum absolute logits below 2.0. This is a stable initialization/adapter gate, not evidence of trained model quality.
+
+### 13.3 Corpus source audit correction
+
+The source audit is recorded in `docs/research/AGI-CORPUS-SOURCE-AUDIT-V1.md`:
+- FineWeb2 Mandarin uses `cmn_Hani`; FineWeb2 Cantonese uses `yue_Hani`. The former Simplified/Traditional labels were incorrect.
+- FineWeb English is sourced from `HuggingFaceFW/fineweb`, default config; English is not assigned to a non-existent FineWeb2 `eng_Latn` config.
+- The long-tail selector excludes Mandarin, Cantonese, and English config prefixes to avoid category duplication.
+- Chinese remains 700M bytes (35%), English 400M (20%), and total corpus target remains 2B bytes.
+
+The source registry has 18 entries, 14 active source allocations, and **0 approved source entries**. The plan is pinned to public upstream revisions and card metadata, but no source has been exported, no corpus has been assembled, and no 2B-byte training corpus exists yet. Source approval and actual acquisition remain separate gates.
+
+### 13.4 Clean CI checkpoint
+
+All three workflows passed for commit `b43fd328d0bcc1435af2e445f5ec1e7931a55823`:
+- Architecture Push: `50050445056` — success.
+- Architecture PR: `50050454997` — success.
+- Foundation PR: `50050454975` — success.
+
+### 13.5 Current evidence boundary
+
+- 3 exact-10M reference models exist.
+- 3 family compilers exist (Transformer, diagonal SSM reference, RWKV-inspired reference).
+- All 6 candidates pass one-step training-path and initial-logit calibration smoke.
+- The 1,000-candidate registry remains 1,000 specifications, not 1,000 compiled models.
+- **Formal matched-token-budget AGI-10M training runs: 0.**
+- No architecture winner is declared. The 4-byte smoke is not a model benchmark and cannot establish language competence, reasoning, memory, causal discovery, tool use, autonomous exploration, or general intelligence.

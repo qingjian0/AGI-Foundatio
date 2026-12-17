@@ -99,3 +99,21 @@ The architecture workflow completed one real training step for each of R10, M10,
 Foundation CI reported **68 passed** in 5.32 seconds and Ruff reported **All checks passed**.
 
 This six-model one-step smoke is an interface/engineering gate only. It is not the 262,144-byte-per-seed pilot, not a learning-curve result, and not an architecture ranking. The full default matrix remains 6 candidates × 3 seeds × 262,144 target bytes = **4,718,592 target bytes** in total, executed sequentially. Candidate-specific matched-budget training experiment count remains **0**.
+
+
+## 8. Initialization and smoke calibration gate
+
+All six candidates use tied byte embeddings initialized from a normal distribution with standard deviation 0.02. The Transformer reference and family Transformer preserve this scale after their outer input normalization by multiplying the normalized embedding stream by 0.02 before entering the residual block. Attention and feed-forward pre-norms still normalize their respective sublayer inputs.
+
+Every single-candidate report records:
+- embedding weight standard deviation;
+- initial training-logit mean and standard deviation;
+- maximum absolute initial logit;
+- initial training loss.
+
+The CI smoke gate uses one fixed synthetic byte fixture and requires, for all six candidates:
+- finite initial loss and logits;
+- initial loss below 8 nats per target byte;
+- maximum absolute initial logit below 8.
+
+This threshold catches gross tied-embedding scale errors; it is not a quality score or convergence guarantee. The actual smoke uses only 4 target bytes and one update per candidate. Formal comparison remains the shared 262,144-byte-per-seed pilot followed by a larger matched token budget and held-out capability suite.
