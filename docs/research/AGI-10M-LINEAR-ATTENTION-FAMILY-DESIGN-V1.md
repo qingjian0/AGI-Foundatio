@@ -1,6 +1,6 @@
 # AGI-10M Linear-Attention Family Design — F10-LIN-019
 
-**Status:** candidate-specific design selected; compiler and runtime implementation are pending.  
+**Status:** standalone compiler and runtime implementation committed; CI validation pending.  
 **Candidate:** `F10-LIN-019`  
 **Claim boundary:** ELU+1 causal linear-attention reference, not an exact RetNet, GLA, or DeltaNet reproduction.
 
@@ -85,3 +85,13 @@ Reference: https://proceedings.mlr.press/v119/katharopoulos20a.html
 ## 6. Promotion gates
 
 A successful compiler/runtime pass would make this a fourth executable family candidate. It would not establish a performance win. F10-LIN-019 must pass its own parameter and runtime tests, join the shared matched-token-budget pilot, and then enter the held-out long-context, delayed-recall, causal-intervention, and compositional-generalization suite.
+
+
+## 7. Implementation checkpoint
+
+The standalone implementation is now represented by:
+- src/agi_ai/linear_attention_family.py — parameter solver, tied-byte model, explicit recurrent state, and per-token ELU+1 key/value updates.
+- scripts/compile_agi_10m_linear_attention_candidates.py — reproducible compiler report and runtime smoke.
+- tests/test_agi_10m_linear_attention_compiler.py — formula equality, finite gradients, stream/chunk equivalence, causality, reset, batch isolation, long-run finiteness, and unsupported-mechanism rejection.
+
+The shared trainer and seven-candidate CI matrix include F10-LIN-019. Its measured runtime status will only be promoted after the corresponding workflow passes; this implementation checkpoint does not claim training or an architecture win.
