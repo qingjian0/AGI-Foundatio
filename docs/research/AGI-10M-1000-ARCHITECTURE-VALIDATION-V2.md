@@ -91,43 +91,55 @@ Freeze the matched-data/tokenizer policy, optimizer, token budget, seed schedule
 
 ## 8. First state-space family compiler
 
-Candidate \`F10-SSM-001\` is the first state-space candidate selected for an executable family adapter. Its declared factors are \`s4_like\`, \`chunked_sequential\`, state dimension 32, convolution kernel 4, fixed-dt parameterization, depth 3, and context 8192.
+Candidate `F10-SSM-001` uses the declared `s4_like` label, `chunked_sequential`, state dimension 32, convolution kernel 4, fixed-dt parameterization, depth 3, and context 8192.
 
-The implementation is explicitly a **diagonal recurrent SSM reference design** under the registry's \`s4_like\` family label. It is not an exact S4, S5, or Mamba reproduction. Unsupported variants, scan algorithms, and dt parameterizations are rejected rather than silently translated.
+The implementation is explicitly a **diagonal recurrent SSM reference design**. It is not an exact S4, S5, or Mamba reproduction. Unsupported variants, scan algorithms, and dt parameterizations are rejected rather than silently translated.
 
-The parameter solver selects width 1244 and predicts 10,001,760 trainable parameters (+0.0176% from 10M). The PyTorch model ties byte input/output embeddings and checks formula-vs-instantiated parameter equality. CI performs forward/backward, finite-gradient, and causal-prefix tests. The first CI attempt failed on two test assertions: registry reproducibility did not include compiler-status overrides, and unsupported SSM mechanisms were reported in validation-order-dependent fashion. Both causes have been patched in commits `92501c8` and `a3fbdfc`; the new push and PR workflow runs are queued, so this candidate remains unvalidated until those runs complete. No training has been run.
+The solver selects width 1244. Formula and instantiated PyTorch parameters agree at **10,001,760** (+0.0176%). Forward/backward, finite gradients, and causal-prefix tests passed in the clean validation runs listed below.
 
-## 9. Latest CI repair record
+## 9. Registry and CI repair record
 
-- `92501c883a69368104f23daf7ada1fa7469db66c`: registry generation now applies declared execution, family, and candidate status overrides from the schema, keeping committed JSON reproducible.
-- `a3fbdfc224dadd235f7b62cd3062ab8da4219ad1`: SSM unsupported-factor validation reports all unsupported axes in one deterministic error.
-- Latest branch comparison before this documentation refresh: 67 commits ahead of `main`, 0 behind.
-- Latest commit CI: push run `49984970318`; architecture PR run `49984972305`; foundation PR run `49984972273`. All were queued at the latest poll; no pass/fail conclusion is recorded yet.
-- Pull request #47 remains Draft. Do not promote it until clean CI, matched-budget training, and held-out evaluation evidence exist.
-
+- `92501c883a69368104f23daf7ada1fa7469db66c`: registry generator applies execution, family, and candidate overrides declared in the schema.
+- `a3fbdfc224dadd235f7b62cd3062ab8da4219ad1`: SSM unsupported-factor validation reports all unsupported axes deterministically.
+- The registry JSON was regenerated from the schema and passed the deterministic `--check` gate.
+- The registry contains 1,000 candidates / 25 families / 40 candidates per family. Only three candidate rows have confirmed family compilers; the remaining 997 rows remain specifications.
+- Pull request #47 remains Draft and unmerged.
 
 ## 10. Third family compiler: RWKV-inspired matrix-state reference
 
-- Added `src/agi_ai/rwkv_family.py`, with a family-native integer parameter solver, tied byte embeddings, time-mix token shift, matrix-valued WKV state, input-conditioned row decay, SiLU output gate, and squared-ReLU channel mixing.
-- Target: `F10-RWKV-003` with head size 96 and depth 6. Solver-selected hidden width 384 and channel width 794; the documented formula predicts 10,001,820 trainable parameters (+0.0182%). These numbers remain pending CI formula-vs-instantiation confirmation.
-- Per-sequence recurrent state is predicted as 225,792 float32 scalars (903,168 bytes) for six layers; runtime confirmation is pending CI.
-- Added streaming/chunk-equivalence, causality, finite-gradient, parameter-count and unsupported-factor tests, plus a smoke CLI and CI integration.
-- The implementation is explicitly RWKV-inspired, not an exact RWKV-4/5/6/7 reproduction. It is not trained.
-- The schema's registry override marks the RWKV candidate as pending CI; the deterministic generator remains the source of registry status.
+Candidate `F10-RWKV-003` is configured with `time_decay`, `squared_relu_mlp`, `input_conditioned` decay, head size 96, and depth 6. This is a custom RWKV-inspired research variant, not an exact RWKV-4/5/6/7 reproduction.
 
+The solver chooses hidden width 384, four heads of width 96, and channel width 794. Formula and instantiated PyTorch parameters agree at **10,001,820** (+0.0182%). The recurrent state has 225,792 float32 values, or **903,168 bytes per sequence**.
 
-## 9. CI-verified family compiler checkpoint (2026-12-17)
+The extended validation passed:
+- Parameter formula equals instantiated parameters.
+- Forward/backward, finite gradients, and causal-prefix invariance.
+- Full-sequence vs. chunked streaming equivalence.
+- Explicit initial-state reset and batch-isolation behavior.
+- Input-conditioned decay remains finite and strictly within (0, 1) under the float32 clamp interval [-5, 3].
+- 128-token long-run logits and recurrent state remain finite.
+- CPU smoke benchmark reports throughput, process peak RSS, and recurrent-state bytes.
 
-Three candidate-specific compilers passed GitHub Actions validation on branch commit d97ba21bc46de3538f50dc3a63362b10c05c92d5:
+## 11. Combined clean CI checkpoint (2026-12-17)
 
-| Candidate | Trainable parameters | Error from 10M | Runtime smoke |
+The original compiler smoke and the extended RWKV validation passed on commit `a270bc9417d224393f5e2c77d2c1f1d112420d42`.
+
+| Candidate | Trainable parameters | Error from 10M | Compiler/runtime |
 |---|---:|---:|---|
-| F10-TRF-026 | 10,019,460 | +0.1946% | Passed |
-| F10-SSM-001 | 10,001,760 | +0.0176% | Passed |
-| F10-RWKV-003 | 10,001,820 | +0.0182% | Passed |
+| `F10-TRF-026` | 10,019,460 | +0.1946% | Passed |
+| `F10-SSM-001` | 10,001,760 | +0.0176% | Passed |
+| `F10-RWKV-003` | 10,001,820 | +0.0182% | Extended validation passed |
 
-- Architecture Push run: 50019000485 — passed.
-- Architecture PR run: 50019010931 — passed.
-- Foundation PR run: 50019010904 — passed, including full tests, Foundation training smoke checks, multi-seed orchestrator smoke, and Ruff.
-- The original RWKV runtime smoke passed on d97ba21. Additional reset, batch-isolation, bounded-decay, long-sequence finite-state, and CPU benchmark checks were added afterward; those extended checks are pending the next clean Actions run.
-- Candidate-specific training runs remain **0**; these CI results validate implementation and runtime smoke only, not learning quality or architecture ranking.
+Three latest Actions runs are green:
+- Architecture Push: `50020387122` — passed.
+- Architecture PR: `50020396138` — passed.
+- Foundation PR: `50020396027` — passed; full suite reports **63 passed**, Foundation candidate smoke training and cognitive-task smoke training passed, multi-seed orchestrator smoke passed, and Ruff passed.
+
+RWKV CPU benchmark (batch 1, sequence length 24, two measured iterations):
+- Push run `50020387122`: 352.09 tokens/s, elapsed 0.1363 s, process peak RSS 465,641,472 bytes.
+- Architecture PR run `50020396138`: 203.10 tokens/s, elapsed 0.2363 s, process peak RSS 458,817,536 bytes.
+- Recurrent state: 903,168 bytes per sequence (float32).
+
+RSS is process-wide and includes the Python interpreter and model. The very short CPU benchmark varies with runner load; it is a smoke measurement, not a controlled comparison or an architecture ranking.
+
+**Candidate-specific AGI-10M matched-budget training runs remain 0.** Foundation CI smoke training is not an AGI-10M matched-budget training result. No architecture winner is declared.

@@ -90,7 +90,7 @@ The solver's formula must be tested against instantiated PyTorch parameter count
 4. Finite forward values, finite loss, and finite gradients for every trainable tensor.
 5. State reset and batch-isolation tests prevent cross-sequence leakage.
 6. Decay remains finite and bounded over long synthetic sequences.
-7. The CI compiler report records CPU tokens/sec, process-wide peak RSS, and state bytes; peak RSS includes interpreter and model memory and is not model-only.
+7. The CI compiler report records CPU tokens/sec, process-wide peak RSS, and state bytes; peak RSS includes interpreter and model memory and is not model-only. Two short CI samples recorded 352.09 tokens/s (0.1363 s) and 203.10 tokens/s (0.2363 s) under batch 1 × 24 tokens × 2 iterations; this variation reflects short-run runner noise and is not a throughput ranking.
 8. Matched-token-budget training and held-out evaluation remain separate promotion gates.
 
 ## 6. Semantic boundaries
@@ -105,7 +105,7 @@ The solver's formula must be tested against instantiated PyTorch parameter count
 - Added `src/agi_ai/rwkv_family.py`, a family-specific parameter solver and token-step matrix-state reference model.
 - Added `scripts/compile_agi_10m_rwkv_candidates.py` and `tests/test_agi_10m_rwkv_compiler.py`.
 - The compiler is configured for `F10-RWKV-003` and records its custom semantics; it does not claim exact published RWKV checkpoint reproduction.
-- Runtime smoke passed in push run 50019000485, architecture PR run 50019010931, and Foundation PR run 50019010904. Candidate-specific training runs remain 0.
+- Core runtime smoke passed in runs 50019000485, 50019010931, and 50019010904. Extended RWKV validation and CPU benchmark passed in Architecture Push run 50020387122, Architecture PR run 50020396138, and Foundation PR run 50020396027. Candidate-specific AGI-10M matched-budget training runs remain 0.
 
 ## 8. References
 

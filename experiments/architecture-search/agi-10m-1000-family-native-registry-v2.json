@@ -57,7 +57,7 @@
       "family": "rwkv",
       "provenance_type": "established",
       "readiness_status": "native_module_required",
-      "compiler_status": "rwkv_matrix_state_reference_compiler_runtime_smoke_passed",
+      "compiler_status": "rwkv_matrix_state_extended_runtime_validation_passed",
       "axis_count": 5
     },
     {
@@ -194,7 +194,7 @@
       "axis_count": 6
     }
   ],
-  "execution_status": "family_native_specs_generated; 3_family_specific_compilers_runtime_smoke_passed; training_not_run",
+  "execution_status": "family_native_specs_generated; transformer_ssm_rwkv_runtime_smoke_passed; rwkv_extended_runtime_validation_passed; training_not_run",
   "candidates": [
     {
       "candidate_id": "F10-TRF-001",
@@ -926,9 +926,9 @@
       "measured_trainable_parameters": 10019460,
       "parameter_error_pct": 0.1946,
       "validation_workflow_run_ids": [
-        50019000485,
-        50019010931,
-        50019010904
+        50020387122,
+        50020396138,
+        50020396027
       ]
     },
     {
@@ -2474,9 +2474,9 @@
       "measured_trainable_parameters": 10001760,
       "parameter_error_pct": 0.0176,
       "validation_workflow_run_ids": [
-        50019000485,
-        50019010931,
-        50019010904
+        50020387122,
+        50020396138,
+        50020396027
       ]
     },
     {
@@ -5923,21 +5923,55 @@
         "family_index": 5,
         "variant_index": 3
       },
-      "compiler_status": "family_compiler_runtime_smoke_passed",
+      "compiler_status": "family_compiler_extended_runtime_validation_passed",
       "parameter_target": 10000000,
       "parameter_tolerance_pct": 1,
       "parameter_status": "formula_matches_instantiated_parameter_count",
-      "implementation_status": "runtime_smoke_passed",
+      "implementation_status": "extended_runtime_validation_passed",
       "training_status": "not_run",
-      "evidence_status": "runtime_smoke_passed_no_training",
+      "evidence_status": "extended_runtime_validation_passed_no_training",
       "measured_trainable_parameters": 10001820,
       "parameter_error_pct": 0.0182,
       "validation_workflow_run_ids": [
-        50019000485,
-        50019010931,
-        50019010904
+        50020387122,
+        50020396138,
+        50020396027
       ],
-      "state_bytes_per_sequence_float32": 903168
+      "extended_validation": {
+        "state_reset": true,
+        "batch_isolation": true,
+        "bounded_input_conditioned_decay": true,
+        "long_sequence_finite_state": true,
+        "chunked_stream_equivalence": true,
+        "causal_prefix_invariance": true,
+        "finite_gradients": true
+      },
+      "state_elements_per_sequence": 225792,
+      "state_bytes_per_sequence_float32": 903168,
+      "cpu_benchmark_samples": [
+        {
+          "workflow_run_id": 50020387122,
+          "device": "cpu",
+          "batch_size": 1,
+          "sequence_length": 24,
+          "iterations": 2,
+          "elapsed_seconds": 0.136327418,
+          "tokens_per_second": 352.09351650744117,
+          "process_peak_rss_bytes": 465641472,
+          "rss_scope": "process_wide_includes_interpreter_and_model"
+        },
+        {
+          "workflow_run_id": 50020396138,
+          "device": "cpu",
+          "batch_size": 1,
+          "sequence_length": 24,
+          "iterations": 2,
+          "elapsed_seconds": 0.236340129,
+          "tokens_per_second": 203.0971219449711,
+          "process_peak_rss_bytes": 458817536,
+          "rss_scope": "process_wide_includes_interpreter_and_model"
+        }
+      ]
     },
     {
       "candidate_id": "F10-RWKV-004",
