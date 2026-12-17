@@ -97,11 +97,13 @@ class ArxivMetadataClient:
         temporary.write_text(json.dumps(self.cache, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         temporary.replace(self.cache_path)
 
-    def fetch(self, arxiv_ids: Iterable[str]) -> dict[str, dict[str, Any]]:
+    def fetch(self, arxiv_ids: Iterable[str], *, batch_size: int = 50) -> dict[str, dict[str, Any]]:
+        if batch_size < 1 or batch_size > 50:
+            raise ValueError("batch_size must be between 1 and 50")
         unique = sorted(set(arxiv_ids))
         missing = [item for item in unique if item not in self.cache]
-        for offset in range(0, len(missing), 50):
-            batch = missing[offset:offset + 50]
+        for offset in range(0, len(missing), batch_size):
+            batch = missing[offset:offset + batch_size]
             params = urllib.parse.urlencode({"id_list": ",".join(batch), "max_results": len(batch)})
             request = urllib.request.Request(
                 f"{API_URL}?{params}",
@@ -161,7 +163,7 @@ def enrich_jsonl(input_path: Path, output_path: Path, cache_path: Path, *, batch
             rows.append(row)
 
     client = ArxivMetadataClient(cache_path)
-    metadata = client.fetch(ids)
+    metadata = client.fetch(ids, batch_size=batch_size)
     enriched = 0
     with output_path.open("w", encoding="utf-8") as output:
         for row in rows:
