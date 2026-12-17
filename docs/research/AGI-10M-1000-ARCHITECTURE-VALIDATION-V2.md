@@ -57,9 +57,9 @@ T10 uses three attention heads of dimension 237, rotary encoding over 236 dimens
 
 - Exact-10M reference prototypes: 3.
 - Candidate families with a reference prototype: Transformer, recurrent, and memory-augmented.
-- Family-specific executable candidate compilers added: Transformer (`F10-TRF-026`) and state-space (`F10-SSM-001`); the SSM compiler's latest CI validation is pending.
-- These are two compiled candidate paths, not 2,000 candidate variants or complete family coverage.
-- The other 998 registry entries remain specifications requiring candidate-specific compilation and runtime-factor validation.
+- Family-specific candidate compiler implementations added: Transformer (`F10-TRF-026`), SSM (`F10-SSM-001`), and RWKV (`F10-RWKV-003`).
+- Candidate-specific runtime smoke confirmed by CI: **1** (Transformer); SSM and RWKV validation remain pending their queued CI runs.
+- The other 997 registry entries remain specifications requiring candidate-specific compilation and runtime-factor validation.
 - The other 22 families do not yet have a corresponding 10M reference prototype.
 
 The coverage report distinguishes reference-family coverage from candidate-level implementation. This prevents the 40 recurrent or memory-memory candidate specifications from being misreported as 40 implemented variants.
@@ -101,7 +101,7 @@ The parameter solver selects width 1244 and predicts 10,001,760 trainable parame
 
 - `92501c883a69368104f23daf7ada1fa7469db66c`: registry generation now applies declared execution, family, and candidate status overrides from the schema, keeping committed JSON reproducible.
 - `a3fbdfc224dadd235f7b62cd3062ab8da4219ad1`: SSM unsupported-factor validation reports all unsupported axes in one deterministic error.
-- Latest branch comparison at this checkpoint: 51 commits ahead of `main`, 0 behind.
+- Latest branch comparison at the RWKV integration checkpoint: 64 commits ahead of `main`, 0 behind.
 - Latest commit CI: push run `49984970318`; architecture PR run `49984972305`; foundation PR run `49984972273`. All were queued at the latest poll; no pass/fail conclusion is recorded yet.
 - Pull request #47 remains Draft. Do not promote it until clean CI, matched-budget training, and held-out evaluation evidence exist.
 
