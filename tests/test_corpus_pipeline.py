@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from scripts.adaptive_mix_weights import propose_mix
+from scripts.export_hf_dataset import normalize_export_record
 from scripts.prepare_corpus import prepare_corpus
 from scripts.validate_corpus_plan import load_json, validate_plan
 
@@ -34,6 +35,26 @@ def _approve_all(approvals: dict, source_ids: list[str]) -> dict:
         for source_id in source_ids
     ]
     return approvals
+
+
+def test_export_normalization_preserves_required_source_metadata_and_score() -> None:
+    registry, _mixture, _approvals = _real_files()
+    sources = {row["source_id"]: row for row in registry["sources"]}
+    source = sources["fineweb_edu_en"]
+    normalized = normalize_export_record({
+        "id": "edu-1",
+        "text": "A useful educational document.",
+        "metadata": {
+            "url": "https://example.invalid/edu",
+            "score": 4.5,
+            "language": "eng",
+        },
+    }, source)
+    assert normalized is not None
+    assert normalized["document_id"] == "edu-1"
+    assert normalized["url"] == "https://example.invalid/edu"
+    assert normalized["score"] == 4.5
+    assert normalized["source_metadata"]["score"] == 4.5
 
 
 def test_corpus_plan_totals_two_billion_byte_tokens_and_18_sources() -> None:
