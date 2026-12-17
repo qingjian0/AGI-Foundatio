@@ -159,6 +159,7 @@ def run_smoke(
         "recurrent_state_elements_per_sequence": (
             manifest_result["runtime_state_elements_per_sequence"]
         ),
+        "activation_checkpoint": manifest_result["activation_checkpoint"],
         "recurrent_state_bytes_per_sequence_fp32": (
             manifest_result["runtime_state_bytes_per_sequence_float32"]
         ),

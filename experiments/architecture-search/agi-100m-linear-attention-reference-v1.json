@@ -1,6 +1,6 @@
 {
   "schema_version": "agi-100m-linear-attention-reference-v1",
-  "status": "parameter_budget_solved_not_instantiated_or_trained",
+  "status": "cpu_forward_backward_validated_not_trained",
   "source_candidate": "F10-LIN-019",
   "family": "linear_attention",
   "target_trainable_parameters": 100000000,
@@ -29,7 +29,7 @@
     "formula_trainable_parameters": 99971370,
     "absolute_error": 28630,
     "relative_error_pct": 0.02863,
-    "instantiated_parameter_count": null
+    "instantiated_parameter_count": 99971370
   },
   "recurrent_state": {
     "elements_per_sequence": 2634624,
@@ -42,14 +42,63 @@
     "adam_two_moment_bytes": 799770960,
     "subtotal_bytes": 1599541920,
     "subtotal_gib": 1.49,
-    "note": "Lower-bound parameter/gradient/Adam-state subtotal; excludes activations, temporary buffers, recurrent state, and allocator overhead."
+    "note": "Lower-bound parameter/gradient/Adam-state subtotal; excludes activations, temporary buffers, recurrent state, and allocator overhead.",
+    "eager_recurrent_activation_scaling": {
+      "context_length": 2048,
+      "estimated_bytes": 21582839808,
+      "estimated_gib": 20.1005859375,
+      "basis": "first-order state-per-position estimate; analytical only, not a measured peak."
+    },
+    "activation_checkpoint": {
+      "enabled_by_default": true,
+      "chunk_size_tokens": 64,
+      "checkpoint_chunks": 32,
+      "recurrent_boundary_state_bytes_per_sequence": 10538496,
+      "recurrent_boundary_state_gibibytes": 0.3140716552734375,
+      "estimated_total_boundary_state_bytes": 337231872,
+      "note": "Analytical recurrent checkpoint-boundary storage only; excludes hidden chunk inputs, other activations, gradients, Adam state, temporary buffers, and allocator overhead."
+    }
   },
   "evidence": {
     "source_10m_candidate_runtime_validated": true,
     "parameter_formula_solved": true,
-    "model_instantiated": false,
-    "forward_backward_validated": false,
+    "model_instantiated": true,
+    "instantiated_parameter_count": 99971370,
+    "forward_backward_validated": true,
+    "cpu_smoke_workflow_run": 50163069196,
+    "activation_checkpoint_regression_tested": true,
+    "context_2048_peak_memory_measured": false,
+    "optimizer_step_validated": false,
     "training_runs": 0,
     "promotion_status": "not_promoted"
+  },
+  "runtime_validation": {
+    "workflow_run_id": 50163069196,
+    "commit_sha": "3118255a7f9f2e62ebc8b4b569bfb10128b03575",
+    "device": "cpu",
+    "torch_version": "2.16.0+cpu",
+    "threads": 1,
+    "batch_size": 1,
+    "sequence_length": 2,
+    "input_shape": [
+      1,
+      2
+    ],
+    "logits_shape": [
+      1,
+      2,
+      256
+    ],
+    "trainable_tensor_count": 45,
+    "finite_gradient_tensors": 45,
+    "parameter_bytes_fp32": 399885480,
+    "gradient_bytes_fp32": 399885480,
+    "peak_rss_bytes_after_backward": 1400139776,
+    "model_initialization_seconds": 0.40424111299999765,
+    "forward_seconds": 0.9236000320000031,
+    "backward_seconds": 0.5420097809999973,
+    "activation_checkpoint_chunk_size_tokens": 64,
+    "loss": 1.0077059268951416,
+    "evidence_boundary": "CPU forward/backward smoke only; no optimizer update or training run."
   }
 }

@@ -1,17 +1,18 @@
 # AGI-100M Linear-Attention Reference Budget V1
 
-**Status:** parameter budget solved; 100M model not instantiated, runtime-validated, or trained.
+**Status:** exact parameter count, real CPU instantiation, and short-sequence forward/backward validated; no optimizer step or formal training.
 
 ## 1. Reference basis
 
-Use runtime-validated 10M candidate F10-LIN-019 as one controlled scaling reference. It uses ELU+1 positive features, additive recurrent key/value accumulation, no positional mechanism, three layers, and tied 256-symbol byte embeddings. This is a scaling specification, not an architecture winner.
+Use runtime-validated 10M candidate F10-LIN-019 as one controlled scaling reference. It uses ELU+1 positive features, additive recurrent key/value accumulation, no positional mechanism, three layers, and tied 256-symbol byte embeddings. This is a scaling reference, not an architecture winner.
 
-## 2. Solved dimensions
+## 2. Solved and instantiated dimensions
 
 | Field | Value |
 |---|---:|
 | Target parameters | 100,000,000 |
 | Formula count | 99,971,370 |
+| Instantiated trainable parameters | 99,971,370 |
 | Absolute difference | 28,630 |
 | Relative error | 0.02863% |
 | Hidden width | 2,286 |
@@ -24,29 +25,37 @@ Use runtime-validated 10M candidate F10-LIN-019 as one controlled scaling refere
 
 Formula: Vd + 2d + L(2dm + 2m + 2d² + 5d + 2df + f), where V=256, d=2286, m=384, L=3, f=4572.
 
-The 99,971,370 count is a formula result within the declared 1% tolerance. It is not yet a measured instantiated parameter count.
+The formula and the CPU-instantiated trainable parameter count match exactly. The model was executed with batch 1 and sequence length 2 on CPU; logits were finite and all 45 trainable tensors received finite gradients. The run is recorded in workflow run [50163069196](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50163069196).
 
 ## 3. State and memory planning
 
-Recurrent state estimate: 2,634,624 float32 elements or 10,538,496 bytes per sequence. This excludes activations and temporary buffers.
+Recurrent inference state: 2,634,624 float32 elements or 10,538,496 bytes (about 10.06 MiB) per sequence.
 
-FP32 parameters, FP32 gradients, and two FP32 Adam moments require a lower-bound subtotal of 1,599,541,920 bytes (about 1.49 GiB), before activations, recurrent state, temporary buffers, and allocator overhead. Actual training memory will be higher.
+The 64-token non-reentrant activation-checkpoint path is enabled by default during gradient-enabled training. At the declared context 2,048 this creates 32 checkpoint chunks. The aggregate recurrent checkpoint-boundary state estimate is 337,231,872 bytes (about 321.5 MiB) per sequence across all chunks.
+
+This boundary estimate excludes checkpointed hidden-chunk inputs, other activations, gradients, optimizer state, temporary buffers, and allocator overhead. It is not a measured end-to-end peak-memory figure.
+
+FP32 parameters, FP32 gradients, and two FP32 Adam moments require a lower-bound subtotal of 1,599,541,920 bytes (about 1.49 GiB), before activations and runtime overhead. Context-2,048 training memory and AdamW allocation have not yet been measured together.
 
 ## 4. Promotion gates
 
-1. Implement a 100M constructor using this immutable dimension manifest.
-2. Assert formula count equals instantiated trainable parameter count exactly.
-3. Test forward/backward, finite gradients, causal-prefix invariance, chunked-stream equivalence, state reset, batch isolation, and long-context stability.
-4. Measure peak memory and throughput at declared context and batch sizes.
-5. Run matched-budget training with identical tokenizer, data hash, optimizer, seeds, and token budget.
-6. Keep unpromoted until multi-seed held-out results exist.
+1. Exact formula-to-instantiated parameter equality: passed.
+2. Real CPU short-sequence forward/backward and finite gradients: passed.
+3. Eager-vs-checkpointed logits and parameter-gradient equivalence regression: passed in CI.
+4. Profile batch 1 at sequence lengths 8, 64, 256, and 2,048; record peak RSS and throughput.
+5. Add a real AdamW optimizer-step smoke and measure optimizer-state allocation.
+6. Run matched-budget multi-seed training with identical tokenizer, data hash, optimizer, seeds, and token budget.
+7. Keep unpromoted until held-out capability evaluation exists.
 
 ## 5. Evidence boundary
 
 - 10M source candidate: runtime-smoke validated.
-- 100M dimensions: formula-solved.
-- 100M instantiation: not done.
-- 100M training: zero runs.
+- 100M formula and instantiated parameter count: exact match.
+- 100M CPU forward/backward: passed at batch 1, sequence length 2.
+- Activation checkpointing: regression-tested against eager outputs and gradients; CI passed.
+- Context-2,048 training peak memory: not yet measured.
+- AdamW optimizer update: not run.
+- Formal 100M training runs: 0.
 - Architecture winner: none.
 
-Machine-readable dimensions and accounting are in experiments/architecture-search/agi-100m-linear-attention-reference-v1.json.
+Machine-readable dimensions, memory accounting, and runtime evidence are in `experiments/architecture-search/agi-100m-linear-attention-reference-v1.json`.
