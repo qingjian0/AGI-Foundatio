@@ -5,9 +5,9 @@ from pathlib import Path
 
 from scripts.enrich_pubmed_mesh import (
     PubMedMetadataClient,
+    enrich_jsonl,
     normalize_pubmed_identifier,
     parse_pubmed_xml,
-    enrich_jsonl,
 )
 
 
