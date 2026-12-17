@@ -2,7 +2,7 @@
 
 **Branch:** `research/agi-10m-1000-architecture-v2`  
 **Base:** current repository `main` at refresh time.  
-**Status:** 1,000-candidate registry imported; three exact-10M reference prototypes added; all 1,000 variants still require candidate-specific compilation; training has not been run.
+**Status (2026-12-17):** 1,000-candidate registry imported; three exact-10M reference prototypes retained; one Transformer-family candidate compiler and one diagonal-SSM reference compiler implemented. CI for the latest SSM fixes is queued; neither new family compiler has a completed matched-budget training run.
 
 ## 1. Mainline refresh
 
@@ -57,8 +57,9 @@ T10 uses three attention heads of dimension 237, rotary encoding over 236 dimens
 
 - Exact-10M reference prototypes: 3.
 - Candidate families with a reference prototype: Transformer, recurrent, and memory-augmented.
-- Candidate variants individually implemented: **0 of 1,000**.
-- Candidate variants still requiring compilation and runtime-factor validation: **1,000**.
+- Family-specific executable candidate compilers added: Transformer (`F10-TRF-026`) and state-space (`F10-SSM-001`); the SSM compiler's latest CI validation is pending.
+- These are two compiled candidate paths, not 2,000 candidate variants or complete family coverage.
+- The other 998 registry entries remain specifications requiring candidate-specific compilation and runtime-factor validation.
 - The other 22 families do not yet have a corresponding 10M reference prototype.
 
 The coverage report distinguishes reference-family coverage from candidate-level implementation. This prevents the 40 recurrent or memory-memory candidate specifications from being misreported as 40 implemented variants.
@@ -94,4 +95,12 @@ Candidate \`F10-SSM-001\` is the first state-space candidate selected for an exe
 
 The implementation is explicitly a **diagonal recurrent SSM reference design** under the registry's \`s4_like\` family label. It is not an exact S4, S5, or Mamba reproduction. Unsupported variants, scan algorithms, and dt parameterizations are rejected rather than silently translated.
 
-The parameter solver selects width 1244 and predicts 10,001,760 trainable parameters (+0.0176% from 10M). The PyTorch model ties byte input/output embeddings and checks formula-vs-instantiated parameter equality. CI performs forward/backward, finite-gradient, and causal-prefix tests. This candidate remains unvalidated until the current CI run passes; no training has been run.
+The parameter solver selects width 1244 and predicts 10,001,760 trainable parameters (+0.0176% from 10M). The PyTorch model ties byte input/output embeddings and checks formula-vs-instantiated parameter equality. CI performs forward/backward, finite-gradient, and causal-prefix tests. The first CI attempt failed on two test assertions: registry reproducibility did not include compiler-status overrides, and unsupported SSM mechanisms were reported in validation-order-dependent fashion. Both causes have been patched in commits `92501c8` and `a3fbdfc`; the new push and PR workflow runs are queued, so this candidate remains unvalidated until those runs complete. No training has been run.
+
+## 9. Latest CI repair record
+
+- `92501c883a69368104f23daf7ada1fa7469db66c`: registry generation now applies declared execution, family, and candidate status overrides from the schema, keeping committed JSON reproducible.
+- `a3fbdfc224dadd235f7b62cd3062ab8da4219ad1`: SSM unsupported-factor validation reports all unsupported axes in one deterministic error.
+- Latest branch comparison at this checkpoint: 51 commits ahead of `main`, 0 behind.
+- Latest commit CI: push run `49984970318`; architecture PR run `49984972305`; foundation PR run `49984972273`. All were queued at the latest poll; no pass/fail conclusion is recorded yet.
+- Pull request #47 remains Draft. Do not promote it until clean CI, matched-budget training, and held-out evaluation evidence exist.
