@@ -101,7 +101,7 @@ The parameter solver selects width 1244 and predicts 10,001,760 trainable parame
 
 - `92501c883a69368104f23daf7ada1fa7469db66c`: registry generation now applies declared execution, family, and candidate status overrides from the schema, keeping committed JSON reproducible.
 - `a3fbdfc224dadd235f7b62cd3062ab8da4219ad1`: SSM unsupported-factor validation reports all unsupported axes in one deterministic error.
-- Latest branch comparison at the RWKV integration checkpoint: 64 commits ahead of `main`, 0 behind.
+- Latest branch comparison before this documentation refresh: 67 commits ahead of `main`, 0 behind.
 - Latest commit CI: push run `49984970318`; architecture PR run `49984972305`; foundation PR run `49984972273`. All were queued at the latest poll; no pass/fail conclusion is recorded yet.
 - Pull request #47 remains Draft. Do not promote it until clean CI, matched-budget training, and held-out evaluation evidence exist.
 
