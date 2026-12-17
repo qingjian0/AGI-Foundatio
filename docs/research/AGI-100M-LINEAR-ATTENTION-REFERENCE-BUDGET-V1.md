@@ -1,6 +1,6 @@
 # AGI-100M Linear-Attention Reference Budget V1
 
-**Status:** exact parameter count, real CPU instantiation, and short-sequence forward/backward validated; no optimizer step or formal training.
+**Status:** exact parameter count, CPU short-sequence forward/backward, and one real AdamW update validated; no formal training.
 
 ## 1. Reference basis
 
@@ -35,7 +35,7 @@ The 64-token non-reentrant activation-checkpoint path is enabled by default duri
 
 This boundary estimate excludes checkpointed hidden-chunk inputs, other activations, gradients, optimizer state, temporary buffers, and allocator overhead. It is not a measured end-to-end peak-memory figure.
 
-FP32 parameters, FP32 gradients, and two FP32 Adam moments require a lower-bound subtotal of 1,599,541,920 bytes (about 1.49 GiB), before activations and runtime overhead. Context-2,048 training memory and AdamW allocation have not yet been measured together.
+FP32 parameters, FP32 gradients, and two FP32 Adam moments require a lower-bound subtotal of 1,599,541,920 bytes (about 1.49 GiB), before activations and runtime overhead. The CI CPU smoke allocated AdamW first/second moments (799,770,960 bytes), executed one update, and reached 2,197,282,816 bytes process peak RSS (about 2.05 GiB) at sequence length 2. Context-2,048 memory has not been measured.
 
 ## 4. Promotion gates
 
@@ -43,7 +43,7 @@ FP32 parameters, FP32 gradients, and two FP32 Adam moments require a lower-bound
 2. Real CPU short-sequence forward/backward and finite gradients: passed.
 3. Eager-vs-checkpointed logits and parameter-gradient equivalence regression: passed in CI.
 4. Profile batch 1 at sequence lengths 8, 64, 256, and 2,048; record peak RSS and throughput.
-5. Add a real AdamW optimizer-step smoke and measure optimizer-state allocation.
+5. Profile long-context memory with AdamW plus checkpointing at sequence length 2,048.
 6. Run matched-budget multi-seed training with identical tokenizer, data hash, optimizer, seeds, and token budget.
 7. Keep unpromoted until held-out capability evaluation exists.
 
@@ -54,7 +54,7 @@ FP32 parameters, FP32 gradients, and two FP32 Adam moments require a lower-bound
 - 100M CPU forward/backward: passed at batch 1, sequence length 2.
 - Activation checkpointing: regression-tested against eager outputs and gradients; CI passed.
 - Context-2,048 training peak memory: not yet measured.
-- AdamW optimizer update: not run.
+- One AdamW optimizer update: passed on CPU.
 - Formal 100M training runs: 0.
 - Architecture winner: none.
 

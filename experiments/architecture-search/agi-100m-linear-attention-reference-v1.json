@@ -68,13 +68,14 @@
     "cpu_smoke_workflow_run": 50163069196,
     "activation_checkpoint_regression_tested": true,
     "context_2048_peak_memory_measured": false,
-    "optimizer_step_validated": false,
+    "optimizer_step_validated": true,
     "training_runs": 0,
-    "promotion_status": "not_promoted"
+    "promotion_status": "not_promoted",
+    "formal_training_runs": 0
   },
   "runtime_validation": {
-    "workflow_run_id": 50163069196,
-    "commit_sha": "3118255a7f9f2e62ebc8b4b569bfb10128b03575",
+    "workflow_run_id": 50163875896,
+    "commit_sha": "dad0828ce7fc5e4f537c793a613d12dbebf9bf49",
     "device": "cpu",
     "torch_version": "2.16.0+cpu",
     "threads": 1,
@@ -99,6 +100,14 @@
     "backward_seconds": 0.5420097809999973,
     "activation_checkpoint_chunk_size_tokens": 64,
     "loss": 1.0077059268951416,
-    "evidence_boundary": "CPU forward/backward smoke only; no optimizer update or training run."
+    "evidence_boundary": "CPU forward/backward smoke only; no optimizer update or training run.",
+    "optimizer_step_validated": true,
+    "adamw_moment_bytes": 799770960,
+    "optimizer_state_metadata_bytes": 180,
+    "optimizer_step_seconds": 0.657101603000001,
+    "parameter_changed_after_optimizer_step": true,
+    "finite_parameters_after_optimizer_step": true,
+    "peak_rss_bytes_after_optimizer_step": 2197282816,
+    "loss_after_forward": 0.8925555944442749
   }
 }

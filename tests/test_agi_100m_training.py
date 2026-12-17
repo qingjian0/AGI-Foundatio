@@ -20,6 +20,68 @@ MODEL_MANIFEST = (
 )
 
 
+def _write_release_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path, bytes]:
+    payload = bytes(index % 256 for index in range(1_400))
+    corpus = tmp_path / "approved-corpus.bin"
+    corpus.write_bytes(payload)
+    sources = []
+    allocations = []
+    source_stats = {}
+    approvals = []
+    for index in range(14):
+        source_id = f"source-{index:02d}"
+        dataset_id = f"org/dataset-{index:02d}"
+        revision = f"revision-{index:02d}"
+        approval_id = f"approval-{index:02d}"
+        sources.append({
+            "source_id": source_id,
+            "dataset_id": dataset_id,
+            "revision": revision,
+        })
+        allocations.append({
+            "source_id": source_id,
+            "target_bytes": 100,
+        })
+        source_stats[source_id] = {
+            "category": "toy",
+            "target_bytes": 100,
+            "written_bytes": 100,
+            "dataset_id": dataset_id,
+            "revision": revision,
+            "approval_id": approval_id,
+        }
+        approvals.append(approval_id)
+
+    registry_path = tmp_path / "source-registry.json"
+    registry_path.write_text(
+        json.dumps({"schema_version": "registry-v1", "sources": sources}),
+        encoding="utf-8",
+    )
+    mixture_path = tmp_path / "mixture.json"
+    mixture_path.write_text(
+        json.dumps({
+            "schema_version": "mixture-v1",
+            "categories": [{"category": "toy", "allocations": allocations}],
+        }),
+        encoding="utf-8",
+    )
+    release_path = tmp_path / "release-manifest.json"
+    release_path.write_text(
+        json.dumps({
+            "status": "prepared",
+            "target_bytes": len(payload),
+            "actual_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "source_registry_version": "registry-v1",
+            "mixture_version": "mixture-v1",
+            "source_approvals": approvals,
+            "source_stats": source_stats,
+        }),
+        encoding="utf-8",
+    )
+    return corpus, release_path, registry_path, mixture_path, payload
+
+
 def test_100m_training_candidate_matches_locked_manifest() -> None:
     manifest, candidate = load_model_candidate(MODEL_MANIFEST)
     assert candidate["family"] == "linear_attention"
@@ -38,54 +100,59 @@ def test_100m_training_budget_requires_exact_optimizer_update_divisibility() -> 
         steps_for_budget(100, 2, 64, 1)
 
 
-def test_100m_training_release_gate_accepts_exact_hash_and_14_approvals(
+def test_100m_training_release_gate_checks_all_pins_quotas_and_hash(
     tmp_path: Path,
 ) -> None:
-    corpus = tmp_path / "approved-corpus.bin"
-    payload = bytes(range(256)) * 4
-    corpus.write_bytes(payload)
-    approvals = [f"approval-{index:02d}" for index in range(14)]
-    manifest = {
-        "status": "prepared",
-        "target_bytes": len(payload),
-        "actual_bytes": len(payload),
-        "sha256": hashlib.sha256(payload).hexdigest(),
-        "source_approvals": approvals,
-    }
-    manifest_path = tmp_path / "release-manifest.json"
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
+    corpus, release_path, registry_path, mixture_path, payload = _write_release_fixture(
+        tmp_path
+    )
     checked = validate_release_manifest(
         corpus,
-        manifest_path,
+        release_path,
         expected_target_bytes=len(payload),
         required_approvals=14,
+        registry_path=registry_path,
+        mixture_path=mixture_path,
     )
     assert checked["status"] == "verified"
-    assert checked["sha256"] == manifest["sha256"]
+    assert checked["sha256"] == hashlib.sha256(payload).hexdigest()
     assert len(checked["source_approvals"]) == 14
+    assert len(checked["active_source_ids"]) == 14
 
 
 def test_100m_training_release_gate_rejects_missing_source_approvals(
     tmp_path: Path,
 ) -> None:
-    corpus = tmp_path / "unapproved-corpus.bin"
-    payload = b"small fixture corpus"
-    corpus.write_bytes(payload)
-    manifest = {
-        "status": "prepared",
-        "target_bytes": len(payload),
-        "actual_bytes": len(payload),
-        "sha256": hashlib.sha256(payload).hexdigest(),
-        "source_approvals": ["approval-01"],
-    }
-    manifest_path = tmp_path / "release-manifest.json"
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    corpus, release_path, registry_path, mixture_path, _ = _write_release_fixture(tmp_path)
+    release = json.loads(release_path.read_text(encoding="utf-8"))
+    release["source_approvals"] = ["approval-00"]
+    release_path.write_text(json.dumps(release), encoding="utf-8")
 
     with pytest.raises(ValueError, match="14 active source approvals"):
         validate_release_manifest(
             corpus,
-            manifest_path,
-            expected_target_bytes=len(payload),
+            release_path,
+            expected_target_bytes=1_400,
             required_approvals=14,
+            registry_path=registry_path,
+            mixture_path=mixture_path,
+        )
+
+
+def test_100m_training_release_gate_rejects_stale_source_revision(
+    tmp_path: Path,
+) -> None:
+    corpus, release_path, registry_path, mixture_path, _ = _write_release_fixture(tmp_path)
+    release = json.loads(release_path.read_text(encoding="utf-8"))
+    release["source_stats"]["source-00"]["revision"] = "unpinned-revision"
+    release_path.write_text(json.dumps(release), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="pinned revision"):
+        validate_release_manifest(
+            corpus,
+            release_path,
+            expected_target_bytes=1_400,
+            required_approvals=14,
+            registry_path=registry_path,
+            mixture_path=mixture_path,
         )

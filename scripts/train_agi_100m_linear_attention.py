@@ -45,6 +45,8 @@ DEFAULT_MODEL_MANIFEST = (
     ROOT / "experiments/architecture-search/agi-100m-linear-attention-reference-v1.json"
 )
 DEFAULT_OUTPUT_DIR = Path("agi-100m-run")
+DEFAULT_SOURCE_REGISTRY = ROOT / "corpus/source-registry-v1.json"
+DEFAULT_MIXTURE = ROOT / "corpus/mixture-v1.json"
 EXPECTED_CORPUS_BYTES = 2_000_000_000
 EXPECTED_ACTIVE_APPROVALS = 14
 
@@ -95,9 +97,13 @@ def validate_release_manifest(
     *,
     expected_target_bytes: int = EXPECTED_CORPUS_BYTES,
     required_approvals: int = EXPECTED_ACTIVE_APPROVALS,
+    registry_path: Path = DEFAULT_SOURCE_REGISTRY,
+    mixture_path: Path = DEFAULT_MIXTURE,
 ) -> dict[str, Any]:
-    """Require a fully prepared, exact-size, approved, hash-matching corpus release."""
+    """Validate exact corpus bytes, all active approvals, source pins, quotas, and hash."""
     release = json.loads(release_manifest_path.read_text(encoding="utf-8"))
+    registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    mixture = json.loads(mixture_path.read_text(encoding="utf-8"))
     if release.get("status") != "prepared":
         raise ValueError("corpus release status must be 'prepared'")
     target_bytes = int(release.get("target_bytes", -1))
@@ -108,6 +114,32 @@ def validate_release_manifest(
         )
     if corpus_path.stat().st_size != expected_target_bytes:
         raise ValueError("corpus file size does not match the approved release byte count")
+    if release.get("source_registry_version") != registry.get("schema_version"):
+        raise ValueError("release source-registry version does not match the current registry")
+    if release.get("mixture_version") != mixture.get("schema_version"):
+        raise ValueError("release mixture version does not match the current mixture")
+
+    allocation_rows = [
+        (row["source_id"], int(row["target_bytes"]), category["category"])
+        for category in mixture["categories"]
+        for row in category["allocations"]
+    ]
+    allocations = {source_id: (quota, category) for source_id, quota, category in allocation_rows}
+    if len(allocations) != len(allocation_rows):
+        raise ValueError("mixture contains duplicate active source allocations")
+    if len(allocations) != required_approvals:
+        raise ValueError(f"current mixture must contain {required_approvals} active sources")
+    if sum(quota for quota, _ in allocations.values()) != expected_target_bytes:
+        raise ValueError("current mixture allocations do not equal the exact corpus target")
+
+    source_map = {
+        row["source_id"]: row
+        for row in registry["sources"]
+        if isinstance(row, dict) and row.get("source_id")
+    }
+    if not set(allocations).issubset(source_map):
+        raise ValueError("current mixture references a source missing from the source registry")
+
     approvals = release.get("source_approvals")
     if not isinstance(approvals, list) or len(approvals) != required_approvals:
         raise ValueError(f"release must record {required_approvals} active source approvals")
@@ -115,6 +147,29 @@ def validate_release_manifest(
         raise ValueError("source approval identifiers must be non-empty strings")
     if len(set(approvals)) != required_approvals:
         raise ValueError("source approval identifiers must be unique")
+
+    source_stats = release.get("source_stats")
+    if not isinstance(source_stats, dict) or set(source_stats) != set(allocations):
+        raise ValueError("release source_stats must cover every active source exactly once")
+    pinned_approval_ids = []
+    for source_id, (quota, category) in allocations.items():
+        stats = source_stats[source_id]
+        source = source_map[source_id]
+        if stats.get("target_bytes") != quota or stats.get("written_bytes") != quota:
+            raise ValueError(f"{source_id} does not meet its exact source byte quota")
+        if stats.get("category") != category:
+            raise ValueError(f"{source_id} category does not match the current mixture")
+        if stats.get("dataset_id") != source.get("dataset_id"):
+            raise ValueError(f"{source_id} dataset ID does not match the source registry")
+        if stats.get("revision") != source.get("revision"):
+            raise ValueError(f"{source_id} pinned revision does not match the source registry")
+        approval_id = stats.get("approval_id")
+        if not isinstance(approval_id, str) or not approval_id.strip():
+            raise ValueError(f"{source_id} is missing its source approval ID")
+        pinned_approval_ids.append(approval_id)
+    if set(pinned_approval_ids) != set(approvals):
+        raise ValueError("source approval list does not match per-source approval records")
+
     declared_hash = release.get("sha256")
     if not isinstance(declared_hash, str) or len(declared_hash) != 64:
         raise ValueError("release manifest must contain a SHA-256 digest")
@@ -127,6 +182,7 @@ def validate_release_manifest(
         "actual_bytes": actual_bytes,
         "sha256": actual_hash,
         "source_approvals": approvals,
+        "active_source_ids": sorted(allocations),
         "release_manifest_path_label": release_manifest_path.name,
     }
 
@@ -220,6 +276,15 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
 
     release = validate_release_manifest(args.corpus, args.corpus_manifest)
     manifest, candidate = load_model_candidate(args.model_manifest)
+    context_limit = int(manifest["architecture"]["context_length"])
+    if args.sequence_length > context_limit:
+        raise ValueError(
+            f"sequence_length {args.sequence_length} exceeds model context {context_limit}"
+        )
+    if args.learning_rate <= 0 or args.weight_decay < 0 or args.gradient_clip_norm <= 0:
+        raise ValueError("learning rate and gradient clip must be positive; weight decay non-negative")
+    if args.activation_checkpoint_chunk_size < 1:
+        raise ValueError("activation checkpoint chunk size must be positive")
     total_steps = steps_for_budget(
         args.token_budget,
         args.batch_size,

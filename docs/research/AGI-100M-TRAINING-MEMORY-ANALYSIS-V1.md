@@ -1,6 +1,6 @@
 # AGI-100M Training Memory Analysis V1
 
-**Status:** 100M CPU short-sequence forward/backward passed with 64-token activation checkpointing; full-context memory remains unmeasured.
+**Status:** 100M CPU forward/backward and one AdamW optimizer update passed with 64-token activation checkpointing; full-context memory remains unmeasured.
 
 ## 1. Verified runtime baseline
 
@@ -13,13 +13,16 @@ The 100M reference was instantiated on CPU with PyTorch 2.16.0+cpu, one thread, 
 | FP32 parameters | 399,885,480 bytes |
 | FP32 gradients | 399,885,480 bytes |
 | Trainable tensors with finite gradients | 45 / 45 |
-| Process peak RSS after backward | 1,400,139,776 bytes (about 1.30 GiB) |
+| Process peak RSS after AdamW step | 2,197,282,816 bytes (about 2.05 GiB) |
 | Model initialization | 0.404 s |
 | Forward | 0.924 s |
 | Backward | 0.542 s |
-| Workflow evidence | [50163069196](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50163069196) |
+| AdamW moment tensors | 799,770,960 bytes |
+| AdamW step time | 0.657 s |
+| Process peak RSS after backward | 1,400,139,776 bytes (about 1.30 GiB) |
+| Workflow evidence | [50163875896](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50163875896) |
 
-This was one forward/backward smoke test. No optimizer state was allocated, no optimizer step occurred, and no formal training run was performed.
+The CI run also allocated both AdamW moment tensors and executed one parameter update. All parameters remained finite and the first trainable tensor changed. This is one optimizer-step smoke test, not a formal training run.
 
 ## 2. Inference state versus training activations
 
@@ -74,5 +77,5 @@ This excludes activation tensors, recurrent boundaries, optimizer implementation
 - Finite gradients: 45/45 tensors.
 - Eager/checkpoint output and gradient equivalence: passed in targeted CI regression.
 - Context-2,048 training memory: not yet measured.
-- AdamW update / formal 100M training: not run.
+- One AdamW update: passed; formal 100M training: not run.
 - Architecture promotion: not approved.
