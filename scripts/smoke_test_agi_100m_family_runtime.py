@@ -12,10 +12,20 @@ from typing import Any
 import torch
 from torch.nn import functional as F
 
-from scripts.audit_agi_100m_family_budgets import (
-    DEFAULT_PLAN,
-    FACTORIES,
+from agi_ai.linear_attention_family import LinearAttentionFamilyModel
+from agi_ai.rwkv_family import RWKVFamilyModel
+from agi_ai.ssm_family import DiagonalSSMFamilyModel
+from agi_ai.transformer_family import TransformerFamilyModel
+
+DEFAULT_PLAN = (
+    ROOT / "experiments/architecture-search/agi-100m-matched-family-reference-v1.json"
 )
+FACTORIES = {
+    "transformer": TransformerFamilyModel,
+    "state_space": DiagonalSSMFamilyModel,
+    "rwkv": RWKVFamilyModel,
+    "linear_attention": LinearAttentionFamilyModel,
+}
 
 ROOT = Path(__file__).resolve().parents[1]
 
