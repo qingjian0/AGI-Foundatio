@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 from collections import Counter
 from pathlib import Path
@@ -75,7 +76,7 @@ def build_registry() -> dict[str, Any]:
                         raise ValueError(f"{family_name} violates {constraint}")
                 elif constraint["type"] == "strictly_increasing":
                     values = [factors[key] for key in constraint["keys"]]
-                    if not all(left < right for left, right in zip(values, values[1:])):
+                    if not all(left < right for left, right in itertools.pairwise(values)):
                         raise ValueError(f"{family_name} violates {constraint}")
                 else:
                     raise ValueError(f"Unsupported generation constraint: {constraint['type']}")

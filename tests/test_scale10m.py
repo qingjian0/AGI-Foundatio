@@ -5,9 +5,9 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from agi_ai.scale10m import (
+    TARGET_PARAMETERS,
     EpisodicMemory10M,
     Recurrent10M,
-    TARGET_PARAMETERS,
     Transformer10M,
 )
 
