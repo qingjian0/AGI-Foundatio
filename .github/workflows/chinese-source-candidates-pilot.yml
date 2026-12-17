@@ -48,6 +48,8 @@ jobs:
             text_fields: ""
           - shard: cc-zh
             dataset: TiWu-Lab/CC-zh
+            data_files: cc-zh-00001.parquet
+            columns: "text score"
             config: default
             revision: 8c011f28d295f7acdea05b3364af5fdd10940fe2
             category: zh-general
@@ -61,7 +63,7 @@ jobs:
             license: ODC-BY
             records: 2000
             max_bytes: 20000000
-            shuffle_buffer_size: 256
+            shuffle_buffer_size: 64
             text_fields: ""
           - shard: ultrafineweb-zh
             dataset: openbmb/Ultra-FineWeb
@@ -148,6 +150,7 @@ jobs:
           HF_DATASETS_DISABLE_PROGRESS_BARS: "1"
           DATASET: ${{ matrix.dataset }}
           CONFIG: ${{ matrix.config }}
+          DATA_FILES: ${{ matrix.data_files }}
           SPLIT: ${{ matrix.split || 'train' }}
           REVISION: ${{ matrix.revision }}
           SHARD: ${{ matrix.shard }}
@@ -170,6 +173,8 @@ jobs:
           mkdir -p out
           config_args=()
           if [ -n "$CONFIG" ]; then config_args+=(--config "$CONFIG"); fi
+          data_files_args=()
+          if [ -n "$DATA_FILES" ]; then data_files_args+=(--data-files "$DATA_FILES"); fi
           language_args=()
           if [ -n "$LANGUAGE_FIELD" ]; then language_args+=(--language-field "$LANGUAGE_FIELD"); fi
           text_args=()
@@ -192,7 +197,7 @@ jobs:
           attempt=1
           while true; do
             if python scripts/collect_hf_corpus.py \
-            --dataset "$DATASET" "${config_args[@]}" \
+            --dataset "$DATASET" "${config_args[@]}" "${data_files_args[@]}" \
             --split "$SPLIT" --revision "$REVISION" --category "$CATEGORY" \
             --source-language "$SOURCE_LANGUAGE" --language "$LANGUAGE" "${language_args[@]}" \
             --declared-license "$DECLARED_LICENSE" "${filter_args[@]}" "${text_args[@]}" \
