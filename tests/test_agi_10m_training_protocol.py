@@ -12,6 +12,7 @@ from scripts.train_agi_10m_candidate import (
     SUPPORTED_CANDIDATES,
     ByteCorpus,
     forward_logits,
+    build_model,
     scheduled_learning_rate,
     training_steps,
 )
@@ -57,6 +58,17 @@ def test_training_matrix_is_exactly_three_reference_and_three_family_models() ->
     assert SUPPORTED_CANDIDATES == (
         "R10", "M10", "T10", "F10-TRF-026", "F10-SSM-001", "F10-RWKV-003"
     )
+
+
+@pytest.mark.parametrize("candidate_id", SUPPORTED_CANDIDATES)
+def test_all_candidates_use_stable_tied_embedding_initialization(candidate_id: str) -> None:
+    model = build_model(candidate_id)
+    embedding_std = float(model.embedding.weight.detach().std())
+    assert embedding_std == pytest.approx(0.02, rel=0.08)
+    assert sum(parameter.numel() for parameter in model.parameters()) == pytest.approx(
+        10_000_000, rel=0.01
+    )
+    del model
 
 
 def test_forward_logits_normalizes_tensor_and_tuple_model_interfaces() -> None:

@@ -215,6 +215,7 @@ class Transformer10M(nn.Module):
         super().__init__()
         width = TRANSFORMER10M_WIDTH
         self.embedding = nn.Embedding(VOCAB_SIZE, width)
+        nn.init.normal_(self.embedding.weight, mean=0.0, std=0.02)
         self.input_norm = _RMSScaleNorm(width)
         self.output_norm = _RMSScaleNorm(width)
         self.attention_norm = _AffineRMSNorm(width)

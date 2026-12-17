@@ -162,6 +162,7 @@ class DiagonalSSMFamilyModel(nn.Module):
         self.candidate_id = candidate.get("candidate_id", "unnamed")
         self.solution = solve_ssm_budget(candidate)
         self.embedding = nn.Embedding(VOCAB_SIZE, self.solution.hidden_width)
+        nn.init.normal_(self.embedding.weight, mean=0.0, std=0.02)
         self.blocks = nn.ModuleList(
             [_SSMBlock(self.solution) for _ in range(self.solution.depth)]
         )

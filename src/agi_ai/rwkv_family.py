@@ -266,6 +266,7 @@ class RWKVFamilyModel(nn.Module):
         self.solution = solve_rwkv_budget(candidate)
         width = self.solution.hidden_width
         self.embedding = nn.Embedding(VOCAB_SIZE, width)
+        nn.init.normal_(self.embedding.weight, mean=0.0, std=0.02)
         self.blocks = nn.ModuleList(
             [_RWKVBlock(self.solution) for _ in range(self.solution.layer_count)]
         )

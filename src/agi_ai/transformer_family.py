@@ -303,6 +303,7 @@ class TransformerFamilyModel(nn.Module):
         width = self.solution.hidden_width
         self.context_length = self.solution.context_length
         self.embedding = nn.Embedding(VOCAB_SIZE, width)
+        nn.init.normal_(self.embedding.weight, mean=0.0, std=0.02)
         self.input_norm = _make_norm(width, self.solution.norm_type, outer=True)
         self.blocks = nn.ModuleList(
             _TransformerBlock(self.solution)
