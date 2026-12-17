@@ -267,6 +267,10 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
     started = time.perf_counter()
     last_loss = float("nan")
     last_grad_norm = float("nan")
+    last_logits_mean = float("nan")
+    last_logits_std = float("nan")
+    last_logits_abs_max = float("nan")
+    embedding_std = float(model.embedding.weight.detach().std().cpu())
     processed_tokens = 0
     train_rng = random.Random(args.seed)
     log_interval = max(1, steps // 10)
@@ -286,6 +290,10 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
             )
             optimizer.zero_grad(set_to_none=True)
             logits = forward_logits(model, inputs)
+            logits_stats = logits.detach().float()
+            last_logits_mean = float(logits_stats.mean().cpu())
+            last_logits_std = float(logits_stats.std().cpu())
+            last_logits_abs_max = float(logits_stats.abs().max().cpu())
             loss = F.cross_entropy(logits.reshape(-1, 256), targets.reshape(-1))
             if not torch.isfinite(loss):
                 raise FloatingPointError(f"non-finite training loss at step {step + 1}")
@@ -310,6 +318,10 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
                     "bits_per_byte": last_loss / math.log(2.0),
                     "learning_rate": learning_rate,
                     "gradient_norm_pre_clip": last_grad_norm,
+                    "logits_mean": last_logits_mean,
+                    "logits_std": last_logits_std,
+                    "logits_abs_max": last_logits_abs_max,
+                    "embedding_weight_std": embedding_std,
                     "tokens_per_second": processed_tokens / elapsed,
                 }), flush=True)
 
@@ -362,6 +374,10 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
             "mean_training_tokens_per_second": processed_tokens / elapsed,
             "last_training_loss_nats_per_byte": last_loss,
             "last_gradient_norm_pre_clip": last_grad_norm,
+            "last_logits_mean": last_logits_mean,
+            "last_logits_std": last_logits_std,
+            "last_logits_abs_max": last_logits_abs_max,
+            "embedding_weight_std": embedding_std,
         },
         "validation": validation,
         "test": test,
