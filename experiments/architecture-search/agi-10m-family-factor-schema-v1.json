@@ -134,9 +134,13 @@
         "feature_dim",
         "update_rule",
         "causal_scan",
-        "layer_count"
+        "layer_count",
+        "hidden_width",
+        "feed_forward_width",
+        "state_accumulator_shape",
+        "state_normalizer_shape"
       ],
-      "status": "schema_defined_candidate_migration_required"
+      "status": "family_native_compiler_runtime_validated"
     },
     {
       "family": "convolution",
