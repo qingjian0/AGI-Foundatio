@@ -1,6 +1,6 @@
 # AGI-100M Linear-Attention Reference Budget V1
 
-**Status:** exact parameter count, CPU short-sequence forward/backward, and one real AdamW update validated; no formal training.
+**Status:** exact parameter count, full-context CPU forward/backward, and a separate real AdamW update validated; no formal training.
 
 ## 1. Reference basis
 
@@ -59,3 +59,17 @@ FP32 parameters, FP32 gradients, and two FP32 Adam moments require a lower-bound
 - Architecture winner: none.
 
 Machine-readable dimensions, memory accounting, and runtime evidence are in `experiments/architecture-search/agi-100m-linear-attention-reference-v1.json`.
+
+## 7. Full-context CPU evidence
+
+Batch 1, sequence length 2,048, one CPU thread, PyTorch 2.16.0+cpu, 64-token checkpointing:
+
+- Forward: 55.303 s (37.03 tokens/s).
+- Backward: 147.476 s (13.89 tokens/s).
+- Peak RSS after backward: 3,037,753,344 bytes (about 2.83 GiB).
+- All 45 trainable tensors received finite gradients.
+- CI: [50166171324](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50166171324).
+
+No AdamW step was included in the 2,048-token profile. A separate short-sequence smoke verified one AdamW update and 799,770,960 bytes of moment tensors.
+
+Full-context plus AdamW peak and GPU performance remain unmeasured.

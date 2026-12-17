@@ -12,7 +12,7 @@ Default training configuration:
 
 | Setting | Default |
 |---|---:|
-| Target token budget per seed | 262,144 bytes |
+| Target token budget per seed | Must be explicitly supplied with `--token-budget` |
 | Batch size | 1 |
 | Sequence length | 2,048 |
 | Gradient accumulation | 1 |
@@ -25,7 +25,7 @@ Default training configuration:
 | Seed | 17 |
 | Validation/test | 4 batches each |
 
-The exact update count is derived from the byte budget; partial final updates are rejected. Other seeds and budgets are explicit CLI arguments.
+The exact update count is derived from the explicitly supplied byte-token budget; partial final updates are rejected. For pipeline smoke pass `--token-budget 262144`. The current full pretraining baseline is `--token-budget 1999998976` (976,562 updates at batch 1 and sequence length 2,048). The CLI has no implicit smoke-sized default.
 
 ## 2. Approved corpus release gate
 
@@ -51,7 +51,7 @@ The checkpoint stores model weights, AdamW state, corpus hash, seed, completed u
 
 ## 4. Evidence boundary
 
-- 100M CPU forward/backward: passed.
+- 100M CPU forward/backward at sequence length 2,048: passed; peak RSS 2.83 GiB.
 - One real AdamW optimizer update on 100M CPU model: passed; 799,770,960 bytes of Adam moments allocated.
 - Formal 2B corpus release: not yet available; 0/14 source approvals.
 - Formal 100M training runs: 0.

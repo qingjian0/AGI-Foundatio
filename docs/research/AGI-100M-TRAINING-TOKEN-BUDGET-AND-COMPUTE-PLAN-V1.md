@@ -1,6 +1,6 @@
 # AGI-100M Training Token Budget and Compute Plan V1
 
-**Status:** budget recommendation locked as a research baseline; no formal 100M run has started.
+**Status:** budget recommendation locked as a research baseline; full-context CPU profile measured; no formal 100M run has started.
 
 ## 1. Parameter and token baseline
 
@@ -54,7 +54,7 @@ The 64-token full-chunk CPU profile currently reports:
 - backward throughput 13.22 tokens/s;
 - peak RSS 2.128 GB.
 
-This is a single-thread GitHub Actions CPU profile, not a benchmark of the user's machine. The full 2,048-token profile is being measured separately; do not extrapolate or publish an end-to-end training-time estimate until that result is available.
+This is a single-thread GitHub Actions CPU profile, not a benchmark of the user's machine. The full 2,048-token profile has now been measured. Batch 1, one CPU thread, PyTorch 2.16.0+cpu: forward 55.303 s, backward 147.476 s, peak RSS 3,037,753,344 bytes (2.83 GiB), with finite gradients on all 45 trainable tensors. This is a CI CPU measurement, not a GPU benchmark.
 
 The 100M model's FP32 parameter, gradient, and AdamW-moment subtotal is 1,599,541,920 bytes (about 1.49 GiB), before activation/checkpoint storage, temporary buffers, framework overhead, and allocator fragmentation. The user's previously reported local machine has 3 CPU cores and about 5.8 GB RAM; full training throughput and peak memory must be checked against the actual selected training device before launching a multi-seed budget.
 
@@ -64,7 +64,13 @@ The 100M model's FP32 parameter, gradient, and AdamW-moment subtotal is 1,599,54
 - CPU forward/backward at sequence 2: passed.
 - AdamW one-step smoke: passed.
 - Vectorized 64-token chunk profile: passed.
-- Full sequence-2,048 profile: pending current CI.
+- Full sequence-2,048 profile: passed; 55.303 s forward, 147.476 s backward, 2.83 GiB peak RSS.
 - Approved 2B-byte corpus: not available; 0/14 source approvals.
 - Formal 100M training runs: 0.
 - Architecture promotion: not approved.
+
+## 7. Full-budget CPU projection
+
+The 1,999,998,976-byte-token baseline corresponds to 976,562 updates at batch 1, sequence 2,048, gradient accumulation 1. The full-context CPU measurement required 202.779 seconds for forward plus backward per update. A direct linear projection is about 198.0 million seconds, 2,292 days, or 6.28 years on the one-thread CI CPU.
+
+This is a rough hardware-specific projection from one measured update, excluding AdamW update overhead, evaluation, checkpoint saves, and data loading. It is not a general runtime prediction. A GPU/accelerator profile is required before selecting the actual full-budget run configuration.

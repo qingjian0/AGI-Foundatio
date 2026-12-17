@@ -173,6 +173,8 @@ def validate_release_manifest(
             raise ValueError(f"{source_id} does not meet its exact source byte quota")
         if stats.get("category") != category:
             raise ValueError(f"{source_id} category does not match the current mixture")
+        if source.get("category") != category:
+            raise ValueError(f"{source_id} source-registry category does not match the current mixture")
         if source.get("access_status") != "public":
             raise ValueError(f"{source_id} is not marked publicly accessible in the source registry")
         revision = source.get("revision")
@@ -543,7 +545,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--corpus-manifest", type=Path, default=None)
     parser.add_argument("--model-manifest", type=Path, default=DEFAULT_MODEL_MANIFEST)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
-    parser.add_argument("--token-budget", type=int, default=262_144)
+    parser.add_argument(
+        "--token-budget",
+        type=int,
+        required=True,
+        help="explicit processed-byte-token budget; choose smoke or pretraining budget deliberately",
+    )
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--sequence-length", type=int, default=2048)
     parser.add_argument("--gradient-accumulation-steps", type=int, default=1)

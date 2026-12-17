@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ torch = pytest.importorskip("torch")
 
 from scripts.train_agi_100m_linear_attention import (
     load_model_candidate,
+    parse_args,
     steps_for_budget,
     validate_release_manifest,
 )
@@ -197,3 +199,30 @@ def test_100m_training_release_gate_rejects_unapproved_review_decision(
             mixture_path=mixture_path,
             approvals_path=approval_path,
         )
+
+
+def test_100m_training_cli_requires_explicit_token_budget(monkeypatch) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["train_agi_100m_linear_attention.py", "--corpus", "fixture.bin"],
+    )
+    with pytest.raises(SystemExit) as captured:
+        parse_args()
+    assert captured.value.code == 2
+
+
+def test_100m_training_cli_accepts_explicit_full_pretraining_budget(monkeypatch) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "train_agi_100m_linear_attention.py",
+            "--corpus",
+            "corpus.bin",
+            "--token-budget",
+            "1999998976",
+        ],
+    )
+    args = parse_args()
+    assert args.token_budget == 1_999_998_976

@@ -1,6 +1,6 @@
 # AGI-100M Training Memory Analysis V1
 
-**Status:** 100M CPU forward/backward and one AdamW optimizer update passed with 64-token activation checkpointing; full-context memory remains unmeasured.
+**Status:** full 2,048-token CPU forward/backward and a separate one-step AdamW smoke passed; combined full-context AdamW peak is not yet measured.
 
 ## 1. Verified runtime baseline
 
@@ -79,3 +79,26 @@ This excludes activation tensors, recurrent boundaries, optimizer implementation
 - Context-2,048 training memory: not yet measured.
 - One AdamW update: passed; formal 100M training: not run.
 - Architecture promotion: not approved.
+
+## 7. Full-context 2,048-token CPU measurement (2026-12-18)
+
+Batch 1, sequence 2,048, one CPU thread, PyTorch 2.16.0+cpu, 64-token checkpointing (32 chunks):
+
+| Measurement | Result |
+|---|---:|
+| Forward | 55.303 seconds |
+| Backward | 147.476 seconds |
+| Forward throughput | 37.03 tokens/s |
+| Backward throughput | 13.89 tokens/s |
+| Peak RSS after backward | 3,037,753,344 bytes (about 2.83 GiB) |
+| Finite trainable gradients | 45 / 45 |
+| CI | [50166171324](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50166171324) |
+
+This is the measured full-context forward/backward profile. It does not include an AdamW update at sequence length 2,048. The AdamW step was separately validated at sequence length 2.
+
+One full-context forward/backward took 202.779 seconds. The 1,999,998,976-token baseline requires 976,562 updates at batch 1 and sequence length 2,048. Direct linear multiplication yields about 198.0 million seconds, 2,292 days, or 6.28 years on this single-thread CI CPU. This is a rough projection that excludes optimizer updates, evaluation, saving, and data-loading overhead; a GPU/accelerator throughput and memory profile is required before full-budget execution.
+
+- Full-context AdamW combined peak: not measured.
+- GPU throughput/memory: not measured.
+- Formal 100M training runs: 0.
+- Corpus source approvals: 0/14; assembled corpus bytes: 0.

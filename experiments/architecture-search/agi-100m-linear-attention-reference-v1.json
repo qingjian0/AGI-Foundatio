@@ -1,6 +1,6 @@
 {
   "schema_version": "agi-100m-linear-attention-reference-v1",
-  "status": "cpu_forward_backward_validated_not_trained",
+  "status": "full_context_cpu_forward_backward_validated_not_trained",
   "source_candidate": "F10-LIN-019",
   "family": "linear_attention",
   "target_trainable_parameters": 100000000,
@@ -67,11 +67,13 @@
     "forward_backward_validated": true,
     "cpu_smoke_workflow_run": 50163069196,
     "activation_checkpoint_regression_tested": true,
-    "context_2048_peak_memory_measured": false,
+    "context_2048_peak_memory_measured": true,
     "optimizer_step_validated": true,
     "training_runs": 0,
     "promotion_status": "not_promoted",
-    "formal_training_runs": 0
+    "formal_training_runs": 0,
+    "context_2048_optimizer_step_validated": false,
+    "gpu_profile_measured": false
   },
   "runtime_validation": {
     "workflow_run_id": 50163875896,
@@ -109,5 +111,40 @@
     "finite_parameters_after_optimizer_step": true,
     "peak_rss_bytes_after_optimizer_step": 2197282816,
     "loss_after_forward": 0.8925555944442749
+  },
+  "runtime_validation_full_context_profile": {
+    "workflow_run_id": 50166171324,
+    "push_workflow_run_id": 50166158433,
+    "commit_sha": "ab140cf998283e2d1556da1aa58aac5dbf70d3b0",
+    "device": "cpu",
+    "torch_version": "2.16.0+cpu",
+    "threads": 1,
+    "batch_size": 1,
+    "sequence_length": 2048,
+    "activation_checkpoint_chunk_size": 64,
+    "activation_checkpoint_chunks": 32,
+    "trainable_parameter_count": 99971370,
+    "finite_gradient_tensors": 45,
+    "trainable_tensor_count": 45,
+    "forward_seconds": 55.303396502,
+    "backward_seconds": 147.475925874,
+    "forward_tokens_per_second": 37.03208355251627,
+    "backward_tokens_per_second": 13.887012323284301,
+    "peak_rss_bytes_after_backward": 3037753344,
+    "optimizer_step_included": false,
+    "evidence_boundary": "full-context CPU forward/backward only; AdamW step validated separately at sequence length 2"
+  },
+  "full_pretraining_budget_estimate": {
+    "processed_byte_tokens": 1999998976,
+    "tokens_per_parameter": 20.00571739689073,
+    "batch_size": 1,
+    "sequence_length": 2048,
+    "gradient_accumulation_steps": 1,
+    "optimizer_steps": 976562,
+    "measured_forward_backward_seconds_per_update": 202.779322376,
+    "projected_single_thread_cpu_seconds": 198026580.61815134,
+    "projected_single_thread_cpu_days": 2291.974312710085,
+    "projected_single_thread_cpu_years": 6.279381678657767,
+    "projection_note": "Linear projection from one full-context CPU forward/backward measurement; excludes optimizer, evaluation, saving, and data-loading overhead; not a hardware-independent run-time prediction."
   }
 }
