@@ -29,6 +29,7 @@ The machine-readable contract in `experiments/architecture-search/agi-10m-family
 
 Examples:
 
+- T10 is a one-block, three-head causal Transformer reference with a 711-wide hidden state and 5,473-wide feed-forward layer. It has exactly 10M trainable parameters, but does not represent all 40 Transformer candidates.
 - The legacy SSM scan is a selective state-space reference, not an assertion of full Mamba/S4 fidelity.
 - Linear attention is available as an attention component, not proof that RetNet, GLA, and DeltaNet have all been implemented.
 - A conventional RNN is not an RWKV implementation.
