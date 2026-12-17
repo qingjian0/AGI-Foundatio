@@ -1,6 +1,6 @@
 # Top-30 Retrieval Benchmark V2
 
-**Status:** factor-isolated dataset generator, candidate training runner, and validation-only calibration implemented; full three-seed pilot and bootstrap aggregation are pending. No candidate is promoted by this protocol.
+**Status:** the factor-isolated dataset generator, candidate runner, validation-only calibration, and paired bootstrap aggregator are implemented. The first matched three-seed comparison of the HIE-005, EPI-005, and TRA-010 base candidates completed successfully. The separate F0/F1/F2 fusion training experiment remains pending. No candidate is promoted.
 
 ## Why V2 exists
 
@@ -8,9 +8,22 @@ The V1 matrix exposed near-zero answerable OOD exact match, but several splits c
 
 The V1 findings are retained as diagnostic evidence, not overwritten.
 
+## Completed V2 matched base-architecture run — 2026-12-16
+
+Workflow run: [49860559329](https://github.com/qingjian0/AGI-Foundatio/actions/runs/49860559329)
+
+- HIE-005, EPI-005, and TRA-010 each completed all three paired seeds (17, 29, 43).
+- The paired aggregation job completed successfully after downloading all three candidate reports.
+- The aggregator validated the report schema, seed completeness, per-seed manifests, shared protocol fields, and paired sample identities/targets.
+- Hierarchical paired bootstrap: 5,000 replicates, seed 20261216, HIE-005 reference.
+- Aggregate result: `PASS`, 3 candidates, 3 seeds.
+- Aggregate artifact: [top30-retrieval-v2-matched-comparison](https://github.com/qingjian0/AGI-Foundatio/actions/runs/49860559329/artifacts/17038467638), ZIP SHA-256 `faeb412e5a25add7944870eefb152f3069a9d7243b440106421b126bee197ebb`.
+
+This run compares the three base candidates only. It does **not** train or evaluate the F0/F1/F2 fusion variants. A successful aggregation means the reports passed the comparison contract; it does not mean a candidate passed the capability promotion gate. Review the artifact's per-split metrics and paired confidence intervals before making any architecture selection.
+
 ## Split contract
 
-Generator: scripts/top30_retrieval_dataset_v2.py
+Generator: `scripts/top30_retrieval_dataset_v2.py`
 
 For each split, six fact-count strata are generated: 4, 8, 12, 16, 24, and 32 facts. Each stratum has the same number of answerable examples. A matched unknown example is generated from each answerable prompt by changing only the query key to a key that occurs in the split's fact vocabulary but is absent from that prompt.
 
@@ -32,8 +45,8 @@ Unknown examples are mixed 1:1 with answerable examples in validation and every 
 
 ## Output and metrics contract
 
-Answerable target: P{fact_index_hex}V{raw_utf8_value}
-Unknown target: UNKNOWN
+Answerable target: `P{fact_index_hex}V{raw_utf8_value}`
+Unknown target: `UNKNOWN`
 
 Required metrics per split, seed, fact count, and target-position bin:
 
@@ -58,14 +71,14 @@ Every run must report:
 4. Uniform random-slot: seeded chance baseline over the present fact slots.
 5. Symbolic oracle: parses the prompt and must score 100% on all splits; validates target construction only.
 
-
 The symbolic oracle is never used to generate model predictions or to provide model-side metadata.
 
 ## Training and comparison protocol
 
 - Seeds: 17, 29, 43, plus at least two confirmation seeds before any architecture promotion.
 - All candidates receive identical manifests per seed.
-- Parameter-matched primary comparison: F0, F1, F2 share data, seed, tokenization, optimizer budget, and train/validation split.
+- The completed base-candidate comparison used identical paired manifests and protocol settings for HIE-005, EPI-005, and TRA-010.
+- The next parameter-matched fusion comparison must train F0, F1, and F2 with identical data, seeds, tokenization, optimizer budget, and train/validation split.
 - Validation selects answerability threshold. Test manifests remain untouched until the run configuration is frozen.
 - Report both fixed-step and exposure-matched views. The V1 run presented each of only 48 training examples about 133 times; V2 records unique-example count and sampled presentations so repeated exposure is visible.
 - Preserve per-seed/per-stratum reports. No single weighted scalar may hide a collapsed split.
@@ -80,11 +93,13 @@ The symbolic oracle is never used to generate model predictions or to provide mo
 - [x] Candidate runner emits first-byte P-vs-U answerability margins, exact raw output bytes, per-example predictions, and an untrained-model baseline.
 - [x] Validation-only threshold selection with frozen-threshold test metrics and controls.
 - [x] Paired-seed aggregation with 95% hierarchical bootstrap intervals and paired candidate/reference deltas.
-- [ ] F0/F1/F2 matched training experiment.
+- [x] First matched three-seed base-candidate comparison completed; aggregate artifact uploaded.
+- [ ] F0/F1/F2 matched end-to-end training experiment.
+- [ ] Confirmation seeds and natural-language capability evaluation.
 
 ## Paired aggregation
 
-Aggregator: scripts/aggregate_top30_retrieval_matrix_v2.py. It refuses reports with missing seeds, unequal per-seed manifest hashes, protocol mismatches, or non-identical sample IDs/targets. Confidence intervals resample seed blocks and then examples within fact-count × answerability strata. Candidate/reference deltas reuse identical resampled seeds and sample IDs. The summary includes per-split means, seed standard deviations, 95% percentile intervals, false-accept/false-unknown rates, AUROC/AUPRC and per-fact-count scores.
+Aggregator: `scripts/aggregate_top30_retrieval_matrix_v2.py`. It refuses reports with missing seeds, unequal per-seed manifest hashes, protocol mismatches, or non-identical sample IDs/targets. Confidence intervals resample seed blocks and then examples within fact-count × answerability strata. Candidate/reference deltas reuse identical resampled seeds and sample IDs. The summary includes per-split means, seed standard deviations, 95% percentile intervals, false-accept/false-unknown rates, AUROC/AUPRC and per-fact-count scores.
 
 ## Research basis
 
