@@ -75,6 +75,12 @@ def normalize_export_record(
         row["domain_label_evidence"] = [{"field": "domain_label", "value": str(domain_label)}]
     elif source.get("required_domain_label"):
         taxonomy_metadata = dict(metadata)
+        arxiv_metadata = record.get("arxiv_metadata")
+        if isinstance(arxiv_metadata, dict):
+            if arxiv_metadata.get("primary_category"):
+                taxonomy_metadata["primary_category"] = arxiv_metadata["primary_category"]
+            if arxiv_metadata.get("categories"):
+                taxonomy_metadata["categories"] = arxiv_metadata["categories"]
         for field in (
             "primary_category", "arxiv_category", "categories", "category",
             "subjects", "subject", "mesh_terms", "discipline", "field",
@@ -84,6 +90,11 @@ def normalize_export_record(
         inferred = classify_domain_from_metadata(taxonomy_metadata)
         if inferred:
             row.update(inferred)
+            if isinstance(arxiv_metadata, dict):
+                row["domain_label_provenance"] = record.get("arxiv_metadata_provenance", {
+                    "provider": "arXiv Atom API",
+                    "mapping_version": "arxiv-category-map-v1",
+                })
     if source.get("record_license_required") and not _nested(record, "license"):
         row["license"] = None
     return row
