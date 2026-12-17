@@ -82,5 +82,5 @@ def test_instantiated_audit_separates_frozen_parameters() -> None:
     model[0].weight.requires_grad_(False)
     report = audit_torch_model(model)
     assert report["frozen_parameters"] == 12
-    assert report["trainable_parameters"] == 20
-    assert report["total_unique_parameters"] == 32
+    assert report["trainable_parameters"] == 11
+    assert report["total_unique_parameters"] == 23

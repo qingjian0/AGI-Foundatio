@@ -202,7 +202,11 @@ def _cache_bytes(config: dict[str, Any]) -> int:
     if family == "gated_rnn_gru":
         return layers * int(config["recurrent_size"]) * dtype_bytes
     if family == "hybrid_attention_recurrence":
-        attention_layers = max(1, round(layers * float(config["attention_fraction"])))
+        attention_layers = (
+            max(1, min(layers - 1, round(layers * float(config["attention_fraction"]))))
+            if layers > 1
+            else 1
+        )
         state_layers = layers - attention_layers
         return (
             2 * attention_layers * hidden * context * dtype_bytes
