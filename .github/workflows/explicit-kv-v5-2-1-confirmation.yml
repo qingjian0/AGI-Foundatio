@@ -1,0 +1,443 @@
+name: Candidate C v5.2.1 seed confirmation and update curve
+
+on:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/explicit-kv-v5-2-1-confirmation.yml"
+      - "src/agi_ai/explicit_kv_overwrite_v5_2_retrieval.py"
+      - "scripts/run_explicit_kv_overwrite_v5_2.py"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/explicit-kv-v5-2-1-confirmation.yml"
+      - "src/agi_ai/explicit_kv_overwrite_v5_2_retrieval.py"
+      - "scripts/run_explicit_kv_overwrite_v5_2.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agi100m-v5-2-1-confirmation
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and CPU training dependencies
+        run: python -m pip install -e ".[dev,train]"
+      - name: Run v5.2 parser, generator, and symbolic-oracle tests
+        run: python -m pytest tests/test_explicit_kv_overwrite_v5_2_retrieval.py -q
+      - name: Run two-step 4/64-fact integration smoke test
+        run: |
+          python scripts/run_explicit_kv_overwrite_v5_2.py \
+            --seeds 17 --dataset-seeds 20261224 --steps 2 \
+            --fact-counts 4 64 --signatures-per-cell 4 --replicas-per-signature 1 \
+            --output-dir /tmp/explicit-kv-v5-2-1-smoke
+      - name: Lint v5.2 implementation
+        run: ruff check scripts/run_explicit_kv_overwrite_v5_2.py src/agi_ai/explicit_kv_overwrite_v5_2_retrieval.py tests/test_explicit_kv_overwrite_v5_2_retrieval.py
+
+  train-cell:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include:
+          - model_seed: 17
+            dataset_seed: 20261224
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 29
+            dataset_seed: 20261224
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 43
+            dataset_seed: 20261224
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 71
+            dataset_seed: 20261224
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 101
+            dataset_seed: 20261224
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 113
+            dataset_seed: 20261224
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 127
+            dataset_seed: 20261224
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 149
+            dataset_seed: 20261224
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 173
+            dataset_seed: 20261224
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 197
+            dataset_seed: 20261224
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 17
+            dataset_seed: 20261225
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 29
+            dataset_seed: 20261225
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 43
+            dataset_seed: 20261225
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 71
+            dataset_seed: 20261225
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 101
+            dataset_seed: 20261225
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 113
+            dataset_seed: 20261225
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 127
+            dataset_seed: 20261225
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 149
+            dataset_seed: 20261225
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 173
+            dataset_seed: 20261225
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 197
+            dataset_seed: 20261225
+            steps: 400
+            experiment: new_seed_confirmation
+          - model_seed: 29
+            dataset_seed: 20261221
+            steps: 400
+            experiment: targeted_update_curve
+          - model_seed: 29
+            dataset_seed: 20261221
+            steps: 600
+            experiment: targeted_update_curve
+          - model_seed: 29
+            dataset_seed: 20261221
+            steps: 800
+            experiment: targeted_update_curve
+          - model_seed: 101
+            dataset_seed: 20261221
+            steps: 400
+            experiment: targeted_update_curve
+          - model_seed: 101
+            dataset_seed: 20261221
+            steps: 600
+            experiment: targeted_update_curve
+          - model_seed: 101
+            dataset_seed: 20261221
+            steps: 800
+            experiment: targeted_update_curve
+          - model_seed: 113
+            dataset_seed: 20261222
+            steps: 400
+            experiment: targeted_update_curve
+          - model_seed: 113
+            dataset_seed: 20261222
+            steps: 600
+            experiment: targeted_update_curve
+          - model_seed: 113
+            dataset_seed: 20261222
+            steps: 800
+            experiment: targeted_update_curve
+          - model_seed: 127
+            dataset_seed: 20261221
+            steps: 400
+            experiment: targeted_update_curve
+          - model_seed: 127
+            dataset_seed: 20261221
+            steps: 600
+            experiment: targeted_update_curve
+          - model_seed: 127
+            dataset_seed: 20261221
+            steps: 800
+            experiment: targeted_update_curve
+          - model_seed: 149
+            dataset_seed: 20261221
+            steps: 400
+            experiment: targeted_update_curve
+          - model_seed: 149
+            dataset_seed: 20261221
+            steps: 600
+            experiment: targeted_update_curve
+          - model_seed: 149
+            dataset_seed: 20261221
+            steps: 800
+            experiment: targeted_update_curve
+          - model_seed: 149
+            dataset_seed: 20261222
+            steps: 400
+            experiment: targeted_update_curve
+          - model_seed: 149
+            dataset_seed: 20261222
+            steps: 600
+            experiment: targeted_update_curve
+          - model_seed: 149
+            dataset_seed: 20261222
+            steps: 800
+            experiment: targeted_update_curve
+          - model_seed: 149
+            dataset_seed: 20261223
+            steps: 400
+            experiment: targeted_update_curve
+          - model_seed: 149
+            dataset_seed: 20261223
+            steps: 600
+            experiment: targeted_update_curve
+          - model_seed: 149
+            dataset_seed: 20261223
+            steps: 800
+            experiment: targeted_update_curve
+          - model_seed: 173
+            dataset_seed: 20261221
+            steps: 400
+            experiment: targeted_update_curve
+          - model_seed: 173
+            dataset_seed: 20261221
+            steps: 600
+            experiment: targeted_update_curve
+          - model_seed: 173
+            dataset_seed: 20261221
+            steps: 800
+            experiment: targeted_update_curve
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and CPU training dependencies
+        run: python -m pip install -e ".[train]"
+      - name: Train one v5.2.1 confirmation cell
+        env:
+          MODEL_SEED: ${{ matrix.model_seed }}
+          DATASET_SEED: ${{ matrix.dataset_seed }}
+          STEPS: ${{ matrix.steps }}
+        run: |
+          python scripts/run_explicit_kv_overwrite_v5_2.py \
+            --seeds "$MODEL_SEED" --dataset-seeds "$DATASET_SEED" \
+            --steps "$STEPS" --fact-counts 4 8 16 32 64 \
+            --signatures-per-cell 4 --replicas-per-signature 1 \
+            --output-dir "artifacts/v5-2-1/model-$MODEL_SEED-data-$DATASET_SEED-steps-$STEPS"
+      - name: Upload per-cell report and checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explicit-kv-v5-2-1-cell-${{ matrix.model_seed }}-${{ matrix.dataset_seed }}-${{ matrix.steps }}
+          path: artifacts/v5-2-1/model-${{ matrix.model_seed }}-data-${{ matrix.dataset_seed }}-steps-${{ matrix.steps }}/
+          if-no-files-found: error
+          retention-days: 30
+
+  aggregate:
+    if: always()
+    needs: [validate, train-cell]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Download all v5.2.1 cells
+        uses: actions/download-artifact@v4
+        with:
+          pattern: explicit-kv-v5-2-1-cell-*
+          path: artifacts/v5-2-1
+          merge-multiple: false
+      - name: Aggregate new-seed gates and targeted update curves
+        run: |
+          python - <<'PY'
+          import json
+          import random
+          import statistics
+          from collections import defaultdict
+          from pathlib import Path
+
+          root = Path("artifacts/v5-2-1")
+          models = {17, 29, 43, 71, 101, 113, 127, 149, 173, 197}
+          new_datasets = {20261224, 20261225}
+          targeted = {
+              (29, 20261221), (101, 20261221), (113, 20261222),
+              (127, 20261221), (149, 20261221), (149, 20261222),
+              (149, 20261223), (173, 20261221),
+          }
+          expected = {
+              (model, dataset, 400)
+              for model in models for dataset in new_datasets
+          } | {
+              (model, dataset, steps)
+              for model, dataset in targeted for steps in (400, 600, 800)
+          }
+          cells = {}
+          for path in sorted(root.glob("**/model-*.json")):
+              report = json.loads(path.read_text(encoding="utf-8"))
+              key = (
+                  report["model_seed"], report["dataset_seed"], report["steps"]
+              )
+              if key in cells:
+                  raise RuntimeError(f"duplicate cell: {key}")
+              cells[key] = report
+          if set(cells) != expected:
+              raise RuntimeError(json.dumps({
+                  "missing": sorted(expected - set(cells)),
+                  "unexpected": sorted(set(cells) - expected),
+              }))
+
+          def gates(report):
+              learned = report["ood_controls"]["learned"]
+              by_fact = learned["by_fact_count"]
+              by_query = learned["by_query_type"]
+              return {
+                  "train_fit": report["train"]["exact_match"] == 1.0
+                      and report["train_fit_gate_passed"] is True,
+                  "parameter_budget": report["trainable_parameters"] == 129600,
+                  "split_disjoint": (
+                      report["train_ood_pair_intersection_count"] == 0
+                      and report["schedule_signature_intersection_count"] == 0
+                      and set(report["train_map_hashes"]).isdisjoint(report["ood_map_hashes"])
+                      and set(report["train_history_hashes"]).isdisjoint(report["ood_history_hashes"])
+                  ),
+                  "fact_4_8_16_32_ge_95": all(
+                      by_fact[n]["exact_match"] >= 0.95
+                      and learned["by_fact_count_map_macro_exact"][n] >= 0.95
+                      for n in ("4", "8", "16", "32")
+                  ),
+                  "fact_64_ge_90": (
+                      by_fact["64"]["exact_match"] >= 0.90
+                      and learned["by_fact_count_map_macro_exact"]["64"] >= 0.90
+                  ),
+                  "query_subgroups_ge_90": all(
+                      item["exact_match"] >= 0.90 for item in by_query.values()
+                  ),
+                  "control_margin_ge_50pp": (
+                      report["paired_learned_minus_controls"]["shuffled_values"]["micro_exact_match_delta"] >= 0.50
+                      and report["paired_learned_minus_controls"]["latest_slot"]["micro_exact_match_delta"] >= 0.50
+                  ),
+              }
+
+          new_seed_reports = [
+              cells[(model, dataset, 400)]
+              for model in sorted(models) for dataset in sorted(new_datasets)
+          ]
+          new_seed_cell_gates = {
+              f'{r["model_seed"]}:{r["dataset_seed"]}': gates(r)
+              for r in new_seed_reports
+          }
+          new_seed_confirmation_passed = all(
+              all(result.values()) for result in new_seed_cell_gates.values()
+          )
+
+          targeted_curves = {}
+          for model, dataset in sorted(targeted):
+              series = {}
+              for steps in (400, 600, 800):
+                  report = cells[(model, dataset, steps)]
+                  series[str(steps)] = {
+                      "gates": gates(report),
+                      "ood_exact": report["ood_controls"]["learned"]["exact_match"],
+                      "fact_exact": {
+                          k: v["exact_match"]
+                          for k, v in report["ood_controls"]["learned"]["by_fact_count"].items()
+                      },
+                      "query_exact": {
+                          k: v["exact_match"]
+                          for k, v in report["ood_controls"]["learned"]["by_query_type"].items()
+                      },
+                  }
+              rescue = any(
+                  all(series[str(step)]["gates"].values())
+                  for step in (600, 800)
+              )
+              targeted_curves[f"{model}:{dataset}"] = {
+                  "steps": series,
+                  "rescued_at_600_or_800": rescue,
+              }
+
+          map_clusters = defaultdict(lambda: defaultdict(list))
+          for report in new_seed_reports:
+              learned = report["ood_controls"]["learned"]
+              dataset = report["dataset_seed"]
+              for map_id, metrics in learned["per_map"].items():
+                  map_clusters[str(metrics["fact_count"])][(dataset, map_id)].append(
+                      metrics["exact_match"]
+                  )
+          map_ci = {}
+          for fact_count, clusters in sorted(map_clusters.items()):
+              values = [statistics.fmean(v) for v in clusters.values()]
+              rng = random.Random(20261217 + int(fact_count))
+              draws = sorted(
+                  statistics.fmean(rng.choices(values, k=len(values)))
+                  for _ in range(2000)
+              )
+              map_ci[fact_count] = {
+                  "mean_map_exact": statistics.fmean(values),
+                  "low_95": draws[int(0.025 * (len(draws) - 1))],
+                  "high_95": draws[int(0.975 * (len(draws) - 1))],
+                  "map_clusters": len(values),
+              }
+
+          summary = {
+              "schema_version": "agi100m-v5-2-1-confirmation-v1",
+              "status": "passed" if new_seed_confirmation_passed and all(
+                  x["rescued_at_600_or_800"] for x in targeted_curves.values()
+              ) else "failed",
+              "cell_count": len(cells),
+              "new_seed_confirmation_cell_count": len(new_seed_reports),
+              "targeted_curve_count": len(targeted_curves),
+              "optimizer_update_counts": [400, 600, 800],
+              "trainable_parameter_budget": 129600,
+              "new_seed_confirmation_passed": new_seed_confirmation_passed,
+              "new_seed_cell_gates": new_seed_cell_gates,
+              "targeted_curves": targeted_curves,
+              "targeted_rescue_passed": all(
+                  x["rescued_at_600_or_800"] for x in targeted_curves.values()
+              ),
+              "map_clustered_ood_confidence_intervals": map_ci,
+              "interpretation_limit": (
+                  "Synthetic byte-level associative retrieval only; no natural-language "
+                  "or general-reasoning capability claim."
+              ),
+          }
+          Path("artifacts/v5-2-1").mkdir(parents=True, exist_ok=True)
+          Path("artifacts/v5-2-1/v5-2-1-summary.json").write_text(
+              json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+          )
+          print(json.dumps(summary, indent=2))
+          if summary["status"] != "passed":
+              raise SystemExit(1)
+          PY
+      - name: Upload v5.2.1 aggregate report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explicit-kv-v5-2-1-aggregate
+          path: artifacts/v5-2-1/v5-2-1-summary.json
+          if-no-files-found: warn
+          retention-days: 30
