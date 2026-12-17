@@ -74,7 +74,14 @@ def normalize_export_record(
         row["domain_label_confidence"] = 1.0
         row["domain_label_evidence"] = [{"field": "domain_label", "value": str(domain_label)}]
     elif source.get("required_domain_label"):
-        inferred = classify_domain_from_metadata(metadata)
+        taxonomy_metadata = dict(metadata)
+        for field in (
+            "primary_category", "arxiv_category", "categories", "category",
+            "subjects", "subject", "mesh_terms", "discipline", "field",
+        ):
+            if field in record and field not in taxonomy_metadata:
+                taxonomy_metadata[field] = record[field]
+        inferred = classify_domain_from_metadata(taxonomy_metadata)
         if inferred:
             row.update(inferred)
     if source.get("record_license_required") and not _nested(record, "license"):
