@@ -11,6 +11,7 @@ from typing import Any
 import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
+from torch.utils.checkpoint import checkpoint
 
 VOCAB_SIZE = 256
 DEFAULT_TARGET_PARAMETERS = 10_000_000
@@ -211,12 +212,35 @@ class _LinearAttentionBlock(nn.Module):
         x = x + self.feed_forward_down(feed_forward)
         return x, LinearAttentionLayerState(accumulator, normalizer)
 
+    def scan_chunk(
+        self,
+        hidden: Tensor,
+        accumulator: Tensor,
+        normalizer: Tensor,
+    ) -> tuple[Tensor, Tensor, Tensor]:
+        """Run a causal token chunk and return its outputs and recurrent boundary."""
+        state = LinearAttentionLayerState(accumulator, normalizer)
+        outputs = []
+        for token_hidden in hidden.unbind(dim=1):
+            token_output, state = self.step(token_hidden, state)
+            outputs.append(token_output)
+        return torch.stack(outputs, dim=1), state.accumulator, state.normalizer
+
 
 class LinearAttentionFamilyModel(nn.Module):
     """10M ELU+1 causal linear-attention model with explicit recurrent state."""
 
-    def __init__(self, candidate: dict[str, Any], *, max_hidden_width: int = 4096) -> None:
+    def __init__(
+        self,
+        candidate: dict[str, Any],
+        *,
+        max_hidden_width: int = 4096,
+        activation_checkpoint_chunk_size: int | None = 64,
+    ) -> None:
         super().__init__()
+        if activation_checkpoint_chunk_size is not None and activation_checkpoint_chunk_size < 1:
+            raise ValueError("activation_checkpoint_chunk_size must be positive or None")
+        self.activation_checkpoint_chunk_size = activation_checkpoint_chunk_size
         self.solution = solve_linear_attention_budget(candidate, max_hidden_width=max_hidden_width)
         width = self.solution.hidden_width
         self.embedding = nn.Embedding(VOCAB_SIZE, width)
@@ -273,6 +297,28 @@ class LinearAttentionFamilyModel(nn.Module):
             "tied_input_output_embedding": True,
             "runtime_state_elements_per_sequence": state_elements,
             "runtime_state_bytes_per_sequence_float32": state_elements * 4,
+            "activation_checkpoint": {
+                "enabled_by_default": self.activation_checkpoint_chunk_size is not None,
+                "chunk_size_tokens": self.activation_checkpoint_chunk_size,
+                "context_chunks": (
+                    (self.solution.context_length + self.activation_checkpoint_chunk_size - 1)
+                    // self.activation_checkpoint_chunk_size
+                    if self.activation_checkpoint_chunk_size is not None
+                    else self.solution.context_length
+                ),
+                "recurrent_boundary_bytes_per_sequence_float32": (
+                    (
+                        (self.solution.context_length + self.activation_checkpoint_chunk_size - 1)
+                        // self.activation_checkpoint_chunk_size
+                    )
+                    if self.activation_checkpoint_chunk_size is not None
+                    else self.solution.context_length
+                ) * state_elements * 4,
+                "note": (
+                    "Analytic checkpoint-boundary state estimate; excludes hidden chunk inputs, "
+                    "other activations, gradients, optimizer state, and temporary buffers."
+                ),
+            },
             "causal": True,
             "position_mechanism": "none",
             "parameters": [
@@ -295,23 +341,43 @@ class LinearAttentionFamilyModel(nn.Module):
         ):
             raise ValueError("byte IDs must be in [0, 255]")
 
-        batch_size = input_ids.shape[0]
+        batch_size, sequence_length = input_ids.shape
         current_state = self.initial_state(batch_size) if state is None else state
         self._validate_state(current_state, batch_size)
-        outputs = []
-        for token_ids in input_ids.unbind(dim=1):
-            x = self.embedding(token_ids) * 0.02
-            next_states = []
-            for block, layer_state in zip(self.blocks, current_state.layers, strict=True):
-                x, next_state = block.step(x, layer_state)
-                next_states.append(next_state)
-            current_state = LinearAttentionState(tuple(next_states))
-            outputs.append(x)
-        if outputs:
-            hidden = torch.stack(outputs, dim=1)
-        else:
-            hidden = self.embedding.weight.new_empty(
-                (batch_size, 0, self.solution.hidden_width)
-            )
+        hidden = self.embedding(input_ids) * 0.02
+        next_layer_states = []
+        use_checkpoint = (
+            self.training
+            and torch.is_grad_enabled()
+            and self.activation_checkpoint_chunk_size is not None
+        )
+        chunk_size = self.activation_checkpoint_chunk_size or max(sequence_length, 1)
+
+        # Layer-wise chunk scans preserve the same causal recurrence while
+        # retaining only chunk-boundary recurrent states for backward replay.
+        for block, layer_state in zip(self.blocks, current_state.layers, strict=True):
+            chunk_outputs = []
+            accumulator = layer_state.accumulator
+            normalizer = layer_state.normalizer
+            for start in range(0, sequence_length, chunk_size):
+                chunk = hidden[:, start : start + chunk_size, :]
+                if use_checkpoint:
+                    chunk_output, accumulator, normalizer = checkpoint(
+                        block.scan_chunk,
+                        chunk,
+                        accumulator,
+                        normalizer,
+                        use_reentrant=False,
+                    )
+                else:
+                    chunk_output, accumulator, normalizer = block.scan_chunk(
+                        chunk, accumulator, normalizer
+                    )
+                chunk_outputs.append(chunk_output)
+            if chunk_outputs:
+                hidden = torch.cat(chunk_outputs, dim=1)
+            next_layer_states.append(LinearAttentionLayerState(accumulator, normalizer))
+
+        current_state = LinearAttentionState(tuple(next_layer_states))
         logits = self.output_norm(hidden) @ self.embedding.weight.t()
         return (logits, current_state) if return_state else logits

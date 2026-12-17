@@ -114,6 +114,43 @@ def test_linear_attention_parameter_count_rejects_invalid_dimensions() -> None:
         linear_attention_parameter_count(0, 384, 1354, 3)
 
 
+def test_linear_attention_chunk_checkpoint_matches_eager_logits_and_gradients() -> None:
+    torch.manual_seed(17)
+    eager = LinearAttentionFamilyModel(
+        _candidate(), activation_checkpoint_chunk_size=None
+    )
+    checkpointed = LinearAttentionFamilyModel(
+        _candidate(), activation_checkpoint_chunk_size=2
+    )
+    checkpointed.load_state_dict(eager.state_dict())
+    tokens = torch.tensor([[11, 12, 13, 14, 15]], dtype=torch.long)
+
+    eager_logits = eager(tokens)
+    checkpointed_logits = checkpointed(tokens)
+    assert torch.allclose(eager_logits, checkpointed_logits, atol=1e-6, rtol=1e-5)
+
+    eager_logits.float().square().mean().backward()
+    checkpointed_logits.float().square().mean().backward()
+    for eager_parameter, checkpoint_parameter in zip(
+        eager.parameters(), checkpointed.parameters(), strict=True
+    ):
+        assert eager_parameter.grad is not None
+        assert checkpoint_parameter.grad is not None
+        assert torch.isfinite(checkpoint_parameter.grad).all()
+        assert torch.allclose(
+            eager_parameter.grad, checkpoint_parameter.grad, atol=1e-5, rtol=1e-4
+        )
+
+    checkpoint_manifest = checkpointed.parameter_manifest()["activation_checkpoint"]
+    assert checkpoint_manifest["enabled_by_default"] is True
+    assert checkpoint_manifest["chunk_size_tokens"] == 2
+    assert checkpoint_manifest["context_chunks"] == 1024
+
+
+def test_linear_attention_rejects_invalid_checkpoint_chunk_size() -> None:
+    with pytest.raises(ValueError, match="activation_checkpoint_chunk_size"):
+        LinearAttentionFamilyModel(_candidate(), activation_checkpoint_chunk_size=0)
+
 
 def test_100m_reference_budget_instantiates_exact_parameter_count_on_meta_device() -> None:
     candidate = {
