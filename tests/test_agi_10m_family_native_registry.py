@@ -71,8 +71,10 @@ def test_family_constraints_and_parameter_accounting_are_explicit() -> None:
         assert row["parameter_target"] == 10_000_000
         assert row["parameter_tolerance_pct"] == 1
         assert row["compiler_status"] != "compiled"
-        if row["candidate_id"] not in overrides:
-            assert row["evidence_status"] == "unvalidated"
+        assert row["evidence_status"] in {
+            "unvalidated",
+            "runtime_smoke_passed_no_training",
+        }
 
 
 def test_committed_v2_registry_is_reproducible() -> None:
