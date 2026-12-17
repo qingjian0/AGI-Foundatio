@@ -13,7 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -25,7 +25,7 @@ except ModuleNotFoundError:
 ATOM = "http://www.w3.org/2005/Atom"
 ARXIV = "http://arxiv.org/schemas/atom"
 API_URL = "https://export.arxiv.org/api/query"
-ID_RE = re.compile(r"(?<![A-Za-z0-9])((?:[a-z][a-z-]+/)?(?:\d{4}\.\d{4,5}|\d{7}))(?:v\d+)?", re.I)
+ID_RE = re.compile(r"(?<![A-Za-z0-9])((?:[a-z][a-z-]+/)?(?:\d{4}\.\d{4,5}|\d{7}))(?:v\d+)?", re.IGNORECASE)
 
 
 def normalize_arxiv_id(value: Any) -> str | None:
@@ -173,7 +173,7 @@ def enrich_jsonl(input_path: Path, output_path: Path, cache_path: Path, *, batch
                 row["arxiv_metadata"] = item
                 provenance = {
                     "provider": "arXiv Atom API",
-                    "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                    "retrieved_at": datetime.now(UTC).isoformat(),
                     "api_url": item["metadata_url"],
                     "mapping_version": "arxiv-category-map-v1",
                 }
@@ -200,7 +200,7 @@ def enrich_jsonl(input_path: Path, output_path: Path, cache_path: Path, *, batch
         "records_enriched": enriched,
         "records_not_found": len(set(ids)) - len(metadata),
         "provider": "https://export.arxiv.org/api/query",
-        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "retrieved_at": datetime.now(UTC).isoformat(),
         "request_policy": {"serial_connections": 1, "minimum_interval_seconds": 3.0, "max_ids_per_request": 50},
         "mapping_version": "arxiv-category-map-v1",
     }
