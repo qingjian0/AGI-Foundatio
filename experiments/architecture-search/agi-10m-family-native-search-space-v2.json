@@ -2838,5 +2838,21 @@
       ],
       "compiler_status": "original_hypothesis_only"
     }
-  ]
+  ],
+  "registry_overrides": {
+    "execution_status": "family_native_specs_generated; one_transformer_and_one_ssm_candidate_compiler_implemented; training_not_run",
+    "family_status": {
+      "state_space": {
+        "compiler_status": "diagonal_ssm_reference_compiler_implemented_ci_pending"
+      }
+    },
+    "candidates": {
+      "F10-SSM-001": {
+        "compiler_status": "family_compiler_implemented_ci_pending",
+        "parameter_status": "budget_solver_implemented_ci_pending",
+        "implementation_status": "reference_implementation_added_ci_pending",
+        "evidence_status": "unvalidated_until_ci"
+      }
+    }
+  }
 }
