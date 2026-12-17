@@ -1,0 +1,113 @@
+{
+  "schema_version": "agi-100m-family-runtime-comparison-v1",
+  "workflow_run_id": 50170057433,
+  "workflow_commit": "6f48acd4bc2e91fad7ea5b8d70b5a3b20d71ce48",
+  "device": "cpu",
+  "torch_version": "2.16.0+cpu",
+  "threads": 1,
+  "batch_size": 1,
+  "short_sequence_length": 8,
+  "optimizer_step_included": false,
+  "results": [
+    {
+      "candidate_id": "A100-TRF-001",
+      "family": "transformer",
+      "trainable_parameters": 100024704,
+      "trainable_tensor_count": 147,
+      "finite_gradient_tensor_count": 147,
+      "loss": 5.5272297859191895,
+      "initialization_seconds": 0.833305798000012,
+      "forward_seconds": 0.07848846699999967,
+      "backward_seconds": 0.2099294229999913,
+      "forward_tokens_per_second": 101.92580267875576,
+      "backward_tokens_per_second": 38.10804548345914,
+      "peak_rss_bytes_after_backward": 1155248128,
+      "evidence": "8-token CPU forward/backward smoke; no optimizer step or full-context profile"
+    },
+    {
+      "candidate_id": "A100-SSM-001",
+      "family": "state_space",
+      "trainable_parameters": 99999240,
+      "trainable_tensor_count": 147,
+      "finite_gradient_tensor_count": 147,
+      "loss": 5.945672035217285,
+      "initialization_seconds": 0.47531208099999844,
+      "forward_seconds": 0.18991321500000424,
+      "backward_seconds": 0.2976794389999924,
+      "forward_tokens_per_second": 42.12450407940185,
+      "backward_tokens_per_second": 26.874546750271875,
+      "peak_rss_bytes_after_backward": 1353809920,
+      "evidence": "8-token CPU forward/backward smoke; no optimizer step or full-context profile"
+    },
+    {
+      "candidate_id": "A100-RWKV-001",
+      "family": "rwkv",
+      "trainable_parameters": 99999672,
+      "trainable_tensor_count": 363,
+      "finite_gradient_tensor_count": 363,
+      "loss": 5.690028190612793,
+      "initialization_seconds": 0.5313955820000018,
+      "forward_seconds": 0.33962460200000066,
+      "backward_seconds": 1.056205171000002,
+      "forward_tokens_per_second": 23.555419580587348,
+      "backward_tokens_per_second": 7.574285962286758,
+      "peak_rss_bytes_after_backward": 1315811328,
+      "evidence": "8-token CPU forward/backward smoke; no optimizer step or full-context profile"
+    },
+    {
+      "candidate_id": "A100-LIN-001",
+      "family": "linear_attention",
+      "trainable_parameters": 99971370,
+      "trainable_tensor_count": 45,
+      "finite_gradient_tensor_count": 45,
+      "short_sequence_runtime": {
+        "sequence_length": 2,
+        "optimizer_step_validated": true,
+        "optimizer_step_seconds": 0.8437394999999981,
+        "adamw_moment_bytes": 799770960,
+        "peak_rss_bytes_after_backward_and_optimizer": 2136674304
+      },
+      "chunk64_runtime": {
+        "sequence_length": 64,
+        "forward_seconds": 2.457414533000005,
+        "backward_seconds": 4.506751446999999,
+        "forward_tokens_per_second": 26.043632094040305,
+        "backward_tokens_per_second": 14.200916281416575,
+        "peak_rss_bytes_after_backward": 2132676608
+      },
+      "context2048_runtime": {
+        "sequence_length": 2048,
+        "forward_seconds": 52.73877329299998,
+        "backward_seconds": 156.685320709,
+        "forward_tokens_per_second": 38.8329093022691,
+        "backward_tokens_per_second": 13.070784108765354,
+        "peak_rss_bytes_after_backward": 3025113088,
+        "optimizer_step_included": false
+      },
+      "evidence": "full-context CPU forward/backward passed; AdamW update separately validated at sequence length 2"
+    }
+  ],
+  "interpretation": {
+    "comparable_scope": "All four candidates were run on CPU, PyTorch 2.16.0+cpu, one thread, batch 1. Transformer, diagonal SSM and RWKV use sequence length 8; linear attention also has separate sequence 2, 64 and 2048 profiles.",
+    "no_family_ranking": "Short-sequence timings are not a fair family ranking because architecture kernels and context lengths differ; no full-context or same-accelerator matched timing exists for Transformer, SSM or RWKV.",
+    "training_runs": 0,
+    "family_winner": null
+  },
+  "full_context_profile_reference": {
+    "candidate_id": "A100-LIN-001",
+    "measured_sequence_length": 2048,
+    "forward_seconds": 52.73877329299998,
+    "backward_seconds": 156.685320709,
+    "peak_rss_bytes_after_backward": 3025113088
+  },
+  "corpus": {
+    "planned_bytes": 2000000000,
+    "active_sources": 14,
+    "approved_sources": 0,
+    "assembled_bytes": 0
+  },
+  "training": {
+    "formal_100m_runs": 0,
+    "matched_100m_family_runs": 0
+  }
+}
