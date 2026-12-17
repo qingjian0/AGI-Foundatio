@@ -40,6 +40,7 @@ def _write_release_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path, Path
             "source_id": source_id,
             "dataset_id": dataset_id,
             "revision": revision,
+            "category": "toy",
             "access_status": "public",
         })
         allocations.append({
