@@ -1,6 +1,6 @@
 # Top-30 fusion component budget audit v1
 
-**Status:** F0/F1/F2 parameter inventories and the joint F1/F2 language-model path are implemented and covered by CPU tests. F1/F2 end-to-end training and matched capability evaluation remain pending. No fusion variant is promoted.
+**Status:** F0/F1/F2 parameter inventories and the joint F1/F2 language-model path are implemented. A paired F0/F1 training runner, checkpoint hashing, and F2 checkpoint-reuse verification are now implemented with one-step integration tests wired into CI. The full three-seed training run and matched capability evaluation remain pending. No fusion variant is promoted.
 
 ## 1. Fixed parameter budget
 
@@ -59,7 +59,7 @@ The current implementation is in `src/agi_ai/fact_slot_fusion.py`.
 - F2 can copy the exact source value span selected by the model; its indexed-output mode emits the slot pointer and copied UTF-8 bytes. Unknown routes use the configured abstention output.
 - The executable budget audit checks component sums against the instantiated joint model's actual trainable parameter count.
 
-Relevant tests: `tests/test_fact_slot_fusion.py`, `tests/test_fact_slot_retriever.py`, and `tests/test_top30_fusion_budget.py`.
+Relevant tests: `tests/test_fact_slot_fusion.py`, `tests/test_fact_slot_retriever.py`, `tests/test_top30_fusion_budget.py`, and `tests/test_top30_fusion_training.py`.
 
 ## 5. Matched F0/F1/F2 training design
 
@@ -81,7 +81,7 @@ All metadata supplied to F1/F2 must be derived from the prompt's own canonical b
 
 Still required:
 
-1. Train F0, F1, and F2 end-to-end with identical seeds, manifests, optimizer settings, update counts, and token/example budgets.
+1. Execute the full F0/F1 training run for seeds 17, 29, and 43; F2 reuses the corresponding F1 checkpoint and is not trained separately.
 2. Record initialization, sampler, loss, final-weight, and training-trace hashes for every seed.
 3. Evaluate localization accuracy separately from answerability routing and exact value generation/copy.
 4. Report answerable EM, unknown EM, raw and threshold-gated EM, balanced accuracy, false-accept and false-unknown rates, AUROC/AUPRC, byte accuracy, latency, and paired confidence intervals.
