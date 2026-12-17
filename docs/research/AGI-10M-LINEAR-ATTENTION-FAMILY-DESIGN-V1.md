@@ -1,6 +1,6 @@
 # AGI-10M Linear-Attention Family Design — F10-LIN-019
 
-**Status:** standalone compiler and runtime implementation committed; CI validation pending.  
+**Status:** standalone compiler and runtime validation passed in Architecture CI run 50053114131.  
 **Candidate:** `F10-LIN-019`  
 **Claim boundary:** ELU+1 causal linear-attention reference, not an exact RetNet, GLA, or DeltaNet reproduction.
 
@@ -84,7 +84,7 @@ Reference: https://proceedings.mlr.press/v119/katharopoulos20a.html
 
 ## 6. Promotion gates
 
-A successful compiler/runtime pass would make this a fourth executable family candidate. It would not establish a performance win. F10-LIN-019 must pass its own parameter and runtime tests, join the shared matched-token-budget pilot, and then enter the held-out long-context, delayed-recall, causal-intervention, and compositional-generalization suite.
+The compiler/runtime pass makes this the fourth executable family candidate. It does not establish a performance win. F10-LIN-019 must pass its own parameter and runtime tests, join the shared matched-token-budget pilot, and then enter the held-out long-context, delayed-recall, causal-intervention, and compositional-generalization suite.
 
 
 ## 7. Implementation checkpoint
@@ -95,3 +95,8 @@ The standalone implementation is now represented by:
 - tests/test_agi_10m_linear_attention_compiler.py — formula equality, finite gradients, stream/chunk equivalence, causality, reset, batch isolation, long-run finiteness, and unsupported-mechanism rejection.
 
 The shared trainer and seven-candidate CI matrix include F10-LIN-019. Its measured runtime status will only be promoted after the corresponding workflow passes; this implementation checkpoint does not claim training or an architecture win.
+
+
+## 8. CI validation result (2026-12-17)
+
+Architecture workflow run 50053114131 completed successfully. The instantiated parameter count matches the formula at 10,000,917. All 45 trainable tensors receive finite gradients. Forward output, chunked streaming equivalence, causal-prefix invariance, state reset, batch isolation, and long-sequence finite-state gates passed. The same CI workflow also completed the one-step training-path smoke for all seven matrix candidates. F10-LIN-019's 4-byte/one-update smoke loss was 5.8286219 nats per byte with maximum absolute logit 1.7396600. Formal matched-budget training remains unrun.
