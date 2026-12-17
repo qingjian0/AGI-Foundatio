@@ -166,6 +166,10 @@ def main() -> None:
         "candidate_runtime_smoke_passed": report["candidate_runtime_smoke_passed"],
         "candidate_training_runs": report["candidate_training_runs"],
         "status": report["status"],
+        "cpu_benchmark": next(
+            (row.get("cpu_benchmark") for row in report["results"] if row.get("cpu_benchmark")),
+            None,
+        ),
         "report_path": REPORT_PATH.relative_to(ROOT).as_posix(),
     }, ensure_ascii=False, indent=2))
     if report["status"] != "passed":
