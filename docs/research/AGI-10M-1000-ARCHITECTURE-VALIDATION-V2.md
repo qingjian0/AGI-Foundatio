@@ -94,4 +94,4 @@ Candidate \`F10-SSM-001\` is the first state-space candidate selected for an exe
 
 The implementation is explicitly a **diagonal recurrent SSM reference design** under the registry's \`s4_like\` family label. It is not an exact S4, S5, or Mamba reproduction. Unsupported variants, scan algorithms, and dt parameterizations are rejected rather than silently translated.
 
-The parameter solver selects width 1243 and predicts 9,997,449 trainable parameters (−0.02551% from 10M). The PyTorch model ties byte input/output embeddings and checks formula-vs-instantiated parameter equality. CI performs forward/backward, finite-gradient, and causal-prefix tests. This candidate remains unvalidated until the current CI run passes; no training has been run.
+The parameter solver selects width 1244 and predicts 10,001,760 trainable parameters (+0.0176% from 10M). The PyTorch model ties byte input/output embeddings and checks formula-vs-instantiated parameter equality. CI performs forward/backward, finite-gradient, and causal-prefix tests. This candidate remains unvalidated until the current CI run passes; no training has been run.

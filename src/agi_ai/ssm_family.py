@@ -48,7 +48,7 @@ def ssm_parameter_count(width: int, state_dim: int, depth: int, conv_kernel: int
     per_layer = (
         2 * width * width
         + 3 * width * state_dim
-        + (9 + conv_kernel) * width
+        + (6 + conv_kernel) * width
     )
     return embedding + outer_norm + depth * per_layer
 

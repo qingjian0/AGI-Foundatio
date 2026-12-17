@@ -25,20 +25,20 @@ def _candidate(candidate_id: str = "F10-SSM-001") -> dict:
 
 def test_ssm_budget_solver_fits_ten_million_parameters() -> None:
     solution = solve_ssm_budget(_candidate())
-    assert solution.hidden_width == 1243
+    assert solution.hidden_width == 1244
     assert solution.state_dim == 32
     assert solution.depth == 3
     assert solution.conv_kernel == 4
     assert solution.scan_algorithm == "chunked_sequential"
     assert solution.dt_parameterization == "fixed_dt"
-    assert solution.trainable_parameters_formula == 9_997_449
+    assert solution.trainable_parameters_formula == 10_001_760
     assert solution.relative_error_pct < 1.0
 
 
 def test_ssm_formula_matches_instantiated_pytorch_parameters() -> None:
     model = DiagonalSSMFamilyModel(_candidate())
     manifest = model.parameter_manifest()
-    assert model.count_parameters() == 9_997_449
+    assert model.count_parameters() == 10_001_760
     assert model.count_parameters() == manifest["solution"]["trainable_parameters_formula"]
     assert manifest["tied_input_output_embedding"] is True
 
