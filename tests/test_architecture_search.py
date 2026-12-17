@@ -20,12 +20,12 @@ def test_generator_is_deterministic_and_emits_one_hundred_per_family() -> None:
     assert first == second
     assert first["candidate_count"] == 1000
     assert first["family_count"] == 10
-    assert first["unique_topology_count"] == 1000
+    assert first["unique_configuration_count"] == 1000
     assert len({row["candidate_id"] for row in first["candidates"]}) == 1000
     assert {row["family"] for row in first["candidates"]} == set(FAMILY_NAMES)
     for summary in first["family_summaries"]:
         assert summary["selected"] == 100
-        assert summary["unique_topologies"] == 100
+        assert summary["unique_configurations"] == 100
 
 
 def test_all_static_candidates_match_the_declared_parameter_window() -> None:

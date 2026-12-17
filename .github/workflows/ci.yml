@@ -55,7 +55,7 @@ jobs:
           rows = [json.loads(line) for line in (root / "candidates.jsonl").read_text().splitlines()]
           summary = json.loads((root / "summary.json").read_text())
           assert len(rows) == 1000
-          assert summary["unique_topology_count"] == 1000
+          assert summary["unique_configuration_count"] == 1000
           assert all(row["status"] == "static_candidate_not_trained" for row in rows)
           print(f"architecture candidates validated: {len(rows)}")
           PY

@@ -252,7 +252,7 @@ def _candidate_pool(family: str, target_parameters: int, tolerance: float) -> li
                     "parameter_delta_pct": (parameter_count - target_parameters)
                     / target_parameters
                     * 100,
-                    "topology_fingerprint": fingerprint,
+                    "config_fingerprint": fingerprint,
                 }
             )
     return pool
@@ -278,7 +278,7 @@ def build_candidate_manifest(
         pool.sort(
             key=lambda row: (
                 abs(row["estimated_trainable_parameters"] - target_parameters),
-                row["topology_fingerprint"],
+                row["config_fingerprint"],
             )
         )
         selected = pool[:candidates_per_family]
@@ -305,7 +305,7 @@ def build_candidate_manifest(
                 "estimated_forward_flops_per_token": approx_flops,
                 "estimated_cache_bytes_at_context": _cache_bytes(config),
                 "cache_dtype_assumption": "fp16_or_bf16",
-                "topology_fingerprint": row["topology_fingerprint"],
+                "config_fingerprint": row["config_fingerprint"],
                 "parameter_count_kind": "analytical_template_estimate_not_instantiated",
                 "status": "static_candidate_not_trained",
             }
@@ -316,8 +316,8 @@ def build_candidate_manifest(
                 "family": family,
                 "pool_size_in_parameter_window": len(pool),
                 "selected": len(family_candidates),
-                "unique_topologies": len(
-                    {item["topology_fingerprint"] for item in family_candidates}
+                "unique_configurations": len(
+                    {item["config_fingerprint"] for item in family_candidates}
                 ),
                 "min_estimated_parameters": min(
                     item["estimated_trainable_parameters"] for item in family_candidates
@@ -327,7 +327,7 @@ def build_candidate_manifest(
                 ),
             }
         )
-    fingerprints = [row["topology_fingerprint"] for row in candidates]
+    fingerprints = [row["config_fingerprint"] for row in candidates]
     return {
         "schema_version": "agi100m-architecture-candidates-1.0",
         "target_parameters": target_parameters,
@@ -336,8 +336,10 @@ def build_candidate_manifest(
         "max_sequence_length": MAX_SEQUENCE_LENGTH,
         "candidate_count": len(candidates),
         "family_count": len(FAMILY_NAMES),
-        "unique_topology_count": len(set(fingerprints)),
+        "unique_configuration_count": len(set(fingerprints)),
         "candidate_status": "static_design_only",
+        "structural_family_count": len(FAMILY_NAMES),
+        "configuration_count_is_not_topology_count": True,
         "parameter_count_warning": (
             "Counts are analytical estimates for declared templates. They are not "
             "instantiated-model tensor counts and do not establish executable validity."
