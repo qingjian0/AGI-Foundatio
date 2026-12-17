@@ -32,12 +32,13 @@ def _write_release_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path, Path
     for index in range(14):
         source_id = f"source-{index:02d}"
         dataset_id = f"org/dataset-{index:02d}"
-        revision = f"revision-{index:02d}"
+        revision = f"{index:040x}"
         approval_id = f"approval-{index:02d}"
         sources.append({
             "source_id": source_id,
             "dataset_id": dataset_id,
             "revision": revision,
+            "access_status": "public",
         })
         allocations.append({
             "source_id": source_id,
@@ -159,7 +160,7 @@ def test_100m_training_release_gate_rejects_missing_source_approvals(
 def test_100m_training_release_gate_rejects_stale_source_revision(
     tmp_path: Path,
 ) -> None:
-    corpus, release_path, registry_path, mixture_path, _ = _write_release_fixture(tmp_path)
+    corpus, release_path, registry_path, mixture_path, approval_path, _ = _write_release_fixture(tmp_path)
     release = json.loads(release_path.read_text(encoding="utf-8"))
     release["source_stats"]["source-00"]["revision"] = "unpinned-revision"
     release_path.write_text(json.dumps(release), encoding="utf-8")
@@ -172,6 +173,7 @@ def test_100m_training_release_gate_rejects_stale_source_revision(
             required_approvals=14,
             registry_path=registry_path,
             mixture_path=mixture_path,
+            approvals_path=approval_path,
         )
 
 
