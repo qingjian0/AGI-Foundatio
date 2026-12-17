@@ -21,13 +21,13 @@ def test_all_25_families_have_explicit_native_mechanism_contracts() -> None:
         "original_hypothesis_specification_required": 5,
         "theory_specification_required": 5,
     }
-    assert report["candidate_readiness_counts"] == {
-        "family_native_compiler_runtime_validated": 40,
-        "exact_10m_reference_prototype": 120,
-        "legacy_module_available_requires_10m_adapter": 200,
-        "native_module_required": 240,
-        "original_hypothesis_specification_required": 200,
-        "theory_specification_required": 200,
+    assert report["candidate_implementation_counts"] == {
+        "runtime_smoke_passed": 4,
+        "schema_generated_only": 996,
+    }
+    assert report["candidate_parameter_status_counts"] == {
+        "formula_matches_instantiated_parameter_count": 4,
+        "not_compiled": 996,
     }
     assert report["candidate_variants_compiled"] == 4
     assert report["candidate_models_instantiated"] == 4
