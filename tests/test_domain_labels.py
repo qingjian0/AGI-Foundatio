@@ -28,3 +28,36 @@ def test_explicit_domain_label_is_supported_as_taxonomy_value() -> None:
     result = classify_domain_from_metadata({"domain_label": "science_technology"})
     assert result is not None
     assert result["domain_label"] == "science_technology"
+
+from scripts.export_hf_dataset import normalize_export_record
+
+
+def test_exporter_attaches_metadata_label_and_audit_provenance() -> None:
+    source = {
+        "source_id": "fixture_math",
+        "dataset_license": "cc0-1.0",
+        "required_domain_label": "math_logic",
+    }
+    row = normalize_export_record(
+        {"id": "paper-1", "text": "A mathematical paper.", "metadata": {"categories": ["math.NT"]}},
+        source,
+    )
+    assert row is not None
+    assert row["domain_label"] == "math_logic"
+    assert row["domain_label_method"] == "explicit_taxonomy_metadata_v1"
+    assert row["domain_label_confidence"] == 1.0
+    assert row["domain_label_evidence"] == [{"field": "categories", "value": "math.NT"}]
+
+
+def test_exporter_leaves_unclassifiable_record_unlabeled() -> None:
+    source = {
+        "source_id": "fixture_math",
+        "dataset_license": "cc0-1.0",
+        "required_domain_label": "math_logic",
+    }
+    row = normalize_export_record(
+        {"id": "paper-2", "text": "A paper.", "metadata": {"title": "Miscellaneous"}},
+        source,
+    )
+    assert row is not None
+    assert "domain_label" not in row
