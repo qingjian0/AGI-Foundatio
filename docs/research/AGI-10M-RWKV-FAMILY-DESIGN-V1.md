@@ -1,6 +1,6 @@
 # AGI-10M RWKV Family Design — Candidate F10-RWKV-003
 
-**Status:** design decision only; no RWKV code, parameter solver, runtime smoke, or training has been implemented.
+**Status:** the RWKV-inspired F10-RWKV-003 reference compiler and tests have been added; latest commit is pending GitHub Actions validation. No training run has been performed.
 
 ## 1. Why this candidate
 
@@ -12,7 +12,7 @@ The family-native registry's first five RWKV entries expose materially different
 - head size: 96
 - depth: 6
 
-This is a research variant, not a claim of exact RWKV-4, RWKV-5, or RWKV-6 reproduction. The 96-wide head is a candidate-specific design choice; published RWKV-V5 material commonly describes head size 64. The implementation must record this deviation.
+This is a research variant, not a claim of exact RWKV-4, RWKV-5, RWKV-6, or RWKV-7 reproduction. The time-mix WKV path uses raw receptance as the matrix-state query and a SiLU output gate, in line with the later RWKV matrix-state design direction; channel mixing retains a sigmoid receptance gate. The 96-wide head is a candidate-specific design choice; published RWKV-V5 material commonly describes head size 64. The implementation must record this deviation.
 
 ## 2. Mechanism contract
 
@@ -100,7 +100,14 @@ The solver's formula must be tested against instantiated PyTorch parameter count
 - Matrix-state WKV costs (O(d_h^2)) state per head. The compiler must report state memory, not only parameter count.
 - No architecture winner can be selected from parameter count or smoke tests alone.
 
-## 7. References
+## 7. Implementation checkpoint
+
+- Added `src/agi_ai/rwkv_family.py`, a family-specific parameter solver and token-step matrix-state reference model.
+- Added `scripts/compile_agi_10m_rwkv_candidates.py` and `tests/test_agi_10m_rwkv_compiler.py`.
+- The compiler is configured for `F10-RWKV-003` and records its custom semantics; it does not claim exact published RWKV checkpoint reproduction.
+- Candidate-specific training runs remain 0; runtime status remains pending until CI completes.
+
+## 8. References
 
 - RWKV official architecture history and mechanism notes: https://wiki.rwkv.com/basic/architecture
 - RWKV-4 paper (EMNLP 2023): https://aclanthology.org/2023.findings-emnlp.936/
