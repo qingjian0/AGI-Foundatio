@@ -228,3 +228,19 @@ The design-level integer budget solution is hidden width 677 and FFN width 1,354
 - Reference design: `docs/research/AGI-10M-LINEAR-ATTENTION-FAMILY-DESIGN-V1.md`.
 
 **Evidence boundary:** this is a selected design and algebraic budget calculation only. No linear-attention compiler, instantiated model, runtime test, or training run has been committed. The executable family count remains 3 until the implementation and CI gates pass. The selected design follows the ELU+1 causal linear-attention recurrence in Katharopoulos et al. (ICML 2020); it is not an exact RetNet, GLA, or DeltaNet reproduction.
+
+
+## 15. F10-LIN-019 implementation and CI validation (2026-12-17)
+
+This section supersedes the Section 14 design-only status.
+
+- The fourth executable family compiler is now committed: standalone ELU+1 causal linear attention in `src/agi_ai/linear_attention_family.py`.
+- Compiler and report entry point: `scripts/compile_agi_10m_linear_attention_candidates.py`.
+- Runtime regression suite: `tests/test_agi_10m_linear_attention_compiler.py`.
+- Candidate parameter formula equals instantiated PyTorch trainable tensors: **10,000,917** parameters, width 677, feature dimension 384, FFN width 1,354, depth 3.
+- Recurrent state: 781,056 float32 values / **3,124,224 bytes per sequence**.
+- CI run **50053114131** passed. The linear-attention compiler report confirms all 45 trainable tensors receive finite gradients; full/chunked stream equivalence, causal-prefix invariance, state reset, batch isolation, and long-sequence finite-state checks all passed.
+- The same workflow completed one optimizer update for each of the seven candidates. For F10-LIN-019, this used seed 17 and only 4 target bytes; initial loss was **5.8286219 nats/byte**, maximum absolute logit **1.7396600**, and measured smoke throughput **38.42 target bytes/s** on the CI runner. These are initialization/adapter-smoke observations, not training-quality measurements.
+- The default pilot matrix is now **7 candidates × 3 seeds × 262,144 target bytes = 5,505,024 target bytes**, executed sequentially.
+- **Formal matched-budget training runs remain 0.** The 2B-byte corpus plan still has 0 approved sources and 0 assembled corpus bytes. No architecture winner or capability claim is made.
+- The candidate is an ELU+1 causal linear-attention reference, not an exact RetNet, GLA, or DeltaNet reproduction.
