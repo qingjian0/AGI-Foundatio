@@ -36,6 +36,31 @@ def test_parser_tracks_utf8_value_spans_and_answer_marker() -> None:
     assert parsed.answer_position == parsed.source.index(b"<A>")
     assert parsed.value_token_ids[1] == tuple("東京".encode("utf-8"))
 
+def test_parser_tracks_alternate_format_byte_spans() -> None:
+    prompt = "FACTS[k1=abc;k2=東京] QUERY[k2] <A>"
+    parsed = parse_canonical_retrieval_prompt(prompt)
+    assert parsed.fact_keys == ("k1", "k2")
+    assert parsed.query_key == "k2"
+    assert [parsed.source[start:end] for start, end in parsed.value_spans] == [
+        b"abc", "東京".encode("utf-8")
+    ]
+    assert parsed.answer_position == parsed.source.index(b"<A>")
+
+
+def test_fusion_forward_accepts_alternate_format_ood_prompt() -> None:
+    batch = build_fusion_batch(["FACTS[k1=alpha;k2=东京] QUERY[k2] <A>"])
+    model = _build_model("F1")
+    outputs = model(
+        batch["input_ids"],
+        query_keys=batch["query_keys"],
+        fact_keys=batch["fact_keys"],
+        value_token_ids=batch["value_token_ids"],
+        answer_positions=batch["answer_positions"],
+    )
+    assert outputs["logits"].shape == (*batch["input_ids"].shape, 256)
+    assert torch.isfinite(outputs["logits"]).all()
+
+
 
 @pytest.mark.parametrize(
     "prompt, message",
