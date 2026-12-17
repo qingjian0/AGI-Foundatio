@@ -31,7 +31,7 @@ The formula and the CPU-instantiated trainable parameter count match exactly. Th
 
 Recurrent inference state: 2,634,624 float32 elements or 10,538,496 bytes (about 10.06 MiB) per sequence.
 
-The 64-token non-reentrant activation-checkpoint path is enabled by default during gradient-enabled training. At the declared context 2,048 this creates 32 checkpoint chunks. The aggregate recurrent checkpoint-boundary state estimate is 337,231,872 bytes (about 321.5 MiB) per sequence across all chunks.
+The 64-token non-reentrant activation-checkpoint path is enabled by default during gradient-enabled training. At the declared context 2,048 this creates 32 checkpoint chunks. The aggregate recurrent checkpoint-boundary state estimate is 337,231,872 bytes (about 321.6 MiB) per sequence across all chunks.
 
 This boundary estimate excludes checkpointed hidden-chunk inputs, other activations, gradients, optimizer state, temporary buffers, and allocator overhead. It is not a measured end-to-end peak-memory figure.
 
