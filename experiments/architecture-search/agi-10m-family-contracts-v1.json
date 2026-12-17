@@ -1,0 +1,278 @@
+{
+  "schema_version": "agi-10m-family-contracts-v1",
+  "target_trainable_parameters": 10000000,
+  "source_context": {
+    "current_branch": "research/agi-10m-1000-architecture-v2",
+    "legacy_reference_branch": "research/agi-10m-1000-architecture-v1",
+    "note": "Legacy modules are reference code on the older research branch and are not yet integrated as 10M candidate compilers in v2."
+  },
+  "lifecycle_order": [
+    "catalogued",
+    "specified",
+    "compiled",
+    "instantiated",
+    "runtime_validated",
+    "trained",
+    "evaluated"
+  ],
+  "readiness_statuses": [
+    "exact_10m_reference_prototype",
+    "legacy_module_available_requires_10m_adapter",
+    "component_available_family_wrapper_required",
+    "native_module_required",
+    "theory_specification_required",
+    "original_hypothesis_specification_required"
+  ],
+  "families": [
+    {
+      "family": "transformer",
+      "provenance_type": "established",
+      "core_mechanism": "causal self-attention with position-aware token mixing and feed-forward blocks",
+      "readiness_status": "legacy_module_available_requires_10m_adapter",
+      "reference_module": "TransformerBlock in legacy architecture_modules.py",
+      "supported_mechanisms": "full/local/linear attention; rotary, ALiBi, and relative-position paths",
+      "semantic_boundary": "block_sparse, latent, and none attention variants need explicit native definitions; absolute position embeddings are not currently implemented",
+      "next_gate": "Implement factor-specific attention backends and 10M measured-parameter calibration."
+    },
+    {
+      "family": "recurrent",
+      "provenance_type": "established",
+      "core_mechanism": "persistent hidden-state transition using a recurrent cell",
+      "readiness_status": "exact_10m_reference_prototype",
+      "reference_module": "Recurrent10M in current v2 branch; RNN/GRU/LSTM components in legacy modules",
+      "supported_mechanisms": "10M low-rank recurrent baseline exists; legacy RNN/GRU/LSTM modules are available",
+      "semantic_boundary": "Registry state_update labels are not direct cell-type declarations; each mapping needs a documented transition equation.",
+      "next_gate": "Compile candidate-specific cells and audit actual state transitions and exact parameter count."
+    },
+    {
+      "family": "state_space",
+      "provenance_type": "established",
+      "core_mechanism": "input-conditioned state-space transition with causal scan",
+      "readiness_status": "legacy_module_available_requires_10m_adapter",
+      "reference_module": "SSMBlock in legacy architecture_modules.py",
+      "supported_mechanisms": "selective/gated/diagonal variants and sequential/chunked/parallel reference scans",
+      "semantic_boundary": "This is a research SSM implementation, not a claim of exact Mamba/S4 reproduction; registry state_update values need explicit translation.",
+      "next_gate": "Port SSM reference, calibrate to 10M, and test scan equivalence/stability."
+    },
+    {
+      "family": "linear_attention",
+      "provenance_type": "established",
+      "core_mechanism": "causal kernelized attention with recurrent feature accumulators",
+      "readiness_status": "component_available_family_wrapper_required",
+      "reference_module": "TransformerBlock(attention=linear) in legacy architecture_modules.py",
+      "supported_mechanisms": "ELU+1 feature-map causal linear attention reference",
+      "semantic_boundary": "A component path is not a standalone RetNet/GLA/DeltaNet family implementation; each target variant needs its own mechanism specification.",
+      "next_gate": "Build a standalone linear-attention family and tests for causality and sequence-length scaling."
+    },
+    {
+      "family": "convolution",
+      "provenance_type": "established",
+      "core_mechanism": "causal temporal convolution or long-convolution sequence model",
+      "readiness_status": "native_module_required",
+      "reference_module": "No standalone native family module found in inspected v1 module stack",
+      "supported_mechanisms": "Depthwise causal convolution is only a subcomponent inside the SSM reference",
+      "semantic_boundary": "Do not promote the SSM depthwise convolution component as a TCN/Hyena implementation.",
+      "next_gate": "Implement a native TCN/long-convolution block and causal tests."
+    },
+    {
+      "family": "rwkv",
+      "provenance_type": "established",
+      "core_mechanism": "time-mixing and channel-mixing recurrent sequence architecture",
+      "readiness_status": "native_module_required",
+      "reference_module": "No RWKV-native implementation found in inspected v1 module stack",
+      "supported_mechanisms": "None recorded",
+      "semantic_boundary": "A generic RNN/GRU is not an RWKV-equivalent implementation.",
+      "next_gate": "Implement RWKV-style time/channel mixing and recurrent-state equivalence tests."
+    },
+    {
+      "family": "hybrid_sequence",
+      "provenance_type": "established",
+      "core_mechanism": "explicit composition of two or more sequence-model mechanisms",
+      "readiness_status": "legacy_module_available_requires_10m_adapter",
+      "reference_module": "HybridInterface and hybrid components in legacy architecture_modules.py",
+      "supported_mechanisms": "Transformer+GRU, SSM+retrieval, transformer+memory, and selected hybrid compositions",
+      "semantic_boundary": "Only enumerated compositions have module paths; do not assume every arbitrary cross-family pairing is executable.",
+      "next_gate": "Port supported composition registry, then reject unimplemented combinations."
+    },
+    {
+      "family": "mixture_of_experts",
+      "provenance_type": "established",
+      "core_mechanism": "sparse token routing to conditionally active expert networks",
+      "readiness_status": "legacy_module_available_requires_10m_adapter",
+      "reference_module": "MoEBlock and MoEStack in legacy architecture_modules.py",
+      "supported_mechanisms": "token-choice top-k and expert-choice dispatch reference paths",
+      "semantic_boundary": "Generic module_choice/dense routing labels need distinct semantics; routing must prove unselected experts are not executed.",
+      "next_gate": "Port MoE and audit total/active parameters, routing loads, and balance loss."
+    },
+    {
+      "family": "memory_augmented",
+      "provenance_type": "established",
+      "core_mechanism": "neural state controller with differentiable episodic read/write",
+      "readiness_status": "exact_10m_reference_prototype",
+      "reference_module": "EpisodicMemory10M in current v2 branch; MemoryController in legacy modules",
+      "supported_mechanisms": "Exact 10M recurrent+episodic retrieval reference; FIFO/ring/key-value memory component paths in legacy modules",
+      "semantic_boundary": "The M10 baseline does not instantiate the 40 catalog variants individually.",
+      "next_gate": "Compile memory-policy variants and test read/write semantics, capacity, and streaming state."
+    },
+    {
+      "family": "hierarchical_memory",
+      "provenance_type": "established",
+      "core_mechanism": "multi-tier working, episodic, and long-term memory with consolidation",
+      "readiness_status": "legacy_module_available_requires_10m_adapter",
+      "reference_module": "MemoryController(hierarchical=True) in legacy architecture_modules.py",
+      "supported_mechanisms": "Working/episodic/long-term tier and consolidation pathways",
+      "semantic_boundary": "Catalog memory labels alone do not specify tier counts or consolidation policy.",
+      "next_gate": "Port tier policies and validate isolation, promotion, and consolidation behavior."
+    },
+    {
+      "family": "retrieval_neural",
+      "provenance_type": "established",
+      "core_mechanism": "external dense/sparse retrieval followed by neural fusion",
+      "readiness_status": "legacy_module_available_requires_10m_adapter",
+      "reference_module": "RetrievalFusion in legacy architecture_modules.py",
+      "supported_mechanisms": "Dense/sparse/hybrid scoring, learned/BM25/hybrid retrieval and gated/cross-attention fusion",
+      "semantic_boundary": "Current v2 factor schema lacks a complete retriever/index/fusion tuple.",
+      "next_gate": "Define explicit retriever, index, and fusion factors before compilation."
+    },
+    {
+      "family": "world_model_latent",
+      "provenance_type": "established",
+      "core_mechanism": "latent-state transition model with predictive observation/reward objectives",
+      "readiness_status": "native_module_required",
+      "reference_module": "No JEPA/RSSM/world-model-native module found in inspected v1 module stack",
+      "supported_mechanisms": "None recorded",
+      "semantic_boundary": "A recurrent language model is not a latent world model without predictive latent objectives and transition tests.",
+      "next_gate": "Implement latent dynamics, prediction heads, and multi-step rollout evaluation."
+    },
+    {
+      "family": "graph_relational",
+      "provenance_type": "established",
+      "core_mechanism": "message passing or relational attention over explicit graph structure",
+      "readiness_status": "native_module_required",
+      "reference_module": "No graph-native family module found in inspected v1 module stack",
+      "supported_mechanisms": "None recorded",
+      "semantic_boundary": "Sequence attention alone does not implement graph message passing or edge-conditioned relations.",
+      "next_gate": "Implement graph batch interface, message passing, and permutation/edge tests."
+    },
+    {
+      "family": "liquid_continuous",
+      "provenance_type": "established",
+      "core_mechanism": "continuous-time recurrent dynamics with input-dependent time constants",
+      "readiness_status": "native_module_required",
+      "reference_module": "No LTC/CfC-native module found in inspected v1 module stack",
+      "supported_mechanisms": "None recorded",
+      "semantic_boundary": "A conventional gated RNN is not equivalent to liquid continuous-time dynamics.",
+      "next_gate": "Implement stable time-constant integration and step-size sensitivity tests."
+    },
+    {
+      "family": "diffusion_autoregressive",
+      "provenance_type": "established",
+      "core_mechanism": "iterative denoising model coupled to autoregressive generation",
+      "readiness_status": "native_module_required",
+      "reference_module": "No diffusion-native family module found in inspected v1 module stack",
+      "supported_mechanisms": "None recorded",
+      "semantic_boundary": "A causal decoder without a denoising objective is not a diffusion architecture.",
+      "next_gate": "Implement noise schedule, denoiser, and autoregressive coupling objective."
+    },
+    {
+      "family": "causal_structural",
+      "provenance_type": "theoretical",
+      "core_mechanism": "structural causal variables, mechanisms, and explicit intervention operators",
+      "readiness_status": "theory_specification_required",
+      "reference_module": "No native causal-structural architecture module found",
+      "supported_mechanisms": "Concept-level research target only",
+      "semantic_boundary": "Must define graph variables, structural equations, interventions, and identifiability assumptions before model compilation.",
+      "next_gate": "Write an executable SCM specification and intervention invariance tests."
+    },
+    {
+      "family": "active_inference",
+      "provenance_type": "theoretical",
+      "core_mechanism": "belief-state inference and policy selection under expected free energy",
+      "readiness_status": "theory_specification_required",
+      "reference_module": "No native active-inference module found",
+      "supported_mechanisms": "Concept-level research target only",
+      "semantic_boundary": "Predictive loss alone does not establish active inference; belief updates and policy objectives must be explicit.",
+      "next_gate": "Specify generative model, belief update, policy space, and free-energy terms."
+    },
+    {
+      "family": "neurosymbolic",
+      "provenance_type": "theoretical",
+      "core_mechanism": "neural representation coupled to typed symbolic operators or execution",
+      "readiness_status": "theory_specification_required",
+      "reference_module": "No native neurosymbolic execution module found",
+      "supported_mechanisms": "Concept-level research target only",
+      "semantic_boundary": "Token-level reasoning or tool calls alone do not establish symbolic execution semantics.",
+      "next_gate": "Define operator type system, executor, grounding interface, and compositionality tests."
+    },
+    {
+      "family": "cognitive_workspace",
+      "provenance_type": "theoretical",
+      "core_mechanism": "competition for a limited workspace and broadcast to specialist modules",
+      "readiness_status": "theory_specification_required",
+      "reference_module": "No native global-workspace module found",
+      "supported_mechanisms": "Concept-level research target only",
+      "semantic_boundary": "A generic router is not a workspace unless access competition and broadcast dynamics are measurable.",
+      "next_gate": "Specify workspace capacity, arbitration, broadcast, and module-response tests."
+    },
+    {
+      "family": "compositional_program",
+      "provenance_type": "theoretical",
+      "core_mechanism": "structured latent program generation and execution over reusable operators",
+      "readiness_status": "theory_specification_required",
+      "reference_module": "No native program-induction/execution module found",
+      "supported_mechanisms": "Concept-level research target only",
+      "semantic_boundary": "Latent iterative refinement is not program execution without typed operators and execution traces.",
+      "next_gate": "Define program representation, interpreter, operator library, and held-out composition tasks."
+    },
+    {
+      "family": "meta_learning_controller",
+      "provenance_type": "original",
+      "core_mechanism": "controller that learns update strategies across task distributions",
+      "readiness_status": "original_hypothesis_specification_required",
+      "reference_module": "No native meta-learning controller found",
+      "supported_mechanisms": "Original architecture hypothesis; no executable module yet",
+      "semantic_boundary": "Must distinguish inner-loop adaptation, outer-loop objective, and task-distribution sampling.",
+      "next_gate": "Specify bi-level objective and demonstrate adaptation on held-out tasks."
+    },
+    {
+      "family": "active_experimenter",
+      "provenance_type": "original",
+      "core_mechanism": "agent that chooses experiments/actions to reduce uncertainty or improve a model",
+      "readiness_status": "original_hypothesis_specification_required",
+      "reference_module": "No native active-experimenter module found",
+      "supported_mechanisms": "Original architecture hypothesis; no executable module yet",
+      "semantic_boundary": "Must define action space, intervention interface, information-gain/reward objective, and budget.",
+      "next_gate": "Build an experiment environment and test decision quality against random/oracle policies."
+    },
+    {
+      "family": "self_modeling",
+      "provenance_type": "original",
+      "core_mechanism": "explicit model of internal competence/state with error-triggered repair",
+      "readiness_status": "original_hypothesis_specification_required",
+      "reference_module": "No native self-model/self-repair module found",
+      "supported_mechanisms": "Original architecture hypothesis; no executable module yet",
+      "semantic_boundary": "A monitoring metric is not self-modeling unless it predicts capability/error and controls repair actions.",
+      "next_gate": "Specify self-state variables, prediction targets, repair operators, and recovery tests."
+    },
+    {
+      "family": "causal_memory_world",
+      "provenance_type": "original",
+      "core_mechanism": "integrated causal model, episodic memory, and latent world dynamics",
+      "readiness_status": "original_hypothesis_specification_required",
+      "reference_module": "No integrated native module found",
+      "supported_mechanisms": "Original architecture hypothesis; no executable module yet",
+      "semantic_boundary": "Combining labels does not define interaction semantics between causal graph, memory, and world transition.",
+      "next_gate": "Specify interfaces and ablations for each mechanism before implementation."
+    },
+    {
+      "family": "adaptive_cognitive_router",
+      "provenance_type": "original",
+      "core_mechanism": "learned allocation of tasks to heterogeneous cognitive modules",
+      "readiness_status": "original_hypothesis_specification_required",
+      "reference_module": "No native adaptive cognitive router found",
+      "supported_mechanisms": "Original architecture hypothesis; no executable module yet",
+      "semantic_boundary": "Must define module contracts, routing observations/actions, feedback objective, and non-routing fallback.",
+      "next_gate": "Specify module API, router loss, execution accounting, and held-out task routing tests."
+    }
+  ]
+}
