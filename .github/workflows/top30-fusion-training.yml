@@ -1,13 +1,6 @@
 name: Top-30 F0 F1 fusion training
 
 on:
-  push:
-    branches:
-      - research/top30-unified-research-v01
-    paths:
-      - "scripts/run_top30_fusion_training.py"
-      - "scripts/evaluate_top30_fusion_checkpoint.py"
-      - ".github/workflows/top30-fusion-training.yml"
   workflow_dispatch:
     inputs:
       seeds:
