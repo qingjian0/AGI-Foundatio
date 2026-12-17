@@ -13,10 +13,10 @@
   },
   "sources": [
     {
-      "source_id": "fineweb2_zh_hans",
+      "source_id": "fineweb2_mandarin",
       "dataset_id": "HuggingFaceFW/fineweb-2",
       "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
-      "config": "cmn_Hans",
+      "config": "cmn_Hani",
       "split": "train",
       "category": "chinese",
       "access_status": "public",
@@ -30,13 +30,13 @@
         "url",
         "language"
       ],
-      "notes": "FineWeb2 Chinese Simplified config; config viewer returned upstream 503 in this audit, so exporter must verify config availability before extraction. Preserve URL/language/source metadata."
+      "notes": "FineWeb2 Mandarin Chinese config (cmn_Hani, verified in the pinned upstream dataset card). It does not distinguish Simplified from Traditional script; preserve URL and language metadata."
     },
     {
-      "source_id": "fineweb2_zh_hant",
+      "source_id": "fineweb2_cantonese",
       "dataset_id": "HuggingFaceFW/fineweb-2",
       "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
-      "config": "zho_Hant",
+      "config": "yue_Hani",
       "split": "train",
       "category": "chinese",
       "access_status": "public",
@@ -50,13 +50,13 @@
         "url",
         "language"
       ],
-      "notes": "FineWeb2 Chinese Traditional config; config viewer returned upstream 503 in this audit, so exporter must verify config availability before extraction."
+      "notes": "FineWeb2 Cantonese config (yue_Hani, verified in the pinned upstream dataset card); classified as Chinese language data, not mislabeled as Traditional Mandarin."
     },
     {
-      "source_id": "fineweb2_en",
-      "dataset_id": "HuggingFaceFW/fineweb-2",
-      "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
-      "config": "eng_Latn",
+      "source_id": "fineweb_en",
+      "dataset_id": "HuggingFaceFW/fineweb",
+      "revision": "9bb295ddab0e05d785b879661af7260fed5140fc",
+      "config": "default",
       "split": "train",
       "category": "english",
       "access_status": "public",
@@ -70,7 +70,7 @@
         "url",
         "language"
       ],
-      "notes": "FineWeb2 English config; preserve original page URL and language identifier."
+      "notes": "FineWeb English web corpus; default config verified in the pinned upstream dataset card. Preserve URL and language metadata."
     },
     {
       "source_id": "fineweb2_multilingual_other",
@@ -90,7 +90,7 @@
         "url",
         "language"
       ],
-      "notes": "Multilingual long-tail sample excluding Chinese and English; config/selector must be materialized and audited before export. Exporter resolves this selector against the pinned dataset config list and excludes cmn/zho/eng configs."
+      "notes": "FineWeb2 multilingual long-tail selector excluding Mandarin (cmn), Cantonese (yue), and English (eng) configs; exporter resolves the selector against the pinned dataset config list."
     },
     {
       "source_id": "fineweb_edu_en",

@@ -79,7 +79,7 @@ def iter_dataset_records(
         names = get_dataset_config_names(dataset_id, revision=revision)
         selected = [
             name for name in names
-            if not any(code in name.lower() for code in ("cmn", "zho", "eng"))
+            if not any(code in name.lower() for code in ("cmn", "zho", "yue", "eng"))
         ]
         if not selected:
             raise RuntimeError("multilingual selector resolved to zero configs")

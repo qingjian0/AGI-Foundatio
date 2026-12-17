@@ -49,6 +49,20 @@ def test_corpus_plan_totals_two_billion_byte_tokens_and_18_sources() -> None:
     assert result["pending_source_approval_count"] == 14
 
 
+def test_fineweb_sources_use_verified_language_configs_and_english_dataset() -> None:
+    registry, mixture, _approvals = _real_files()
+    sources = {row["source_id"]: row for row in registry["sources"]}
+    assert sources["fineweb2_mandarin"]["config"] == "cmn_Hani"
+    assert sources["fineweb2_cantonese"]["config"] == "yue_Hani"
+    assert sources["fineweb_en"]["dataset_id"] == "HuggingFaceFW/fineweb"
+    assert sources["fineweb_en"]["config"] == "default"
+    chinese = mixture["categories"][0]
+    assert sum(row["target_bytes"] for row in chinese["allocations"]) == 700_000_000
+    assert {row["source_id"] for row in chinese["allocations"]} == {
+        "fineweb2_mandarin", "fineweb2_cantonese"
+    }
+
+
 def test_strict_mode_requires_every_used_source_approved() -> None:
     registry, mixture, approvals = _real_files()
     result = validate_plan(registry, mixture, approvals, strict_approved=True)
