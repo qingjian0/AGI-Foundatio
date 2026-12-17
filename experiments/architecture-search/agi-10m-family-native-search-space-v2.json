@@ -2844,10 +2844,19 @@
     "family_status": {
       "state_space": {
         "compiler_status": "diagonal_ssm_reference_compiler_implemented_ci_pending"
+      },
+      "rwkv": {
+        "compiler_status": "rwkv_matrix_state_reference_compiler_added_ci_pending"
       }
     },
     "candidates": {
       "F10-SSM-001": {
+        "compiler_status": "family_compiler_implemented_ci_pending",
+        "parameter_status": "budget_solver_implemented_ci_pending",
+        "implementation_status": "reference_implementation_added_ci_pending",
+        "evidence_status": "unvalidated_until_ci"
+      },
+      "F10-RWKV-003": {
         "compiler_status": "family_compiler_implemented_ci_pending",
         "parameter_status": "budget_solver_implemented_ci_pending",
         "implementation_status": "reference_implementation_added_ci_pending",
