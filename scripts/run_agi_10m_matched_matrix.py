@@ -61,7 +61,6 @@ def main() -> None:
                 sys.executable, str(trainer),
                 "--candidate", candidate,
                 "--corpus", str(args.corpus),
-                "--corpus-sha256", expected_corpus_hash,
                 "--token-budget", str(args.token_budget),
                 "--batch-size", str(args.batch_size),
                 "--sequence-length", str(args.sequence_length),
@@ -93,6 +92,9 @@ def main() -> None:
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     expected_corpus_hash = corpus_sha256(args.corpus)
+    for command in commands:
+        corpus_index = command.index("--corpus") + 2
+        command[corpus_index:corpus_index] = ["--corpus-sha256", expected_corpus_hash]
     output_rows: list[dict[str, Any]] = []
     for command in commands:
         subprocess.run(command, check=True)
