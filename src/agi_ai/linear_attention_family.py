@@ -70,7 +70,7 @@ def linear_attention_parameter_count(
 def solve_linear_attention_budget(
     candidate: dict[str, Any],
     *,
-    max_hidden_width: int = 2048,
+    max_hidden_width: int = 4096,
 ) -> LinearAttentionBudgetSolution:
     """Solve integer dimensions while preserving the candidate mechanisms."""
     if candidate.get("family") != "linear_attention":
@@ -215,9 +215,9 @@ class _LinearAttentionBlock(nn.Module):
 class LinearAttentionFamilyModel(nn.Module):
     """10M ELU+1 causal linear-attention model with explicit recurrent state."""
 
-    def __init__(self, candidate: dict[str, Any]) -> None:
+    def __init__(self, candidate: dict[str, Any], *, max_hidden_width: int = 4096) -> None:
         super().__init__()
-        self.solution = solve_linear_attention_budget(candidate)
+        self.solution = solve_linear_attention_budget(candidate, max_hidden_width=max_hidden_width)
         width = self.solution.hidden_width
         self.embedding = nn.Embedding(VOCAB_SIZE, width)
         nn.init.normal_(self.embedding.weight, mean=0.0, std=0.02)
@@ -265,7 +265,7 @@ class LinearAttentionFamilyModel(nn.Module):
             self.solution.feature_dim * self.solution.hidden_width + self.solution.feature_dim
         )
         return {
-            "architecture": "elu_plus_one_causal_linear_attention_10m",
+            "architecture": "elu_plus_one_causal_linear_attention",
             "target_parameters": self.solution.target_parameters,
             "trainable_parameters": self.count_parameters(),
             "parameter_error_pct": self.solution.relative_error_pct,
