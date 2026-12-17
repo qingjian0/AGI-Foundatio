@@ -352,7 +352,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
                 ):
                     logits = model(inputs)
                     if not isinstance(logits, Tensor):
-                        raise RuntimeError("model must return a logits tensor")
+                        raise TypeError("model must return a logits tensor")
                     loss = F.cross_entropy(
                         logits.reshape(-1, 256), targets.reshape(-1)
                     )
