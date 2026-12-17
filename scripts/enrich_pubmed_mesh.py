@@ -167,6 +167,10 @@ class PubMedMetadataClient:
             self.cache["pmcid:" + pmcid] = {"pmid": pmid}
         pmids = {value for kind, value in unique if kind == "pmid"}
         pmids.update(pmid_to_pmcid.values())
+        for pmcid in pmcids:
+            cached_mapping = self.cache.get("pmcid:" + pmcid, {})
+            if cached_mapping.get("pmid"):
+                pmids.add(str(cached_mapping["pmid"]))
         missing = sorted(pmid for pmid in pmids if "pmid:" + pmid not in self.cache)
         for offset in range(0, len(missing), 200):
             batch = missing[offset:offset + 200]
