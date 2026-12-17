@@ -4134,7 +4134,7 @@
         "family_index": 3,
         "variant_index": 19
       },
-      "compiler_status": "linear_attention_family_compiler_runtime_smoke_passed",
+      "compiler_status": "family_compiler_runtime_smoke_passed",
       "parameter_target": 10000000,
       "parameter_tolerance_pct": 1,
       "parameter_status": "formula_matches_instantiated_parameter_count",
