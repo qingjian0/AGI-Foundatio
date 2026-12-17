@@ -22,7 +22,8 @@ def test_all_25_families_have_explicit_native_mechanism_contracts() -> None:
         "theory_specification_required": 5,
     }
     assert report["candidate_implementation_counts"] == {
-        "runtime_smoke_passed": 4,
+        "extended_runtime_validation_passed": 1,
+        "runtime_smoke_passed": 3,
         "schema_generated_only": 996,
     }
     assert report["candidate_parameter_status_counts"] == {
