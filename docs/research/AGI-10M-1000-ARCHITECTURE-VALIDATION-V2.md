@@ -244,3 +244,14 @@ This section supersedes the Section 14 design-only status.
 - The default pilot matrix is now **7 candidates × 3 seeds × 262,144 target bytes = 5,505,024 target bytes**, executed sequentially.
 - **Formal matched-budget training runs remain 0.** The 2B-byte corpus plan still has 0 approved sources and 0 assembled corpus bytes. No architecture winner or capability claim is made.
 - The candidate is an ELU+1 causal linear-attention reference, not an exact RetNet, GLA, or DeltaNet reproduction.
+
+
+### 15.1 Final integrated CI and candidate-level accounting
+
+The follow-up integrated workflow **50055530046** completed successfully on 2026-12-17:
+- All registry/factor-grid/family-contract/deterministic-generation audits passed.
+- All four selected family-native candidate compiler/runtime steps passed: Transformer, SSM, RWKV, and linear attention.
+- Seven-candidate one-step training smoke and initial loss/logit calibration passed.
+- Full targeted pytest command passed: **60 tests**.
+- The audit artifact reports **4 candidate variants compiled, instantiated, and runtime-validated; 996 remain schema-generated only; formal matched-budget training runs = 0**. The four validated rows comprise three `runtime_smoke_passed` and one `extended_runtime_validation_passed` (RWKV). This is deliberately not counted as 40 validated variants merely because the linear-attention family has 40 catalogue specifications.
+- Artifact: https://github.com/qingjian0/AGI-Foundatio/actions/runs/50055530046/artifacts/17117436766
