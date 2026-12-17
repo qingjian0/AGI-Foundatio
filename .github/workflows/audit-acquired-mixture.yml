@@ -90,6 +90,14 @@ jobs:
           run-id: ${{ github.event.inputs.source_run_id || '49860814531' }}
           github-token: ${{ github.token }}
           path: /tmp/agi-mixture
+      - name: Preserve verified token-budget and dynamic-mixture summaries
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/agi-mixture-audit/source-summaries
+          for name in expansion-audit.json mixture-rebalance-plan.json dynamic-mixture-plan.json; do
+            test -s "/tmp/agi-mixture/$name"
+            cp "/tmp/agi-mixture/$name" "/tmp/agi-mixture-audit/source-summaries/$name"
+          done
       - name: Locate expansion JSONL shards
         id: inputs
         shell: bash
