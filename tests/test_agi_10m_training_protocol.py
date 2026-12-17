@@ -54,9 +54,9 @@ def test_learning_rate_schedule_has_warmup_and_cosine_floor() -> None:
     assert scheduled_learning_rate(99, 100, base, 0.1) == pytest.approx(base * 0.1)
 
 
-def test_training_matrix_is_exactly_three_reference_and_three_family_models() -> None:
+def test_training_matrix_contains_three_reference_and_four_family_models() -> None:
     assert SUPPORTED_CANDIDATES == (
-        "R10", "M10", "T10", "F10-TRF-026", "F10-SSM-001", "F10-RWKV-003"
+        "R10", "M10", "T10", "F10-TRF-026", "F10-SSM-001", "F10-RWKV-003", "F10-LIN-019"
     )
 
 
