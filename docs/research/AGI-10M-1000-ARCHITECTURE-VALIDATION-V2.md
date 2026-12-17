@@ -2,7 +2,7 @@
 
 **Branch:** `research/agi-10m-1000-architecture-v2`  
 **Base:** current repository `main` at refresh time.  
-**Status (2026-12-17):** 1,000-candidate registry imported; three exact-10M reference prototypes retained; one Transformer-family candidate compiler and one diagonal-SSM reference compiler implemented. CI for the latest SSM fixes is queued; neither new family compiler has a completed matched-budget training run.
+**Status (2026-12-17):** 1,000-candidate registry imported; three exact-10M reference prototypes retained; one Transformer-family candidate compiler, one diagonal-SSM reference compiler, and one RWKV-inspired matrix-state reference compiler implemented. CI for the latest SSM fixes is queued; neither new family compiler has a completed matched-budget training run.
 
 ## 1. Mainline refresh
 
@@ -104,3 +104,13 @@ The parameter solver selects width 1244 and predicts 10,001,760 trainable parame
 - Latest branch comparison at this checkpoint: 51 commits ahead of `main`, 0 behind.
 - Latest commit CI: push run `49984970318`; architecture PR run `49984972305`; foundation PR run `49984972273`. All were queued at the latest poll; no pass/fail conclusion is recorded yet.
 - Pull request #47 remains Draft. Do not promote it until clean CI, matched-budget training, and held-out evaluation evidence exist.
+
+
+## 10. Third family compiler: RWKV-inspired matrix-state reference
+
+- Added `src/agi_ai/rwkv_family.py`, with a family-native integer parameter solver, tied byte embeddings, time-mix token shift, matrix-valued WKV state, input-conditioned row decay, SiLU output gate, and squared-ReLU channel mixing.
+- Target: `F10-RWKV-003` with head size 96 and depth 6. Solver-selected hidden width 384 and channel width 794; the documented formula predicts 10,001,820 trainable parameters (+0.0182%). These numbers remain pending CI formula-vs-instantiation confirmation.
+- Per-sequence recurrent state is predicted as 225,792 float32 scalars (903,168 bytes) for six layers; runtime confirmation is pending CI.
+- Added streaming/chunk-equivalence, causality, finite-gradient, parameter-count and unsupported-factor tests, plus a smoke CLI and CI integration.
+- The implementation is explicitly RWKV-inspired, not an exact RWKV-4/5/6/7 reproduction. It is not trained.
+- The schema's registry override marks the RWKV candidate as pending CI; the deterministic generator remains the source of registry status.
