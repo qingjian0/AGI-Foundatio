@@ -288,7 +288,12 @@ class ArchitectureCandidateLM(nn.Module):
         layers = int(config["n_layers"])
         vocab = int(config.get("vocab_size", 16_384))
         heads = int(config.get("n_heads", 1))
-        inner = int(config.get("inner_size", config.get("ffn_hidden_size", width * 4)))
+        inner = int(
+            config.get(
+                "channel_size",
+                config.get("inner_size", config.get("ffn_hidden_size", width * 4)),
+            )
+        )
         ffn = int(config.get("ffn_hidden_size", width * 4))
         self.max_seq_len = int(config.get("max_seq_len", 2_048))
         self.embedding = nn.Embedding(vocab, width)

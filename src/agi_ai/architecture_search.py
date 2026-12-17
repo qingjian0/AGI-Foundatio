@@ -125,48 +125,64 @@ def estimate_trainable_parameters(config: dict[str, Any]) -> int:
         per_layer = 2 * hidden * hidden + 2 * hidden * kv_width + ffn_parameters + 2 * hidden
     elif family == "linear_kernel_attention":
         feature_dim = int(config["feature_dim"])
-        per_layer = mha_attention + 2 * hidden * feature_dim + ffn_parameters + 2 * hidden
+        per_layer = (
+            2 * hidden * heads * feature_dim
+            + 2 * hidden * hidden
+            + ffn_parameters
+            + 2 * hidden
+        )
     elif family == "state_space":
-        per_layer = _ssm_layer_parameters(
-            hidden,
-            int(config["inner_size"]),
-            int(config["state_size"]),
-            int(config["conv_kernel"]),
-            int(config["dt_rank"]),
+        inner = int(config["inner_size"])
+        state = int(config["state_size"])
+        per_layer = (
+            2 * hidden * inner
+            + 2 * inner * state
+            + state
+            + inner * hidden
+            + ffn_parameters
+            + 2 * hidden
         )
     elif family == "rwkv_like":
-        channel = int(config["channel_size"])
-        rank = int(config["time_mix_rank"])
-        per_layer = 5 * hidden * hidden + 3 * hidden * channel + 2 * hidden + 2 * hidden * rank
+        channel = int(config.get("channel_size", ffn))
+        per_layer = (
+            3 * hidden * hidden
+            + hidden * channel
+            + ffn_parameters
+            + 3 * hidden
+        )
     elif family == "retention_retnet":
-        per_layer = 5 * hidden * hidden + ffn_parameters + 2 * hidden + heads
+        per_layer = 4 * hidden * hidden + ffn_parameters + 2 * hidden + heads
     elif family == "gated_rnn_gru":
         recurrent = int(config["recurrent_size"])
         gates = 3 if config["cell_type"] == "gru" else 4
         per_layer = (
-            2 * hidden * recurrent
+            gates * recurrent * hidden
             + gates * recurrent * recurrent
-            + gates * recurrent * hidden
             + 2 * gates * recurrent
-            + hidden
+            + recurrent * hidden
+            + ffn_parameters
+            + 2 * hidden
         )
     elif family == "hybrid_attention_recurrence":
         attention_layers = max(
             1, min(layers - 1, round(layers * float(config["attention_fraction"])))
         ) if layers > 1 else 1
         state_layers = layers - attention_layers
-        state_params = _ssm_layer_parameters(
-            hidden,
-            int(config["inner_size"]),
-            int(config["state_size"]),
-            int(config["conv_kernel"]),
-            int(config["dt_rank"]),
+        inner = int(config["inner_size"])
+        state = int(config["state_size"])
+        state_params = (
+            2 * hidden * inner
+            + 2 * inner * state
+            + state
+            + inner * hidden
+            + ffn_parameters
+            + 2 * hidden
         )
         per_layer_total = attention_layers * standard_block + state_layers * state_params
         return embeddings_and_final_norm + per_layer_total
     elif family == "memory_augmented":
         slots = int(config["memory_slots"])
-        per_layer = standard_block + 4 * hidden * hidden + hidden
+        per_layer = standard_block + 4 * hidden * hidden
         return embeddings_and_final_norm + layers * per_layer + slots * hidden
     else:
         raise ValueError(f"unknown architecture family: {family}")

@@ -4,7 +4,7 @@ import pytest
 import torch
 
 from agi_ai.architecture_models import FAMILIES, build_architecture_model
-from agi_ai.architecture_search import audit_torch_model
+from agi_ai.architecture_search import audit_torch_model, estimate_trainable_parameters
 
 
 def _config(family: str) -> dict:
@@ -27,6 +27,8 @@ def _config(family: str) -> dict:
         "cell_type": "gru",
         "attention_fraction": 0.5,
         "memory_slots": 8,
+        "channel_size": 20,
+        "time_mix_rank": 4,
     }
     return config
 
@@ -45,6 +47,7 @@ def test_every_family_runs_forward_loss_backward_and_parameter_audit(family: str
     assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in trainable)
     report = audit_torch_model(model, candidate_id=family)
     assert report["trainable_parameters"] == model.trainable_parameter_count()
+    assert report["trainable_parameters"] == estimate_trainable_parameters(_config(family))
     assert report["trainable_parameters"] > 0
 
 
