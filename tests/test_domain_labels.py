@@ -75,3 +75,31 @@ def test_exporter_reads_top_level_taxonomy_fields() -> None:
     assert row is not None
     assert row["domain_label"] == "math_logic"
     assert row["domain_label_evidence"] == [{"field": "categories", "value": "math.NT"}]
+
+
+def test_exporter_consumes_arxiv_enrichment_metadata_with_provenance() -> None:
+    source = {
+        "source_id": "fixture_arxiv",
+        "dataset_license": "cc0-1.0",
+        "required_domain_label": "math_logic",
+    }
+    row = normalize_export_record(
+        {
+            "id": "2301.01234",
+            "text": "An arXiv abstract.",
+            "arxiv_metadata": {
+                "arxiv_id": "2301.01234",
+                "primary_category": "math.NT",
+                "categories": ["math.NT", "math.AG"],
+            },
+            "arxiv_metadata_provenance": {
+                "provider": "arXiv Atom API",
+                "mapping_version": "arxiv-category-map-v1",
+            },
+        },
+        source,
+    )
+    assert row is not None
+    assert row["domain_label"] == "math_logic"
+    assert row["domain_label_method"] == "explicit_taxonomy_metadata_v1"
+    assert row["domain_label_provenance"]["provider"] == "arXiv Atom API"
