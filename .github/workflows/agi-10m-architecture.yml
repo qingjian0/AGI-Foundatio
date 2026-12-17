@@ -1,0 +1,51 @@
+name: AGI-10M architecture prototype validation
+
+on:
+  push:
+    branches:
+      - research/agi-10m-1000-architecture-v2
+    paths:
+      - "src/agi_ai/scale10m.py"
+      - "experiments/architecture-search/agi-10m-1000-registry-v1.json"
+      - "scripts/audit_agi_10m_registry.py"
+      - "tests/test_scale10m.py"
+      - "tests/test_agi_10m_registry.py"
+      - ".github/workflows/agi-10m-architecture.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/agi_ai/scale10m.py"
+      - "experiments/architecture-search/agi-10m-1000-registry-v1.json"
+      - "scripts/audit_agi_10m_registry.py"
+      - "tests/test_scale10m.py"
+      - "tests/test_agi_10m_registry.py"
+      - ".github/workflows/agi-10m-architecture.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  exact-10m-prototypes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Audit 1,000-candidate registry
+        run: python scripts/audit_agi_10m_registry.py
+      - name: Test exact parameter budgets and runtime paths
+        run: python -m pytest -q tests/test_scale10m.py tests/test_agi_10m_registry.py
+      - name: Upload stage-1 coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi-10m-stage1-coverage
+          path: reports/agi-10m-stage1-coverage-v1.json
+          if-no-files-found: error
+          retention-days: 90
