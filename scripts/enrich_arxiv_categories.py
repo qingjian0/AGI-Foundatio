@@ -25,7 +25,7 @@ except ModuleNotFoundError:
 ATOM = "http://www.w3.org/2005/Atom"
 ARXIV = "http://arxiv.org/schemas/atom"
 API_URL = "https://export.arxiv.org/api/query"
-ID_RE = re.compile(r"(?<![A-Za-z0-9])((?:[a-z][a-z-]+/)?(?:\d{4}\.\d{4,5}|\d{7}))(?:v\d+)?", re.IGNORECASE)
+ID_RE = re.compile(r"(?<![A-Za-z0-9])((?:[a-z][a-z.-]+/)?(?:\d{4}\.\d{4,5}|\d{7}))(?:v\d+)?", re.IGNORECASE)
 
 
 def normalize_arxiv_id(value: Any) -> str | None:
