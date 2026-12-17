@@ -101,7 +101,7 @@ def _iter_jsonl(path: Path):
             except json.JSONDecodeError as error:
                 raise ValueError(f"{path}:{line_number}: invalid JSON: {error}") from error
             if not isinstance(row, dict):
-                raise ValueError(f"{path}:{line_number}: each JSONL row must be an object")
+                raise TypeError(f"{path}:{line_number}: each JSONL row must be an object")
             yield line_number, row
 
 
