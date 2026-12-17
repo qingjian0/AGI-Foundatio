@@ -244,8 +244,10 @@ def prepare_corpus(
                                 rejected_count += 1
                                 continue
 
-                        if source.get("required_domain_label"):
-                            if row.get("domain_label") != source["required_domain_label"]:
+                        if (
+                            source.get("required_domain_label")
+                            and row.get("domain_label") != source["required_domain_label"]
+                        ):
                                 rows_rejected += 1
                                 rejected_count += 1
                                 continue

@@ -64,7 +64,7 @@ def test_mixture_rejects_unpinned_used_source_revision() -> None:
 
 
 def test_adaptive_mix_is_bounded_and_normalized() -> None:
-    registry, mixture, approvals = _real_files()
+    _registry, mixture, _approvals = _real_files()
     categories = {row["category"] for row in mixture["categories"]}
     baseline = {category: 1.0 for category in categories}
     current = {category: 1.0 for category in categories}
