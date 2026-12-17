@@ -200,7 +200,7 @@ class _RWKVBlock(nn.Module):
         """Return finite, strictly bounded input-conditioned decay per head channel."""
         shape = (shifted_input.shape[0], self.heads, self.head_size)
         logits = self.decay_base.unsqueeze(0) + self.decay_projection(shifted_input).view(shape)
-        logits = logits.clamp(min=-5.0, max=5.0)
+        logits = logits.clamp(min=-5.0, max=3.0)
         return torch.exp(-torch.exp(logits))
 
     def step(self, x: Tensor, state: RWKVLayerState) -> tuple[Tensor, RWKVLayerState]:

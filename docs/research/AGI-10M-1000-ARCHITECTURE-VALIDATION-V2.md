@@ -129,5 +129,5 @@ Three candidate-specific compilers passed GitHub Actions validation on branch co
 - Architecture Push run: 50019000485 — passed.
 - Architecture PR run: 50019010931 — passed.
 - Foundation PR run: 50019010904 — passed, including full tests, Foundation training smoke checks, multi-seed orchestrator smoke, and Ruff.
-- RWKV validation includes parameter-formula equality, forward/backward, finite gradients, causal-prefix invariance, streaming/chunk equivalence, reset and batch-isolation tests, bounded decay, and a long-sequence finite-state check. The compiler report records CPU token throughput, process-wide peak RSS, and recurrent state bytes.
+- The original RWKV runtime smoke passed on d97ba21. Additional reset, batch-isolation, bounded-decay, long-sequence finite-state, and CPU benchmark checks were added afterward; those extended checks are pending the next clean Actions run.
 - Candidate-specific training runs remain **0**; these CI results validate implementation and runtime smoke only, not learning quality or architecture ranking.

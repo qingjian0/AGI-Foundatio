@@ -37,7 +37,7 @@ qquad
 y_t = r_t\left(S_{t-1}+\operatorname{diag}(u)k_t^\top v_t\right).
 ]
 
-The reference implementation produces input-conditioned row decay as `decay = exp(-exp(clamp(decay_base + decay_projection(xg), -5, 5)))`. The row convention is explicit: the decay vector multiplies the first WKV matrix axis. This is a compact Finch-inspired dynamic-decay variant, not the exact LoRA parameterization used by published RWKV-V6.
+The reference implementation produces input-conditioned row decay as `decay = exp(-exp(clamp(decay_base + decay_projection(xg), -5, 3)))`. The row convention is explicit: the decay vector multiplies the first WKV matrix axis. The float32 clamp interval [-5, 3] keeps computed decay strictly positive (approximately 1.9e-9 to 0.9933), avoiding underflow to zero. This is a compact Finch-inspired dynamic-decay variant, not the exact LoRA parameterization used by published RWKV-V6.
 
 This recurrence is the compact recurrent form of the RWKV matrix-valued WKV update. It must not be replaced with generic attention or a generic RNN cell.
 
