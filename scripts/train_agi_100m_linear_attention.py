@@ -1,0 +1,477 @@
+"""Train the AGI-100M byte-language-model reference on an approved corpus release.
+
+The trainer streams random byte windows from the prepared 2B-byte corpus via
+the repository's read-only mmap sampler. A real run requires a release
+manifest with all 14 active source approvals and a matching SHA-256.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import random
+import resource
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import torch
+from torch import Tensor
+from torch.nn import functional as F
+
+try:
+    from scripts.train_agi_10m_candidate import (
+        ByteCorpus,
+        corpus_sha256,
+        evaluate,
+        optimizer_for,
+        scheduled_learning_rate,
+    )
+except ModuleNotFoundError:
+    from train_agi_10m_candidate import (
+        ByteCorpus,
+        corpus_sha256,
+        evaluate,
+        optimizer_for,
+        scheduled_learning_rate,
+    )
+
+from agi_ai.linear_attention_family import LinearAttentionFamilyModel
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_MODEL_MANIFEST = (
+    ROOT / "experiments/architecture-search/agi-100m-linear-attention-reference-v1.json"
+)
+DEFAULT_OUTPUT_DIR = Path("agi-100m-run")
+EXPECTED_CORPUS_BYTES = 2_000_000_000
+EXPECTED_ACTIVE_APPROVALS = 14
+
+
+def load_model_candidate(path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Translate the immutable 100M JSON architecture manifest into a candidate."""
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    architecture = manifest["architecture"]
+    candidate = {
+        "family": manifest["family"],
+        "parameter_target": int(manifest["target_trainable_parameters"]),
+        "parameter_tolerance_pct": float(manifest["parameter_tolerance_pct"]),
+        "factors": {
+            "kernel_map": architecture["kernel_map"],
+            "feature_dim": int(architecture["feature_dim"]),
+            "recurrent_update": architecture["recurrent_update"],
+            "position": architecture["position"],
+            "depth": int(architecture["layer_count"]),
+            "context": int(architecture["context_length"]),
+        },
+    }
+    return manifest, candidate
+
+
+def steps_for_budget(
+    token_budget: int,
+    batch_size: int,
+    sequence_length: int,
+    gradient_accumulation_steps: int,
+) -> int:
+    """Compute exact optimizer updates; never silently drop a partial batch."""
+    values = (token_budget, batch_size, sequence_length, gradient_accumulation_steps)
+    if min(values) < 1:
+        raise ValueError("token budget, batch size, sequence length, and accumulation must be positive")
+    tokens_per_update = batch_size * sequence_length * gradient_accumulation_steps
+    if token_budget % tokens_per_update:
+        raise ValueError(
+            f"token_budget {token_budget} must be divisible by "
+            f"batch_size * sequence_length * gradient_accumulation_steps "
+            f"({tokens_per_update})"
+        )
+    return token_budget // tokens_per_update
+
+
+def validate_release_manifest(
+    corpus_path: Path,
+    release_manifest_path: Path,
+    *,
+    expected_target_bytes: int = EXPECTED_CORPUS_BYTES,
+    required_approvals: int = EXPECTED_ACTIVE_APPROVALS,
+) -> dict[str, Any]:
+    """Require a fully prepared, exact-size, approved, hash-matching corpus release."""
+    release = json.loads(release_manifest_path.read_text(encoding="utf-8"))
+    if release.get("status") != "prepared":
+        raise ValueError("corpus release status must be 'prepared'")
+    target_bytes = int(release.get("target_bytes", -1))
+    actual_bytes = int(release.get("actual_bytes", -1))
+    if target_bytes != expected_target_bytes or actual_bytes != expected_target_bytes:
+        raise ValueError(
+            f"corpus release must contain exactly {expected_target_bytes:,} bytes"
+        )
+    if corpus_path.stat().st_size != expected_target_bytes:
+        raise ValueError("corpus file size does not match the approved release byte count")
+    approvals = release.get("source_approvals")
+    if not isinstance(approvals, list) or len(approvals) != required_approvals:
+        raise ValueError(f"release must record {required_approvals} active source approvals")
+    if any(not isinstance(value, str) or not value.strip() for value in approvals):
+        raise ValueError("source approval identifiers must be non-empty strings")
+    if len(set(approvals)) != required_approvals:
+        raise ValueError("source approval identifiers must be unique")
+    declared_hash = release.get("sha256")
+    if not isinstance(declared_hash, str) or len(declared_hash) != 64:
+        raise ValueError("release manifest must contain a SHA-256 digest")
+    actual_hash = corpus_sha256(corpus_path)
+    if actual_hash.lower() != declared_hash.lower():
+        raise ValueError("corpus SHA-256 does not match the release manifest")
+    return {
+        "status": "verified",
+        "target_bytes": target_bytes,
+        "actual_bytes": actual_bytes,
+        "sha256": actual_hash,
+        "source_approvals": approvals,
+        "release_manifest_path_label": release_manifest_path.name,
+    }
+
+
+def _peak_rss_bytes() -> int:
+    value = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    return value if sys.platform == "darwin" else value * 1024
+
+
+def _atomic_write_json(path: Path, value: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def _atomic_torch_save(path: Path, value: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    torch.save(value, temporary)
+    os.replace(temporary, path)
+
+
+def _resolve_device(value: str) -> torch.device:
+    if value == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device(value)
+    if device.type not in {"cpu", "cuda"}:
+        raise ValueError("device must be auto, cpu, or cuda")
+    if device.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA requested but torch.cuda.is_available() is false")
+    return device
+
+
+def dry_run(args: argparse.Namespace) -> dict[str, Any]:
+    """Validate model dimensions, corpus splits, and update-budget arithmetic only."""
+    if not args.corpus.is_file():
+        raise FileNotFoundError(f"corpus not found: {args.corpus}")
+    manifest, candidate = load_model_candidate(args.model_manifest)
+    steps = steps_for_budget(
+        args.token_budget,
+        args.batch_size,
+        args.sequence_length,
+        args.gradient_accumulation_steps,
+    )
+    with torch.device("meta"):
+        model = LinearAttentionFamilyModel(
+            candidate,
+            activation_checkpoint_chunk_size=args.activation_checkpoint_chunk_size,
+        )
+    actual = model.count_parameters()
+    expected = int(manifest["parameter_accounting"]["formula_trainable_parameters"])
+    if actual != expected:
+        raise AssertionError(f"model parameter count {actual:,} != manifest {expected:,}")
+    with ByteCorpus(args.corpus) as corpus:
+        for split in ("train", "validation", "test"):
+            corpus.sample_start(split, args.sequence_length, random.Random(args.seed))
+        split_sizes = {
+            split: corpus.bounds(split)[1] - corpus.bounds(split)[0]
+            for split in ("train", "validation", "test")
+        }
+    return {
+        "status": "dry_run_passed",
+        "model_parameters": actual,
+        "sequence_length": args.sequence_length,
+        "batch_size": args.batch_size,
+        "gradient_accumulation_steps": args.gradient_accumulation_steps,
+        "token_budget": args.token_budget,
+        "optimizer_steps": steps,
+        "corpus_bytes": args.corpus.stat().st_size,
+        "split_sizes": split_sizes,
+        "activation_checkpoint_chunk_size": args.activation_checkpoint_chunk_size,
+        "training_started": False,
+        "release_approval_check": "skipped_for_synthetic_CI_fixture",
+    }
+
+
+def run_training(args: argparse.Namespace) -> dict[str, Any]:
+    if args.dry_run:
+        return dry_run(args)
+    if not args.corpus.is_file():
+        raise FileNotFoundError(f"corpus not found: {args.corpus}")
+    if args.corpus_manifest is None:
+        raise ValueError("--corpus-manifest is required for every real training run")
+    if args.threads < 1 or args.eval_batches < 1:
+        raise ValueError("threads and eval_batches must be positive")
+    if not 0.0 < args.warmup_ratio < 1.0:
+        raise ValueError("warmup_ratio must be in (0, 1)")
+    if args.precision not in {"float32", "bfloat16", "float16"}:
+        raise ValueError("precision must be float32, bfloat16, or float16")
+
+    release = validate_release_manifest(args.corpus, args.corpus_manifest)
+    manifest, candidate = load_model_candidate(args.model_manifest)
+    total_steps = steps_for_budget(
+        args.token_budget,
+        args.batch_size,
+        args.sequence_length,
+        args.gradient_accumulation_steps,
+    )
+
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+    torch.set_num_threads(args.threads)
+    device = _resolve_device(args.device)
+    if args.precision != "float32" and device.type != "cuda":
+        raise ValueError("bfloat16/float16 autocast is supported only on CUDA in this trainer")
+
+    torch.backends.cuda.matmul.allow_tf32 = device.type == "cuda"
+    model = LinearAttentionFamilyModel(
+        candidate,
+        activation_checkpoint_chunk_size=args.activation_checkpoint_chunk_size,
+    ).to(device)
+    parameter_count = model.count_parameters()
+    expected_count = int(manifest["parameter_accounting"]["formula_trainable_parameters"])
+    if parameter_count != expected_count:
+        raise RuntimeError(
+            f"instantiated parameter count {parameter_count:,} != manifest {expected_count:,}"
+        )
+
+    optimizer = optimizer_for(model, args.learning_rate, args.weight_decay)
+    use_autocast = args.precision != "float32"
+    amp_dtype = torch.bfloat16 if args.precision == "bfloat16" else torch.float16
+    scaler = torch.cuda.amp.GradScaler(enabled=args.precision == "float16")
+    train_rng = random.Random(args.seed)
+    started = time.perf_counter()
+    processed_tokens = 0
+    last_loss = float("nan")
+    last_grad_norm = float("nan")
+    log_interval = max(1, total_steps // 10)
+
+    with ByteCorpus(args.corpus) as corpus:
+        for split in ("train", "validation", "test"):
+            corpus.sample_start(split, args.sequence_length, random.Random(args.seed))
+        model.train()
+        for step in range(total_steps):
+            learning_rate = scheduled_learning_rate(
+                step, total_steps, args.learning_rate, args.warmup_ratio
+            )
+            for group in optimizer.param_groups:
+                group["lr"] = learning_rate
+            optimizer.zero_grad(set_to_none=True)
+            update_loss = 0.0
+
+            for _ in range(args.gradient_accumulation_steps):
+                inputs, targets = corpus.sample_batch(
+                    "train",
+                    args.batch_size,
+                    args.sequence_length,
+                    train_rng,
+                    device,
+                )
+                with torch.autocast(
+                    device_type=device.type,
+                    dtype=amp_dtype,
+                    enabled=use_autocast,
+                ):
+                    logits = model(inputs)
+                    if not isinstance(logits, Tensor):
+                        raise RuntimeError("model must return a logits tensor")
+                    loss = F.cross_entropy(
+                        logits.reshape(-1, 256), targets.reshape(-1)
+                    )
+                if not bool(torch.isfinite(loss)):
+                    raise FloatingPointError(f"non-finite loss at optimizer step {step + 1}")
+                update_loss += float(loss.detach()) / args.gradient_accumulation_steps
+                scaled_loss = loss / args.gradient_accumulation_steps
+                if args.precision == "float16":
+                    scaler.scale(scaled_loss).backward()
+                else:
+                    scaled_loss.backward()
+                processed_tokens += targets.numel()
+
+            if args.precision == "float16":
+                scaler.unscale_(optimizer)
+            parameters = [
+                parameter for parameter in model.parameters() if parameter.requires_grad
+            ]
+            if any(
+                parameter.grad is None or not bool(torch.isfinite(parameter.grad).all())
+                for parameter in parameters
+            ):
+                raise FloatingPointError(f"missing or non-finite gradient at step {step + 1}")
+            grad_norm = torch.nn.utils.clip_grad_norm_(
+                parameters, max_norm=args.gradient_clip_norm
+            )
+            if not bool(torch.isfinite(grad_norm)):
+                raise FloatingPointError(f"non-finite gradient norm at step {step + 1}")
+            if args.precision == "float16":
+                scaler.step(optimizer)
+                scaler.update()
+            else:
+                optimizer.step()
+
+            last_loss = update_loss
+            last_grad_norm = float(grad_norm.detach())
+            if (step + 1) % log_interval == 0 or step + 1 == total_steps:
+                elapsed = max(time.perf_counter() - started, 1e-9)
+                print(json.dumps({
+                    "step": step + 1,
+                    "total_steps": total_steps,
+                    "tokens_processed": processed_tokens,
+                    "loss_nats_per_byte": last_loss,
+                    "bits_per_byte": last_loss / math.log(2.0),
+                    "learning_rate": learning_rate,
+                    "gradient_norm_pre_clip": last_grad_norm,
+                    "tokens_per_second": processed_tokens / elapsed,
+                }), flush=True)
+
+        validation = evaluate(
+            model,
+            corpus,
+            "validation",
+            batch_size=args.batch_size,
+            sequence_length=args.sequence_length,
+            batches=args.eval_batches,
+            seed=args.seed + 10_000,
+            device=device,
+        )
+        test = evaluate(
+            model,
+            corpus,
+            "test",
+            batch_size=args.batch_size,
+            sequence_length=args.sequence_length,
+            batches=args.eval_batches,
+            seed=args.seed + 20_000,
+            device=device,
+        )
+
+    elapsed = max(time.perf_counter() - started, 1e-9)
+    output_dir = args.output_dir
+    report_path = output_dir / f"seed-{args.seed}-report.json"
+    checkpoint_path = output_dir / f"seed-{args.seed}-checkpoint.pt"
+    runtime_manifest = model.parameter_manifest()
+    report = {
+        "schema_version": "agi-100m-linear-attention-training-run-v1",
+        "status": "completed",
+        "model": {
+            "source_candidate": manifest["source_candidate"],
+            "family": manifest["family"],
+            "trainable_parameters": parameter_count,
+            "architecture": runtime_manifest["solution"],
+            "activation_checkpoint": runtime_manifest["activation_checkpoint"],
+        },
+        "corpus": {
+            "path_label": args.corpus.name,
+            "bytes": release["actual_bytes"],
+            "sha256": release["sha256"],
+            "release_manifest": release["release_manifest_path_label"],
+            "source_approvals": release["source_approvals"],
+            "tokenizer": "identity_utf8_byte_v1",
+            "split_policy": {"train": 0.90, "validation": 0.05, "test": 0.05},
+        },
+        "training": {
+            "seed": args.seed,
+            "token_budget": args.token_budget,
+            "tokens_processed": processed_tokens,
+            "optimizer_steps": total_steps,
+            "batch_size": args.batch_size,
+            "sequence_length": args.sequence_length,
+            "gradient_accumulation_steps": args.gradient_accumulation_steps,
+            "optimizer": "AdamW",
+            "betas": [0.9, 0.95],
+            "epsilon": 1e-8,
+            "weight_decay": args.weight_decay,
+            "gradient_clip_norm": args.gradient_clip_norm,
+            "learning_rate": args.learning_rate,
+            "schedule": "linear_warmup_then_cosine_to_10_percent",
+            "warmup_ratio": args.warmup_ratio,
+            "precision": args.precision,
+            "device": str(device),
+            "threads": args.threads,
+            "elapsed_seconds": elapsed,
+            "mean_tokens_per_second": processed_tokens / elapsed,
+            "last_training_loss_nats_per_byte": last_loss,
+            "last_gradient_norm_pre_clip": last_grad_norm,
+            "peak_rss_bytes": _peak_rss_bytes(),
+            "cuda_peak_memory_bytes": (
+                torch.cuda.max_memory_allocated(device) if device.type == "cuda" else None
+            ),
+        },
+        "validation": validation,
+        "test": test,
+        "formal_training_run": True,
+        "capability_claim": "none; byte-language-model training run only",
+    }
+    checkpoint = {
+        "schema_version": "agi-100m-linear-attention-checkpoint-v1",
+        "model_state_dict": model.state_dict(),
+        "optimizer_state_dict": optimizer.state_dict(),
+        "parameter_count": parameter_count,
+        "corpus_sha256": release["sha256"],
+        "seed": args.seed,
+        "completed_steps": total_steps,
+        "training_config": report["training"],
+    }
+    _atomic_torch_save(checkpoint_path, checkpoint)
+    _atomic_write_json(report_path, report)
+    print(json.dumps({
+        "status": report["status"],
+        "seed": args.seed,
+        "steps": total_steps,
+        "tokens_processed": processed_tokens,
+        "validation_bits_per_byte": validation["bits_per_byte"],
+        "test_bits_per_byte": test["bits_per_byte"],
+        "report": str(report_path),
+        "checkpoint": str(checkpoint_path),
+    }), flush=True)
+    return report
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--corpus", type=Path, required=True)
+    parser.add_argument("--corpus-manifest", type=Path, default=None)
+    parser.add_argument("--model-manifest", type=Path, default=DEFAULT_MODEL_MANIFEST)
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument("--token-budget", type=int, default=262_144)
+    parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--sequence-length", type=int, default=2048)
+    parser.add_argument("--gradient-accumulation-steps", type=int, default=1)
+    parser.add_argument("--activation-checkpoint-chunk-size", type=int, default=64)
+    parser.add_argument("--learning-rate", type=float, default=1e-4)
+    parser.add_argument("--weight-decay", type=float, default=0.1)
+    parser.add_argument("--gradient-clip-norm", type=float, default=1.0)
+    parser.add_argument("--warmup-ratio", type=float, default=0.02)
+    parser.add_argument("--eval-batches", type=int, default=4)
+    parser.add_argument("--seed", type=int, default=17)
+    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    parser.add_argument("--precision", choices=("float32", "bfloat16", "float16"), default="float32")
+    parser.add_argument("--threads", type=int, default=3)
+    parser.add_argument("--dry-run", action="store_true")
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    if args.activation_checkpoint_chunk_size < 1:
+        raise ValueError("activation checkpoint chunk size must be positive")
+    report = run_training(args)
+    if args.dry_run:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
