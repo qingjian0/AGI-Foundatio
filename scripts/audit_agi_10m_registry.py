@@ -8,7 +8,7 @@ from pathlib import Path
 REGISTRY = Path("experiments/architecture-search/agi-10m-1000-registry-v1.json")
 OUTPUT = Path("reports/agi-10m-stage1-coverage-v1.json")
 
-# These are reference prototypes for two families, not 80 separately implemented variants.
+# These are family-level 10M reference prototypes, not candidate-specific variants.
 REFERENCE_PROTOTYPES = {
     "recurrent": "Recurrent10M",
     "transformer": "Transformer10M",
