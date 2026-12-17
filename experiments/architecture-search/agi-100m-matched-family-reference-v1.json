@@ -126,7 +126,7 @@
       "factors": {
         "kernel_map": "elu_plus_one",
         "feature_dim": 384,
-        "recurrent_update": "additive_key_value_accumulator",
+        "recurrent_update": "additive_accumulator",
         "position": "none",
         "depth": 3,
         "context": 2048
