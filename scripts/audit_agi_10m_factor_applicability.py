@@ -79,7 +79,7 @@ def build_report() -> dict:
             value > 0 for value in candidates_with_ignored.values()
         ),
         "families_with_missing_native_axes": sum(
-            value > 0 for value in candidates_missing_native.values()
+            row["missing_native_axis_slots"] > 0 for row in family_rows
         ),
         "families": family_rows,
         "compiler_gate": (
