@@ -10,9 +10,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 try:
     from scripts.domain_labels import classify_domain_from_metadata
@@ -22,7 +23,7 @@ except ModuleNotFoundError:
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 IDCONV = "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/"
 PMID_RE = re.compile(r"^\d{1,9}$")
-PMCID_RE = re.compile(r"^(?:PMC)?\d+$", re.I)
+PMCID_RE = re.compile(r"^(?:PMC)?\d+$", re.IGNORECASE)
 MESH_TAG = "MeshHeading"
 
 
@@ -232,7 +233,7 @@ def enrich_jsonl(input_path: Path, output_path: Path, cache_path: Path, *, email
                 row["pubmed_metadata"] = item
                 provenance = {
                     "provider": "NCBI PubMed E-utilities",
-                    "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                    "retrieved_at": datetime.now(UTC).isoformat(),
                     "pmid": item.get("pmid"),
                     "pmcid": item.get("pmcid"),
                     "mapping_version": "pubmed-mesh-map-v1",
@@ -257,7 +258,7 @@ def enrich_jsonl(input_path: Path, output_path: Path, cache_path: Path, *, email
         "records_enriched": enriched,
         "records_not_found": len(set(identifiers)) - len(metadata),
         "provider": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi",
-        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "retrieved_at": datetime.now(UTC).isoformat(),
         "request_policy": {
             "serial_connections": 1,
             "minimum_interval_seconds": client.min_interval,
