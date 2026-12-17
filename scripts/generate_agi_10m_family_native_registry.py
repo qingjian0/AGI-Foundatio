@@ -156,8 +156,8 @@ def main() -> None:
     registry = build_registry()
     rendered = json.dumps(registry, ensure_ascii=False, indent=2) + "\n"
     if args.check:
-        committed = REGISTRY_PATH.read_text(encoding="utf-8")
-        if committed != rendered:
+        committed = _read_json(REGISTRY_PATH)
+        if committed != registry:
             raise SystemExit("v2 family-native registry is stale; regenerate and commit it")
     else:
         REGISTRY_PATH.parent.mkdir(parents=True, exist_ok=True)
