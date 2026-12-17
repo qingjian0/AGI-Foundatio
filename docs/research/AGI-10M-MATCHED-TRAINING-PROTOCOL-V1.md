@@ -59,7 +59,7 @@ The token budget must be divisible by batch size × sequence length. The 262,144
 
 ## 6. Promotion gates
 
-1. Confirm all 18 candidate/seed runs use the same corpus hash and exactly 262,144 target bytes each.
+1. Confirm all 21 candidate/seed runs use the same corpus hash and exactly 262,144 target bytes each.
 2. Inspect loss curves for finite gradients, stable optimization, and decreasing training loss.
 3. Compare validation and test bits-per-byte with per-seed dispersion; retain all individual reports.
 4. Only after the pipeline is stable, increase the shared token budget and add capability tasks (delayed retrieval, compositional rules, causal interventions, planning, selective abstention) under separate held-out splits.
@@ -67,7 +67,7 @@ The token budget must be divisible by batch size × sequence length. The 262,144
 
 ## 7. Execution commands
 
-Dry run for the complete 6 candidates × 3 seeds matrix:
+Dry run for the complete 7 candidates × 3 seeds matrix:
 
 ~~~bash
 python scripts/run_agi_10m_matched_matrix.py --corpus /path/to/corpus.txt --dry-run
@@ -94,11 +94,11 @@ The architecture workflow now validates both matrix dry-run and the actual train
 - Architecture PR: `50022729825`.
 - Foundation PR: `50022729861`.
 
-The architecture workflow completed one real training step for each of R10, M10, T10, F10-TRF-026, F10-SSM-001, and F10-RWKV-003. Each smoke run used a temporary synthetic byte corpus, batch size 1, sequence length 4, and exactly 4 target bytes (one optimizer update), followed by one validation batch and one test batch. This verifies model construction, forward, loss, backward, finite-gradient checks, AdamW update, checkpoint/report serialization, and held-out forward execution for each adapter.
+The architecture workflow completed one real training step for each of R10, M10, T10, F10-TRF-026, F10-SSM-001, F10-RWKV-003, and F10-LIN-019. Each smoke run used a temporary synthetic byte corpus, batch size 1, sequence length 4, and exactly 4 target bytes (one optimizer update), followed by one validation batch and one test batch. This verifies model construction, forward, loss, backward, finite-gradient checks, AdamW update, checkpoint/report serialization, and held-out forward execution for each adapter.
 
 Foundation CI reported **68 passed** in 5.32 seconds and Ruff reported **All checks passed**.
 
-This six-model one-step smoke is an interface/engineering gate only. It is not the 262,144-byte-per-seed pilot, not a learning-curve result, and not an architecture ranking. The full default matrix remains 6 candidates × 3 seeds × 262,144 target bytes = **4,718,592 target bytes** in total, executed sequentially. Candidate-specific matched-budget training experiment count remains **0**.
+This six-model one-step smoke is an interface/engineering gate only. It is not the 262,144-byte-per-seed pilot, not a learning-curve result, and not an architecture ranking. The full default matrix remains 7 candidates × 3 seeds × 262,144 target bytes = **4,718,592 target bytes** in total, executed sequentially. Candidate-specific matched-budget training experiment count remains **0**.
 
 
 ## 8. Initialization and smoke calibration gate
@@ -111,9 +111,18 @@ Every single-candidate report records:
 - maximum absolute initial logit;
 - initial training loss.
 
-The CI smoke gate uses one fixed synthetic byte fixture and requires, for all six candidates:
+The CI smoke gate uses one fixed synthetic byte fixture and requires, for all seven candidates:
 - finite initial loss and logits;
 - initial loss below 8 nats per target byte;
 - maximum absolute initial logit below 8.
 
 This threshold catches gross tied-embedding scale errors; it is not a quality score or convergence guarantee. The actual smoke uses only 4 target bytes and one update per candidate. Formal comparison remains the shared 262,144-byte-per-seed pilot followed by a larger matched token budget and held-out capability suite.
+
+
+## 9. Linear-attention candidate added to the matched matrix
+
+F10-LIN-019 now has a standalone LinearAttentionFamilyModel adapter in the shared byte-LM trainer. Its registered factors are ELU+1 positive features, 384 feature dimensions, additive recurrent key/value accumulation, no positional mechanism, depth 3, and context 2048. The model uses width 677, FFN width 1,354, tied byte embeddings, and a formula/instantiation target of 10,000,917 trainable parameters.
+
+The runtime carries one key/value accumulator and one key-normalizer per layer. Its expected state is 781,056 float32 values (3,124,224 bytes) per sequence. The compiler tests full-vs-chunked equivalence, causal-prefix invariance, explicit reset, batch isolation, finite gradients, and rejection of unsupported kernel/update/position variants.
+
+The default matched pilot is now **7 candidates × 3 seeds × 262,144 target bytes = 5,505,024 target bytes**. Execution remains sequential to bound CPU and RAM usage. The one-step CI smoke is still only an adapter/initialization gate; formal matched-budget training remains a separate, not-yet-run experiment.
