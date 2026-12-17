@@ -11,8 +11,8 @@ from torch import nn
 from scripts.train_agi_10m_candidate import (
     SUPPORTED_CANDIDATES,
     ByteCorpus,
-    forward_logits,
     build_model,
+    forward_logits,
     scheduled_learning_rate,
     training_steps,
 )
