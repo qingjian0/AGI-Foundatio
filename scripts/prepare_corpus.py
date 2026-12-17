@@ -244,10 +244,17 @@ def prepare_corpus(
                                 rejected_count += 1
                                 continue
 
-                        if (
-                            source.get("required_domain_label")
-                            and row.get("domain_label") != source["required_domain_label"]
-                        ):
+                        if source.get("required_domain_label"):
+                            evidence = row.get("domain_label_evidence")
+                            confidence = row.get("domain_label_confidence")
+                            method = row.get("domain_label_method")
+                            auditable_label = (
+                                row.get("domain_label") == source["required_domain_label"]
+                                and isinstance(method, str) and bool(method)
+                                and isinstance(confidence, (int, float)) and confidence >= 0.8
+                                and isinstance(evidence, list) and bool(evidence)
+                            )
+                            if not auditable_label:
                                 rows_rejected += 1
                                 rejected_count += 1
                                 continue
