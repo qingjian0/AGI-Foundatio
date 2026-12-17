@@ -12,7 +12,7 @@ The family-native registry's first five RWKV entries expose materially different
 - head size: 96
 - depth: 6
 
-This is a research variant, not a claim of exact RWKV-4, RWKV-5, RWKV-6, or RWKV-7 reproduction. The time-mix WKV path uses raw receptance as the matrix-state query and a SiLU output gate, in line with the later RWKV matrix-state design direction; channel mixing retains a sigmoid receptance gate. The 96-wide head is a candidate-specific design choice; published RWKV-V5 material commonly describes head size 64. The implementation must record this deviation.
+This is a research variant, not a claim of exact RWKV-4, RWKV-5, RWKV-6, or RWKV-7 reproduction. The time-mix WKV path uses raw receptance as the matrix-state query and a SiLU output gate, following the later RWKV matrix-state design direction; channel mixing retains a sigmoid receptance gate. The 96-wide head is a candidate-specific design choice; published RWKV-V5 material commonly describes head size 64. The implementation must record this deviation.
 
 ## 2. Mechanism contract
 
