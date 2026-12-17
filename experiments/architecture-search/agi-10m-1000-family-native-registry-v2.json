@@ -43,7 +43,7 @@
       "family": "linear_attention",
       "provenance_type": "established",
       "readiness_status": "component_available_family_wrapper_required",
-      "compiler_status": "component_available_wrapper_pending",
+      "compiler_status": "linear_attention_family_compiler_runtime_smoke_passed",
       "axis_count": 6
     },
     {
@@ -194,7 +194,7 @@
       "axis_count": 6
     }
   ],
-  "execution_status": "family_native_specs_generated; transformer_ssm_rwkv_runtime_smoke_passed; rwkv_extended_runtime_validation_passed; training_not_run",
+  "execution_status": "family_native_specs_generated; transformer_ssm_linear_attention_runtime_smoke_passed; rwkv_extended_runtime_validation_passed; seven_candidate_one_step_training_smoke_passed; formal_matched_budget_training_not_run",
   "candidates": [
     {
       "candidate_id": "F10-TRF-001",
@@ -4134,13 +4134,46 @@
         "family_index": 3,
         "variant_index": 19
       },
-      "compiler_status": "component_available_wrapper_pending",
+      "compiler_status": "family_compiler_runtime_smoke_passed",
       "parameter_target": 10000000,
       "parameter_tolerance_pct": 1,
-      "parameter_status": "not_compiled",
-      "implementation_status": "schema_generated_only",
+      "parameter_status": "formula_matches_instantiated_parameter_count",
+      "implementation_status": "runtime_smoke_passed",
       "training_status": "not_run",
-      "evidence_status": "unvalidated"
+      "evidence_status": "runtime_smoke_passed_no_training",
+      "measured_trainable_parameters": 10000917,
+      "parameter_error_pct": 0.00917,
+      "validation_workflow_run_ids": [
+        50053114131
+      ],
+      "runtime_validation": {
+        "forward_shape": [
+          2,
+          3,
+          256
+        ],
+        "finite_outputs": true,
+        "gradient_tensors_present": 45,
+        "finite_gradients": true,
+        "chunked_stream_equivalence": true,
+        "causal_prefix_invariance": true,
+        "state_reset_equivalence": true,
+        "batch_isolation": true,
+        "long_sequence_finite_state": true
+      },
+      "state_elements_per_sequence": 781056,
+      "state_bytes_per_sequence_float32": 3124224,
+      "training_path_smoke": {
+        "workflow_run_id": 50053114131,
+        "seed": 17,
+        "target_bytes": 4,
+        "optimizer_updates": 1,
+        "initial_loss_nats_per_byte": 5.828621864318848,
+        "initial_logits_std": 0.5444949865341187,
+        "initial_logits_abs_max": 1.7396600246429443,
+        "embedding_weight_std": 0.020068703219294548,
+        "tokens_per_second": 38.423272207512
+      }
     },
     {
       "candidate_id": "F10-LIN-020",
