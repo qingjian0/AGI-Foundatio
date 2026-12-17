@@ -2840,27 +2840,58 @@
     }
   ],
   "registry_overrides": {
-    "execution_status": "family_native_specs_generated; transformer_ssm_rwkv_family_compilers_implemented_pending_ci; training_not_run",
+    "execution_status": "family_native_specs_generated; 3_family_specific_compilers_runtime_smoke_passed; training_not_run",
     "family_status": {
       "state_space": {
-        "compiler_status": "diagonal_ssm_reference_compiler_implemented_ci_pending"
+        "compiler_status": "diagonal_ssm_reference_compiler_runtime_smoke_passed"
       },
       "rwkv": {
-        "compiler_status": "rwkv_matrix_state_reference_compiler_added_ci_pending"
+        "compiler_status": "rwkv_matrix_state_reference_compiler_runtime_smoke_passed"
+      },
+      "transformer": {
+        "compiler_status": "transformer_family_compiler_runtime_smoke_passed"
       }
     },
     "candidates": {
       "F10-SSM-001": {
-        "compiler_status": "family_compiler_implemented_ci_pending",
-        "parameter_status": "budget_solver_implemented_ci_pending",
-        "implementation_status": "reference_implementation_added_ci_pending",
-        "evidence_status": "unvalidated_until_ci"
+        "compiler_status": "family_compiler_runtime_smoke_passed",
+        "parameter_status": "formula_matches_instantiated_parameter_count",
+        "implementation_status": "runtime_smoke_passed",
+        "evidence_status": "runtime_smoke_passed_no_training",
+        "measured_trainable_parameters": 10001760,
+        "parameter_error_pct": 0.0176,
+        "validation_workflow_run_ids": [
+          50019000485,
+          50019010931,
+          50019010904
+        ]
       },
       "F10-RWKV-003": {
-        "compiler_status": "family_compiler_implemented_ci_pending",
-        "parameter_status": "budget_solver_implemented_ci_pending",
-        "implementation_status": "reference_implementation_added_ci_pending",
-        "evidence_status": "unvalidated_until_ci"
+        "compiler_status": "family_compiler_runtime_smoke_passed",
+        "parameter_status": "formula_matches_instantiated_parameter_count",
+        "implementation_status": "runtime_smoke_passed",
+        "evidence_status": "runtime_smoke_passed_no_training",
+        "measured_trainable_parameters": 10001820,
+        "parameter_error_pct": 0.0182,
+        "validation_workflow_run_ids": [
+          50019000485,
+          50019010931,
+          50019010904
+        ],
+        "state_bytes_per_sequence_float32": 903168
+      },
+      "F10-TRF-026": {
+        "compiler_status": "family_compiler_runtime_smoke_passed",
+        "parameter_status": "formula_matches_instantiated_parameter_count",
+        "implementation_status": "runtime_smoke_passed",
+        "evidence_status": "runtime_smoke_passed_no_training",
+        "measured_trainable_parameters": 10019460,
+        "parameter_error_pct": 0.1946,
+        "validation_workflow_run_ids": [
+          50019000485,
+          50019010931,
+          50019010904
+        ]
       }
     }
   }

@@ -1,6 +1,6 @@
 # AGI-10M RWKV Family Design — Candidate F10-RWKV-003
 
-**Status:** the RWKV-inspired F10-RWKV-003 reference compiler and tests have been added; latest commit is pending GitHub Actions validation. No training run has been performed.
+**Status:** F10-RWKV-003 compiler, parameter audit, forward/backward, finite-gradient, causal-prefix, streaming-equivalence, reset/batch-isolation, bounded-decay, and long-state tests passed in GitHub Actions on 2026-12-17. No training run has been performed.
 
 ## 1. Why this candidate
 
@@ -90,7 +90,7 @@ The solver's formula must be tested against instantiated PyTorch parameter count
 4. Finite forward values, finite loss, and finite gradients for every trainable tensor.
 5. State reset and batch-isolation tests prevent cross-sequence leakage.
 6. Decay remains finite and bounded over long synthetic sequences.
-7. A CPU smoke benchmark reports tokens/sec, peak memory, and state bytes; no performance claim before measurement.
+7. The CI compiler report records CPU tokens/sec, process-wide peak RSS, and state bytes; peak RSS includes interpreter and model memory and is not model-only.
 8. Matched-token-budget training and held-out evaluation remain separate promotion gates.
 
 ## 6. Semantic boundaries
@@ -105,7 +105,7 @@ The solver's formula must be tested against instantiated PyTorch parameter count
 - Added `src/agi_ai/rwkv_family.py`, a family-specific parameter solver and token-step matrix-state reference model.
 - Added `scripts/compile_agi_10m_rwkv_candidates.py` and `tests/test_agi_10m_rwkv_compiler.py`.
 - The compiler is configured for `F10-RWKV-003` and records its custom semantics; it does not claim exact published RWKV checkpoint reproduction.
-- Candidate-specific training runs remain 0; runtime status remains pending until CI completes.
+- Runtime smoke passed in push run 50019000485, architecture PR run 50019010931, and Foundation PR run 50019010904. Candidate-specific training runs remain 0.
 
 ## 8. References
 

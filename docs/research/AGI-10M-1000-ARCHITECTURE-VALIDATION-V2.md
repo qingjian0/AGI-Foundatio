@@ -2,7 +2,7 @@
 
 **Branch:** `research/agi-10m-1000-architecture-v2`  
 **Base:** current repository `main` at refresh time.  
-**Status (2026-12-17):** 1,000-candidate registry imported; three exact-10M reference prototypes retained; one Transformer-family candidate compiler, one diagonal-SSM reference compiler, and one RWKV-inspired matrix-state reference compiler implemented. CI for the latest SSM fixes is queued; neither new family compiler has a completed matched-budget training run.
+**Status (2026-12-17):** 1,000-candidate registry imported; three exact-10M reference prototypes retained; one Transformer-family candidate compiler, one diagonal-SSM reference compiler, and one RWKV-inspired matrix-state reference compiler implemented. Transformer, SSM, and RWKV family compiler smoke tests passed in clean GitHub Actions runs; no candidate-specific matched-budget training run has been completed.
 
 ## 1. Mainline refresh
 
@@ -58,7 +58,7 @@ T10 uses three attention heads of dimension 237, rotary encoding over 236 dimens
 - Exact-10M reference prototypes: 3.
 - Candidate families with a reference prototype: Transformer, recurrent, and memory-augmented.
 - Family-specific candidate compiler implementations added: Transformer (`F10-TRF-026`), SSM (`F10-SSM-001`), and RWKV (`F10-RWKV-003`).
-- Candidate-specific runtime smoke confirmed by CI: **1** (Transformer); SSM and RWKV validation remain pending their queued CI runs.
+- Candidate-specific runtime smoke confirmed by CI: **3** (Transformer, SSM, and RWKV).
 - The other 997 registry entries remain specifications requiring candidate-specific compilation and runtime-factor validation.
 - The other 22 families do not yet have a corresponding 10M reference prototype.
 
@@ -86,7 +86,7 @@ No architecture is ranked as a winner until it is implemented, parameter-audited
 
 ## 7. Immediate next milestone
 
-Run clean-checkout CI for all three exact-10M reference prototypes, then run a matched R10/M10/T10 training pilot. In parallel, port and adapt the architecture compiler as a separately versioned implementation layer, preserving the current Foundation mainline and its exact 129,600-parameter baseline.
+Freeze the matched-data/tokenizer policy, optimizer, token budget, seed schedule, and held-out task suite; then run controlled training pilots across the three exact-10M references and the Transformer/SSM/RWKV family candidates. Keep throughput, convergence, and held-out capability results separate; preserve the Foundation mainline and its exact 129,600-parameter baseline.
 
 
 ## 8. First state-space family compiler
@@ -114,3 +114,20 @@ The parameter solver selects width 1244 and predicts 10,001,760 trainable parame
 - Added streaming/chunk-equivalence, causality, finite-gradient, parameter-count and unsupported-factor tests, plus a smoke CLI and CI integration.
 - The implementation is explicitly RWKV-inspired, not an exact RWKV-4/5/6/7 reproduction. It is not trained.
 - The schema's registry override marks the RWKV candidate as pending CI; the deterministic generator remains the source of registry status.
+
+
+## 9. CI-verified family compiler checkpoint (2026-12-17)
+
+Three candidate-specific compilers passed GitHub Actions validation on branch commit d97ba21bc46de3538f50dc3a63362b10c05c92d5:
+
+| Candidate | Trainable parameters | Error from 10M | Runtime smoke |
+|---|---:|---:|---|
+| F10-TRF-026 | 10,019,460 | +0.1946% | Passed |
+| F10-SSM-001 | 10,001,760 | +0.0176% | Passed |
+| F10-RWKV-003 | 10,001,820 | +0.0182% | Passed |
+
+- Architecture Push run: 50019000485 — passed.
+- Architecture PR run: 50019010931 — passed.
+- Foundation PR run: 50019010904 — passed, including full tests, Foundation training smoke checks, multi-seed orchestrator smoke, and Ruff.
+- RWKV validation includes parameter-formula equality, forward/backward, finite gradients, causal-prefix invariance, streaming/chunk equivalence, reset and batch-isolation tests, bounded decay, and a long-sequence finite-state check. The compiler report records CPU token throughput, process-wide peak RSS, and recurrent state bytes.
+- Candidate-specific training runs remain **0**; these CI results validate implementation and runtime smoke only, not learning quality or architecture ranking.
