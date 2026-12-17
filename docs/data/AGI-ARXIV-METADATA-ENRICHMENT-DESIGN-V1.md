@@ -20,7 +20,7 @@ For large metadata harvests, arXiv identifies OAI-PMH as its preferred bulk meta
 
 ## Labeling integration
 
-The output adds `arxiv_metadata.primary_category` and `arxiv_metadata.categories`. The current domain classifier consumes explicit `primary_category` / `categories` fields. The exporter integration should map these nested enrichment fields into its taxonomy input when this pipeline is wired into source export.
+The output adds `arxiv_metadata.primary_category` and `arxiv_metadata.categories`, then applies the shared explicit-taxonomy classifier to emit `domain_label`, method, confidence, evidence, and a separate `domain_label_provenance` record. The HF exporter also accepts nested arXiv enrichment metadata, so either pre-export enriched records or post-export staging rows retain the same label semantics. This integration is covered by fixture tests; no live API harvest has been run.
 
 ## Operational boundary
 
