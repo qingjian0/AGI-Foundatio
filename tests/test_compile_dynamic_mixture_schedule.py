@@ -168,3 +168,24 @@ def test_compiler_rejects_nonproduction_schedule_status() -> None:
     _seal(dynamic)
     with pytest.raises(ValueError, match="dynamic schedule status"):
         _compile(dynamic=dynamic)
+
+
+def test_compiled_schedule_is_accepted_by_existing_runtime_loader(tmp_path) -> None:
+    from agi_ai.lm100m.mixture_schedule import load_mixture_schedule
+
+    result = _compile()
+    schedule_path = tmp_path / "runtime-schedule.json"
+    schedule_path.write_text(
+        json.dumps(result, ensure_ascii=False), encoding="utf-8"
+    )
+
+    class SamplerContract:
+        manifest_sha256 = result["mixture_manifest_sha256"]
+        category_names = tuple(sorted(BASELINE))
+        min_weights = {name: 0.0 for name in BASELINE}
+
+    loaded, schedule_sha = load_mixture_schedule(schedule_path, SamplerContract())
+    assert len(loaded) == 2
+    assert loaded[0]["at_tokens"] == 0
+    assert loaded[1]["at_tokens"] == 1000
+    assert len(schedule_sha) == 64
