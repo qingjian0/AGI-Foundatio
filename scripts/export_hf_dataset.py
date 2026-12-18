@@ -46,7 +46,7 @@ def load_mapping_registry(path: Path) -> dict[tuple[str, str], dict[str, Any]]:
                     f"invalid mapping JSON at {path}:{line_number}: {error}"
                 ) from error
             if not isinstance(row, dict):
-                raise ValueError(f"mapping row at {path}:{line_number} must be an object")
+                raise TypeError(f"mapping row at {path}:{line_number} must be an object")
             decision = row.get("decision")
             if decision not in {"accept", "reject", "defer"}:
                 raise ValueError(
