@@ -12,6 +12,7 @@ from typing import Any
 import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
+from torch.utils.checkpoint import checkpoint
 
 VOCAB_SIZE = 256
 TARGET_PARAMETERS = 10_000_000
@@ -129,8 +130,35 @@ class _SSMBlock(nn.Module):
         self.skip = nn.Parameter(torch.ones(width))
         self.out_proj = nn.Linear(width, width)
 
-    def forward(self, x: Tensor, *, chunk_size: int = 128) -> Tensor:
+    @staticmethod
+    def _scan_chunk(
+        chunk: Tensor,
+        state: Tensor,
+        decay: Tensor,
+        input_state: Tensor,
+        output_state: Tensor,
+        skip: Tensor,
+    ) -> tuple[Tensor, Tensor]:
+        """Run one recurrent chunk; checkpointing discards its token-level tape."""
+        outputs: list[Tensor] = []
+        for token in chunk.unbind(dim=1):
+            state = decay * state + token.unsqueeze(-1) * input_state.unsqueeze(0)
+            value = (state * output_state.unsqueeze(0)).sum(dim=-1)
+            outputs.append(value + skip * token)
+        if not outputs:
+            return chunk, state
+        return torch.stack(outputs, dim=1), state
+
+    def forward(
+        self,
+        x: Tensor,
+        *,
+        chunk_size: int = 128,
+        activation_checkpoint: bool = False,
+    ) -> Tensor:
         batch, length, width = x.shape
+        if chunk_size < 1:
+            raise ValueError("chunk_size must be positive")
         u = self.in_proj(self.norm(x)).transpose(1, 2)
         u = F.pad(u, (self.conv_kernel - 1, 0))
         u = F.conv1d(
@@ -144,21 +172,34 @@ class _SSMBlock(nn.Module):
         decay = torch.exp(-F.softplus(self.log_a)).unsqueeze(0)
         state = u.new_zeros((batch, width, self.log_a.shape[-1]))
         outputs: list[Tensor] = []
+        use_checkpoint = activation_checkpoint and self.training and torch.is_grad_enabled()
         for chunk_start in range(0, length, chunk_size):
             chunk = u[:, chunk_start : chunk_start + chunk_size]
-            chunk_outputs: list[Tensor] = []
-            for token in chunk.unbind(dim=1):
-                state = decay * state + token.unsqueeze(-1) * self.b.unsqueeze(0)
-                value = (state * self.c.unsqueeze(0)).sum(dim=-1)
-                chunk_outputs.append(value + self.skip * token)
-            outputs.extend(chunk_outputs)
-        y = torch.stack(outputs, dim=1) if outputs else u
+            scan_args = (chunk, state, decay, self.b, self.c, self.skip)
+            if use_checkpoint:
+                chunk_output, state = checkpoint(
+                    self._scan_chunk,
+                    *scan_args,
+                    use_reentrant=False,
+                )
+            else:
+                chunk_output, state = self._scan_chunk(*scan_args)
+            outputs.append(chunk_output)
+        y = torch.cat(outputs, dim=1) if outputs else u
         return x + self.out_proj(y)
 
 
 class DiagonalSSMFamilyModel(nn.Module):
-    def __init__(self, candidate: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        candidate: dict[str, Any],
+        *,
+        activation_checkpoint_chunk_size: int | None = 128,
+    ) -> None:
         super().__init__()
+        if activation_checkpoint_chunk_size is not None and activation_checkpoint_chunk_size < 1:
+            raise ValueError("activation_checkpoint_chunk_size must be positive or None")
+        self.activation_checkpoint_chunk_size = activation_checkpoint_chunk_size
         self.candidate_id = candidate.get("candidate_id", "unnamed")
         self.solution = solve_ssm_budget(candidate)
         self.embedding = nn.Embedding(VOCAB_SIZE, self.solution.hidden_width)
@@ -170,8 +211,13 @@ class DiagonalSSMFamilyModel(nn.Module):
 
     def forward(self, input_ids: Tensor) -> Tensor:
         x = self.embedding(input_ids)
+        checkpoint_size = self.activation_checkpoint_chunk_size or 128
         for block in self.blocks:
-            x = block(x)
+            x = block(
+                x,
+                chunk_size=checkpoint_size,
+                activation_checkpoint=self.activation_checkpoint_chunk_size is not None,
+            )
         x = self.final_norm(x)
         return F.linear(x, self.embedding.weight)
 
@@ -189,5 +235,9 @@ class DiagonalSSMFamilyModel(nn.Module):
             "solution": self.solution.to_dict(),
             "tied_input_output_embedding": True,
             "implementation": "diagonal_ssm_chunked_sequential_fixed_dt_reference_v1",
+            "activation_checkpoint": {
+                "enabled_by_default": self.activation_checkpoint_chunk_size is not None,
+                "chunk_size_tokens": self.activation_checkpoint_chunk_size,
+            },
             "reproduction_claim": "s4_like reference design; not an exact S4/S5/Mamba reproduction",
         }

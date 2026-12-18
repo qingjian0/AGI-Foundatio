@@ -60,6 +60,42 @@ def test_ssm_forward_backward_and_causal_prefix_invariance() -> None:
     assert torch.allclose(left[:, :2], changed[:, :2], atol=1e-5, rtol=1e-5)
 
 
+def test_ssm_activation_checkpoint_matches_eager_logits_and_gradients() -> None:
+    torch.manual_seed(41)
+    candidate = _candidate()
+    eager = DiagonalSSMFamilyModel(candidate, activation_checkpoint_chunk_size=None)
+    checkpointed = DiagonalSSMFamilyModel(candidate, activation_checkpoint_chunk_size=2)
+    checkpointed.load_state_dict(eager.state_dict())
+    tokens = torch.tensor([[11, 12, 13, 14, 15, 16, 17]], dtype=torch.long)
+
+    eager_logits = eager(tokens)
+    checkpointed_logits = checkpointed(tokens)
+    assert torch.allclose(eager_logits, checkpointed_logits, atol=1e-6, rtol=1e-5)
+
+    eager_logits.float().square().mean().backward()
+    checkpointed_logits.float().square().mean().backward()
+    for eager_parameter, checkpoint_parameter in zip(
+        eager.parameters(), checkpointed.parameters(), strict=True
+    ):
+        assert eager_parameter.grad is not None
+        assert checkpoint_parameter.grad is not None
+        assert torch.isfinite(checkpoint_parameter.grad).all()
+        assert torch.allclose(
+            eager_parameter.grad, checkpoint_parameter.grad, atol=1e-5, rtol=1e-4
+        )
+
+    manifest = checkpointed.parameter_manifest()
+    assert manifest["activation_checkpoint"] == {
+        "enabled_by_default": True,
+        "chunk_size_tokens": 2,
+    }
+
+
+def test_ssm_rejects_invalid_activation_checkpoint_chunk_size() -> None:
+    with pytest.raises(ValueError, match="activation_checkpoint_chunk_size"):
+        DiagonalSSMFamilyModel(_candidate(), activation_checkpoint_chunk_size=0)
+
+
 def test_ssm_compiler_rejects_unimplemented_scan_and_variant() -> None:
     unsupported_scan = _candidate("F10-SSM-002")
     with pytest.raises(UnsupportedSSMCandidateError, match="scan_algorithm"):
