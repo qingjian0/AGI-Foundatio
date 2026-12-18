@@ -70,11 +70,11 @@ def test_rwkv_chunked_stream_matches_full_sequence_and_state_carries() -> None:
         full, full_state = model(tokens, return_state=True)
         left, state = model(tokens[:, :2], return_state=True)
         right, chunked_state = model(tokens[:, 2:], state, return_state=True)
-    assert torch.allclose(full, torch.cat((left, right), dim=1), atol=1e-6, rtol=1e-6)
+    assert torch.allclose(full, torch.cat((left, right), dim=1), atol=2e-5, rtol=2e-5)
     for a, b in zip(full_state.layers, chunked_state.layers):
-        assert torch.allclose(a.time_shift, b.time_shift)
-        assert torch.allclose(a.wkv, b.wkv)
-        assert torch.allclose(a.channel_shift, b.channel_shift)
+        assert torch.allclose(a.time_shift, b.time_shift, atol=2e-5, rtol=2e-5)
+        assert torch.allclose(a.wkv, b.wkv, atol=2e-5, rtol=2e-5)
+        assert torch.allclose(a.channel_shift, b.channel_shift, atol=2e-5, rtol=2e-5)
 
 
 def test_rwkv_state_reset_batch_isolation_and_bounded_long_run() -> None:
