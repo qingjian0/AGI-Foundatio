@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import sys
@@ -146,3 +147,43 @@ def test_acquired_mixture_sampler_rejects_invalid_rows(tmp_path: Path) -> None:
     ], check=False, capture_output=True, text=True)
     assert result.returncode != 0
     assert "must be an object with string text" in result.stderr
+
+
+def test_acquired_mixture_sampler_derives_stable_hashes_and_preserves_source_digest(tmp_path: Path) -> None:
+    rows = [
+        {"text": "missing source digest", "document_id": "missing", "primary_category": "code",
+         "source": {"source_id": "dataset/hash", "config": "code"}},
+        {"text": "incorrect source digest", "document_id": "incorrect", "content_sha256": "0" * 64,
+         "primary_category": "code", "source": {"source_id": "dataset/hash", "config": "code"}},
+        {"text": "correct source digest", "document_id": "correct", "primary_category": "code",
+         "source": {"source_id": "dataset/hash", "config": "code"}},
+    ]
+    rows[2]["content_sha256"] = hashlib.sha256(rows[2]["text"].encode("utf-8")).hexdigest()
+    source = tmp_path / "hash-shards.jsonl"
+    source.write_text(
+        "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+        encoding="utf-8",
+    )
+    script = Path(__file__).resolve().parents[1] / "scripts" / "audit_acquired_mixture.py"
+    output = tmp_path / "hash-sample.jsonl"
+    report_path = tmp_path / "hash-report.json"
+    subprocess.run([
+        sys.executable, str(script), "--input", str(source), "--output", str(output),
+        "--report", str(report_path), "--per-stratum", "3", "--seed", "29",
+    ], check=True, capture_output=True, text=True)
+    sample = {
+        row["document_id"]: row
+        for row in (json.loads(line) for line in output.read_text(encoding="utf-8").splitlines())
+    }
+    for row in rows:
+        sampled = sample[row["document_id"]]
+        assert sampled["content_sha256"] == hashlib.sha256(row["text"].encode("utf-8")).hexdigest()
+    assert sample["missing"]["content_sha256_origin"] == "derived_from_text_utf8"
+    assert sample["incorrect"]["content_sha256_origin"] == "derived_from_text_utf8"
+    assert sample["incorrect"]["source_content_sha256"] == "0" * 64
+    assert sample["correct"]["content_sha256_origin"] == "source_verified_against_text"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["content_hash_origins"] == {
+        "derived_from_text_utf8": 2,
+        "source_verified_against_text": 1,
+    }
