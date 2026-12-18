@@ -99,10 +99,23 @@ def stratified_sample(
                 total += 1
                 if key not in rngs:
                     rngs[key] = random.Random(f"{seed}:{'|'.join(key)}")
+                content_sha256 = hashlib.sha256(row["text"].encode("utf-8")).hexdigest()
+                source_content_sha256 = row.get("content_sha256")
+                content_hash_origin = (
+                    "source_verified_against_text"
+                    if source_content_sha256 == content_sha256
+                    else "derived_from_text_utf8"
+                )
                 sample = {
                     "text": row["text"],
                     "document_id": row.get("document_id"),
-                    "content_sha256": row.get("content_sha256"),
+                    "content_sha256": content_sha256,
+                    "content_sha256_origin": content_hash_origin,
+                    "source_content_sha256": (
+                        source_content_sha256
+                        if source_content_sha256 != content_sha256
+                        else None
+                    ),
                     "document_url": row.get("document_url"),
                     "title": row.get("title"),
                     "primary_category": row.get("primary_category"),
@@ -181,7 +194,9 @@ def main() -> None:
 
     source_statuses: dict[str, set[str]] = defaultdict(set)
     missing_source_fields = defaultdict(int)
+    content_hash_origins: dict[str, int] = defaultdict(int)
     for row in selected:
+        content_hash_origins[row["content_sha256_origin"]] += 1
         source = row.get("source") or {}
         source_id = str(source.get("source_id") or "missing-source")
         source_statuses[source_id].add(str(source.get("license_review_status") or "missing"))
@@ -215,6 +230,7 @@ def main() -> None:
             source_id: sorted(statuses) for source_id, statuses in sorted(source_statuses.items())
         },
         "sample_missing_source_fields": dict(sorted(missing_source_fields.items())),
+        "content_hash_origins": dict(sorted(content_hash_origins.items())),
         "annotation_fields": [
             "audited_category", "audited_source_relevance", "audited_language",
             "audited_quality", "audit_notes"
