@@ -65,6 +65,21 @@ jobs:
           name: agi100m-1000-architecture-candidates-10m-v1
           path: /tmp/agi100m-architecture-search/
           if-no-files-found: error
+      - name: Instantiate and audit all 1,000 architecture candidates
+        timeout-minutes: 25
+        run: |
+          python scripts/audit_architecture_candidates.py \
+            --input /tmp/agi100m-architecture-search/candidates.jsonl \
+            --output /tmp/agi100m-architecture-search/instantiated-audit.jsonl \
+            --summary /tmp/agi100m-architecture-search/instantiated-audit-summary.json
+      - name: Upload instantiated architecture audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi100m-1000-instantiated-architecture-audit-v1
+          path: |
+            /tmp/agi100m-architecture-search/instantiated-audit.jsonl
+            /tmp/agi100m-architecture-search/instantiated-audit-summary.json
+          if-no-files-found: error
       - name: Smoke-train both candidates
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
