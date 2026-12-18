@@ -1,8 +1,9 @@
 """Tests for sequential real-model candidate parameter auditing."""
 import json
 
+from agi_ai.architecture_models import build_architecture_model
+from agi_ai.architecture_search import audit_torch_model
 from scripts.audit_architecture_candidates import audit_manifest
-
 
 
 def test_audit_manifest_instantiates_candidate_and_writes_machine_readable_reports(tmp_path):
@@ -25,3 +26,4 @@ def test_audit_manifest_instantiates_candidate_and_writes_machine_readable_repor
     assert row["formula_match"] is True
     assert row["within_target_window"] is True
     assert json.loads(summary_path.read_text(encoding="utf-8"))["status"] == "passed"
+}
