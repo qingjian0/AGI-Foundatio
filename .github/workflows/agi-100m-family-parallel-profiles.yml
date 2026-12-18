@@ -1,17 +1,6 @@
 name: AGI-100M matched family full-context profiles
 
 on:
-  push:
-    branches:
-      - research/agi-10m-1000-architecture-v2
-    paths:
-      - ".github/workflows/agi-100m-family-parallel-profiles.yml"
-      - "experiments/architecture-search/agi-100m-matched-family-reference-v1.json"
-      - "scripts/smoke_test_agi_100m_family_runtime.py"
-      - "scripts/profile_agi_100m_transformer_memory_ladder.py"
-      - "src/agi_ai/transformer_family.py"
-      - "src/agi_ai/ssm_family.py"
-      - "src/agi_ai/rwkv_family.py"
   pull_request:
     branches: [main]
     paths:
@@ -27,8 +16,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: agi-100m-family-context-profiles-${{ github.ref }}
-  cancel-in-progress: false
+  group: agi-100m-family-context-profiles-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   full-context-profile:
