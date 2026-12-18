@@ -1,6 +1,8 @@
 """Tests for sequential real-model candidate parameter auditing."""
 import json
+
 from scripts.audit_architecture_candidates import audit_manifest
+
 
 def test_audit_manifest_instantiates_candidate_and_writes_machine_readable_reports(tmp_path):
     config = {"family": "transformer_mha", "vocab_size": 32, "max_seq_len": 8,

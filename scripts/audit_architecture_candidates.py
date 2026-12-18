@@ -1,5 +1,6 @@
 """Instantiate and audit a static architecture candidate JSONL manifest."""
 from __future__ import annotations
+
 import argparse
 import gc
 import json
@@ -8,9 +9,12 @@ import time
 from collections import Counter
 from pathlib import Path
 from typing import Any
+
 import torch
+
 from agi_ai.architecture_models import build_architecture_model
 from agi_ai.architecture_search import audit_torch_model
+
 
 def audit_candidate(candidate: dict[str, Any], target: int, tolerance_pct: float) -> dict[str, Any]:
     started = time.perf_counter()
@@ -61,7 +65,7 @@ def audit_manifest(input_path: Path, output_path: Path, summary_path: Path,
     for index, candidate in enumerate(selected, start=start):
         try:
             results.append(audit_candidate(candidate, target, tolerance_pct))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - isolate candidate-specific build/audit failures
             failures.append({"candidate_id": str(candidate.get("candidate_id", f"row-{index}")),
                              "error": f"{type(exc).__name__}: {exc}"})
         finally:
