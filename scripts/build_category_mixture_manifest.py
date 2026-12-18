@@ -1,6 +1,6 @@
 """Build a sampler-ready category mixture manifest from encoded shards."""
 from __future__ import annotations
-import argparse, hashlib, json
+import argparse, hashlib, json, math
 from pathlib import Path
 from typing import Any
 
@@ -40,8 +40,13 @@ def build_category_mixture_manifest(*, mixture_config: dict, source_register: di
         name, source_id = cat["id"], cat.get("source")
         revision, config = cat.get("revision"), cat.get("config") or "default-config"
         weight = cat.get("weight")
-        if isinstance(weight, bool) or not isinstance(weight, (int, float)) or weight <= 0:
-            raise ValueError(f"{name} weight must be positive")
+        if (
+            isinstance(weight, bool)
+            or not isinstance(weight, (int, float))
+            or not math.isfinite(weight)
+            or weight <= 0
+        ):
+            raise ValueError(f"{name} weight must be finite and positive")
         review = source_register.get(source_id)
         if not isinstance(review, dict):
             raise ValueError(f"{name} source {source_id!r} is absent from source register")
@@ -136,7 +141,15 @@ def build_category_mixture_manifest(*, mixture_config: dict, source_register: di
                 "tokens_path": str(token_path), "token_manifest_path": str(tm_path),
                 "token_manifest_sha256": sha256_file(tm_path),
                 "storage_format": loader_storage_format})
-        output[name] = {"weight": float(weight), "max_exposure": cat.get("max_exposure"), "shards": shards}
+        max_exposure = cat.get("max_exposure")
+        if max_exposure is not None and (
+            isinstance(max_exposure, bool)
+            or not isinstance(max_exposure, (int, float))
+            or not math.isfinite(max_exposure)
+            or max_exposure <= 0
+        ):
+            raise ValueError(f"{name} max_exposure must be finite and positive")
+        output[name] = {"weight": float(weight), "max_exposure": max_exposure, "shards": shards}
     total = sum(x["weight"] for x in output.values())
     if abs(total - 1.0) > 1e-8:
         raise ValueError(f"mixture weights must sum to 1.0; got {total}")

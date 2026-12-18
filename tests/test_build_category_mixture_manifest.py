@@ -115,6 +115,24 @@ def test_non_object_document_index_row_is_rejected(tmp_path: Path):
             shard_map_path=smp, split="train")
 
 
+def test_non_finite_category_weight_is_rejected(tmp_path: Path):
+    c, r, rp, tok, sm, smp = fixture(tmp_path)
+    c["categories"][0]["weight"] = float("nan")
+    with pytest.raises(ValueError, match="weight must be finite and positive"):
+        build_category_mixture_manifest(mixture_config=c, source_register=r,
+            source_register_path=rp, tokenizer_path=tok, shard_map=sm,
+            shard_map_path=smp, split="train")
+
+
+def test_non_finite_max_exposure_is_rejected(tmp_path: Path):
+    c, r, rp, tok, sm, smp = fixture(tmp_path)
+    c["categories"][0]["max_exposure"] = float("inf")
+    with pytest.raises(ValueError, match="max_exposure must be finite and positive"):
+        build_category_mixture_manifest(mixture_config=c, source_register=r,
+            source_register_path=rp, tokenizer_path=tok, shard_map=sm,
+            shard_map_path=smp, split="train")
+
+
 def test_token_file_tampering_is_rejected(tmp_path: Path):
     c, r, rp, tok, sm, smp = fixture(tmp_path)
     (tmp_path / "train.bin").write_bytes(b"tampered")
