@@ -99,6 +99,7 @@ def test_compiler_emits_runtime_schema_with_pinned_inputs_and_exact_windows() ->
     assert len(result["mixture_manifest_sha256"]) == 64
     assert len(result["source_snapshot_sha256"]) == 64
     assert result["policy"]["training_approval"] is False
+    assert all(result["source_release_gates"].values())
     assert "stochastic sampler" in result["policy"]["token_quotas_semantics"]
 
 
