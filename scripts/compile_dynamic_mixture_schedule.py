@@ -258,6 +258,7 @@ def compile_dynamic_schedule(
         "source_dynamic_schedule_manifest_sha256": dynamic_sha,
         "source_corpus_snapshot_id": dynamic_schedule.get("corpus_snapshot_id"),
         "source_proxy_experiment_id": dynamic_schedule.get("proxy_experiment_id"),
+        "source_release_gates": {name: True for name in required_gates},
         "source_seed_count": seed_count,
         "tokenizer_sha256": tokenizer_sha,
         "target_training_tokens": target_tokens,
