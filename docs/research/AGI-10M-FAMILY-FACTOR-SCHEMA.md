@@ -39,3 +39,22 @@ The generated report counts ignored generic-factor slots and missing native-axis
 3. Require factor-level design metadata: value domain, sampling method, constraints, and interaction rules.
 4. Validate each family-specific schema before generating candidate IDs.
 5. Only then run candidate compilation, exact parameter auditing, runtime tests, and matched-budget training.
+
+## Measured migration gap (2026-12-18)
+
+The successful Architecture validation run **50268070039** quantified the difference between universal factor slots and the required family-native schema:
+
+| Measure | Result |
+|---|---:|
+| Catalogue candidates | 1,000 |
+| Architecture families | 25 |
+| Generic factor slots | 9,000 |
+| Ignored generic factor slots | 2,320 (25.7778%) |
+| Candidates with at least one ignored generic slot | 960 |
+| Missing family-native axis slots | 4,880 |
+
+These are catalogue/schema coverage counts. They do not mean 4,880 trained or implemented components. The generated audit lists missing axes by family; preserve the v1 catalogue as historical metadata and use the v2 family-native registry for future candidate generation.
+
+The same run's separate readiness report validated four selected candidate variants (three ordinary runtime smokes and one extended RWKV runtime check); 996 catalogue rows remain schema-generated only. The factor-applicability report itself compiled/instantiated/trained zero candidate rows. These scopes must not be collapsed into a single success count.
+
+Artifact: [Architecture validation 50268070039](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50268070039)

@@ -47,3 +47,18 @@ This audit records:
 python scripts/audit_agi_10m_factor_grid.py
 python -m pytest -q tests/test_agi_10m_factor_grid.py
 ```
+
+## Family-native factor applicability audit (2026-12-18)
+
+The successful Architecture validation run **50268070039** produced the current factor-applicability report:
+
+- 25 families × 40 candidates = 1,000 catalogue rows.
+- The shared nine-key generic vector creates 9,000 generic factor slots.
+- **2,320 slots (25.7778%) are ignored** by the corresponding family contract.
+- **960 of 1,000 candidates** contain at least one ignored generic factor slot.
+- **4,880 family-native axis slots** are absent from the existing catalogue rows.
+- The applicability audit itself compiled 0 candidate-specific graphs, instantiated 0 candidate models, and trained 0 candidates.
+
+The last three counts describe this audit's migration scope, not the separate selected-reference readiness report. In the same successful run, the readiness report found four selected candidate variants compiled, instantiated, and runtime-validated; 996 of the 1,000 catalogue variants remain schema-generated only.
+
+The machine report is attached to Architecture run 50268070039 as artifact 17213682623. A generic factor value is not evidence that a family implements that mechanism. The current registry remains a search-space catalogue, not a runnable 1,000-model portfolio.

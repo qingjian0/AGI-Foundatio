@@ -268,3 +268,53 @@ Verification at commit `b7c075349904a4eb891bd9ec0d3d58cb91399867`:
 - Architecture PR `50057511412`: success.
 - Foundation validation `50057511481`: success, including tests and Ruff lint.
 - Matched pilot budget remains 7 candidates × 3 seeds × 262,144 bytes = 5,505,024 target bytes.
+
+## Latest verification snapshot — 2026-12-18
+
+### 10M catalogue and candidate-level evidence
+
+Architecture validation Run **50268070039** completed successfully on commit `3dcc54643c9187c13e3fe8857fc3e8411ba66e35`. All workflow steps passed, including the 1,000-row registry audit, 25×40 factor-grid audit, family mechanism contracts, family-specific applicability audit, selected family compilers, 100M parameter-budget audit, CPU smoke tests, matched-training dry-run, 100M trainer dry-run, seven-candidate one-step training smoke, loss calibration, source-registry/exact-byte-mixture validation, and targeted pytest.
+
+The attached artifact is **17213682623** (`agi-10m-stage1-and-factor-grid-audits`). Its evidence boundaries are:
+
+- 1,000 unique static candidate specifications across 25 families, 40 per family.
+- 4 selected family candidate variants compiled, instantiated, and runtime-validated: 3 ordinary runtime smokes and 1 extended RWKV runtime validation.
+- 996 of 1,000 registry variants remain schema-generated only.
+- A one-step smoke was run for seven selected 10M candidates; this is not matched-budget convergence evidence.
+- 10M formal matched-budget training runs: 0.
+
+The factor applicability audit found 2,320 of 9,000 generic factor slots ignored (25.7778%); 960 candidate rows include at least one ignored slot; 4,880 family-native axis slots are absent from the legacy generic-vector catalogue. The independent factor-grid audit confirms 1,000 unique vectors and zero cross-family matched factor vectors. The current 1,000 rows therefore cannot be treated as a fair cross-family factorial ranking.
+
+### 100M family parameter and CPU smoke snapshot
+
+The selected family parameter-budget audit passed:
+
+| Family | Actual trainable parameters | Error from 100M target |
+|---|---:|---:|
+| Transformer | 100,024,704 | +0.024704% |
+| Diagonal SSM | 99,999,240 | −0.000760% |
+| RWKV-inspired | 99,999,672 | −0.000328% |
+| Linear Attention | 99,971,370 | −0.028630% |
+
+All four selected family candidates passed 8-token CPU forward/backward with finite gradients. The 100M short-profile runs did not include an optimizer step. Linear Attention separately passed one real AdamW update at sequence length 2; this is still an optimizer smoke, not a formal training run.
+
+The 64-token Linear Attention checkpoint-chunk profile passed on CPU (batch 1, one thread, PyTorch 2.16.0+cpu): forward 2.616 seconds, backward 4.772 seconds, peak RSS 2,126,508,032 bytes. This is one 64-token chunk, not a 2,048-token profile.
+
+### Corpus plan evidence
+
+The PR #47 byte-level corpus-plan audit in the same artifact reports:
+
+- Target: 2,000,000,000 UTF-8 bytes, equivalent to byte-tokenizer token count.
+- 18 sources registered, 14 active in the mixture.
+- Approved sources: 0/14; strict approval gate false.
+- Assembled corpus bytes: 0.
+- Target allocation: Chinese 35%, English 20%, code 15%, math/logic 10%, science/technology 10%, general web 5%, books/encyclopedia 3%, other 2%.
+
+This is a valid target plan pending human approvals, not a collected or released 2B-byte corpus.
+
+### Evidence links
+
+- [Successful 10M Architecture validation Run 50268070039](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50268070039)
+- [Stage-1, factor-grid, family readiness, runtime and corpus-plan artifact 17213682623](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50268070039/artifacts/17213682623)
+
+The run commit predates the later SSM/profile concurrency-only commits. Its model and candidate validation evidence is retained as a passing baseline; current 2,048-token SSM/RWKV/Transformer/Linear-Attention profile recovery remains a separate workflow.
