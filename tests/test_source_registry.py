@@ -66,3 +66,20 @@ def test_mixture_baseline_source_configs_match_review_register() -> None:
         config = category.get("config") or "default-config"
         assert category["revision"] == source["dataset_revision"], source_id
         assert config in source["configs"], (source_id, config)
+
+
+def test_mixture_category_ids_match_acquisition_quota_snapshot() -> None:
+    root = Path(__file__).resolve().parents[1]
+    mixture = json.loads(
+        (root / "configs" / "mixture" / "agi-100m-v1.json").read_text(encoding="utf-8")
+    )
+    quota = json.loads(
+        (root / "corpus" / "mixture" / "quota-gap-snapshot-49121354289.v1.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    mixture_ids = {item["id"] for item in mixture["categories"]}
+    quota_ids = set(quota["categories"])
+    assert mixture_ids == quota_ids
+    assert len(mixture_ids) == len(mixture["categories"])
+    assert abs(sum(item["weight"] for item in mixture["categories"]) - 1.0) < 1e-12
