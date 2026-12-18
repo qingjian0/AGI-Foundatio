@@ -86,7 +86,7 @@ def compile_dynamic_schedule(
             raise ValueError(f"{identity_field} must be a non-empty immutable identifier")
     bounds = dynamic_schedule.get("bounds")
     if not isinstance(bounds, dict):
-        raise ValueError("dynamic schedule requires baseline-relative bounds")
+        raise TypeError("dynamic schedule requires baseline-relative bounds")
     lower = _positive_number(bounds.get("lower_multiplier"), "bounds.lower_multiplier")
     upper = _positive_number(bounds.get("upper_multiplier"), "bounds.upper_multiplier")
     if not (lower <= 1.0 <= upper):

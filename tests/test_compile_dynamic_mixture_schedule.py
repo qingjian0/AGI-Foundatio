@@ -180,9 +180,10 @@ def test_compiled_schedule_is_accepted_by_existing_runtime_loader(tmp_path) -> N
     )
 
     class SamplerContract:
-        manifest_sha256 = result["mixture_manifest_sha256"]
-        category_names = tuple(sorted(BASELINE))
-        min_weights = {name: 0.0 for name in BASELINE}
+        def __init__(self) -> None:
+            self.manifest_sha256 = result["mixture_manifest_sha256"]
+            self.category_names = tuple(sorted(BASELINE))
+            self.min_weights = {name: 0.0 for name in BASELINE}
 
     loaded, schedule_sha = load_mixture_schedule(schedule_path, SamplerContract())
     assert len(loaded) == 2

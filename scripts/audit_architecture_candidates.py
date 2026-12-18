@@ -1,7 +1,5 @@
 """Instantiate and audit a static architecture candidate JSONL manifest."""
 
-# ruff: noqa: I001
-
 import argparse
 import gc
 import json
