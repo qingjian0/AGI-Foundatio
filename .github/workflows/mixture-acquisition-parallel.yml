@@ -1,94 +1,113 @@
-name: AGI-100M parallel mixture acquisition
+name: AGI-100M registry-driven corpus acquisition
 
 on:
   push:
-    branches: [research/agi-100m-from-scratch-v1]
+    branches: [research/agi-10m-1000-architecture-v2]
     paths:
       - ".github/workflows/mixture-acquisition-parallel.yml"
-      - "scripts/collect_hf_corpus.py"
+      - "corpus/source-registry-v1.json"
+      - "corpus/mixture-v1.json"
+      - "corpus/approvals-v1.json"
+      - "scripts/export_hf_dataset.py"
+      - "scripts/audit_corpus_staging.py"
+      - "scripts/validate_corpus_plan.py"
   workflow_dispatch:
+    inputs:
+      max_records:
+        description: "Maximum records exported per approved source (bounded pilot)"
+        required: false
+        default: "10000"
+        type: string
 
 permissions:
-  actions: read
   contents: read
 
 concurrency:
-  group: agi-100m-mixture-parallel
+  group: agi-100m-registry-acquisition
   cancel-in-progress: false
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      has_approved_sources: ${{ steps.matrix.outputs.has_approved_sources }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build acquisition matrix from active allocations and human approvals
+        id: matrix
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          registry = json.loads(Path("corpus/source-registry-v1.json").read_text(encoding="utf-8"))
+          mixture = json.loads(Path("corpus/mixture-v1.json").read_text(encoding="utf-8"))
+          approvals = json.loads(Path("corpus/approvals-v1.json").read_text(encoding="utf-8"))
+          active = {
+              allocation["source_id"]
+              for category in mixture["categories"]
+              for allocation in category["allocations"]
+          }
+          source_map = {row["source_id"]: row for row in registry["sources"]}
+          missing = sorted(active - source_map.keys())
+          if missing:
+              raise SystemExit(f"active mixture sources missing from registry: {missing}")
+
+          approval_map = {}
+          for row in approvals.get("approved_sources", []):
+              if not isinstance(row, dict):
+                  raise SystemExit("approval entries must be JSON objects")
+              source_id = row.get("source_id")
+              if source_id in approval_map:
+                  raise SystemExit(f"duplicate approval entry for {source_id}")
+              approval_map[source_id] = row
+
+          required = ("approval_id", "reviewer", "reviewed_at", "license_basis", "permitted_use")
+          matrix = []
+          for source_id in sorted(active):
+              approval = approval_map.get(source_id)
+              if not approval or approval.get("decision") != "approved":
+                  continue
+              absent = [field for field in required if not approval.get(field)]
+              if absent:
+                  raise SystemExit(f"{source_id} approval missing fields: {absent}")
+              source = source_map[source_id]
+              if source.get("access_status") != "public":
+                  raise SystemExit(f"{source_id} is approved but access_status is not public")
+              revision = source.get("revision")
+              if not isinstance(revision, str) or len(revision) != 40:
+                  raise SystemExit(f"{source_id} has no pinned 40-character revision")
+              matrix.append({"source_id": source_id})
+
+          output = os.environ["GITHUB_OUTPUT"]
+          with open(output, "a", encoding="utf-8") as handle:
+              handle.write("has_approved_sources=" + ("true" if matrix else "false") + "\n")
+              handle.write("matrix=" + json.dumps({"include": matrix}, separators=(",", ":")) + "\n")
+
+          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          summary.write_text(
+              "# AGI-100M acquisition plan\n\n"
+              f"- Active mixture sources: {len(active)}\n"
+              f"- Approved sources eligible for bounded export: {len(matrix)}\n"
+              "- Export is gated by complete human approval records.\n",
+              encoding="utf-8",
+          )
+          print(json.dumps({"active_sources": len(active), "eligible_sources": len(matrix), "matrix": matrix}, indent=2))
+          PY
+
   collect:
+    needs: plan
+    if: needs.plan.outputs.has_approved_sources == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix:
-        include:
-          - category: zh-general
-            dataset: wikimedia/wikipedia
-            config: 20231101.zh
-            revision: b04c8d1ceb2f5cd4588862100d08de323dccfbaa
-            source_language: zh
-            license: "CC-BY-SA-3.0 AND GFDL"
-            records: 5000
-            extra: ""
-          - category: en-general
-            dataset: allenai/dolma3.5_pool
-            config: cc_all_dressed
-            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
-            source_language: en
-            license: ODC-BY
-            records: 3000
-            extra: ""
-          - category: math-logic
-            dataset: microsoft/orca-math-word-problems-200k
-            config: ""
-            revision: 29255d1770cc4eac66e5e7fa378cba542c026350
-            source_language: en
-            license: MIT
-            records: 3000
-            extra: "--text-fields question answer"
-          - category: code
-            dataset: allenai/dolma3.5_pool
-            config: swallow-code
-            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
-            source_language: en
-            license: ODC-BY
-            records: 3000
-            extra: ""
-          - category: science-tech
-            dataset: RimshaAIWizard/armanc_scientific_papers_arxiv_dataset
-            config: ""
-            revision: 77c09cb7d24d02ef959ce8065490568a95c4e966
-            source_language: en
-            license: unknown
-            records: 3000
-            extra: "--text-fields article abstract section_names"
-          - category: books-encyclopedia
-            dataset: allenai/dolma3.5_pool
-            config: common_pile_wiki
-            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
-            source_language: en
-            license: ODC-BY
-            records: 3000
-            extra: ""
-          - category: education-tutorials
-            dataset: allenai/dolma3.5_pool
-            config: common_pile_textbook
-            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
-            source_language: en
-            license: ODC-BY
-            records: 3000
-            extra: ""
-          - category: other-languages
-            dataset: allenai/dolma3.5_pool
-            config: hplt
-            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
-            source_language: und
-            license: ODC-BY
-            records: 3000
-            extra: "--language-field lang"
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -96,110 +115,60 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install streaming dependencies
-        run: python -m pip install -e '.[data]'
-      - name: Collect pinned category sample
+        run: python -m pip install -e ".[data]"
+      - name: Export approved pinned source as a bounded pilot shard
         env:
-          DATASET: ${{ matrix.dataset }}
-          CONFIG: ${{ matrix.config }}
-          REVISION: ${{ matrix.revision }}
-          CATEGORY: ${{ matrix.category }}
-          SOURCE_LANGUAGE: ${{ matrix.source_language }}
-          DECLARED_LICENSE: ${{ matrix.license }}
-          MAX_RECORDS: ${{ matrix.records }}
-          EXTRA_ARGS: ${{ matrix.extra }}
+          SOURCE_ID: ${{ matrix.source_id }}
+          MAX_RECORDS: ${{ inputs.max_records || '10000' }}
         run: |
           set -euo pipefail
-          mkdir -p out
-          config_args=()
-          if [ -n "$CONFIG" ]; then config_args+=(--config "$CONFIG"); fi
-          extra_args=()
-          if [ -n "$EXTRA_ARGS" ]; then read -r -a extra_args <<< "$EXTRA_ARGS"; fi
-          python scripts/collect_hf_corpus.py \
-            --dataset "$DATASET" "${config_args[@]}" --split train \
-            --revision "$REVISION" --category "$CATEGORY" \
-            --source-language "$SOURCE_LANGUAGE" --declared-license "$DECLARED_LICENSE" \
-            --max-records "$MAX_RECORDS" --max-bytes 500000000 --seed 17 \
-            "${extra_args[@]}" --output "out/$CATEGORY.jsonl"
-      - name: Upload category shard
+          if ! [[ "$MAX_RECORDS" =~ ^[1-9][0-9]*$ ]]; then
+            echo "max_records must be a positive integer" >&2
+            exit 2
+          fi
+          python scripts/export_hf_dataset.py \
+            --source-id "$SOURCE_ID" \
+            --output-dir "staging/$SOURCE_ID" \
+            --max-records "$MAX_RECORDS"
+      - name: Upload source shard and export manifest
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mixture-${{ matrix.category }}
-          path: out/
+          name: source-shard-${{ matrix.source_id }}
+          path: staging/${{ matrix.source_id }}/*
           if-no-files-found: ignore
           retention-days: 14
 
-  assemble:
-    if: always()
-    needs: collect
+  audit:
+    needs: [plan, collect]
+    if: always() && needs.plan.outputs.has_approved_sources == 'true' && needs.collect.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
-      - name: Install tokenizer dependency
-        run: python -m pip install sentencepiece
-      - name: Download all category shards
+      - name: Download all exported source shards
         uses: actions/download-artifact@v4
         with:
-          path: /tmp/agi-mixture/raw
-          pattern: mixture-*
+          path: /tmp/agi-100m-staging
+          pattern: source-shard-*
           merge-multiple: true
-      - name: Download fixed pilot tokenizer
-        uses: actions/download-artifact@v4
-        with:
-          name: agi-100m-corpus-expansion-5k
-          repository: ${{ github.repository }}
-          run-id: 48503844139
-          github-token: ${{ github.token }}
-          path: /tmp/agi-mixture/pilot
-      - name: Audit actual tokens and category completeness
+      - name: Audit staging coverage and metadata
         run: |
-          python - <<'PY'
-          import hashlib, json, statistics
-          from collections import Counter
-          from pathlib import Path
-          import sentencepiece as spm
-          root = Path("/tmp/agi-mixture")
-          raw = root / "raw"
-          model = root / "pilot/tokenizer/agi-bilingual-16k.model"
-          tokenizer = spm.SentencePieceProcessor(model_file=str(model))
-          targets = {
-            "zh-general": .32, "en-general": .18, "math-logic": .10,
-            "code": .12, "science-tech": .10, "books-encyclopedia": .08,
-            "education-tutorials": .05, "other-languages": .05
-          }
-          report = {"status": "sample_pending_quality_and_rights_review", "target_weights": targets,
-                    "tokenizer_sha256": hashlib.sha256(model.read_bytes()).hexdigest(), "categories": {}}
-          for category, weight in targets.items():
-            path = raw / f"{category}.jsonl"
-            if not path.is_file():
-              report["categories"][category] = {"present": False, "target_weight": weight}
-              continue
-            rows = [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
-            counts = [len(tokenizer.encode(row["text"], out_type=int)) + 1 for row in rows]
-            report["categories"][category] = {
-              "present": True, "target_weight": weight, "documents": len(rows),
-              "actual_tokens_with_eos": sum(counts),
-              "document_id_coverage": sum(bool(row.get("document_id")) for row in rows),
-              "median_tokens_per_document": statistics.median(counts) if counts else 0,
-              "license_review_statuses": sorted({row["source"]["license_review_status"] for row in rows}),
-              "sha256": hashlib.sha256(path.read_bytes()).hexdigest()
-            }
-          report["all_eight_categories_present"] = all(x.get("present") for x in report["categories"].values())
-          report["total_documents"] = sum(x.get("documents",0) for x in report["categories"].values())
-          report["total_actual_tokens"] = sum(x.get("actual_tokens_with_eos",0) for x in report["categories"].values())
-          (root / "mixture-acquisition-audit.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-          print(json.dumps(report,ensure_ascii=False,indent=2))
-          PY
-      - name: Upload combined acquisition audit
+          set +e
+          python scripts/audit_corpus_staging.py \
+            --inbox /tmp/agi-100m-staging \
+            --output reports/agi-100m-staging-audit.json
+          status=$?
+          set -e
+          if [ "$status" -gt 2 ]; then exit "$status"; fi
+          echo "Staging audit completed with exit code $status (2 means incomplete pilot coverage)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload staging audit report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: agi-100m-mixture-parallel-v1
-          path: /tmp/agi-mixture/
+          name: agi-100m-staging-audit
+          path: reports/agi-100m-staging-audit.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
