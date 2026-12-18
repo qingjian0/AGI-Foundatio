@@ -140,6 +140,62 @@ def test_builds_runtime_compatible_manifest(tmp_path: Path) -> None:
     assert batch.tolist() == [[1, 2, 3, 4]]
 
 
+
+def test_source_register_object_must_match_hashed_file(tmp_path: Path) -> None:
+    config, register, register_path, tokenizer, shard_map, shard_map_path = fixture(tmp_path)
+    register["fixture/source"]["license"] = "Apache-2.0"
+
+    with pytest.raises(ValueError, match="source_register content differs"):
+        build_category_mixture_manifest(
+            mixture_config=config,
+            source_register=register,
+            source_register_path=register_path,
+            tokenizer_path=tokenizer,
+            shard_map=shard_map,
+            shard_map_path=shard_map_path,
+            split="train",
+        )
+
+
+def test_shard_map_object_must_match_hashed_file(tmp_path: Path) -> None:
+    config, register, register_path, tokenizer, shard_map, shard_map_path = fixture(tmp_path)
+    shard_map["zh-general"][0]["tokens_path"] = "untracked.bin"
+
+    with pytest.raises(ValueError, match="shard_map content differs"):
+        build_category_mixture_manifest(
+            mixture_config=config,
+            source_register=register,
+            source_register_path=register_path,
+            tokenizer_path=tokenizer,
+            shard_map=shard_map,
+            shard_map_path=shard_map_path,
+            split="train",
+        )
+
+
+def test_document_index_must_cover_every_token(tmp_path: Path) -> None:
+    config, register, register_path, tokenizer, shard_map, shard_map_path = fixture(tmp_path)
+    index = tmp_path / "train.docs.jsonl"
+    row = json.loads(index.read_text(encoding="utf-8"))
+    row["token_end_exclusive"] = 3
+    index.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+
+    token_manifest = tmp_path / "train.manifest.json"
+    metadata = json.loads(token_manifest.read_text(encoding="utf-8"))
+    metadata["document_index_sha256"] = sha(index)
+    token_manifest.write_text(json.dumps(metadata), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="does not cover the full token shard"):
+        build_category_mixture_manifest(
+            mixture_config=config,
+            source_register=register,
+            source_register_path=register_path,
+            tokenizer_path=tokenizer,
+            shard_map=shard_map,
+            shard_map_path=shard_map_path,
+            split="train",
+        )
+
 def test_pending_source_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="not rights-verified"):
         build(tmp_path, "pending")
