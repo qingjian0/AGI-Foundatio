@@ -80,6 +80,18 @@ def compile_dynamic_schedule(
     if not _is_sha256(tokenizer_sha):
         raise ValueError("training manifest requires a valid tokenizer_sha256")
 
+    for identity_field in ("corpus_snapshot_id", "proxy_experiment_id"):
+        identity = dynamic_schedule.get(identity_field)
+        if not isinstance(identity, str) or not identity.strip():
+            raise ValueError(f"{identity_field} must be a non-empty immutable identifier")
+    bounds = dynamic_schedule.get("bounds")
+    if not isinstance(bounds, dict):
+        raise ValueError("dynamic schedule requires baseline-relative bounds")
+    lower = _positive_number(bounds.get("lower_multiplier"), "bounds.lower_multiplier")
+    upper = _positive_number(bounds.get("upper_multiplier"), "bounds.upper_multiplier")
+    if not (lower <= 1.0 <= upper):
+        raise ValueError("dynamic schedule bounds must satisfy lower <= 1 <= upper")
+
     categories = training_manifest.get("categories")
     baseline = dynamic_schedule.get("baseline_shares")
     if not isinstance(categories, dict) or not categories:
@@ -149,7 +161,12 @@ def compile_dynamic_schedule(
             raise TypeError(f"windows[{index}] must be an object")
         start = window.get("token_start")
         end = window.get("token_end_exclusive")
-        if start != index * tokens_per_window or end != (index + 1) * tokens_per_window:
+        if (
+            isinstance(start, bool) or not isinstance(start, int)
+            or isinstance(end, bool) or not isinstance(end, int)
+            or start != index * tokens_per_window
+            or end != (index + 1) * tokens_per_window
+        ):
             raise ValueError("dynamic window token boundaries must be contiguous and ordered")
         shares = window.get("sampling_shares")
         quotas = window.get("token_quotas")
@@ -165,6 +182,13 @@ def compile_dynamic_schedule(
         share_total = sum(parsed_shares.values())
         if not math.isclose(share_total, 1.0, rel_tol=0, abs_tol=1e-8):
             raise ValueError(f"windows[{index}] sampling shares must sum to 1.0")
+        for name in categories:
+            if not (
+                parsed_baseline[name] * lower - 1e-9
+                <= parsed_shares[name]
+                <= parsed_baseline[name] * upper + 1e-9
+            ):
+                raise ValueError(f"windows[{index}] share for {name!r} is outside configured bounds")
         quota_total = 0
         for name in categories:
             quota = quotas[name]
