@@ -4,11 +4,10 @@ import json
 from scripts.audit_architecture_candidates import audit_manifest
 
 
+
 def test_audit_manifest_instantiates_candidate_and_writes_machine_readable_reports(tmp_path):
     config = {"family": "transformer_mha", "vocab_size": 32, "max_seq_len": 8,
               "hidden_size": 16, "n_layers": 1, "n_heads": 4, "ffn_hidden_size": 24}
-    from agi_ai.architecture_models import build_architecture_model
-    from agi_ai.architecture_search import audit_torch_model
     expected = audit_torch_model(build_architecture_model(config))["trainable_parameters"]
     candidate = {"candidate_id": "fixture-001", "family": "transformer_mha", "config": config,
                  "config_fingerprint": "fixture", "estimated_trainable_parameters": expected}
