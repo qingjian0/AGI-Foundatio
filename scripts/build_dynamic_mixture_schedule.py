@@ -239,6 +239,7 @@ def build_dynamic_schedule(
         "temperature": temp,
         "smoothing": smooth,
         "baseline_shares": dict(sorted(baseline.items())),
+        "release_gates": {name: True for name in required_gates},
         "windows": output_windows,
         "limitations": [
             "Proxy validation loss is a sampling signal, not a causal proof of optimal mixture.",
