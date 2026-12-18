@@ -76,6 +76,7 @@ def audit_staging(
         missing: Counter[str] = Counter()
         license_rejections = 0
         domain_rejections = 0
+        mapping_rejections = 0
         with path.open("r", encoding="utf-8") as handle:
             for line_number, line in enumerate(handle, start=1):
                 if not line.strip():
@@ -103,6 +104,24 @@ def audit_staging(
                     allowed = {canonical_license(value) for value in source.get("allowed_record_licenses", [])}
                     if canonical_license(row.get("license")) not in allowed:
                         license_rejections += 1
+                method = row.get("domain_label_method")
+                if method == "human_reviewed_authoritative_mapping_v1":
+                    provenance = row.get("domain_label_provenance")
+                    required_provenance = (
+                        "canonical_url", "taxonomy_authority", "taxonomy_value",
+                        "mapping_method", "reviewer_id", "reviewed_at",
+                        "mapping_version", "evidence_note", "record_id",
+                    )
+                    if (
+                        not isinstance(provenance, dict)
+                        or any(not provenance.get(field) for field in required_provenance)
+                        or provenance.get("mapping_method") != method
+                        or provenance.get("record_id") != str(
+                            row.get("document_id") or row.get("id") or ""
+                        )
+                        or provenance.get("canonical_url") != row.get("url")
+                    ):
+                        mapping_rejections += 1
                 required_domain = source.get("required_domain_label")
                 if required_domain:
                     evidence = row.get("domain_label_evidence")
@@ -117,7 +136,10 @@ def audit_staging(
                     if not auditable_label:
                         domain_rejections += 1
         missing_count = sum(missing.values())
-        issues = invalid_json + invalid_records + missing_count + license_rejections + domain_rejections
+        issues = (
+            invalid_json + invalid_records + missing_count + license_rejections
+            + domain_rejections + mapping_rejections
+        )
         status = "ready_for_quota_assembly" if text_bytes >= quota and issues == 0 else "needs_repair"
         results.append({
             "source_id": source_id, "category": category, "target_bytes": quota,
@@ -126,6 +148,7 @@ def audit_staging(
             "invalid_json": invalid_json, "invalid_records": invalid_records,
             "missing_fields": dict(sorted(missing.items())),
             "license_rejections": license_rejections, "domain_rejections": domain_rejections,
+            "mapping_rejections": mapping_rejections,
         })
     missing_sources = sum(row["status"] == "not_staged" for row in results)
     repair_sources = sum(row["status"] == "needs_repair" for row in results)

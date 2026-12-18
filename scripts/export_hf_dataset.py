@@ -21,6 +21,63 @@ except ModuleNotFoundError:
 
 MULTILINGUAL_SELECTOR = "multilingual_non_zh_en"
 EXCLUDED_LANGUAGE_CODES = frozenset({"cmn", "zho", "yue", "eng"})
+MAPPING_METHOD = "human_reviewed_authoritative_mapping_v1"
+MAPPING_REQUIRED_FIELDS = (
+    "source_id", "record_id", "canonical_url", "domain_label",
+    "taxonomy_authority", "taxonomy_value", "mapping_method",
+    "reviewer_id", "reviewed_at", "mapping_version", "evidence_note",
+    "decision",
+)
+
+
+def load_mapping_registry(path: Path) -> dict[tuple[str, str], dict[str, Any]]:
+    """Load accepted record mappings; rejected/deferred rows remain non-exportable."""
+    mappings: dict[tuple[str, str], dict[str, Any]] = {}
+    if not path.is_file():
+        return mappings
+    with path.open("r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as error:
+                raise ValueError(
+                    f"invalid mapping JSON at {path}:{line_number}: {error}"
+                ) from error
+            if not isinstance(row, dict):
+                raise ValueError(f"mapping row at {path}:{line_number} must be an object")
+            decision = row.get("decision")
+            if decision not in {"accept", "reject", "defer"}:
+                raise ValueError(
+                    f"mapping decision at {path}:{line_number} must be accept/reject/defer"
+                )
+            if not row.get("source_id") or not row.get("record_id"):
+                raise ValueError(
+                    f"mapping row at {path}:{line_number} requires source_id and record_id"
+                )
+            if decision != "accept":
+                continue
+            missing = [field for field in MAPPING_REQUIRED_FIELDS if not row.get(field)]
+            if missing:
+                raise ValueError(
+                    f"accepted mapping at {path}:{line_number} missing: {', '.join(missing)}"
+                )
+            if row["mapping_method"] != MAPPING_METHOD:
+                raise ValueError(
+                    f"accepted mapping at {path}:{line_number} has unsupported mapping_method"
+                )
+            if row["domain_label"] not in {"math_logic", "science_technology"}:
+                raise ValueError(
+                    f"accepted mapping at {path}:{line_number} has unsupported domain_label"
+                )
+            key = (str(row["source_id"]), str(row["record_id"]))
+            if key in mappings:
+                raise ValueError(
+                    f"duplicate accepted mapping for source/record at {path}:{line_number}"
+                )
+            mappings[key] = row
+    return mappings
 
 
 def source_is_approved(source_id: str, approvals: dict[str, Any]) -> bool:
@@ -45,6 +102,8 @@ def _nested(record: dict[str, Any], key: str) -> Any:
 def normalize_export_record(
     record: dict[str, Any],
     source: dict[str, Any],
+    *,
+    mapping_registry: dict[tuple[str, str], dict[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     text = record.get("text")
     if not isinstance(text, str) or not text.strip():
@@ -95,6 +154,28 @@ def normalize_export_record(
                     "provider": "arXiv Atom API",
                     "mapping_version": "arxiv-category-map-v1",
                 })
+    if not row.get("domain_label") and mapping_registry:
+        mapping = mapping_registry.get((source["source_id"], row["document_id"]))
+        if (
+            mapping
+            and mapping.get("canonical_url") == row.get("url")
+            and mapping.get("domain_label") == source.get("required_domain_label")
+        ):
+            row["domain_label"] = mapping["domain_label"]
+            row["domain_label_method"] = MAPPING_METHOD
+            row["domain_label_confidence"] = 1.0
+            row["domain_label_evidence"] = [{
+                "field": "taxonomy_value",
+                "value": mapping["taxonomy_value"],
+            }]
+            row["domain_label_provenance"] = {
+                field: mapping[field]
+                for field in (
+                    "canonical_url", "taxonomy_authority", "taxonomy_value",
+                    "mapping_method", "reviewer_id", "reviewed_at",
+                    "mapping_version", "evidence_note", "record_id",
+                )
+            }
     if source.get("record_license_required") and not _nested(record, "license"):
         row["license"] = None
     return row
@@ -172,6 +253,7 @@ def export_source(
     max_records: int = 0,
     expected_language: str | None = None,
     min_language_score: float = 0.0,
+    mapping_registry: dict[tuple[str, str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     source_id = source["source_id"]
     if max_records < 0 or min_language_score < 0:
@@ -210,7 +292,9 @@ def export_source(
                 if language_score is not None and float(language_score) < min_language_score:
                     skipped += 1
                     continue
-                normalized = normalize_export_record(raw, source)
+                normalized = normalize_export_record(
+                    raw, source, mapping_registry=mapping_registry
+                )
                 if normalized is None:
                     skipped += 1
                     continue
@@ -253,6 +337,12 @@ def main() -> None:
     parser.add_argument("--max-records", type=int, default=0)
     parser.add_argument("--expected-language", default=None)
     parser.add_argument("--min-language-score", type=float, default=0.0)
+    parser.add_argument(
+        "--mapping-registry",
+        type=Path,
+        default=None,
+        help="optional JSONL registry of human-reviewed authoritative domain mappings",
+    )
     args = parser.parse_args()
     registry = load_json(REGISTRY)
     approvals = load_json(APPROVALS)
@@ -270,6 +360,10 @@ def main() -> None:
         max_records=args.max_records,
         expected_language=args.expected_language,
         min_language_score=args.min_language_score,
+        mapping_registry=(
+            load_mapping_registry(args.mapping_registry)
+            if args.mapping_registry else None
+        ),
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
 

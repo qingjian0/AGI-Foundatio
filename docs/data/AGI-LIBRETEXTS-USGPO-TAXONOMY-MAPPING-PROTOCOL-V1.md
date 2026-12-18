@@ -88,3 +88,21 @@ The minimum sample size and release thresholds must be declared before evaluatio
 - `scripts/audit_corpus_staging.py`
 - `scripts/prepare_corpus.py`
 - `docs/data/AGI-DOMAIN-TAXONOMY-SOURCE-SCHEMA-AUDIT-V1.md`
+
+
+## Implemented mapping-registry integration
+
+The exporter accepts an optional JSONL mapping registry through
+`--mapping-registry`. Only rows with `decision: "accept"` and the complete
+authoritative mapping fields are eligible. Lookup requires an exact
+`(source_id, record_id)` match and an exact `canonical_url` match; the
+mapped label must also match the source's required domain. Rejected and
+deferred rows remain non-exportable.
+
+Exported records preserve a `domain_label_provenance` object containing the
+mapping version, taxonomy authority/value, reviewer identifier, review time,
+canonical URL, record ID, and evidence note. The staging audit independently
+checks these fields and rejects incomplete or mismatched provenance.
+
+This integration does not create mappings or approve any source. The current
+approved mapping count remains zero until human-reviewed records are added.
