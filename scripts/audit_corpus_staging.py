@@ -15,6 +15,13 @@ except ModuleNotFoundError:
     from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
 
 
+ALLOWED_DOMAIN_LABEL_METHODS = {
+    "upstream_declared_v1",
+    "explicit_taxonomy_metadata_v1",
+    "human_reviewed_authoritative_mapping_v1",
+}
+
+
 def _metadata(row: dict[str, Any]) -> dict[str, Any]:
     value = row.get("source_metadata") or row.get("metadata") or row.get("meta") or {}
     return value if isinstance(value, dict) else {}
@@ -129,7 +136,7 @@ def audit_staging(
                     method = row.get("domain_label_method")
                     auditable_label = (
                         row.get("domain_label") == required_domain
-                        and isinstance(method, str) and bool(method)
+                        and method in ALLOWED_DOMAIN_LABEL_METHODS
                         and isinstance(confidence, (int, float)) and confidence >= 0.8
                         and isinstance(evidence, list) and bool(evidence)
                     )

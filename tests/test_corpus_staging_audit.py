@@ -114,3 +114,27 @@ def test_staging_audit_rejects_human_mapping_without_full_provenance(
     )
     assert report["status"] == "staging_incomplete"
     assert report["source_results"][0]["mapping_rejections"] == 1
+
+
+
+def test_staging_audit_rejects_unknown_domain_label_method(
+    tmp_path: Path,
+) -> None:
+    inbox, registry, mixture, approvals = _single_source_plan(
+        tmp_path, source_id="commonpile_libretexts_math"
+    )
+    source_id = "commonpile_libretexts_math"
+    path = inbox / f"{source_id}.jsonl"
+    row = json.loads(path.read_text(encoding="utf-8"))
+    row.update({
+        "domain_label": "math_logic",
+        "domain_label_method": "guessed_from_title_v1",
+        "domain_label_confidence": 1.0,
+        "domain_label_evidence": [{"field": "title", "value": "Calculus"}],
+    })
+    path.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
+    report = audit_staging(
+        inbox, registry_path=registry, mixture_path=mixture, approvals_path=approvals
+    )
+    assert report["status"] == "staging_incomplete"
+    assert report["source_results"][0]["domain_rejections"] == 1
