@@ -1,0 +1,170 @@
+# ruff: noqa: I001
+from __future__ import annotations
+
+import hashlib
+import json
+
+import pytest
+
+from scripts.build_dynamic_mixture_schedule import build_dynamic_schedule
+from scripts.compile_dynamic_mixture_schedule import compile_dynamic_schedule
+
+
+BASELINE = {
+    "zh-general": 0.32,
+    "en-general": 0.18,
+    "math-logic": 0.10,
+    "code": 0.12,
+    "science-tech": 0.10,
+    "books-encyclopedia": 0.08,
+    "education-tutorials": 0.05,
+    "other-languages": 0.05,
+}
+GATES = {
+    "source_rights_verified": True,
+    "privacy_review_complete": True,
+    "human_quality_review_complete": True,
+    "deduplication_complete": True,
+    "benchmark_contamination_review_complete": True,
+    "split_isolation_verified": True,
+}
+
+
+def _seal(payload: dict) -> dict:
+    unsigned = {key: value for key, value in payload.items() if key != "manifest_sha256"}
+    canonical = json.dumps(
+        unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    payload["manifest_sha256"] = hashlib.sha256(canonical).hexdigest()
+    return payload
+
+
+def _dynamic() -> dict:
+    return build_dynamic_schedule({
+        "corpus_snapshot_id": "corpus-fixture-001",
+        "proxy_experiment_id": "proxy-fixture-001",
+        "seed_count": 3,
+        "tokens_per_window": 1000,
+        "baseline_shares": dict(BASELINE),
+        "release_gates": dict(GATES),
+        "windows": [
+            {"validation_loss_by_seed": {
+                f"seed-{seed}": {name: 2.0 for name in BASELINE}
+                for seed in range(3)
+            }},
+            {"validation_loss_by_seed": {
+                f"seed-{seed}": {
+                    **{name: 2.0 for name in BASELINE},
+                    "zh-general": 4.0,
+                    "science-tech": 3.0,
+                }
+                for seed in range(3)
+            }},
+        ],
+    })
+
+
+def _training_manifest() -> dict:
+    return {
+        "schema_version": "agi100m-category-mixture-manifest-v1",
+        "tokenizer_sha256": "a" * 64,
+        "categories": {
+            name: {"weight": weight, "min_weight": 0.0}
+            for name, weight in BASELINE.items()
+        },
+    }
+
+
+def _compile(dynamic: dict | None = None, manifest: dict | None = None) -> dict:
+    dynamic = _dynamic() if dynamic is None else dynamic
+    manifest = _training_manifest() if manifest is None else manifest
+    dynamic_bytes = json.dumps(dynamic, ensure_ascii=False).encode("utf-8")
+    manifest_bytes = json.dumps(manifest, ensure_ascii=False).encode("utf-8")
+    return compile_dynamic_schedule(
+        dynamic,
+        manifest,
+        dynamic_schedule_bytes=dynamic_bytes,
+        training_manifest_bytes=manifest_bytes,
+    )
+
+
+def test_compiler_emits_runtime_schema_with_pinned_inputs_and_exact_windows() -> None:
+    result = _compile()
+    assert result["schema_version"] == "agi100m-mixture-schedule-v1"
+    assert result["status"] == "candidate_schedule_only_not_training_approval"
+    assert result["target_training_tokens"] == 2000
+    assert len(result["switch_points"]) == 2
+    assert [point["at_tokens"] for point in result["switch_points"]] == [0, 1000]
+    assert all(point["max_l1_change"] == 2.0 for point in result["switch_points"])
+    assert len(result["mixture_manifest_sha256"]) == 64
+    assert len(result["source_snapshot_sha256"]) == 64
+    assert result["policy"]["training_approval"] is False
+    assert "stochastic sampler" in result["policy"]["token_quotas_semantics"]
+
+
+def test_compiler_is_deterministic() -> None:
+    assert _compile() == _compile()
+
+
+def test_compiler_rejects_dynamic_canonical_sha_mismatch() -> None:
+    dynamic = _dynamic()
+    dynamic["windows"][0]["sampling_shares"]["zh-general"] += 0.01
+    with pytest.raises(ValueError, match="canonical manifest SHA-256 mismatch"):
+        _compile(dynamic=dynamic)
+
+
+def test_compiler_rejects_category_mismatch_without_alias_guessing() -> None:
+    manifest = _training_manifest()
+    del manifest["categories"]["science-tech"]
+    with pytest.raises(ValueError, match="exactly match training manifest"):
+        _compile(manifest=manifest)
+
+
+def test_compiler_rejects_baseline_that_differs_from_manifest_weights() -> None:
+    manifest = _training_manifest()
+    manifest["categories"]["zh-general"]["weight"] = 0.20
+    with pytest.raises(ValueError, match="differs from training manifest weight"):
+        _compile(manifest=manifest)
+
+
+def test_compiler_rejects_non_conserved_quota_even_with_valid_dynamic_sha() -> None:
+    dynamic = _dynamic()
+    dynamic["windows"][0]["token_quotas"]["zh-general"] += 1
+    _seal(dynamic)
+    with pytest.raises(ValueError, match="do not conserve"):
+        _compile(dynamic=dynamic)
+
+
+def test_compiler_rejects_non_contiguous_windows_even_with_valid_dynamic_sha() -> None:
+    dynamic = _dynamic()
+    dynamic["windows"][1]["token_start"] = 999
+    _seal(dynamic)
+    with pytest.raises(ValueError, match="contiguous and ordered"):
+        _compile(dynamic=dynamic)
+
+
+def test_compiler_enforces_manifest_minimum_sampling_weight() -> None:
+    manifest = _training_manifest()
+    manifest["categories"]["zh-general"]["min_weight"] = 0.50
+    with pytest.raises(ValueError, match="below min_weight"):
+        _compile(manifest=manifest)
+
+
+def test_compiler_rejects_input_bytes_that_do_not_match_decoded_objects() -> None:
+    dynamic = _dynamic()
+    manifest = _training_manifest()
+    with pytest.raises(ValueError, match="dynamic schedule bytes"):
+        compile_dynamic_schedule(
+            dynamic,
+            manifest,
+            dynamic_schedule_bytes=b"{}",
+            training_manifest_bytes=json.dumps(manifest).encode("utf-8"),
+        )
+
+
+def test_compiler_rejects_nonproduction_schedule_status() -> None:
+    dynamic = _dynamic()
+    dynamic["status"] = "approved"
+    _seal(dynamic)
+    with pytest.raises(ValueError, match="dynamic schedule status"):
+        _compile(dynamic=dynamic)
