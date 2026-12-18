@@ -1,9 +1,6 @@
 """Tests for static architecture generation and instantiated parameter auditing."""
 
-import json
-
 import pytest
-import torch
 from torch import nn
 
 from agi_ai.architecture_search import (
