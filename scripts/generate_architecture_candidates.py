@@ -44,7 +44,7 @@ def main() -> None:
     print(
         f"generated={manifest['candidate_count']} "
         f"families={manifest['family_count']} "
-        f"unique_configs={manifest['unique_topology_count']} "
+        f"unique_configs={manifest['unique_configuration_count']} "
         f"output={args.output_jsonl}"
     )
 
