@@ -56,16 +56,48 @@ def profile_ladder(
         }
         if completed.returncode == 0 and report_path.exists():
             runtime = json.loads(report_path.read_text(encoding="utf-8"))
-            row["runtime_report"] = runtime
-            row["peak_rss_bytes_after_backward"] = runtime.get(
-                "peak_rss_bytes_after_backward"
+            required_fields = (
+                "schema_version",
+                "status",
+                "candidate_id",
+                "sequence_length",
+                "forward_seconds",
+                "backward_seconds",
+                "peak_rss_bytes_after_backward",
+                "finite_gradients",
             )
-            row["forward_seconds"] = runtime.get("forward_seconds")
-            row["backward_seconds"] = runtime.get("backward_seconds")
-            row["finite_gradients"] = runtime.get("finite_gradients")
+            missing_fields = [
+                field for field in required_fields if field not in runtime
+            ]
+            if missing_fields:
+                row["status"] = "failed"
+                row["error"] = (
+                    "runtime report missing required fields: "
+                    + ", ".join(missing_fields)
+                )
+            elif (
+                runtime["schema_version"] != "agi-100m-family-runtime-smoke-v1"
+                or runtime["status"] != "passed"
+                or runtime["candidate_id"] != "A100-TRF-001"
+                or runtime["sequence_length"] != length
+                or runtime["finite_gradients"] is not True
+            ):
+                row["status"] = "failed"
+                row["error"] = "runtime report failed identity or evidence validation"
+            else:
+                row["runtime_report"] = runtime
+                row["peak_rss_bytes_after_backward"] = runtime[
+                    "peak_rss_bytes_after_backward"
+                ]
+                row["forward_seconds"] = runtime["forward_seconds"]
+                row["backward_seconds"] = runtime["backward_seconds"]
+                row["finite_gradients"] = runtime["finite_gradients"]
         else:
+            row["status"] = "failed"
             row["stderr_tail"] = completed.stderr[-4000:]
             row["stdout_tail"] = completed.stdout[-2000:]
+            if completed.returncode == 0:
+                row["error"] = "runtime command exited successfully but report is missing"
         results.append(row)
 
     passed = [row for row in results if row["status"] == "passed"]
