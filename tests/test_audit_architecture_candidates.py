@@ -26,4 +26,3 @@ def test_audit_manifest_instantiates_candidate_and_writes_machine_readable_repor
     assert row["formula_match"] is True
     assert row["within_target_window"] is True
     assert json.loads(summary_path.read_text(encoding="utf-8"))["status"] == "passed"
-}
