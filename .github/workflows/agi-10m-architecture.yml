@@ -2,8 +2,7 @@ name: AGI-10M architecture prototype validation
 
 on:
   push:
-    branches:
-      - research/agi-10m-1000-architecture-v2
+    branches: [main]
     paths:
       - "src/agi_ai/scale10m.py"
       - "experiments/architecture-search/agi-10m-1000-registry-v1.json"
