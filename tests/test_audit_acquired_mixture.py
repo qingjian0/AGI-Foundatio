@@ -161,7 +161,7 @@ def test_acquired_mixture_sampler_derives_stable_hashes_and_preserves_source_dig
     rows[2]["content_sha256"] = hashlib.sha256(rows[2]["text"].encode("utf-8")).hexdigest()
     source = tmp_path / "hash-shards.jsonl"
     source.write_text(
-        "".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
         encoding="utf-8",
     )
     script = Path(__file__).resolve().parents[1] / "scripts" / "audit_acquired_mixture.py"
