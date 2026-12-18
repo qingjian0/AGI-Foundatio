@@ -1,7 +1,7 @@
 {
   "schema_version": "agi100m-zh-candidate-sources-v1",
   "status": "research_shortlist_not_acquired_or_approved",
-  "as_of": "2026-12-14",
+  "as_of": "2026-12-18",
   "target_gap_tokens": 560186865,
   "candidates": [
     {
@@ -672,6 +672,51 @@
         "upstream_source": "Semantic Scholar Open Research Corpus (S2ORC), GROBID-extracted full text",
         "rights_note": "Repository-level CC-BY-4.0 metadata; underlying article rights and per-record source provenance may be heterogeneous.",
         "last_modified": "2026-10-10T16:29:36Z"
+      }
+    },
+    {
+      "source_id": "neuclir/csl",
+      "revision": "69d5404fa1bb6baa80d59af2869748e05c60f8df",
+      "role": "zh-general + science-tech; Chinese academic abstracts and metadata",
+      "declared_license_metadata": "apache-2.0",
+      "license_card_note": "The pinned Hugging Face card declares Apache-2.0 and attributes the dataset to the original ydli-ai/CSL project; the original project README also states Apache License 2.0. Keep the source pending until the precise underlying NSTR provenance and redistribution terms are reviewed for the selected files.",
+      "scale_claims": {
+        "chinese_documents": 396000,
+        "english_translation_documents": 396000,
+        "compressed_files": {
+          "data/csl.jsonl.gz": 115749077,
+          "data/csl.gt.063023.jsonl.gz": 118838640
+        },
+        "project_sentencepiece_tokens": null,
+        "project_byte_tokens": null
+      },
+      "recommended_slice": "Pilot the csl split only as Chinese science-tech; retain title, abstract, keywords, category, discipline, document ID and provenance. Keep en_translation in a separate English-translation stratum or exclude it from zh quotas. Measure exact project byte-token contribution after normalization and global dedupe.",
+      "status": "candidate_pending_upstream_provenance_sample_quality_and_project_tokenizer_recount",
+      "source_url": "https://huggingface.co/datasets/neuclir/csl",
+      "notes": "The pinned repository card reports 396k Chinese csl documents and 396k Google-translated English documents. The data fields are doc_id, title, abstract, keywords, category, category_eng, discipline and discipline_eng; this is abstract/metadata material, not full paper text. It is a targeted small Chinese-science candidate, not a solution to the 150.9M science-tech or 560.2M Chinese planning gaps.",
+      "hub_evidence": {
+        "as_of": "2026-12-18",
+        "revision": "69d5404fa1bb6baa80d59af2869748e05c60f8df",
+        "visibility": "public",
+        "gated": false,
+        "last_modified": "2026-10-18T09:13:54Z",
+        "metadata_license": "apache-2.0",
+        "repository_main_size_bytes": 234593809,
+        "files": {
+          "data/csl.jsonl.gz": 115749077,
+          "data/csl.gt.063023.jsonl.gz": 118838640
+        },
+        "fields": [
+          "doc_id",
+          "title",
+          "abstract",
+          "keywords",
+          "category",
+          "category_eng",
+          "discipline",
+          "discipline_eng"
+        ],
+        "source_note": "The original CSL project says records were obtained from the National Engineering Research Center for Science and Technology Resources Sharing Service and cover 2010–2020 Chinese core-journal metadata."
       }
     }
   ],
