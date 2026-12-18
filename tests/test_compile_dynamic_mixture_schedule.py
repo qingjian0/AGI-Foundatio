@@ -95,7 +95,7 @@ def test_compiler_emits_runtime_schema_with_pinned_inputs_and_exact_windows() ->
     assert result["target_training_tokens"] == 2000
     assert len(result["switch_points"]) == 2
     assert [point["at_tokens"] for point in result["switch_points"]] == [0, 1000]
-    assert all(point["max_l1_change"] == 2.0 for point in result["switch_points"])
+    assert all(0 < point["max_l1_change"] <= 2.0 for point in result["switch_points"])
     assert len(result["mixture_manifest_sha256"]) == 64
     assert len(result["source_snapshot_sha256"]) == 64
     assert result["policy"]["training_approval"] is False
@@ -190,3 +190,20 @@ def test_compiled_schedule_is_accepted_by_existing_runtime_loader(tmp_path) -> N
     assert loaded[0]["at_tokens"] == 0
     assert loaded[1]["at_tokens"] == 1000
     assert len(schedule_sha) == 64
+    for index, point in enumerate(loaded):
+        previous = (
+            _training_manifest()["categories"]
+            if index == 0
+            else loaded[index - 1]["category_weights"]
+        )
+        if index == 0:
+            previous_weights = {
+                name: value / sum(BASELINE.values()) for name, value in BASELINE.items()
+            }
+        else:
+            previous_weights = previous
+        expected_l1 = sum(
+            abs(point["category_weights"][name] - previous_weights[name])
+            for name in BASELINE
+        )
+        assert point["max_l1_change"] == pytest.approx(max(expected_l1, 1e-12))
