@@ -49,3 +49,20 @@ def test_cli_writes_machine_readable_report(tmp_path: Path) -> None:
     subprocess.run([sys.executable, str(script), "--metadata", str(metadata),
                     "--input", "raw/train.jsonl", "--report", str(report)], check=True)
     assert json.loads(report.read_text(encoding="utf-8"))["valid"] is True
+
+
+def test_mixture_baseline_source_configs_match_review_register() -> None:
+    root = Path(__file__).resolve().parents[1]
+    mixture = json.loads(
+        (root / "configs" / "mixture" / "agi-100m-v1.json").read_text(encoding="utf-8")
+    )
+    review = json.loads(
+        (root / "corpus" / "source-review-register.v1.json").read_text(encoding="utf-8")
+    )
+
+    for category in mixture["categories"]:
+        source_id = category["source"]
+        source = review[source_id]
+        config = category.get("config") or "default-config"
+        assert category["revision"] == source["dataset_revision"], source_id
+        assert config in source["configs"], (source_id, config)

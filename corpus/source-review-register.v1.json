@@ -43,15 +43,17 @@
     "reviewed_by": null,
     "dataset_revision": "d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279",
     "configs": [
-      "swallow-code",
-      "common_pile_textbook",
       "cc_all_dressed",
+      "common_pile_textbook",
+      "common_pile_wiki",
+      "dolma4pdfs",
       "finemath",
+      "hplt",
       "proofpile2",
-      "swallow-math",
-      "hplt"
+      "swallow-code",
+      "swallow-math"
     ],
-    "notes": "The aggregate ODC-BY label is not sufficient evidence that every underlying document has compatible rights. Require upstream component inventory and per-component license/provenance review; inspect config-specific terms and source exclusions.",
+    "notes": "The aggregate ODC-BY label is not sufficient evidence that every underlying document has compatible rights. Require upstream component inventory and per-component license/provenance review; inspect config-specific terms and source exclusions. The AGI-100M baseline also selects common_pile_wiki and dolma4pdfs; both configs are registered for review but remain pending.",
     "upstream_rights_notes": {
       "dataset_card_declared_license": "ODC-BY-1.0",
       "selected_configs": [
@@ -72,7 +74,9 @@
         "Obtain exact file-to-config mapping for each collected record.",
         "Resolve upstream component rights and attribution for all seven selected configs.",
         "For cc_all_dressed, finemath, proofpile2, swallow-math and hplt, retain upstream source/license evidence at record or source-batch level.",
-        "Do not infer that the database license automatically licenses all individual contents."
+        "Do not infer that the database license automatically licenses all individual contents.",
+        "For dolma4pdfs, preserve the exact subgroup and record-level provenance for olmo-crawled-pdfs, s2orcforolmo, and FinePDFs; review the applicable upstream rights and attribution for each subgroup before approval.",
+        "For common_pile_wiki, establish the upstream corpus/article mapping and applicable rights for the exact selected records; do not infer item-level permissions from the pool-level ODC-BY declaration."
       ],
       "evidence_url": "https://huggingface.co/datasets/allenai/dolma3.5_pool"
     }
