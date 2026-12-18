@@ -39,19 +39,36 @@ jobs:
           python-version: "3.11"
       - name: Build acquisition matrix from active allocations and human approvals
         id: matrix
+        env:
+          PLAN_RUN_ID: ${{ github.run_id }}
+          PLAN_RUN_ATTEMPT: ${{ github.run_attempt }}
+          PLAN_COMMIT_SHA: ${{ github.sha }}
         run: |
           python - <<'PY'
-          import json, os
+          import hashlib, json, os
+          from datetime import datetime, timezone
           from pathlib import Path
 
-          registry = json.loads(Path("corpus/source-registry-v1.json").read_text(encoding="utf-8"))
-          mixture = json.loads(Path("corpus/mixture-v1.json").read_text(encoding="utf-8"))
-          approvals = json.loads(Path("corpus/approvals-v1.json").read_text(encoding="utf-8"))
-          active = {
-              allocation["source_id"]
-              for category in mixture["categories"]
-              for allocation in category["allocations"]
-          }
+          config_paths = [
+              "corpus/source-registry-v1.json",
+              "corpus/mixture-v1.json",
+              "corpus/approvals-v1.json",
+          ]
+          config_bytes = {name: Path(name).read_bytes() for name in config_paths}
+          registry, mixture, approvals = [
+              json.loads(config_bytes[name].decode("utf-8")) for name in config_paths
+          ]
+          allocations = {}
+          for category in mixture["categories"]:
+              for allocation in category["allocations"]:
+                  source_id = allocation["source_id"]
+                  if source_id in allocations:
+                      raise SystemExit(f"duplicate active allocation for {source_id}")
+                  allocations[source_id] = {
+                      "category": category["category"],
+                      "target_bytes": allocation["target_bytes"],
+                  }
+          active = set(allocations)
           source_map = {row["source_id"]: row for row in registry["sources"]}
           missing = sorted(active - source_map.keys())
           if missing:
@@ -68,20 +85,60 @@ jobs:
 
           required = ("approval_id", "reviewer", "reviewed_at", "license_basis", "permitted_use")
           matrix = []
+          source_rows = []
           for source_id in sorted(active):
               approval = approval_map.get(source_id)
-              if not approval or approval.get("decision") != "approved":
-                  continue
-              absent = [field for field in required if not approval.get(field)]
-              if absent:
-                  raise SystemExit(f"{source_id} approval missing fields: {absent}")
+              approval_state = "missing" if approval is None else str(approval.get("decision", "missing_decision"))
+              if approval and approval.get("decision") == "approved":
+                  absent = [field for field in required if not approval.get(field)]
+                  if absent:
+                      raise SystemExit(f"{source_id} approval missing fields: {absent}")
+                  source = source_map[source_id]
+                  if source.get("access_status") != "public":
+                      raise SystemExit(f"{source_id} is approved but access_status is not public")
+                  revision = source.get("revision")
+                  if not isinstance(revision, str) or len(revision) != 40:
+                      raise SystemExit(f"{source_id} has no pinned 40-character revision")
+                  matrix.append({"source_id": source_id})
+                  approval_state = "eligible"
               source = source_map[source_id]
-              if source.get("access_status") != "public":
-                  raise SystemExit(f"{source_id} is approved but access_status is not public")
-              revision = source.get("revision")
-              if not isinstance(revision, str) or len(revision) != 40:
-                  raise SystemExit(f"{source_id} has no pinned 40-character revision")
-              matrix.append({"source_id": source_id})
+              source_rows.append({
+                  "source_id": source_id,
+                  "dataset_id": source.get("dataset_id"),
+                  "config": source.get("config"),
+                  "split": source.get("split"),
+                  "category": allocations[source_id]["category"],
+                  "target_bytes": allocations[source_id]["target_bytes"],
+                  "revision": source.get("revision"),
+                  "access_status": source.get("access_status"),
+                  "license_status": source.get("license_status"),
+                  "approval_state": approval_state,
+                  "eligible_for_bounded_export": approval_state == "eligible",
+              })
+
+          report = {
+              "schema_version": "agi-100m-acquisition-plan-v1",
+              "generated_at": datetime.now(timezone.utc).isoformat(),
+              "status": "ready_for_bounded_export" if matrix else "blocked_no_approved_sources",
+              "workflow": {
+                  "run_id": os.environ.get("PLAN_RUN_ID"),
+                  "run_attempt": os.environ.get("PLAN_RUN_ATTEMPT"),
+                  "commit_sha": os.environ.get("PLAN_COMMIT_SHA"),
+              },
+              "config_sha256": {
+                  name: hashlib.sha256(data).hexdigest()
+                  for name, data in config_bytes.items()
+              },
+              "active_source_count": len(active),
+              "eligible_source_count": len(matrix),
+              "target_bytes": sum(row["target_bytes"] for row in source_rows),
+              "eligible_source_ids": [row["source_id"] for row in matrix],
+              "active_sources": source_rows,
+              "matrix": matrix,
+          }
+          report_path = Path("reports/agi-100m-acquisition-plan.json")
+          report_path.parent.mkdir(parents=True, exist_ok=True)
+          report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
           output = os.environ["GITHUB_OUTPUT"]
           with open(output, "a", encoding="utf-8") as handle:
@@ -93,11 +150,27 @@ jobs:
               "# AGI-100M acquisition plan\n\n"
               f"- Active mixture sources: {len(active)}\n"
               f"- Approved sources eligible for bounded export: {len(matrix)}\n"
+              f"- Planned corpus bytes: {report['target_bytes']}\n"
+              f"- Status: {report['status']}\n"
+              "- Machine-readable report: reports/agi-100m-acquisition-plan.json\n"
               "- Export is gated by complete human approval records.\n",
               encoding="utf-8",
           )
-          print(json.dumps({"active_sources": len(active), "eligible_sources": len(matrix), "matrix": matrix}, indent=2))
+          print(json.dumps({
+              "active_sources": len(active),
+              "eligible_sources": len(matrix),
+              "target_bytes": report["target_bytes"],
+              "report": str(report_path),
+              "matrix": matrix,
+          }, indent=2))
           PY
+      - name: Upload machine-readable acquisition plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi-100m-acquisition-plan
+          path: reports/agi-100m-acquisition-plan.json
+          if-no-files-found: error
+          retention-days: 90
 
   collect:
     needs: plan

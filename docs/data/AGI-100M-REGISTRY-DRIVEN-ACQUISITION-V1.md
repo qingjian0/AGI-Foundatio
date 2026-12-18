@@ -27,3 +27,7 @@ This workflow produces bounded staging samples only. It does not approve sources
 ## Current baseline
 
 At implementation time the approval manifest contains zero approved active sources. The planner therefore emits an empty matrix and the collection/audit jobs are skipped. No dataset download occurs until human approval records are added.
+
+## Plan report artifact
+
+Every successful planning job writes and uploads `agi-100m-acquisition-plan.json` (90-day retention), including when no sources are eligible. The report records the workflow run/commit, SHA-256 hashes of the three input manifests, active source IDs and byte quotas, pinned dataset metadata, approval state, and the resulting eligible matrix. A successful planner with an empty matrix is explicitly labeled `blocked_no_approved_sources`; it is not a collection success or a corpus release.
