@@ -171,7 +171,7 @@ def test_compiler_rejects_nonproduction_schedule_status() -> None:
 
 
 def test_compiled_schedule_is_accepted_by_existing_runtime_loader(tmp_path) -> None:
-    from agi_ai.lm100m.mixture_schedule import load_mixture_schedule
+    from agi_ai.lm100m.mixture_schedule import apply_due_switches, load_mixture_schedule
 
     result = _compile()
     schedule_path = tmp_path / "runtime-schedule.json"
@@ -184,12 +184,29 @@ def test_compiled_schedule_is_accepted_by_existing_runtime_loader(tmp_path) -> N
             self.manifest_sha256 = result["mixture_manifest_sha256"]
             self.category_names = tuple(sorted(BASELINE))
             self.min_weights = {name: 0.0 for name in BASELINE}
+            self.weights = dict(BASELINE)
 
-    loaded, schedule_sha = load_mixture_schedule(schedule_path, SamplerContract())
+        def update_weights(self, candidate, *, max_l1_change=0.10):
+            total = sum(candidate.values())
+            normalized = {name: value / total for name, value in candidate.items()}
+            distance = sum(abs(normalized[name] - self.weights[name]) for name in BASELINE)
+            scale = min(1.0, max_l1_change / distance) if distance else 1.0
+            self.weights = {
+                name: self.weights[name] + scale * (normalized[name] - self.weights[name])
+                for name in BASELINE
+            }
+            return dict(self.weights)
+
+    sampler = SamplerContract()
+    loaded, schedule_sha = load_mixture_schedule(schedule_path, sampler)
     assert len(loaded) == 2
     assert loaded[0]["at_tokens"] == 0
     assert loaded[1]["at_tokens"] == 1000
     assert len(schedule_sha) == 64
+    next_index, applied = apply_due_switches(loaded, 0, 1000, sampler)
+    assert next_index == 2
+    assert len(applied) == 2
+    assert sampler.weights == pytest.approx(loaded[-1]["category_weights"])
     for index, point in enumerate(loaded):
         previous = (
             _training_manifest()["categories"]
