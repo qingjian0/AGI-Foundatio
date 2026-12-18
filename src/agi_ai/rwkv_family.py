@@ -12,6 +12,7 @@ from typing import Any
 import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
+from torch.utils.checkpoint import checkpoint
 
 VOCAB_SIZE = 256
 DEFAULT_TARGET_PARAMETERS = 10_000_000
@@ -198,10 +199,119 @@ class _RWKVBlock(nn.Module):
 
     def _decay_values(self, shifted_input: Tensor) -> Tensor:
         """Return finite, strictly bounded input-conditioned decay per head channel."""
-        shape = (shifted_input.shape[0], self.heads, self.head_size)
-        logits = self.decay_base.unsqueeze(0) + self.decay_projection(shifted_input).view(shape)
+        shape = (*shifted_input.shape[:-1], self.heads, self.head_size)
+        logits = self.decay_base + self.decay_projection(shifted_input).view(shape)
         logits = logits.clamp(min=-5.0, max=3.0)
         return torch.exp(-torch.exp(logits))
+
+    @staticmethod
+    def _scan_chunk(
+        receptance: Tensor,
+        key: Tensor,
+        value: Tensor,
+        gate: Tensor,
+        decay: Tensor,
+        state: Tensor,
+        time_first: Tensor,
+    ) -> tuple[Tensor, Tensor]:
+        """Scan a short sequence chunk while carrying the matrix-valued WKV state."""
+        outputs: list[Tensor] = []
+        scale = math.sqrt(key.shape[-1])
+        first = time_first.unsqueeze(0).unsqueeze(-1)
+        for position in range(key.shape[1]):
+            kv = (
+                key[:, position].unsqueeze(-1)
+                * value[:, position].unsqueeze(-2)
+            ) / scale
+            read_state = state + first * kv
+            output = torch.einsum(
+                "bhd,bhdv->bhv", receptance[:, position], read_state
+            )
+            outputs.append(F.silu(gate[:, position]) * output)
+            state = decay[:, position].unsqueeze(-1) * state + kv
+        return torch.stack(outputs, dim=1), state
+
+    def forward_sequence(
+        self,
+        x: Tensor,
+        state: RWKVLayerState,
+        *,
+        chunk_size: int = 128,
+        activation_checkpoint: bool = True,
+    ) -> tuple[Tensor, RWKVLayerState]:
+        """Vectorize per-token projections and checkpoint the recurrent WKV scan."""
+        if x.ndim != 3:
+            raise ValueError("sequence input must have shape [batch, sequence, width]")
+        if chunk_size < 1:
+            raise ValueError("chunk_size must be positive")
+        batch, length, _ = x.shape
+        time_input = self.time_norm(x)
+        previous = torch.cat(
+            (state.time_shift.unsqueeze(1), time_input[:, :-1]), dim=1
+        )
+
+        mix_r = torch.sigmoid(self.time_mix_r)
+        mix_k = torch.sigmoid(self.time_mix_k)
+        mix_v = torch.sigmoid(self.time_mix_v)
+        mix_g = torch.sigmoid(self.time_mix_g)
+        xr = time_input * mix_r + previous * (1.0 - mix_r)
+        xk = time_input * mix_k + previous * (1.0 - mix_k)
+        xv = time_input * mix_v + previous * (1.0 - mix_v)
+        xg = time_input * mix_g + previous * (1.0 - mix_g)
+
+        shape = (batch, length, self.heads, self.head_size)
+        receptance = self.receptance(xr).view(shape)
+        key = torch.tanh(self.key(xk).view(shape))
+        value = self.value(xv).view(shape)
+        gate = self.gate(xg).view(shape)
+        decay = self._decay_values(xg)
+
+        wkv_state = state.wkv
+        output_chunks: list[Tensor] = []
+        use_checkpoint = (
+            activation_checkpoint and self.training and torch.is_grad_enabled()
+        )
+        for start in range(0, length, chunk_size):
+            stop = min(start + chunk_size, length)
+            scan_args = (
+                receptance[:, start:stop],
+                key[:, start:stop],
+                value[:, start:stop],
+                gate[:, start:stop],
+                decay[:, start:stop],
+                wkv_state,
+                self.time_first,
+            )
+            if use_checkpoint:
+                chunk_output, wkv_state = checkpoint(
+                    self._scan_chunk, *scan_args, use_reentrant=False
+                )
+            else:
+                chunk_output, wkv_state = self._scan_chunk(*scan_args)
+            output_chunks.append(chunk_output)
+
+        time_context = torch.cat(output_chunks, dim=1)
+        x = x + self.time_output(time_context.reshape(batch, length, self.width))
+
+        channel_input = self.channel_norm(x)
+        previous_channel = torch.cat(
+            (state.channel_shift.unsqueeze(1), channel_input[:, :-1]), dim=1
+        )
+        mix_k = torch.sigmoid(self.channel_mix_k)
+        mix_r = torch.sigmoid(self.channel_mix_r)
+        channel_k = channel_input * mix_k + previous_channel * (1.0 - mix_k)
+        channel_r = channel_input * mix_r + previous_channel * (1.0 - mix_r)
+        hidden = F.relu(self.channel_key(channel_k)).square()
+        channel_value = self.channel_value(hidden)
+        channel_gate = torch.sigmoid(self.channel_receptance(channel_r))
+        x = x + channel_gate * channel_value
+
+        next_state = RWKVLayerState(
+            time_shift=time_input[:, -1],
+            wkv=wkv_state,
+            channel_shift=channel_input[:, -1],
+        )
+        return x, next_state
 
     def step(self, x: Tensor, state: RWKVLayerState) -> tuple[Tensor, RWKVLayerState]:
         batch = x.shape[0]
@@ -258,10 +368,18 @@ class _RWKVBlock(nn.Module):
 
 
 class RWKVFamilyModel(nn.Module):
-    """Token-step RWKV-inspired model with explicit recurrent state."""
+    """Sequence-vectorized RWKV-inspired model with explicit recurrent state."""
 
-    def __init__(self, candidate: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        candidate: dict[str, Any],
+        *,
+        activation_checkpoint_chunk_size: int | None = 128,
+    ) -> None:
         super().__init__()
+        if activation_checkpoint_chunk_size is not None and activation_checkpoint_chunk_size < 1:
+            raise ValueError("activation_checkpoint_chunk_size must be positive or None")
+        self.activation_checkpoint_chunk_size = activation_checkpoint_chunk_size
         self.candidate_id = candidate.get("candidate_id", "unnamed")
         self.solution = solve_rwkv_budget(candidate)
         width = self.solution.hidden_width
@@ -301,18 +419,20 @@ class RWKVFamilyModel(nn.Module):
         if any(layer.time_shift.shape[0] != input_ids.shape[0] for layer in state.layers):
             raise ValueError("state batch size does not match input batch size")
 
-        outputs: list[Tensor] = []
-        current_state = state
-        for position in range(input_ids.shape[1]):
-            x = self.embedding(input_ids[:, position])
-            next_layers: list[RWKVLayerState] = []
-            for block, layer_state in zip(self.blocks, current_state.layers):
-                x, next_state = block.step(x, layer_state)
-                next_layers.append(next_state)
-            current_state = RWKVState(tuple(next_layers))
-            logits = F.linear(self.final_norm(x), self.embedding.weight)
-            outputs.append(logits)
-        result = torch.stack(outputs, dim=1)
+        x = self.embedding(input_ids)
+        next_layers: list[RWKVLayerState] = []
+        chunk_size = self.activation_checkpoint_chunk_size or 128
+        use_checkpoint = self.activation_checkpoint_chunk_size is not None
+        for block, layer_state in zip(self.blocks, state.layers):
+            x, next_state = block.forward_sequence(
+                x,
+                layer_state,
+                chunk_size=chunk_size,
+                activation_checkpoint=use_checkpoint,
+            )
+            next_layers.append(next_state)
+        current_state = RWKVState(tuple(next_layers))
+        result = F.linear(self.final_norm(x), self.embedding.weight)
         if return_state:
             return result, current_state
         return result
@@ -342,6 +462,11 @@ class RWKVFamilyModel(nn.Module):
             "tied_input_output_embedding": True,
             "state_elements_per_sequence": state_elements,
             "state_bytes_per_sequence_float32": state_elements * 4,
-            "implementation": "rwkv_inspired_matrix_wkv_input_conditioned_decay_reference_v1",
+            "activation_checkpoint": {
+                "enabled_by_default": self.activation_checkpoint_chunk_size is not None,
+                "chunk_size_tokens": self.activation_checkpoint_chunk_size,
+            },
+            "execution": "sequence_vectorized_projections_chunked_recurrent_wkv_scan",
+            "implementation": "rwkv_inspired_matrix_wkv_input_conditioned_decay_reference_v2",
             "reproduction_claim": "RWKV-inspired research variant; not an exact RWKV-4/5/6/7 reproduction",
         }

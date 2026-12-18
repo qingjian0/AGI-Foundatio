@@ -114,3 +114,43 @@ def test_rwkv_compiler_rejects_unsupported_mechanisms() -> None:
 def test_rwkv_parameter_count_rejects_invalid_dimensions() -> None:
     with pytest.raises(ValueError):
         rwkv_parameter_count(385, 794, 6, 96)
+
+
+def _tokenwise_reference(model, tokens):
+    state = model.initial_state(batch_size=tokens.shape[0])
+    outputs = []
+    for position in range(tokens.shape[1]):
+        x = model.embedding(tokens[:, position])
+        next_layers = []
+        for block, layer_state in zip(model.blocks, state.layers):
+            x, next_state = block.step(x, layer_state)
+            next_layers.append(next_state)
+        state = type(state)(tuple(next_layers))
+        outputs.append(torch.nn.functional.linear(model.final_norm(x), model.embedding.weight))
+    return torch.stack(outputs, dim=1), state
+
+
+def test_rwkv_vectorized_checkpointed_path_matches_tokenwise_outputs_states_and_gradients() -> None:
+    reference = RWKVFamilyModel(_candidate(), activation_checkpoint_chunk_size=None)
+    optimized = RWKVFamilyModel(_candidate(), activation_checkpoint_chunk_size=2)
+    optimized.load_state_dict(reference.state_dict())
+    reference.train()
+    optimized.train()
+    tokens = torch.tensor([[11, 12, 13, 14, 15]], dtype=torch.long)
+
+    reference_logits, reference_state = _tokenwise_reference(reference, tokens)
+    optimized_logits, optimized_state = optimized(tokens, return_state=True)
+    assert torch.allclose(reference_logits, optimized_logits, atol=2e-5, rtol=2e-5)
+    for expected, actual in zip(reference_state.layers, optimized_state.layers):
+        assert torch.allclose(expected.time_shift, actual.time_shift, atol=2e-5, rtol=2e-5)
+        assert torch.allclose(expected.wkv, actual.wkv, atol=2e-5, rtol=2e-5)
+        assert torch.allclose(expected.channel_shift, actual.channel_shift, atol=2e-5, rtol=2e-5)
+
+    reference_logits.square().mean().backward()
+    optimized_logits.square().mean().backward()
+    for (name_ref, param_ref), (name_opt, param_opt) in zip(
+        reference.named_parameters(), optimized.named_parameters()
+    ):
+        assert name_ref == name_opt
+        assert param_ref.grad is not None and param_opt.grad is not None
+        assert torch.allclose(param_ref.grad, param_opt.grad, atol=3e-4, rtol=3e-4), name_ref
