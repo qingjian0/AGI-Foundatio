@@ -127,7 +127,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: agi-10m-architecture-validation-${{ github.event.pull_request.number || github.ref }}
+  group: agi-10m-architecture-validation-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
