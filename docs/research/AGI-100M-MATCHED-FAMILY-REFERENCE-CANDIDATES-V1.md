@@ -77,3 +77,10 @@ The current full training budget candidate is 1,999,998,976 byte tokens (~20.0 b
 - Matched-budget 100M training runs: 0.
 - Corpus approvals: 0/14; assembled bytes: 0.
 - Family winner: none.
+
+
+## 8. Extended full-context CI profiles
+
+The architecture workflow now also runs the diagonal SSM and RWKV-inspired 100M references at the shared 2,048-token context, batch 1, FP32, one CPU thread. Each job writes a machine-readable JSON report and uploads it as a CI artifact. The runtime smoke labels a run as full-context only when its sequence length equals the shared context length.
+
+These profiles close the previous sequence-length mismatch for SSM and RWKV at the CPU implementation level. They do not establish a family ranking: Transformer remains at sequence length 8 pending a memory-feasibility profile, and all families still require same-accelerator measurements, optimizer-step peak memory, and matched-token training.

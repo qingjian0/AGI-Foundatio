@@ -161,8 +161,9 @@ def run_smoke(
         "optimizer_step_included": False,
         "formal_training_runs": 0,
         "evidence_boundary": (
-            "short-sequence CPU forward/backward smoke only; no optimizer step, "
-            "full-context profile, or training run"
+            "full-context CPU forward/backward profile; no optimizer step or training run"
+            if sequence_length == context_length
+            else "CPU forward/backward profile only; no optimizer step or training run"
         ),
     }
 

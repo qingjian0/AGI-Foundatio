@@ -201,6 +201,20 @@ jobs:
           --sequence-length 2048
           --threads 1
           --output reports/agi-100m-linear-attention-context2048-profile-v1.json
+      - name: Profile full-context 2,048-token diagonal SSM on CPU
+        run: >-
+          python scripts/smoke_test_agi_100m_family_runtime.py
+          --candidate-id A100-SSM-001
+          --sequence-length 2048
+          --threads 1
+          --output reports/agi-100m-family-runtime-ssm-context2048-v1.json
+      - name: Profile full-context 2,048-token RWKV-inspired model on CPU
+        run: >-
+          python scripts/smoke_test_agi_100m_family_runtime.py
+          --candidate-id A100-RWKV-001
+          --sequence-length 2048
+          --threads 1
+          --output reports/agi-100m-family-runtime-rwkv-context2048-v1.json
       - name: Validate matched-training matrix dry-run
         run: |
           python -c "from pathlib import Path; Path('/tmp/agi-10m-ci-corpus.bin').write_bytes(bytes(range(256)) * 1000)"
@@ -242,6 +256,8 @@ jobs:
             reports/agi-100m-family-runtime-transformer-v1.json
             reports/agi-100m-family-runtime-ssm-v1.json
             reports/agi-100m-family-runtime-rwkv-v1.json
+            reports/agi-100m-family-runtime-ssm-context2048-v1.json
+            reports/agi-100m-family-runtime-rwkv-context2048-v1.json
             reports/agi-100m-linear-attention-chunk64-profile-v1.json
             reports/agi-100m-linear-attention-context2048-profile-v1.json
             reports/corpus-plan-audit-v1.json
