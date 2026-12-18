@@ -27,7 +27,8 @@ def fixture(root: Path, status: str = "verified"):
     index.write_text(json.dumps(row) + "\n", encoding="utf-8")
     tm = root / "train.manifest.json"
     tm.write_text(json.dumps({"split": "train", "tokens": 4, "documents": 1,
-        "token_id_min": 1, "token_id_max": 4,
+        "token_id_min": 1, "token_id_max": 4, "dtype": "int32",
+        "byte_order": "little", "token_file_bytes": tokens.stat().st_size,
         "tokenizer_sha256": sha(tokenizer), "output_sha256": sha(tokens),
         "document_index": str(index), "document_index_sha256": sha(index),
         "storage_format": "raw-int32-le"}), encoding="utf-8")

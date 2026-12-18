@@ -4,6 +4,8 @@ import argparse, hashlib, json
 from pathlib import Path
 from typing import Any
 
+from agi_ai.token_storage import RAW_INT32_FORMAT
+
 SCHEMA = "agi100m-category-mixture-manifest-v1"
 
 def sha256_file(path: Path) -> str:
@@ -110,11 +112,24 @@ def build_category_mixture_manifest(*, mixture_config: dict, source_register: di
                     count += 1
             if count != tm["documents"]:
                 raise ValueError(f"{field} document-index count differs from token manifest")
+            source_storage_format = tm.get("storage_format")
+            if source_storage_format == "torch":
+                loader_storage_format = "torch"
+            elif source_storage_format == RAW_INT32_FORMAT:
+                if (
+                    tm.get("dtype") != "int32"
+                    or tm.get("byte_order") != "little"
+                    or tm.get("token_file_bytes") != tm["tokens"] * 4
+                ):
+                    raise ValueError(f"{field} has invalid raw-int32 dtype, byte order, or size")
+                loader_storage_format = "raw-int32"
+            else:
+                raise ValueError(f"{field} has unsupported storage_format {source_storage_format!r}")
             shards.append({"source_id": source_id, "dataset_revision": revision,
                 "config": config, "declared_license": license_name, "split": split,
                 "tokens_path": str(token_path), "token_manifest_path": str(tm_path),
                 "token_manifest_sha256": sha256_file(tm_path),
-                "storage_format": tm.get("storage_format", "auto")})
+                "storage_format": loader_storage_format})
         output[name] = {"weight": float(weight), "max_exposure": cat.get("max_exposure"), "shards": shards}
     total = sum(x["weight"] for x in output.values())
     if abs(total - 1.0) > 1e-8:
