@@ -132,7 +132,7 @@ def estimate_trainable_parameters(config: dict[str, Any]) -> int:
             + 2 * hidden
         )
     elif family == "state_space":
-        inner = int(config["inner_size"])
+        inner = int(config.get("channel_size", config["inner_size"]))
         state = int(config["state_size"])
         per_layer = (
             2 * hidden * inner
@@ -168,7 +168,7 @@ def estimate_trainable_parameters(config: dict[str, Any]) -> int:
             1, min(layers - 1, round(layers * float(config["attention_fraction"])))
         ) if layers > 1 else 1
         state_layers = layers - attention_layers
-        inner = int(config["inner_size"])
+        inner = int(config.get("channel_size", config["inner_size"]))
         state = int(config["state_size"])
         state_params = (
             2 * hidden * inner
@@ -182,8 +182,10 @@ def estimate_trainable_parameters(config: dict[str, Any]) -> int:
         return embeddings_and_final_norm + per_layer_total
     elif family == "memory_augmented":
         slots = int(config["memory_slots"])
-        per_layer = standard_block + 4 * hidden * hidden
-        return embeddings_and_final_norm + layers * per_layer + slots * hidden
+        # Each layer owns its memory slots, four bias-free read projections,
+        # one SwiGLU FFN, and the two RMSNorm scales.
+        per_layer = 4 * hidden * hidden + ffn_parameters + 2 * hidden + slots * hidden
+        return embeddings_and_final_norm + layers * per_layer
     else:
         raise ValueError(f"unknown architecture family: {family}")
 
