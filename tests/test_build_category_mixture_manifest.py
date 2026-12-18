@@ -87,6 +87,34 @@ def test_wrong_category_in_document_index_is_rejected(tmp_path: Path):
             source_register_path=rp, tokenizer_path=tok, shard_map=sm,
             shard_map_path=smp, split="train")
 
+def test_blank_document_index_line_is_rejected(tmp_path: Path):
+    c, r, rp, tok, sm, smp = fixture(tmp_path)
+    index = tmp_path / "train.docs.jsonl"
+    index.write_text(index.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    tm = tmp_path / "train.manifest.json"
+    metadata = json.loads(tm.read_text(encoding="utf-8"))
+    metadata["document_index_sha256"] = sha(index)
+    tm.write_text(json.dumps(metadata), encoding="utf-8")
+    with pytest.raises(ValueError, match="document index contains a blank line"):
+        build_category_mixture_manifest(mixture_config=c, source_register=r,
+            source_register_path=rp, tokenizer_path=tok, shard_map=sm,
+            shard_map_path=smp, split="train")
+
+
+def test_non_object_document_index_row_is_rejected(tmp_path: Path):
+    c, r, rp, tok, sm, smp = fixture(tmp_path)
+    index = tmp_path / "train.docs.jsonl"
+    index.write_text("[]\n", encoding="utf-8")
+    tm = tmp_path / "train.manifest.json"
+    metadata = json.loads(tm.read_text(encoding="utf-8"))
+    metadata["document_index_sha256"] = sha(index)
+    tm.write_text(json.dumps(metadata), encoding="utf-8")
+    with pytest.raises(TypeError, match="document index line 1 must be an object"):
+        build_category_mixture_manifest(mixture_config=c, source_register=r,
+            source_register_path=rp, tokenizer_path=tok, shard_map=sm,
+            shard_map_path=smp, split="train")
+
+
 def test_token_file_tampering_is_rejected(tmp_path: Path):
     c, r, rp, tok, sm, smp = fixture(tmp_path)
     (tmp_path / "train.bin").write_bytes(b"tampered")

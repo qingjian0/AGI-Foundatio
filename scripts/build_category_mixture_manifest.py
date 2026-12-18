@@ -60,11 +60,15 @@ def build_category_mixture_manifest(*, mixture_config: dict, source_register: di
         shards = []
         for i, raw in enumerate(raw_shards):
             field = f"{name}.shards[{i}]"
+            if not isinstance(raw, dict):
+                raise TypeError(f"{field} must be an object")
             token_path = resolve(shard_map_path.parent, raw.get("tokens_path"), field + ".tokens_path")
             tm_path = resolve(shard_map_path.parent, raw.get("token_manifest_path"), field + ".token_manifest_path")
             if not token_path.is_file() or not tm_path.is_file():
                 raise FileNotFoundError(f"{field} token file or manifest is missing")
             tm = json.loads(tm_path.read_text(encoding="utf-8"))
+            if not isinstance(tm, dict):
+                raise TypeError(f"{field} token manifest must be an object")
             if tm.get("split") != split:
                 raise ValueError(f"{field} token manifest split must be {split!r}")
             if tm.get("tokenizer_sha256") != tokenizer_sha:
@@ -101,8 +105,10 @@ def build_category_mixture_manifest(*, mixture_config: dict, source_register: di
             with index_path.open(encoding="utf-8") as handle:
                 for line_no, line in enumerate(handle, 1):
                     if not line.strip():
-                        continue
+                        raise ValueError(f"{field} document index contains a blank line at {line_no}")
                     row = json.loads(line)
+                    if not isinstance(row, dict):
+                        raise TypeError(f"{field} document index line {line_no} must be an object")
                     expected = {"source_id": source_id, "config": config,
                         "dataset_revision": revision, "declared_license": license_name,
                         "license_review_status": "verified", "primary_category": name, "split": split}
