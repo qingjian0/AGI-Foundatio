@@ -1,0 +1,61 @@
+# AGI-100M corpus gap and tokenizer reconciliation — 2026-12-18
+
+## Executive result
+
+The current integrated acquisition snapshot contains 1,207,648,609 project SentencePiece tokens against a 2,000,000,000-token planning target (60.38% nominal coverage). This snapshot is not the final curated corpus and is not approved for training. All sources in the snapshot remain pending rights review.
+
+A separate 100M matched-family training contract uses an identity UTF-8 byte tokenizer (vocabulary 256). The SentencePiece acquisition counts below are therefore not interchangeable with the byte-token training budget. Re-tokenize the exact post-dedup eligible text with the byte tokenizer before claiming coverage against the 1,999,998,976-byte-token candidate training budget.
+
+## Existing quota snapshot
+
+Source: `corpus/mixture/quota-gap-snapshot-49121354289.v1.json`, generated from acquisition run 49121354289. Counting method: project SentencePiece token count including one EOS per document; category exact duplicates removed within that acquisition snapshot.
+
+| Category | Target SPM tokens | Actual SPM tokens | Coverage | Gap / excess |
+|---|---:|---:|---:|---:|
+| zh-general | 640,000,000 | 79,813,135 | 12.47% | gap 560,186,865 |
+| en-general | 360,000,000 | 108,544,337 | 30.15% | gap 251,455,663 |
+| code | 240,000,000 | 153,993,689 | 64.16% | gap 86,006,311 |
+| math-logic | 200,000,000 | 531,128,879 | 265.56% | excess 331,128,879 |
+| science-tech | 200,000,000 | 49,143,730 | 24.57% | gap 150,856,270 |
+| books-encyclopedia | 160,000,000 | 90,232,437 | 56.46% | gap 69,767,563 |
+| education-tutorials | 100,000,000 | 104,882,957 | 104.88% | excess 4,882,957 |
+| other-languages | 100,000,000 | 89,909,445 | 89.91% | gap 10,090,555 |
+| **Total** | **2,000,000,000** | **1,207,648,609** | **60.38%** | **net growth 792,351,391** |
+
+The snapshot reports 1,128,363,227 gross additional tokens needed before downsampling and 336,011,836 tokens above category quotas. The math overfill must not be treated as useful coverage for Chinese, science, English, or code.
+
+## Audit sample evidence
+
+### Existing mixture sample
+
+- 846,685 documents in the sampled population after exact normalization/deduplication.
+- 600 documents sampled across 12 category × source × config strata, 50 per stratum.
+- All 600 rows have blank human annotation fields: audited category, source relevance, language, quality, and notes.
+- The 12-stratum design includes one zh-general stratum (50 rows), four math-logic strata (200 rows), and two science-tech strata (100 rows). These are design allocations, not estimates of the corpus category proportions.
+- A coarse script diagnostic (Han-character share among Han + ASCII alphabetic characters) shows a median of 98.0% for the zh-general sample and 0% for the other seven category groups. This is only a screening heuristic, not a language-identification model or human review.
+
+### Chinese/science candidate pilot
+
+- Six pinned candidate shards: 44,000 records and 232,668,383 raw JSONL bytes.
+- Exact NFKC + collapsed-whitespace deduplication leaves 43,837 documents; 163 duplicates removed.
+- A 180-row stratified sample has 30 rows per source/config stratum.
+- In the coarse script diagnostic, all 150 rows from the five Chinese-oriented source strata have median Han share above 97%; all 30 scientific-papers rows have 0% Han share and are predominantly Latin-script.
+- The scientific-papers shard belongs to science-tech by content category, not Chinese by language. Keep `content_category` and `language` as independent fields.
+- The 232,668,383 raw JSONL bytes are not a tokenizer count. JSON framing, metadata, and text encoding mean they cannot be directly subtracted from the zh token gap.
+
+All six candidate source license-review statuses are pending. The 180-row sample annotation fields are blank. The candidate pilot is not a training corpus.
+
+## Decisions and implementation gates
+
+1. Keep category and language as separate labels. A document can be science-tech + English, or science-tech + Chinese.
+2. Prioritize acquisition work by the largest planning gaps: zh-general, en-general, science-tech, code, then books-encyclopedia. Preserve the existing math excess for later quality review and controlled downsampling; do not acquire more math merely to increase the raw total.
+3. Add Chinese scientific sources as a distinct acquisition track. Do not relabel English scientific papers as Chinese.
+4. Complete human annotation of the 600-row integrated-mixture sample and 180-row Chinese-source sample before calibrating quality filters or estimating source quality.
+5. Review rights at dataset, upstream component, and document/work level. Declared dataset-card metadata and public accessibility do not approve the underlying records.
+6. Run global exact/near deduplication across the old corpus and six candidate shards; retain provenance and source hashes.
+7. Retokenize eligible post-dedup text with the exact tokenizer used by the selected training contract. Publish per-language × content-category byte-token counts and split isolation evidence.
+8. Keep formal training disabled until the post-dedup manifest, source approvals, quality review, contamination checks, and tokenizer-hash pins agree.
+
+## Evidence boundary
+
+This report reconciles existing machine-generated snapshots and deterministic sample diagnostics. It does not provide human quality labels, legal approvals, a final 2B-token corpus, or evidence of formal model training.
