@@ -1,6 +1,6 @@
 # Top-30 fusion component budget audit v1
 
-**Status:** F0/F1/F2 parameter inventories and the joint F1/F2 language-model path are implemented. A paired F0/F1 training runner, checkpoint hashing, and F2 checkpoint-reuse verification are now implemented with one-step integration tests wired into CI. The full three-seed training run and matched capability evaluation remain pending. No fusion variant is promoted.
+**Status (2026-12-18):** F0/F1 three-seed synthetic fusion training and paired F1/F2 OOD evaluation completed in run 49967398681. F2 reuses each F1 checkpoint; it is a decoding-policy comparison, not a separately trained model. Metric reporting distinguishes raw output exact match from route-gated exact match for answerable and unknown subsets. Results remain synthetic-mechanism evidence; no variant is promoted to the AGI-100M base model.
 
 ## 1. Fixed parameter budget
 
@@ -92,7 +92,7 @@ The Top-30 V2 matched run `49860559329` evaluates HIE-005, EPI-005, and TRA-010 
 
 ## 7. Claim boundary
 
-The parameter audit establishes parameter-count feasibility. The forward, gradient, and generation tests establish software-path integration. Neither establishes retrieval accuracy, language capability, or architecture superiority. F1/F2 remain untrained end-to-end and unpromoted.
+The successful three-seed run establishes that the synthetic F0/F1 training path executes and that F2 can reuse the exact learned F1 state for paired decoding. It does not establish natural-language retrieval, broad reasoning, or general intelligence. F1 versus F2 isolates a decoding-policy change; F0 versus F1 also changes model width and auxiliary supervision. No variant is promoted to the AGI-100M base model.
 
 ## 8. Reproducibility
 
@@ -122,3 +122,61 @@ The implementation census workflow runs full three-seed F0/F1 training on qualif
 CI record: run `49966325723` completed successfully with 65 tests passing, including the one-step F0/F1 training and exact F2 checkpoint-reuse smoke test. The newer end-to-end OOD evaluator smoke test is included in the latest CI path and awaits its own completed run.
 
 The full three-seed training and OOD metrics are still pending. No architecture is promoted until those measured results and paired confidence intervals are reviewed.
+
+
+## 10. Completed three-seed synthetic training and OOD evaluation (2026-12-17)
+
+Run **49967398681** completed successfully and uploaded artifact **17083415015** (3.18 MB). The artifact contains six checkpoints, the paired training summary, and three per-seed OOD evaluation files.
+
+### Training
+
+| Setting | Value |
+|---|---:|
+| Seeds | 17, 29, 43 |
+| Updates per variant and seed | 400 |
+| Batch size | 16 |
+| Learning rate | 0.001 |
+| Optimizer | AdamW |
+| Training examples per seed | 288 |
+| F0 parameters | 132,848 |
+| F1/F2 parameters | 126,978 |
+
+Mean training losses across the three seeds:
+
+| Variant/component | Mean loss | Seed standard deviation |
+|---|---:|---:|
+| F0 total / LM | 0.6787 | 0.0162 |
+| F1 total | 0.8250 | 0.0271 |
+| F1 LM | 0.6753 | 0.0227 |
+| F1 slot | 0.0531 | 0.0033 |
+| F1 unknown | 0.4927 | 0.0276 |
+
+F2 was **not trained separately**. For each seed, the exact F1 state dictionary was loaded into F2, and the state SHA-256 matched. Thus F1 vs F2 is a paired decoding-policy comparison; F0 vs F1 also changes model width and auxiliary supervision.
+
+### Paired evaluation
+
+Each seed evaluated 288 examples per split. Mean metrics across seeds:
+
+| Split | F1 gated EM | F2 gated EM | F2 gated answerable EM | F2 gated unknown EM |
+|---|---:|---:|---:|---:|
+| Validation | 51.85% | 99.88% | 100.00% | 99.77% |
+| Assignment OOD | 52.20% | 99.88% | 100.00% | 99.77% |
+| Key-ID OOD | 51.50% | 86.57% | 75.00% | 98.15% |
+| Key-prefix OOD | 51.39% | 73.73% | 47.45% | 100.00% |
+| Unseen-value OOD | 49.65% | 98.96% | 98.84% | 99.07% |
+| Format OOD | 51.85% | 99.88% | 100.00% | 99.77% |
+
+F2 raw answerable copy exact match was 100% on all six splits in this synthetic suite. The gap between raw and gated answerable exact match exposes route false-unknown errors: key-ID OOD averaged 25.00%, and key-prefix OOD averaged 52.55%. These are the main failure modes to target next.
+
+The evaluator previously reported unknown exact match from the raw F2 copy output; raw copy output is not the correct rejection metric for F2 because route thresholding is applied separately. This release preserves the legacy field as raw output and adds explicit gated answerable and gated unknown exact-match metrics, computed from each example's gated prediction and target.
+
+### Evidence boundary
+
+- This is a synthetic retrieval/fusion benchmark with protocol-generated facts, not natural Chinese/English/code/math text.
+- F2 source-copy uses the selected prompt span. The measured exact-copy result demonstrates the pointer/copy path under this synthetic dataset contract.
+- Key-prefix OOD exposes a substantial false-unknown problem despite near-perfect answerable copying.
+- F0/F1/F2 remain an experimental retrieval module; no result here chooses or validates the 100M language-model architecture.
+
+Reproduction and artifacts:
+- [Successful paired F0/F1 training and F1/F2 evaluation run 49967398681](https://github.com/qingjian0/AGI-Foundatio/actions/runs/49967398681)
+- [Training checkpoints and per-seed evaluations artifact 17083415015](https://github.com/qingjian0/AGI-Foundatio/actions/runs/49967398681/artifacts/17083415015)

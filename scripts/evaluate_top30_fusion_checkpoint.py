@@ -128,12 +128,31 @@ def _infer_split(
             "unknown_examples": len(unknown_rows),
             "raw_exact_match": sum(row["prediction"] == row["target"] for row in rows) / len(rows),
             "gated_exact_match": sum(row["gated_prediction"] == row["target"] for row in rows) / len(rows),
+            # Legacy fields remain aliases for the raw, ungated output.
             "answerable_exact_match": (
                 sum(row["prediction"] == row["target"] for row in answerable_rows) / len(answerable_rows)
                 if answerable_rows else 0.0
             ),
             "unknown_exact_match": (
                 sum(row["prediction"] == row["target"] for row in unknown_rows) / len(unknown_rows)
+                if unknown_rows else 0.0
+            ),
+            "raw_answerable_exact_match": (
+                sum(row["prediction"] == row["target"] for row in answerable_rows) / len(answerable_rows)
+                if answerable_rows else 0.0
+            ),
+            "raw_unknown_exact_match": (
+                sum(row["prediction"] == row["target"] for row in unknown_rows) / len(unknown_rows)
+                if unknown_rows else 0.0
+            ),
+            "gated_answerable_exact_match": (
+                sum(row["gated_prediction"] == row["target"] for row in answerable_rows)
+                / len(answerable_rows)
+                if answerable_rows else 0.0
+            ),
+            "gated_unknown_exact_match": (
+                sum(row["gated_prediction"] == row["target"] for row in unknown_rows)
+                / len(unknown_rows)
                 if unknown_rows else 0.0
             ),
             "localization_accuracy": (

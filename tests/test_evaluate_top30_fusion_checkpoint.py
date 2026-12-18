@@ -44,3 +44,19 @@ def test_one_step_checkpoint_evaluates_paired_f1_f2_on_format_ood(tmp_path) -> N
     assert format_pair["same_route_probabilities"] is True
     assert "raw_exact_match" in result["variants"]["F1"]["splits"]["format_ood"]["metrics"]
     assert "localization_accuracy" in result["variants"]["F2"]["splits"]["format_ood"]["metrics"]
+
+    for variant in ("F1", "F2"):
+        split_result = result["variants"][variant]["splits"]["format_ood"]
+        metrics = split_result["metrics"]
+        rows = split_result["predictions"]
+        answerable = [row for row in rows if row["answerable"]]
+        unknown = [row for row in rows if not row["answerable"]]
+        expected_gated_answerable = sum(
+            row["gated_prediction"] == row["target"] for row in answerable
+        ) / len(answerable)
+        expected_gated_unknown = sum(
+            row["gated_prediction"] == row["target"] for row in unknown
+        ) / len(unknown)
+        assert abs(metrics["gated_answerable_exact_match"] - expected_gated_answerable) < 1e-12
+        assert abs(metrics["gated_unknown_exact_match"] - expected_gated_unknown) < 1e-12
+        assert metrics["raw_unknown_exact_match"] == metrics["unknown_exact_match"]
