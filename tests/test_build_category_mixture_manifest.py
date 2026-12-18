@@ -1,7 +1,14 @@
 from __future__ import annotations
-import hashlib, json
+
+import hashlib
+import json
+import struct
 from pathlib import Path
+
 import pytest
+import torch
+
+from agi_ai.lm100m.document_mixture_sampler import DocumentAwareCategoryMixtureSampler
 from scripts.build_category_mixture_manifest import build_category_mixture_manifest
 
 def sha(path: Path) -> str:
@@ -11,7 +18,7 @@ def fixture(root: Path, status: str = "verified"):
     root.mkdir(parents=True, exist_ok=True)
     source, category, revision = "fixture/source", "zh-general", "rev-1"
     tokenizer = root / "tokenizer.model"; tokenizer.write_bytes(b"tokenizer")
-    tokens = root / "train.bin"; tokens.write_bytes(b"four-token-fixture")
+    tokens = root / "train.bin"; tokens.write_bytes(struct.pack("<4i", 1, 2, 3, 4))
     index = root / "train.docs.jsonl"
     row = {"document_index": 0, "source_id": source, "config": "default-config",
         "dataset_revision": revision, "declared_license": "MIT",
@@ -20,6 +27,7 @@ def fixture(root: Path, status: str = "verified"):
     index.write_text(json.dumps(row) + "\n", encoding="utf-8")
     tm = root / "train.manifest.json"
     tm.write_text(json.dumps({"split": "train", "tokens": 4, "documents": 1,
+        "token_id_min": 1, "token_id_max": 4,
         "tokenizer_sha256": sha(tokenizer), "output_sha256": sha(tokens),
         "document_index": str(index), "document_index_sha256": sha(index),
         "storage_format": "raw-int32-le"}), encoding="utf-8")
@@ -47,6 +55,18 @@ def test_builds_runtime_compatible_manifest(tmp_path: Path):
     assert shard["source_id"] == "fixture/source"
     assert shard["dataset_revision"] == "rev-1"
     assert len(shard["token_manifest_sha256"]) == 64
+
+    manifest_path = tmp_path / "mixture-manifest.json"
+    manifest_path.write_text(json.dumps(result), encoding="utf-8")
+    sampler = DocumentAwareCategoryMixtureSampler(
+        manifest_path,
+        require_document_index=True,
+        require_disk_backed_tokens=True,
+        verify_token_sha256=True,
+    )
+    batch, categories = sampler.sample_batch(1, 4, torch.device("cpu"))
+    assert categories == ["zh-general"]
+    assert batch.tolist() == [[1, 2, 3, 4]]
 
 def test_pending_source_is_rejected(tmp_path: Path):
     with pytest.raises(ValueError, match="not rights-verified"):

@@ -67,10 +67,28 @@ def build_category_mixture_manifest(*, mixture_config: dict, source_register: di
                 raise ValueError(f"{field} token manifest split must be {split!r}")
             if tm.get("tokenizer_sha256") != tokenizer_sha:
                 raise ValueError(f"{field} tokenizer SHA-256 mismatch")
-            if not isinstance(tm.get("tokens"), int) or tm["tokens"] <= 0:
+            if (
+                isinstance(tm.get("tokens"), bool)
+                or not isinstance(tm.get("tokens"), int)
+                or tm["tokens"] <= 0
+            ):
                 raise ValueError(f"{field} has invalid token count")
-            if not isinstance(tm.get("documents"), int) or tm["documents"] <= 0:
+            if (
+                isinstance(tm.get("documents"), bool)
+                or not isinstance(tm.get("documents"), int)
+                or tm["documents"] <= 0
+            ):
                 raise ValueError(f"{field} has invalid document count")
+            token_id_min, token_id_max = tm.get("token_id_min"), tm.get("token_id_max")
+            if (
+                isinstance(token_id_min, bool)
+                or not isinstance(token_id_min, int)
+                or isinstance(token_id_max, bool)
+                or not isinstance(token_id_max, int)
+                or token_id_min < 0
+                or token_id_max < token_id_min
+            ):
+                raise ValueError(f"{field} has invalid token ID bounds")
             if tm.get("output_sha256") != sha256_file(token_path):
                 raise ValueError(f"{field} token file SHA-256 mismatch")
             index_raw, index_sha = tm.get("document_index"), tm.get("document_index_sha256")
