@@ -81,7 +81,7 @@ def compile_dynamic_schedule(
     )
     release_gates = dynamic_schedule.get("release_gates")
     if not isinstance(release_gates, dict):
-        raise ValueError("dynamic schedule requires embedded release_gates evidence")
+        raise TypeError("dynamic schedule release_gates must be an object")
     unresolved_gates = [name for name in required_gates if release_gates.get(name) is not True]
     if unresolved_gates:
         raise ValueError(f"dynamic schedule contains unresolved release gates: {', '.join(unresolved_gates)}")

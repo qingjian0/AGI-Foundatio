@@ -130,7 +130,7 @@ def build_category_mixture_manifest(
 
         review = source_register.get(source_id)
         if not isinstance(review, dict):
-            raise ValueError(f"{name} source {source_id!r} is absent from source register")
+            raise TypeError(f"{name} source {source_id!r} must map to an object in source register")
         if review.get("license_review_status") != "verified":
             raise ValueError(f"{name} source {source_id!r} is not rights-verified")
         license_name = require_string(review.get("license"), f"{name}.license")
