@@ -217,11 +217,16 @@ def compile_dynamic_schedule(
             for category, value in seed_losses.items():
                 _positive_number(value, f"windows[{index}].{seed_id}.{category}")
 
+        previous_shares = parsed_baseline if index == 0 else switch_points[-1]["category_weights"]
+        l1_change = sum(
+            abs(parsed_shares[name] - previous_shares[name]) for name in categories
+        )
+        # Match the runtime sampler's L1 cap to the exact candidate transition.
+        max_l1_change = min(2.0, max(l1_change, 1e-12))
         switch_points.append({
             "at_tokens": start,
             "category_weights": parsed_shares,
-            # Dynamic windows are already smoothed/bounded; apply each candidate point exactly.
-            "max_l1_change": 2.0,
+            "max_l1_change": max_l1_change,
         })
         window_evidence.append({
             "window_index": index,
