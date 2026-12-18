@@ -121,3 +121,12 @@ Evidence:
 - [Foundation validation Run 50346209314](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50346209314)
 - [10M architecture validation Run 50346209453](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50346209453)
 - [Fix commit ad94ea6](https://github.com/qingjian0/AGI-Foundatio/commit/ad94ea6638462a1eba27cc0aaf40b14b1bd5c7fa)
+
+
+## Cross-branch tokenizer contract boundary — 2026-12-19
+
+This four-family profile set belongs to the **256-entry UTF-8 byte-token track**. It must not be treated as a direct profile of the PR #30 AGI100MLM baseline, whose default LMConfig uses vocabulary 16,384 and whose tokenizer/encoder/counting tools use SentencePiece pieces plus document EOS. The PR #30 acquisition snapshot is therefore not a byte-token count.
+
+The separate 129,600-parameter Foundation lane's scripts/train_byte_lm.py is also not the 100M SentencePiece pretrain_lm100m.py entrypoint.
+
+Before selecting a final AGI-100M baseline across both branches, use the same frozen documents and compare the tokenizer tracks on held-out bits-per-byte, sequence-length distribution, parameter overhead, compute throughput, and downstream tasks; then recalculate the exact training-token budget using the selected tokenizer. See AGI-100M-TRAINING-CONTRACT-RECONCILIATION-2026-12-19.md for the full branch-by-branch mapping.
