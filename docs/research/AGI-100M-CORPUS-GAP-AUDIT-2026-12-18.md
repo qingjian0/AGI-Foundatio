@@ -76,3 +76,29 @@ Track A's scripts/count_corpus_tokens.py, scripts/encode_corpus.py, and scripts/
 The older PR #30 configuration configs/mixture/agi-100m-v1.json uses 32/18/12/10/10/8/5/5 weights across its legacy categories. The newer PR #47 byte-plan audit uses 35/20/15/10/10/5/3/2. These are separate candidate policies; the newer proportions must not be treated as if they had already been applied to the old SentencePiece acquisition snapshot.
 
 A complete cross-track contract table and reconciliation sequence are recorded in docs/research/AGI-100M-TRAINING-CONTRACT-RECONCILIATION-2026-12-19.md. Formal training remains at zero; all 14 active byte-plan source approvals remain pending.
+
+
+## Repeat acquisition and annotation-status verification — 2026-12-18
+
+A repeat six-source collection completed successfully in Chinese-source pilot Run **50323698320**, artifact **17244565467**. The assembled archive revalidates:
+
+- 6/6 expected source shards present and valid; no missing, empty, invalid, or unexpected shard.
+- 44,000 raw records; 43,837 documents after exact NFKC + collapsed-whitespace deduplication; 163 exact duplicates removed.
+- 232,668,383 raw JSONL bytes across the six source shards. These bytes include JSONL framing and source metadata and are not byte-token counts.
+- 180 stratified human-audit rows, 30 per source/config stratum.
+- All six source review statuses remain pending; none is approved for formal pretraining.
+- The 180-row audit annotation columns (audited category, source relevance, language, quality, notes) remain blank.
+- The English/Latin-script scientific-papers shard remains categorized as science-tech content, not Chinese-language content.
+
+A repeat integrated-mixture sample completed in Run **50323698244**, artifact **17238558813**:
+
+- Population: 846,685 documents.
+- Sample: 600 rows across the existing category × source × config strata.
+- Status: sample manifest only, pending human review.
+- Audited category, source relevance, language, quality, and audit notes remain blank for all 600 rows.
+
+These repeat runs confirm that the acquisition and reproducible sampling pipelines complete, but they do not close human audit or rights review. The pilot is not globally re-tokenized with either the SentencePiece model or the 256-byte identity tokenizer, and the raw archive byte count must not be reported as training-token coverage.
+
+Evidence:
+- [Repeat Chinese-source candidate pilot Run 50323698320](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50323698320)
+- [Repeat acquired-mixture audit sampling Run 50323698244](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50323698244)
