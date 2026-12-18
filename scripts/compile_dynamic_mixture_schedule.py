@@ -71,6 +71,20 @@ def compile_dynamic_schedule(
         raise ValueError(f"dynamic schedule schema_version must be {DYNAMIC_SCHEMA!r}")
     if dynamic_schedule.get("status") != DYNAMIC_STATUS:
         raise ValueError(f"dynamic schedule status must be {DYNAMIC_STATUS!r}")
+    required_gates = (
+        "source_rights_verified",
+        "privacy_review_complete",
+        "human_quality_review_complete",
+        "deduplication_complete",
+        "benchmark_contamination_review_complete",
+        "split_isolation_verified",
+    )
+    release_gates = dynamic_schedule.get("release_gates")
+    if not isinstance(release_gates, dict):
+        raise ValueError("dynamic schedule requires embedded release_gates evidence")
+    unresolved_gates = [name for name in required_gates if release_gates.get(name) is not True]
+    if unresolved_gates:
+        raise ValueError(f"dynamic schedule contains unresolved release gates: {', '.join(unresolved_gates)}")
     dynamic_sha = dynamic_schedule.get("manifest_sha256")
     if not _is_sha256(dynamic_sha) or dynamic_sha != _canonical_dynamic_sha256(dynamic_schedule):
         raise ValueError("dynamic schedule canonical manifest SHA-256 mismatch")
