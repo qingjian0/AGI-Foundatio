@@ -222,3 +222,61 @@ def test_pretraining_uses_document_indexes_and_resumes(tmp_path: Path, monkeypat
     assert resumed["step"] == 2
     assert resumed["training_document_sampling_mode"] == "document-contained"
     assert resumed["mixture_sampler"]["sampled_tokens"]["zh-general"] == 60
+
+
+def test_pretraining_applies_mixture_schedule_across_checkpoint_resume(
+    tmp_path: Path, monkeypatch
+) -> None:
+    data_dir = tmp_path / "data"
+    train_manifest = _build_document_manifest(data_dir, "train")
+    schedule_path = tmp_path / "mixture-schedule.json"
+    schedule = {
+        "schema_version": "agi100m-mixture-schedule-v1",
+        "status": "candidate_schedule_only_not_training_approval",
+        "mixture_manifest_sha256": _sha256(train_manifest),
+        "switch_points": [
+            {
+                "at_tokens": 0,
+                "category_weights": {"zh-general": 1.0},
+                "max_l1_change": 2.0,
+            },
+            {
+                "at_tokens": 60,
+                "category_weights": {"zh-general": 1.0},
+                "max_l1_change": 0.1,
+            },
+        ],
+    }
+    schedule_path.write_text(json.dumps(schedule, sort_keys=True), encoding="utf-8")
+    checkpoint = tmp_path / "scheduled-pretrain.pt"
+    arguments = [
+        "pretrain_lm100m.py",
+        "--mixture-manifest", str(train_manifest),
+        "--mixture-schedule", str(schedule_path),
+        "--checkpoint", str(checkpoint),
+        "--steps", "1",
+        "--total-steps", "3",
+        "--batch-size", "2",
+        "--sequence-length", "16",
+        "--small-model",
+        "--device", "cpu",
+        "--require-document-index",
+    ]
+
+    monkeypatch.setattr(sys, "argv", arguments)
+    pretrain_main()
+    first = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert first["step"] == 1
+    assert first["tokens_seen"] == 30
+    assert first["mixture_schedule_sha256"] == _sha256(schedule_path)
+    assert first["mixture_schedule_index"] == 1
+    assert first["mixture_schedule_applied_prefix"] == [schedule["switch_points"][0]]
+
+    monkeypatch.setattr(sys, "argv", arguments + ["--resume"])
+    pretrain_main()
+    resumed = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert resumed["step"] == 2
+    assert resumed["tokens_seen"] == 60
+    assert resumed["mixture_schedule_sha256"] == _sha256(schedule_path)
+    assert resumed["mixture_schedule_index"] == 2
+    assert resumed["mixture_schedule_applied_prefix"] == schedule["switch_points"]
