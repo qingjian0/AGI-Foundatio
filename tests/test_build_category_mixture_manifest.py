@@ -178,7 +178,7 @@ def test_document_index_must_cover_every_token(tmp_path: Path) -> None:
     index = tmp_path / "train.docs.jsonl"
     row = json.loads(index.read_text(encoding="utf-8"))
     row["token_end_exclusive"] = 3
-    index.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    index.write_text(json.dumps(row) + "\n", encoding="utf-8")
 
     token_manifest = tmp_path / "train.manifest.json"
     metadata = json.loads(token_manifest.read_text(encoding="utf-8"))
