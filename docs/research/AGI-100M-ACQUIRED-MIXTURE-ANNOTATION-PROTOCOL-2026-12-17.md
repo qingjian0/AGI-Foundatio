@@ -52,6 +52,8 @@ Do not treat popularity, length, a source's reputation, or fluent writing as a s
 
 1. Keep the original artifact immutable; work on a copy of `human-audit-sample.jsonl`.
 2. Assign each record a stable row key using `content_sha256` (fall back to `document_id` only if the hash is absent).
+
+   The current sampler computes `content_sha256` from the exact UTF-8 text bytes for every selected row. It marks the value as `source_verified_against_text` when the upstream digest matches; otherwise it derives the stable hash and preserves any differing upstream value in `source_content_sha256`.
 3. Have two annotators independently label at least 20% of the 600 records, selected across all 12 strata. Do not show the first annotator's labels to the second.
 4. Adjudicate every disagreement on category, source relevance, language, or quality; retain the two raw labels and adjudicated result in a separate annotation ledger.
 5. Record annotator ID, annotation date, rubric version, adjudicator, and adjudication rationale in the ledger. Do not put personal information in the public corpus.
