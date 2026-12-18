@@ -1,6 +1,6 @@
 # AGI-100M Matched Family Reference Candidates V1
 
-**Status:** four family-native 100M references passed parameter-budget audit and short-sequence CPU forward/backward smoke. Only linear attention has a measured full-context CPU profile and separate AdamW step. No family winner selected.
+**Status:** four family-native 100M references passed parameter-budget audit, short-sequence smoke, and 2,048-token CPU forward/backward profile. Transformer, RWKV, SSM, and Linear Attention now have full-context CPU measurements; no family winner selected.
 
 ## 1. Shared comparison contract
 
@@ -71,9 +71,9 @@ The current full training budget candidate is 1,999,998,976 byte tokens (~20.0 b
 
 - Four 100M parameter budgets: solved and Meta-instantiated.
 - Four 100M CPU sequence-8 forward/backward smokes: passed.
-- Full-context 2,048 CPU forward/backward: linear attention only.
-- AdamW one-step smoke: linear attention only, sequence length 2.
-- Transformer / SSM / RWKV full-context profile: pending.
+- Full-context 2,048 CPU forward/backward: all four families passed in CI run 50346209661.
+- AdamW one-step smoke: linear attention only, sequence length 2; the four full-context profiles do not include optimizer steps.
+- Transformer memory ladder: 256, 512, 1,024, and 2,048 all passed.
 - Matched-budget 100M training runs: 0.
 - Corpus approvals: 0/14; assembled bytes: 0.
 - Family winner: none.
@@ -83,4 +83,41 @@ The current full training budget candidate is 1,999,998,976 byte tokens (~20.0 b
 
 The architecture workflow now also runs the diagonal SSM and RWKV-inspired 100M references at the shared 2,048-token context, batch 1, FP32, one CPU thread. Each job writes a machine-readable JSON report and uploads it as a CI artifact. The runtime smoke labels a run as full-context only when its sequence length equals the shared context length.
 
-These profiles close the previous sequence-length mismatch for SSM and RWKV at the CPU implementation level. They do not establish a family ranking: Transformer remains at sequence length 8 pending a memory-feasibility profile, and all families still require same-accelerator measurements, optimizer-step peak memory, and matched-token training.
+The earlier sentence about Transformer remaining at sequence length 8 is superseded by the 2026-12-18 profile update in Section 9. The full-context profiles still do not establish a final architecture ranking; all families require optimizer-step peak memory, same-accelerator (preferably GPU) measurements, and matched-token training.
+
+
+## 9. Latest matched full-context profile results — 2026-12-18
+
+Architecture workflow **50346209661** completed successfully on commit `ad94ea6638462a1eba27cc0aaf40b14b1bd5c7fa`. All four isolated jobs passed at batch 1, sequence length 2,048, FP32, one CPU thread, PyTorch 2.16.0+cpu. The Transformer memory ladder also passed all four rungs (256, 512, 1,024, 2,048).
+
+| Family | Parameters | Forward (s) | Backward (s) | Forward tok/s | Backward tok/s | Process peak RSS |
+|---|---:|---:|---:|---:|---:|---:|
+| Transformer | 100,024,704 | 11.0530 | 17.6150 | 185.29 | 116.26 | 5,853,036,544 B |
+| RWKV-inspired | 99,999,672 | 13.1640 | 24.9935 | 155.58 | 81.94 | 4,364,414,976 B |
+| Diagonal SSM | 99,999,240 | 16.0365 | 33.2940 | 127.71 | 61.51 | 3,836,809,216 B |
+| Linear Attention | 99,971,370 | 69.5804 | 197.1198 | 29.43 | 10.39 | 3,038,674,944 B |
+
+All reported gradient tensors were finite: Transformer 147/147, SSM 147/147, RWKV 363/363, Linear Attention 45/45. The measured process peak RSS includes the Python process and model. All four jobs explicitly report `optimizer_step_included=false` and `formal_training_runs=0`.
+
+### Interpretation
+
+- On this CPU profile, Transformer has the highest forward and backward throughput, followed by RWKV-inspired, diagonal SSM, and Linear Attention.
+- Linear Attention has the lowest process peak RSS but is substantially slower at this context length.
+- SSM uses less peak RSS than Transformer and RWKV but has lower measured throughput.
+- RWKV improves substantially over its former token-wise implementation, but it does not lead the latest 100M CPU profile.
+- These are isolated GitHub-hosted CPU jobs, not a controlled multi-GPU benchmark. Small runner-to-runner variation remains possible. Do not turn this table into a final model-selection result.
+
+The latest JSON artifacts supersede earlier pending-profile statements and earlier timing snapshots in this document. The historical sequence-64 and prior-run measurements remain historical and must not be averaged with this 2,048-token run.
+
+### Next measurement gate
+
+1. Add full-context optimizer-step profiling for all four families, recording optimizer state bytes, post-step parameter delta, finite parameters, and peak RSS.
+2. Run all four candidates on the same accelerator with fixed software, device, threads, precision, batch, and context.
+3. Compare matched-token loss curves and held-out evaluations across at least three seeds before promotion.
+4. Keep formal training-run count at zero until a documented matched-budget training experiment actually completes.
+
+Evidence:
+- [100M full-context profile Run 50346209661](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50346209661)
+- [Foundation validation Run 50346209314](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50346209314)
+- [10M architecture validation Run 50346209453](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50346209453)
+- [Fix commit ad94ea6](https://github.com/qingjian0/AGI-Foundatio/commit/ad94ea6638462a1eba27cc0aaf40b14b1bd5c7fa)

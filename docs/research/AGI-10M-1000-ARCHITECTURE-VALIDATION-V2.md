@@ -318,3 +318,25 @@ This is a valid target plan pending human approvals, not a collected or released
 - [Stage-1, factor-grid, family readiness, runtime and corpus-plan artifact 17213682623](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50268070039/artifacts/17213682623)
 
 The run commit predates the later SSM/profile concurrency-only commits. Its model and candidate validation evidence is retained as a passing baseline; current 2,048-token SSM/RWKV/Transformer/Linear-Attention profile recovery remains a separate workflow.
+
+
+## 16. Latest successful validation snapshot — 2026-12-18
+
+Architecture validation Run **50346209453** completed successfully on commit `ad94ea6638462a1eba27cc0aaf40b14b1bd5c7fa`. All workflow steps passed, including candidate registry and factor-grid audits, 25 family-native mechanism contracts, applicability checks, four selected compiler smokes, 100M parameter-budget/runtime checks, seven 10M one-step training smokes, corpus-plan validation, targeted tests, and report upload.
+
+The attached artifact is **17247379142** (`agi-10m-stage1-and-factor-grid-audits`). Read each report according to its own scope:
+
+- **Catalogue scope:** 1,000 candidate specifications, 25 families, 40 entries per family; 1,000 unique IDs and 1,000 unique runtime signatures.
+- **Candidate implementation scope:** 4 selected family-native candidate variants compiled, instantiated, and runtime-validated (Transformer, SSM, RWKV-inspired, and Linear Attention). The stage-1 coverage report still labels all 1,000 catalogue variants as pending individual implementation; the four selected compilers do not imply that the 1,000 rows have been implemented.
+- **Reference prototype scope:** 3 exact-10M reference prototypes remain (Transformer, recurrent, episodic-memory); they are separate from the four selected family-specific compiler variants.
+- **Matched-design scope:** still **not matched**. All 1,000 factor vectors are unique across the catalogue and zero factor vectors are shared across families.
+- **Family-factor migration scope:** 2,320/9,000 generic slots are ignored (25.7778%); 960/1,000 candidates have at least one ignored generic slot; 4,880 family-native axis slots remain absent.
+- **Training scope:** the seven-candidate CI one-step smoke passed, but 10M formal matched-budget training runs remain **0**. A one-step synthetic smoke is not a learning-curve result.
+
+The factor-grid and family-native reports are not contradictory to the green workflow: they are successful audits that explicitly report remaining design and coverage gaps. The PR must not describe the catalogue as 1,000 implemented architectures or claim cross-family matched comparisons.
+
+The same validation artifact confirms the 100M CPU smoke/profile status and corpus-plan gate. The corpus allocation remains 2,000,000,000 UTF-8 bytes / byte-tokenizer tokens with the 35/20/15/10/10/5/3/2 category mix. Fourteen sources are active in the mixture, **0/14 are approved**, strict approval is false, and assembled corpus bytes remain 0.
+
+Evidence:
+- [Successful Architecture validation Run 50346209453](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50346209453)
+- [Stage-1, factor-grid, family-readiness, and corpus-plan artifact 17247379142](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50346209453/artifacts/17247379142)
