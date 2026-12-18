@@ -169,6 +169,19 @@ def test_compiler_rejects_nonproduction_schedule_status() -> None:
     with pytest.raises(ValueError, match="dynamic schedule status"):
         _compile(dynamic=dynamic)
 
+def test_compiler_rejects_missing_or_unresolved_embedded_release_gates() -> None:
+    dynamic = _dynamic()
+    del dynamic["release_gates"]["human_quality_review_complete"]
+    _seal(dynamic)
+    with pytest.raises(ValueError, match="unresolved release gates"):
+        _compile(dynamic=dynamic)
+
+    dynamic = _dynamic()
+    dynamic["release_gates"]["source_rights_verified"] = False
+    _seal(dynamic)
+    with pytest.raises(ValueError, match="unresolved release gates"):
+        _compile(dynamic=dynamic)
+
 
 def test_compiled_schedule_is_accepted_by_existing_runtime_loader(tmp_path) -> None:
     from agi_ai.lm100m.mixture_schedule import apply_due_switches, load_mixture_schedule
