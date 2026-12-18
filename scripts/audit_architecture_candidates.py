@@ -16,6 +16,8 @@ from agi_ai.architecture_models import build_architecture_model
 from agi_ai.architecture_search import audit_torch_model
 
 
+
+
 def audit_candidate(candidate: dict[str, Any], target: int, tolerance_pct: float) -> dict[str, Any]:
     started = time.perf_counter()
     model = build_architecture_model(candidate["config"])
@@ -45,6 +47,8 @@ def audit_candidate(candidate: dict[str, Any], target: int, tolerance_pct: float
     del model, report
     return result
 
+
+
 def audit_manifest(input_path: Path, output_path: Path, summary_path: Path,
                    start: int = 0, limit: int | None = None) -> dict[str, Any]:
     rows = [json.loads(line) for line in input_path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -65,7 +69,7 @@ def audit_manifest(input_path: Path, output_path: Path, summary_path: Path,
     for index, candidate in enumerate(selected, start=start):
         try:
             results.append(audit_candidate(candidate, target, tolerance_pct))
-        except Exception as exc:  # noqa: BLE001 - isolate candidate-specific build/audit failures
+        except (KeyError, TypeError, ValueError, RuntimeError, NotImplementedError) as exc:  # noqa: BLE001 - isolate candidate-specific build/audit failures
             failures.append({"candidate_id": str(candidate.get("candidate_id", f"row-{index}")),
                              "error": f"{type(exc).__name__}: {exc}"})
         finally:
@@ -98,6 +102,8 @@ def audit_manifest(input_path: Path, output_path: Path, summary_path: Path,
                             encoding="utf-8")
     return summary
 
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
@@ -113,6 +119,7 @@ def main() -> None:
           f"errors={summary['construction_error_count']} max_rss_mib={summary['max_rss_mib']}")
     if summary["status"] != "passed":
         raise SystemExit(1)
+
 
 if __name__ == "__main__":
     main()
