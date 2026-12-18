@@ -1,0 +1,75 @@
+from __future__ import annotations
+import hashlib, json
+from pathlib import Path
+import pytest
+from scripts.build_category_mixture_manifest import build_category_mixture_manifest
+
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def fixture(root: Path, status: str = "verified"):
+    root.mkdir(parents=True, exist_ok=True)
+    source, category, revision = "fixture/source", "zh-general", "rev-1"
+    tokenizer = root / "tokenizer.model"; tokenizer.write_bytes(b"tokenizer")
+    tokens = root / "train.bin"; tokens.write_bytes(b"four-token-fixture")
+    index = root / "train.docs.jsonl"
+    row = {"document_index": 0, "source_id": source, "config": "default-config",
+        "dataset_revision": revision, "declared_license": "MIT",
+        "license_review_status": "verified", "primary_category": category,
+        "split": "train", "token_start": 0, "token_end_exclusive": 4}
+    index.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    tm = root / "train.manifest.json"
+    tm.write_text(json.dumps({"split": "train", "tokens": 4, "documents": 1,
+        "tokenizer_sha256": sha(tokenizer), "output_sha256": sha(tokens),
+        "document_index": str(index), "document_index_sha256": sha(index),
+        "storage_format": "raw-int32-le"}), encoding="utf-8")
+    register = {source: {"license": "MIT", "license_review_status": status,
+        "reviewed_by": "fixture-reviewer", "dataset_revision": revision,
+        "configs": ["default-config"]}}
+    register_path = root / "source-register.json"
+    register_path.write_text(json.dumps(register), encoding="utf-8")
+    config = {"categories": [{"id": category, "weight": 1.0,
+        "source": source, "config": None, "revision": revision}]}
+    shard_map = {category: [{"tokens_path": tokens.name, "token_manifest_path": tm.name}]}
+    map_path = root / "shards.json"; map_path.write_text(json.dumps(shard_map), encoding="utf-8")
+    return config, register, register_path, tokenizer, shard_map, map_path
+
+def build(root: Path, status: str = "verified"):
+    c, r, rp, tok, sm, smp = fixture(root, status)
+    return build_category_mixture_manifest(mixture_config=c, source_register=r,
+        source_register_path=rp, tokenizer_path=tok, shard_map=sm,
+        shard_map_path=smp, split="train")
+
+def test_builds_runtime_compatible_manifest(tmp_path: Path):
+    result = build(tmp_path)
+    assert result["schema_version"] == "agi100m-category-mixture-manifest-v1"
+    shard = result["categories"]["zh-general"]["shards"][0]
+    assert shard["source_id"] == "fixture/source"
+    assert shard["dataset_revision"] == "rev-1"
+    assert len(shard["token_manifest_sha256"]) == 64
+
+def test_pending_source_is_rejected(tmp_path: Path):
+    with pytest.raises(ValueError, match="not rights-verified"):
+        build(tmp_path, "pending")
+
+def test_wrong_category_in_document_index_is_rejected(tmp_path: Path):
+    c, r, rp, tok, sm, smp = fixture(tmp_path)
+    index = tmp_path / "train.docs.jsonl"
+    row = json.loads(index.read_text(encoding="utf-8")); row["primary_category"] = "science-tech"
+    index.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    tm = tmp_path / "train.manifest.json"
+    metadata = json.loads(tm.read_text(encoding="utf-8"))
+    metadata["document_index_sha256"] = sha(index)
+    tm.write_text(json.dumps(metadata), encoding="utf-8")
+    with pytest.raises(ValueError, match="mismatched primary_category"):
+        build_category_mixture_manifest(mixture_config=c, source_register=r,
+            source_register_path=rp, tokenizer_path=tok, shard_map=sm,
+            shard_map_path=smp, split="train")
+
+def test_token_file_tampering_is_rejected(tmp_path: Path):
+    c, r, rp, tok, sm, smp = fixture(tmp_path)
+    (tmp_path / "train.bin").write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="token file SHA-256 mismatch"):
+        build_category_mixture_manifest(mixture_config=c, source_register=r,
+            source_register_path=rp, tokenizer_path=tok, shard_map=sm,
+            shard_map_path=smp, split="train")
