@@ -108,7 +108,7 @@ def test_staging_audit_rejects_human_mapping_without_full_provenance(
         "domain_label_evidence": [{"field": "taxonomy_value", "value": "Mathematics"}],
         "domain_label_provenance": {"mapping_version": "map-v1"},
     })
-    path.write_text(json.dumps(row, ensure_ascii=False) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
     report = audit_staging(
         inbox, registry_path=registry, mixture_path=mixture, approvals_path=approvals
     )
