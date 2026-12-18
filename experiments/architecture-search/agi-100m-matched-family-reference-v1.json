@@ -1,6 +1,6 @@
 {
   "schema_version": "agi-100m-matched-family-reference-v1",
-  "status": "four_family_parameter_and_short_runtime_smokes_passed; matched_training_not_run",
+  "status": "four_family_parameter_and_full_context_cpu_profiles_passed; full_context_optimizer_step_profile_pending; matched_training_not_run",
   "target_trainable_parameters": 100000000,
   "parameter_tolerance_pct": 1,
   "shared_training_contract": {
@@ -18,7 +18,7 @@
     ],
     "optimizer": "AdamW",
     "evaluation_protocol": "same corpus SHA, same byte windows, same token budget, same validation/test splits",
-    "comparison_status": "four family refs passed Meta parameter audit and sequence-8 CPU forward/backward smoke; only linear attention has full-context profile and separate AdamW step; matched training not run"
+    "comparison_status": "four family refs passed parameter audit and 2048-token CPU forward/backward profiles; full-context AdamW optimizer-step smoke pending; matched-budget training not run"
   },
   "candidates": [
     {
@@ -52,7 +52,7 @@
         "measured_100m_runtime": true,
         "notes": "The score-matrix figure is one [heads, context, context] FP32 tensor per layer; complete activation peak is larger and unmeasured."
       },
-      "evidence_status": "sequence_8_cpu_forward_backward_smoke_passed; full_context_profile_pending",
+      "evidence_status": "2048-token CPU forward/backward profile passed; full-context AdamW optimizer-step smoke pending; matched-budget training not run",
       "runtime_smoke": {
         "candidate_id": "A100-TRF-001",
         "family": "transformer",
@@ -98,7 +98,7 @@
         "measured_100m_runtime": true,
         "notes": "S4-like diagonal reference implementation; not an exact S4, S5, or Mamba reproduction."
       },
-      "evidence_status": "sequence_8_cpu_forward_backward_smoke_passed; full_context_profile_pending",
+      "evidence_status": "2048-token CPU forward/backward profile passed; full-context AdamW optimizer-step smoke pending; matched-budget training not run",
       "runtime_smoke": {
         "candidate_id": "A100-SSM-001",
         "family": "state_space",
@@ -145,7 +145,7 @@
         "measured_100m_runtime": true,
         "notes": "RWKV-inspired reference; not an exact RWKV-4/5/6/7 reproduction."
       },
-      "evidence_status": "sequence_8_cpu_forward_backward_smoke_passed; full_context_profile_pending",
+      "evidence_status": "2048-token CPU forward/backward profile passed; full-context AdamW optimizer-step smoke pending; matched-budget training not run",
       "runtime_smoke": {
         "candidate_id": "A100-RWKV-001",
         "family": "rwkv",
@@ -196,7 +196,7 @@
         "notes": "Full-context CPU profile passed; separate AdamW step validated at sequence length 2.",
         "adamw_moment_bytes_short_sequence": 799770960
       },
-      "evidence_status": "sequence_2048_cpu_forward_backward_passed; adamw_step_passed_at_sequence_2",
+      "evidence_status": "2048-token CPU forward/backward profile passed; full-context AdamW optimizer-step smoke pending; matched-budget training not run; separate short-sequence AdamW smoke passed at sequence length 2",
       "runtime_smoke": {
         "candidate_id": "A100-LIN-001",
         "family": "linear_attention",

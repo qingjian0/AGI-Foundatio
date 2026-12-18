@@ -130,3 +130,20 @@ This four-family profile set belongs to the **256-entry UTF-8 byte-token track**
 The separate 129,600-parameter Foundation lane's scripts/train_byte_lm.py is also not the 100M SentencePiece pretrain_lm100m.py entrypoint.
 
 Before selecting a final AGI-100M baseline across both branches, use the same frozen documents and compare the tokenizer tracks on held-out bits-per-byte, sequence-length distribution, parameter overhead, compute throughput, and downstream tasks; then recalculate the exact training-token budget using the selected tokenizer. See AGI-100M-TRAINING-CONTRACT-RECONCILIATION-2026-12-19.md for the full branch-by-branch mapping.
+
+
+## 10. Full-context AdamW optimizer-step gate — 2026-12-19
+
+The previous full-context profiles measured forward/backward only. They did not include the optimizer's lazily allocated first/second moments, so their peak RSS values cannot be used as the training-step memory budget.
+
+A separate four-family workflow, .github/workflows/agi-100m-family-optimizer-step.yml, now measures one synthetic next-byte update at the shared 2,048-token context:
+
+- Candidate references: Transformer, diagonal SSM, RWKV-inspired, and Linear Attention.
+- CPU, batch 1, FP32, one thread; AdamW with learning rate 3e-4, betas (0.9, 0.95), weight decay 0.1, foreach disabled.
+- The report separates forward, backward, and optimizer-step time.
+- It records model parameter bytes, gradient bytes, AdamW state bytes by key, optimizer-state finiteness, a sampled parameter update check, and process peak RSS before and after the step.
+- Each family runs in a separate process. Workflow concurrency is limited to two jobs to reduce simultaneous memory pressure.
+
+This is a single synthetic engineering update, not a matched-token training result. Formal 100M training runs remain 0. The gate will determine whether each family can complete a genuine full-context optimizer step within the available runner memory. If a job is cancelled or is terminated by memory pressure, report it distinctly from a model/test assertion failure.
+
+Evidence from prior full-context forward/backward Run 50346209661 remains unchanged. The optimizer-step run must be inspected independently before comparing full training-step memory or promoting a family.
