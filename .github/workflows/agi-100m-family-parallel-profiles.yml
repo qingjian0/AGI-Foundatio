@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   group: agi-100m-family-context-profiles-${{ github.event.pull_request.head.ref || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   full-context-profile:
