@@ -59,3 +59,20 @@ All six candidate source license-review statuses are pending. The 180-row sample
 ## Evidence boundary
 
 This report reconciles existing machine-generated snapshots and deterministic sample diagnostics. It does not provide human quality labels, legal approvals, a final 2B-token corpus, or evidence of formal model training.
+
+
+## Tokenizer/model contract reconciliation — 2026-12-19
+
+A source-level check found two separate 100M paths; their units must remain distinct until one is selected:
+
+| Path | Model/tokenizer | Count unit |
+|---|---|---|
+| PR #30 AGI100MLM | Default vocabulary 16,384; SentencePiece BPE | SentencePiece pieces + one EOS per document |
+| PR #47 four-family references | Vocabulary 256; UTF-8 bytes mapped directly to token IDs | UTF-8 bytes / byte tokens |
+| 129,600-parameter Foundation lane | scripts/train_byte_lm.py, Foundation Candidate A/B | Raw UTF-8 bytes; this is not the 100M trainer |
+
+Track A's scripts/count_corpus_tokens.py, scripts/encode_corpus.py, and scripts/pretrain_lm100m.py form a SentencePiece pipeline. The earlier 1,207,648,609 pieces-plus-EOS snapshot belongs to that unit. The PR #47 audit's 2,000,000,000 UTF-8-byte target belongs to the separate byte-token family track. Neither number can be copied into the other track.
+
+The older PR #30 configuration configs/mixture/agi-100m-v1.json uses 32/18/12/10/10/8/5/5 weights across its legacy categories. The newer PR #47 byte-plan audit uses 35/20/15/10/10/5/3/2. These are separate candidate policies; the newer proportions must not be treated as if they had already been applied to the old SentencePiece acquisition snapshot.
+
+A complete cross-track contract table and reconciliation sequence are recorded in docs/research/AGI-100M-TRAINING-CONTRACT-RECONCILIATION-2026-12-19.md. Formal training remains at zero; all 14 active byte-plan source approvals remain pending.
