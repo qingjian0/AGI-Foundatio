@@ -10,6 +10,12 @@ import time
 from pathlib import Path
 from typing import Any
 
+# Direct execution sets sys.path[0] to scripts/, not the repository root.
+# Add the root explicitly so the shared runtime module is importable in CI.
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 import torch
 from torch.nn import functional as F
 
