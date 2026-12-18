@@ -57,6 +57,7 @@ def test_dynamic_schedule_is_deterministic_and_conserves_budget() -> None:
     first = build_dynamic_schedule(payload())
     second = build_dynamic_schedule(payload())
     assert first == second
+    assert all(first["release_gates"].values())
     assert first["target_training_tokens"] == 2000
     assert len(first["windows"]) == 2
     assert all(window["sum_token_quotas"] == 1000 for window in first["windows"])
