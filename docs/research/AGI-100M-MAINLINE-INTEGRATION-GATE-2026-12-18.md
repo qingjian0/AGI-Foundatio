@@ -11,7 +11,7 @@
 | PR | 当前定位 | 已有证据 | 尚未完成 |
 |---|---|---|---|
 | #30 | 原生语言模型、SentencePiece 语料和训练数据管线 | 16K 词表候选、文档级采样器、动态配比、语料采集/审计工具、预训练 smoke | 最新 CI、600 条人工审计、来源权利审批、正式语料冻结、GPU profile、正式训练 |
-| #47 | 10M 架构搜索及 100M 同参数家族参考实现 | 1,000 个静态候选规格；4 个 100M 家族参考模型真实参数核验；CPU forward/backward | Transformer 2,048 context、SSM/RWKV 完整 profile 重跑、同设备 benchmark、GPU profile、匹配 token 训练 |
+| #47 | 10M 架构搜索及 100M 同参数家族参考实现 | 1,000 个静态候选规格；4 个 100M 家族实际参数核验；Transformer 与 Linear Attention 已有 2,048-token CPU profile | SSM/RWKV 2,048 profile 完成、同设备统一 benchmark、GPU profile、匹配 token 训练、同参数预算复核 |
 | #46 | Top-30 认知/检索机制研究 | F0/F1/F2 三种子训练与 OOD 报告；F2 在合成任务中实现 source-span exact copy | F0 完整 OOD 对照、Key Prefix 路由改进、自然语言任务迁移 |
 
 PR #46 的约 13 万参数合成检索实验，不是 100M 基础模型训练证据；PR #47 的 1,000 个静态规格也不等于 1,000 个已训练模型。
@@ -44,14 +44,21 @@ PR #30 的 12-layer SentencePiece Transformer 是一个可运行 baseline；PR #
 | RWKV-inspired | A100-RWKV-001 | 99,999,672 |
 | ELU+1 Linear Attention | A100-LIN-001 | 99,971,370 |
 
-当前证据不是同条件排名：
-- 四个模型都通过了短序列 CPU forward/backward。
-- Linear Attention 有 2,048-token CPU profile 和独立的 sequence-2 AdamW update smoke。
-- SSM/RWKV 的 2,048-token profile 工作流正在重跑。
-- Transformer 仍缺 2,048-token 内存/吞吐 profile。
-- 尚无统一 GPU、相同精度、相同 batch/context、相同 token budget 的匹配训练。
+PR #30 的 SentencePiece Transformer reference 实际参数量为 97,632,000；PR #47 四个家族候选约为 99.97M–100.02M，规模接近但不是严格相同参数预算（约 2.4% 差距）。固定 tokenizer 后还需把各家族重新求解到同一参数数，才能做“同参数”比较。
 
-因此当前没有架构胜者。正式训练架构应由完整上下文可运行性、峰值显存、吞吐、稳定性和匹配 token 的验证曲线共同决定，而不是由短序列速度决定。
+目前只有两份可核验的 2,048-token CPU profile。两者均为 batch=1、单线程、FP32、CPU，只完成 forward/backward，未包含 AdamW step：
+| Family | Params | Forward | Backward | Peak RSS |
+|---|---:|---:|---:|---:|
+| Transformer | 100,024,704 | 13.783 s | 20.514 s | 5.83 GB |
+| Linear Attention | 99,971,370 | 52.862 s | 146.807 s | 3.02 GB |
+
+- 四个模型均通过短序列 CPU forward/backward。
+- Transformer 2048 profile 与 256/512/1024 memory ladder 已通过；Linear Attention 2048 profile 已通过，另有独立的 sequence-2 AdamW update smoke。
+- Diagonal SSM 旧 profile 在 runner shutdown signal 后中断，未生成有效报告；RWKV 旧 profile job 尚未得到可核验 Artifact。
+- 新的 2048 full-context recovery workflow 已排队，concurrency group 已切换到 v2，避免旧 profile run 的锁阻塞新一轮。
+- 尚无统一 GPU、相同精度、相同 batch/context、相同 token budget 的匹配训练；当前 CPU 结果不能外推为 GPU 训练吞吐或显存结论。
+
+因此当前没有架构胜者。Transformer 在当前 CPU 测试中更快，Linear Attention 的 RSS 更低；两者尚未比较 optimizer-step 峰值，也没有同设备 GPU 对照。正式架构选择仍需完整上下文、optimizer step、峰值显存、吞吐、稳定性和匹配 token 验证曲线共同决定。
 
 ### 2.3 语料 quota 与实际采集冲突
 
@@ -93,13 +100,34 @@ PR #30 使用 corpus/source-review-register.v1.json 等来源审查和 SentenceP
 
 ## 3. 现有运行状态快照
 
-- PR #30 最新修复提交：13fd3afb8ca6774561ad73b9567f02f3f0816de0。修复了 Foundation lint 中 tests/test_architecture_search.py 的两个未使用 import。新的 Foundation、人工审计抽样及相关 CI 已排队；本提交尚无通过结果。
-- PR #47：100M 家族验证工作流的失败点发生在 SSM full-context profile 阶段，日志显示 runner shutdown/cancel，不是模型数值断言失败。已对失败 job 发起单 job rerun，当前排队。
-- PR #46：F0/F1/F2 结果报告已提交，PR 仍为 Draft。
-- 100M 正式训练：0。
-- 10M matched-budget 正式训练：0。
-- 100M 最终架构胜者：无。
-- 正式批准并冻结的统一训练语料：无。
+### PR #30：SentencePiece 语料与原生训练主线
+
+- 当前 HEAD：`ffe26700f51e3894c526a67b1e9a5efad4be6eb8`。最近新增 `corpus/source-review-register.v1.json`，把 Wikimedia、Dolma 3.5、Orca Math、ArXiv 等所选来源的 revision/config 和来源审查信息登记到版本库，并增加 baseline provenance 一致性测试。
+- 这次 source register 更新属于来源追溯，不代表许可批准：登记中的来源仍标记 `license_review_status=pending`。
+- Foundation Run `50265016831`、curation Run `50265010761`、human-audit sampling Run `50265016761` 均已创建，当前状态 queued；Chinese/science source candidate pilot Run `50265016813` 为 pending。尚未取得这些新任务的成功 Artifact。
+- 旧 acquisition snapshot 为 1,207,648,609 SentencePiece tokens（2B 目标的 60.3824%），846,685 unique documents，exact duplicate removed 10,463。600 条人工审计样本已生成，但五个标注字段仍为空；对应来源许可复核仍 pending。
+- 动态混合链路已连接到训练入口：`pretrain_lm100m.py` 按累计训练 token 阈值加载并应用 schedule；checkpoint 保存 schedule SHA、切换索引、已应用前缀和 sampler 状态。Document-aware sampler 已进入训练入口，测试覆盖文档边界、索引完整性、训练调用与 checkpoint/resume。
+- 动态 schedule 当前有 builder/compiler/runtime 单元测试；尚未找到将动态 schedule、完整训练循环、切换事件和 checkpoint/resume 全部串起来的端到端测试。下一轮补强该项，并核对正式运行命令是否强制 `--require-document-index` 与 token SHA 验证。
+
+### PR #47：1000 候选与四家族原型
+
+- 当前 HEAD：`73a78f21ca33f67060763fe5a98e8ebaaf60f192`。最新修复仅调整 Linear Attention 分块流式状态测试的 FP32 累加容差（absolute tolerance 1e-5→2e-5，relative tolerance 仍为 1e-5）；模型方程没有更改。
+- 最新 10M architecture validation Run `50265335270` 已创建并排队，目标验证该修复。较早 Foundation Run `50263829822` 在 140 项测试中 139 项通过，唯一失败是 chunked-stream accumulator state 的严格浮点对照。
+- 旧 2048 profile Run `50248857006`：Transformer memory ladder 和 Linear Attention profile 成功；SSM job 因 runner shutdown signal 中断且没有有效报告；RWKV job 尚无可核验 Artifact。新 profile recovery Run `50264698246` 已排队，head 为模型代码未变化的 `6a42520`，profile 并发组已切换为 v2。
+- 10M/100M 的 profile/Smoke 是原型验证，不是 matched-budget 正式训练；截至本快照，10M matched-budget 正式训练仍为 0，100M 正式训练仍为 0。
+- PR #47 的 14-source acquisition plan Run `50248852211` 生成的计划状态为 `blocked_no_approved_sources`：active sources=14，eligible sources=0，target=2,000,000,000 bytes；collect 和 audit 被跳过。不能把目标 bytes 当作已采集语料。
+
+### PR #46：检索与融合机制
+
+- PR #46 仍是独立研究线。约 13 万参数的合成检索实验不能作为 100M 语言模型预训练证据，也不能与四家族 100M profile 混为同一排名。
+- 现有多种子 OOD 结果接近随机水平，尚未证明该检索机制能迁移到自然语言基础模型。
+
+### 统一项目状态
+
+- 2B SentencePiece-token 配置与 PR #47 的 2B-byte release contract 仍是两套不同数据口径，必须在唯一 release manifest 中明确选定并重算。
+- PR #30 来源审核与 PR #47 14-source approval manifest 尚未统一；PR #47 目前 0/14 source approvals。
+- 可复核的 2048 CPU profile 目前为 Transformer、Linear Attention 两家族；没有可比较的 SSM/RWKV 2048 报告，没有 GPU profile。
+- 100M 正式预训练：0 次；正式权重：0；最终架构胜者：无；正式批准并冻结的统一语料：无。
 
 ## 4. 统一准入顺序
 
