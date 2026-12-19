@@ -7,7 +7,7 @@
 ## 当前状态
 
 - 训练器：`scripts/train_agi_100m_linear_attention.py`，PR #52。
-- Notebook 当前固定到 PR #59 的证据审核提交 `dfc058cebd58810528a2869bb585e97f669c7268`。该提交仍是 0/14 待审核状态，Notebook 会在强校验处停止。正式训练前，必须改为同时包含完整来源审批、相同 release manifest 指纹校验和训练器代码的 PR #59 release commit。
+- Notebook 当前固定到 PR #59 的证据审核提交 `f89ea08d8e10b06b5655c95e6eafb4e386a96347`。该提交仍是 0/14 待审核状态，Notebook 会在强校验处停止。正式训练前，必须改为同时包含完整来源审批、相同 release manifest 指纹校验和训练器代码的 PR #59 release commit。
 - 发布校验要求精确 2,000,000,000 字节、14 个活动来源、registry/mixture/approval 记录匹配、机器审核包完整及逐源证据哈希一致；release manifest 固定审核包指纹，训练器再次核对。
 - 当前数据审核状态为 0/14 来源批准，没有正式语料 release；Notebook 会在强校验处停止。
 - Notebook 训练完成后会另行 clone 固定的 PR #55 evaluator commit `56459e9cac687c43647ed3ee67a28b6e1ff99c3b`，对同一 checkpoint 生成合成认知与上下文报告；评测长度为 256/512/1024/2048/4096/8192 bytes，4096 与 8192 是相对 2048-byte 训练窗口的长度外推诊断。
@@ -43,4 +43,4 @@
 - 当前 PR #56 head `ddb444a82b9ad3391713111bb9ef04f51c6aa509` 未发现 GitHub Actions workflow run。
 
 
-- 本次修复了旧训练器 pin：原 `d53295bc0e4a61ed9b3f8adea59a9c894e4a8385` 未包含本轮来源证据记录；当前 review 版改 pin 到 `dfc058cebd58810528a2869bb585e97f669c7268`。审批完成后还要按最终 release commit 更新，不能沿用 review pin 开始正式训练。
+- 本次修复了旧训练器 pin：原 `d53295bc0e4a61ed9b3f8adea59a9c894e4a8385` 未包含本轮来源证据记录；当前 review 版改 pin 到 `f89ea08d8e10b06b5655c95e6eafb4e386a96347`。审批完成后还要按最终 release commit 更新，不能沿用 review pin 开始正式训练。
