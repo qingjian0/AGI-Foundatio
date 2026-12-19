@@ -33,7 +33,7 @@ DEFAULT_CANDIDATES = {
 def _read_state_dict(path: Path, device: torch.device) -> dict[str, Tensor]:
     checkpoint = torch.load(path, map_location=device, weights_only=False)
     if not isinstance(checkpoint, dict):
-        raise ValueError("checkpoint must contain a state dictionary")
+        raise TypeError("checkpoint must contain a state dictionary")
     for key in ("model_state_dict", "model", "state_dict"):
         value = checkpoint.get(key)
         if isinstance(value, dict) and value and all(
