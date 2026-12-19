@@ -5,6 +5,9 @@ from torch.nn.functional import one_hot, cross_entropy
 from anc_tree_lm import LM
 
 
+from anc_tree_vjp import Tree
+
+
 class Memory(LM):
     def __init__(self):
         super().__init__()
@@ -15,6 +18,19 @@ class Memory(LM):
         prefix = torch.stack((k,v), dim=-1).flatten(1)
         seq = torch.cat((prefix,q[:,None]),1).T
         logits, direct = super().forward(seq, True)
+        if not self.training and seq.size(0) > 11:
+            state = self.w.new_zeros(len(k), 8, 4)
+            flags = []
+            for chunk in seq.split(11):
+                x = self.embed(chunk).reshape(len(chunk), len(k), 8, 4)
+                weights = self.w.expand(len(chunk), len(k), -1, -1, -1)
+                y, flag = Tree.apply(x, weights, state, 9)
+                flags.append(int(flag))
+                state = y[-1]
+            last = self.head(state.flatten(1))
+            torch.testing.assert_close(last, logits[-1], atol=1e-9, rtol=0)
+            logits = last[None]
+            direct = int(all(flags))
         if mode == 'off':
             return logits[-1], direct
         if mode == 'rotate':
@@ -56,6 +72,7 @@ def run(seed):
         loss.backward()
         torch.nn.utils.clip_grad_norm_(m.parameters(),1.,error_if_nonfinite=True)
         opt.step()
+    m.eval()
     with torch.no_grad():
         for n in (4,16):
             r = torch.Generator().manual_seed(907+n)
@@ -76,7 +93,7 @@ def run(seed):
                 totals += torch.stack([hit,p==v[:,0],hit & (predict(swap,q)==v[:,0]),
                     predict(v,u)==v[:,1],predict(v,q,'off')==v[:,-3],
                     predict(v,q,'rotate')==v[:,-3]]).sum(1)
-            print(dict(seed=seed,keys=n,maps=256,train_direct=direct,eval_direct=accepted,
+            print(dict(seed=seed,keys=n,maps=256,train_direct=direct,all_chunks_direct=accepted,
                        counts=dict(zip(('new','stale','both_orders','retain','off','rotate'),
                                        totals.tolist()))),flush=True)
 
