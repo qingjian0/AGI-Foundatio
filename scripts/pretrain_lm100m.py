@@ -606,7 +606,8 @@ def main() -> None:
         and mixture_sampler is None
         and resume_state.get("batch_rng_state") is not None
     ):
-        generator.set_state(resume_state["batch_rng_state"])
+        # map_location=device may have moved this CPU generator state to CUDA.
+        generator.set_state(resume_state["batch_rng_state"].cpu())
     if start_step + args.steps > args.total_steps:
         raise ValueError("requested steps would exceed total-steps")
     if mixture_schedule is not None:
