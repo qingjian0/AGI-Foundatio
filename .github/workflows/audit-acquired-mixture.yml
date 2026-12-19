@@ -111,10 +111,8 @@ jobs:
             find /tmp/agi-mixture -maxdepth 4 -type f -print >&2
             exit 1
           fi
-          printf '%s
-' "${files[@]}" > /tmp/agi-mixture/input-files.txt
-          printf 'count=%s
-' "${#files[@]}" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "${files[@]}" > /tmp/agi-mixture/input-files.txt
+          printf 'count=%s\n' "${#files[@]}" >> "$GITHUB_OUTPUT"
       - name: Create reproducible provenance-aware human audit sample
         env:
           PER_STRATUM: ${{ github.event.inputs.per_stratum || '50' }}

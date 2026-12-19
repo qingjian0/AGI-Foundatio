@@ -1,0 +1,36 @@
+name: Audit packet preflight
+on:
+  pull_request:
+    branches: [research/agi-100m-from-scratch-v1, main]
+    paths:
+      - '.github/workflows/mixture-packet-preflight.yml'
+      - '.github/workflows/audit-acquired-mixture.yml'
+      - 'scripts/export_acquired_mixture_audit.py'
+      - 'scripts/merge_human_audit_annotations.py'
+      - 'tests/test_review_packet_round_trip.py'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest PyYAML
+      - name: Parse sampling workflow and check shell syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          import yaml
+          workflow = yaml.safe_load(Path(".github/workflows/audit-acquired-mixture.yml").read_text())
+          for step in workflow["jobs"]["sample"]["steps"]:
+              if "run" in step:
+                  subprocess.run(["bash", "-n"], input=step["run"], text=True, check=True)
+          PY
+      - name: Exercise packet export and merge without accessing corpus data
+        run: |
+          python -m pytest tests/test_review_packet_round_trip.py tests/test_export_acquired_mixture_audit.py tests/test_merge_human_audit_annotations.py

@@ -71,11 +71,19 @@ def load_sample(path: Path) -> list[dict[str, Any]]:
             src = row.get("source")
             if not isinstance(src, dict):
                 raise TypeError(f"{path}:{line_no}: source must be object")
-            for key in ("source_id", "config", "dataset_revision"):
+            for key in ("source_id", "dataset_revision"):
                 if not isinstance(src.get(key), str) or not src[key]:
                     raise ValueError(f"{path}:{line_no}: source.{key} required")
             if not isinstance(row.get("audit_stratum"), str) or not row["audit_stratum"]:
                 raise ValueError(f"{path}:{line_no}: audit_stratum required")
+            # The sampler uses default-config for sources with no named configuration.
+            # Accept explicit null only with the exact corresponding stratum.
+            if "config" in src and src["config"] is None:
+                expected = f"{row.get('primary_category')}|{src['source_id']}|default-config"
+                if row["audit_stratum"] != expected:
+                    raise ValueError(f"{path}:{line_no}: source.config and stratum disagree")
+            elif not isinstance(src.get("config"), str) or not src["config"].strip():
+                raise ValueError(f"{path}:{line_no}: source.config required")
             weight = row.get("audit_sampling_weight")
             if isinstance(weight, bool) or not isinstance(weight, (int, float)) or weight <= 0:
                 raise ValueError(f"{path}:{line_no}: invalid audit_sampling_weight")
@@ -95,7 +103,7 @@ def csv_row(row: dict[str, Any]) -> dict[str, Any]:
         "标题": row.get("title", ""),
         "正文": row["text"],
         "来源ID": src.get("source_id", ""),
-        "配置": src.get("config", ""),
+        "配置": src["config"] if src["config"] is not None else "default-config",
         "来源版本": src.get("dataset_revision", ""),
         "来源URL": src.get("source_url", ""),
         "内容SHA256": row.get("content_sha256", ""),
