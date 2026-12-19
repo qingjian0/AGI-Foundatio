@@ -1,0 +1,559 @@
+{
+  "schema_version": "agi-corpus-source-review-decisions-v1",
+  "source_registry_git_blob_sha1": "0a218c068af6039861277ccca0c5e66832921c97",
+  "mixture_git_blob_sha1": "df2a2038055add3c87ca7f99bea81e305dc40b8c",
+  "note": "Human review input only. Registry license metadata is not an approval. Keep all active decisions pending until source evidence is examined.",
+  "active_sources": [
+    {
+      "source_id": "fineweb2_mandarin",
+      "dataset_id": "HuggingFaceFW/fineweb-2",
+      "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+      "config": "cmn_Hani",
+      "split": "train",
+      "category": "chinese",
+      "target_bytes": 550000000,
+      "license_status": "dataset_level_odc_by_upstream_review_required",
+      "dataset_license": "odc-by",
+      "record_license_required": false,
+      "allowed_record_licenses": [],
+      "required_fields": [
+        "text",
+        "id",
+        "url",
+        "language"
+      ],
+      "required_domain_label": null,
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "fineweb2_cantonese",
+      "dataset_id": "HuggingFaceFW/fineweb-2",
+      "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+      "config": "yue_Hani",
+      "split": "train",
+      "category": "chinese",
+      "target_bytes": 150000000,
+      "license_status": "dataset_level_odc_by_upstream_review_required",
+      "dataset_license": "odc-by",
+      "record_license_required": false,
+      "allowed_record_licenses": [],
+      "required_fields": [
+        "text",
+        "id",
+        "url",
+        "language"
+      ],
+      "required_domain_label": null,
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "fineweb_edu_en",
+      "dataset_id": "HuggingFaceFW/fineweb-edu",
+      "revision": "87f09149ef4734204d70ed1d046ddc9ca3f2b8f9",
+      "config": "default",
+      "split": "train",
+      "category": "english",
+      "target_bytes": 250000000,
+      "license_status": "dataset_level_odc_by_upstream_review_required",
+      "dataset_license": "odc-by",
+      "record_license_required": false,
+      "allowed_record_licenses": [],
+      "required_fields": [
+        "text",
+        "id",
+        "url",
+        "language",
+        "score"
+      ],
+      "required_domain_label": null,
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "fineweb_en",
+      "dataset_id": "HuggingFaceFW/fineweb",
+      "revision": "9bb295ddab0e05d785b879661af7260fed5140fc",
+      "config": "default",
+      "split": "train",
+      "category": "english",
+      "target_bytes": 150000000,
+      "license_status": "dataset_level_odc_by_upstream_review_required",
+      "dataset_license": "odc-by",
+      "record_license_required": false,
+      "allowed_record_licenses": [],
+      "required_fields": [
+        "text",
+        "id",
+        "url",
+        "language"
+      ],
+      "required_domain_label": null,
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "commonpile_stackv2_open_code",
+      "dataset_id": "common-pile/stackv2",
+      "revision": "d0e3266fce12d25de28f2576ffb7272c18b0148f",
+      "config": "default",
+      "split": "train",
+      "category": "code",
+      "target_bytes": 300000000,
+      "license_status": "per_record_license_required",
+      "dataset_license": "per_document",
+      "record_license_required": true,
+      "allowed_record_licenses": [
+        "mit",
+        "apache-2.0",
+        "bsd-2-clause",
+        "bsd-3-clause",
+        "isc",
+        "cc0-1.0",
+        "cc-by-4.0",
+        "zlib"
+      ],
+      "required_fields": [
+        "text",
+        "id",
+        "metadata.license",
+        "metadata.url"
+      ],
+      "required_domain_label": null,
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "commonpile_arxiv_math_cc",
+      "dataset_id": "common-pile/arxiv_papers",
+      "revision": "963fe980c55b353980653f1a27c1dc0c8a2d7058",
+      "config": "default",
+      "split": "train",
+      "category": "math_logic",
+      "target_bytes": 160000000,
+      "license_status": "per_record_license_required",
+      "dataset_license": "per_document",
+      "record_license_required": true,
+      "allowed_record_licenses": [
+        "cc0-1.0",
+        "cc-by-4.0"
+      ],
+      "required_fields": [
+        "text",
+        "id",
+        "metadata.license",
+        "metadata.url"
+      ],
+      "required_domain_label": "math_logic",
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "commonpile_libretexts_math",
+      "dataset_id": "common-pile/libretexts_filtered",
+      "revision": "70388bca52b4a93515e14b1d56618fd7944988fd",
+      "config": "default",
+      "split": "train",
+      "category": "math_logic",
+      "target_bytes": 40000000,
+      "license_status": "per_record_license_required",
+      "dataset_license": "per_document",
+      "record_license_required": true,
+      "allowed_record_licenses": [
+        "public-domain",
+        "cc0-1.0",
+        "cc-by-4.0"
+      ],
+      "required_fields": [
+        "text",
+        "id",
+        "metadata.license",
+        "metadata.url"
+      ],
+      "required_domain_label": "math_logic",
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "commonpile_pubmed_scitech",
+      "dataset_id": "common-pile/pubmed",
+      "revision": "648b8cfc93953ca0663a9c96a8d842a91b98fb64",
+      "config": "default",
+      "split": "train",
+      "category": "science_technology",
+      "target_bytes": 120000000,
+      "license_status": "per_record_license_required",
+      "dataset_license": "per_document",
+      "record_license_required": true,
+      "allowed_record_licenses": [
+        "cc0-1.0",
+        "cc-by-4.0"
+      ],
+      "required_fields": [
+        "text",
+        "id",
+        "metadata.license",
+        "metadata.url"
+      ],
+      "required_domain_label": "science_technology",
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "commonpile_arxiv_abstracts_scitech",
+      "dataset_id": "common-pile/arxiv_abstracts",
+      "revision": "828e35d1000f94579da8850f5f640c138279bdb5",
+      "config": "default",
+      "split": "train",
+      "category": "science_technology",
+      "target_bytes": 40000000,
+      "license_status": "dataset_metadata_cc0_abstracts_only",
+      "dataset_license": "cc0-1.0",
+      "record_license_required": false,
+      "allowed_record_licenses": [],
+      "required_fields": [
+        "text",
+        "id"
+      ],
+      "required_domain_label": "science_technology",
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "commonpile_usgpo_scitech",
+      "dataset_id": "common-pile/usgpo",
+      "revision": "0b314ed37117654d04c563b7d21b6ae3445a45df",
+      "config": "default",
+      "split": "train",
+      "category": "science_technology",
+      "target_bytes": 40000000,
+      "license_status": "record_provenance_review_required",
+      "dataset_license": "public_sector_source_mixed",
+      "record_license_required": true,
+      "allowed_record_licenses": [
+        "public-domain-us"
+      ],
+      "required_fields": [
+        "text",
+        "id",
+        "metadata"
+      ],
+      "required_domain_label": "science_technology",
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "commonpile_news_cc",
+      "dataset_id": "common-pile/news",
+      "revision": "13e76bdc8d49ed14d710fac7e3b61186cf74c8d3",
+      "config": "default",
+      "split": "train",
+      "category": "general_web",
+      "target_bytes": 100000000,
+      "license_status": "per_record_license_required",
+      "dataset_license": "per_document",
+      "record_license_required": true,
+      "allowed_record_licenses": [
+        "cc-by-4.0"
+      ],
+      "required_fields": [
+        "text",
+        "id",
+        "metadata.license",
+        "metadata.url"
+      ],
+      "required_domain_label": null,
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "commonpile_library_of_congress_books",
+      "dataset_id": "common-pile/library_of_congress",
+      "revision": "efa378ea3f6feab6f64f407e7555457f0034a985",
+      "config": "default",
+      "split": "train",
+      "category": "books_encyclopedia",
+      "target_bytes": 40000000,
+      "license_status": "dataset_license_cc_by4_per_record_review_required",
+      "dataset_license": "cc-by-4.0",
+      "record_license_required": true,
+      "allowed_record_licenses": [
+        "public-domain-us",
+        "cc-by-4.0"
+      ],
+      "required_fields": [
+        "text",
+        "id",
+        "metadata.license",
+        "metadata.url"
+      ],
+      "required_domain_label": null,
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "commonpile_project_gutenberg_books",
+      "dataset_id": "common-pile/project_gutenberg",
+      "revision": "01dc90a5002f8977c7fb03a372c14bca29c65cf1",
+      "config": "default",
+      "split": "train",
+      "category": "books_encyclopedia",
+      "target_bytes": 20000000,
+      "license_status": "per_record_public_domain_required",
+      "dataset_license": "per_document",
+      "record_license_required": true,
+      "allowed_record_licenses": [
+        "public-domain-us"
+      ],
+      "required_fields": [
+        "text",
+        "id",
+        "metadata"
+      ],
+      "required_domain_label": null,
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    },
+    {
+      "source_id": "fineweb2_multilingual_other",
+      "dataset_id": "HuggingFaceFW/fineweb-2",
+      "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+      "config": "multilingual_non_zh_en",
+      "split": "train",
+      "category": "other",
+      "target_bytes": 40000000,
+      "license_status": "dataset_level_odc_by_upstream_review_required",
+      "dataset_license": "odc-by",
+      "record_license_required": false,
+      "allowed_record_licenses": [],
+      "required_fields": [
+        "text",
+        "id",
+        "url",
+        "language"
+      ],
+      "required_domain_label": null,
+      "decision": "pending",
+      "review": {
+        "approval_id": "",
+        "reviewer": "",
+        "reviewed_at": "",
+        "source_card_url": "",
+        "license_terms_url": "",
+        "license_basis": "",
+        "permitted_use": "",
+        "record_license_basis": "",
+        "decision_rationale": "",
+        "evidence_snapshot_uri": "",
+        "evidence_snapshot_sha256": ""
+      }
+    }
+  ],
+  "excluded_sources": [
+    {
+      "source_id": "fineweb2_multilingual_wikipedia_reserve",
+      "dataset_id": "wikimedia/wikipedia",
+      "revision": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+      "config": "20231101.zh",
+      "split": "train",
+      "category": "chinese",
+      "access_status": "public",
+      "license_status": "share_alike_and_attribution_review_required",
+      "reason": "Reserve only; not in the current byte mixture. CC-BY-SA/GFDL attribution and share-alike requirements need a separate written review and attribution-preserving export.",
+      "ingest_status": "reserve_only"
+    },
+    {
+      "source_id": "gair_mathpile_commercial_reserve",
+      "dataset_id": "GAIR/MathPile_Commercial",
+      "revision": "7d97387880ffca4f70bad1b75c9a1ff87aa90104",
+      "config": "default",
+      "split": "train",
+      "category": "math_logic",
+      "access_status": "gated_auto_access_not_granted",
+      "license_status": "cc_by_sa_4_share_alike_review_required",
+      "reason": "HF marks this dataset gated=auto; current connected account returned access-not-granted. Reserve only; no automatic download or inclusion in the plan.",
+      "ingest_status": "reserve_only"
+    },
+    {
+      "source_id": "openwebmath_quarantine",
+      "dataset_id": "open-web-math/open-web-math",
+      "revision": "fde8ef8de2300f5e778f56261843dab89f230815",
+      "config": "default",
+      "split": "train",
+      "category": "math_logic",
+      "access_status": "public",
+      "license_status": "license_metadata_missing_quarantined",
+      "reason": "Hub metadata inspected in this audit did not provide an explicit license field; quarantined until source and record-level license provenance is documented.",
+      "ingest_status": "quarantined"
+    },
+    {
+      "source_id": "codeparrot_github_code_clean_quarantine",
+      "dataset_id": "codeparrot/github-code-clean",
+      "revision": "c48d40f9e70f0196f8236901ee35807f7d6c44c0",
+      "config": "default",
+      "split": "train",
+      "category": "code",
+      "access_status": "public",
+      "license_status": "dataset_tag_does_not_replace_upstream_code_license_quarantined",
+      "reason": "Do not treat the dataset repository's Apache-2.0 tag as a blanket relicensing of all GitHub code. Prefer Common Pile Stack V2 with per-repository license metadata.",
+      "ingest_status": "quarantined"
+    }
+  ]
+}
