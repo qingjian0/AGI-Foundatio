@@ -185,9 +185,9 @@ jobs:
       - name: Build ready-to-annotate CSV packets
         run: |
           set -euo pipefail
-          python scripts/export_acquired_mixture_audit.py \\
-            --input /tmp/agi-mixture-audit/human-audit-sample.jsonl \\
-            --output-dir /tmp/agi-mixture-audit/review-packets \\
+          python scripts/export_acquired_mixture_audit.py \
+            --input /tmp/agi-mixture-audit/human-audit-sample.jsonl \
+            --output-dir /tmp/agi-mixture-audit/review-packets \
             --double-review-fraction 0.20 --seed 20261219
       - name: Upload human audit pack
         uses: actions/upload-artifact@v4
