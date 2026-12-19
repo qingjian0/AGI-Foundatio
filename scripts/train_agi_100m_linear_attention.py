@@ -239,6 +239,17 @@ def validate_release_manifest(
             raise ValueError(f"{source_id} approval decision is not approved")
         if approval.get("approval_id") != approval_id:
             raise ValueError(f"{source_id} release approval ID does not match approvals-v1.json")
+        evidence_pairs = (
+            ("approval_evidence_snapshot_sha256", "evidence_snapshot_sha256"),
+            ("approval_evidence_snapshot_uri", "evidence_snapshot_uri"),
+            ("source_card_url", "source_card_url"),
+            ("license_terms_url", "license_terms_url"),
+        )
+        for stats_field, approval_field in evidence_pairs:
+            if stats.get(stats_field) != approval.get(approval_field):
+                raise ValueError(
+                    f"{source_id} release {stats_field} does not match approval evidence"
+                )
         pinned_approval_ids.append(approval_id)
     if set(pinned_approval_ids) != set(approvals):
         raise ValueError("source approval list does not match per-source approval records")
