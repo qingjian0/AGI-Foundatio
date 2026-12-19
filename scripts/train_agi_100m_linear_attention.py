@@ -7,6 +7,7 @@ manifest with all 14 active source approvals and a matching SHA-256.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -240,6 +241,34 @@ def _atomic_torch_save(path: Path, value: dict[str, Any]) -> None:
     os.replace(temporary, path)
 
 
+def validate_checkpoint_contract(
+    checkpoint: dict[str, Any],
+    expected_contract: dict[str, Any],
+    total_steps: int,
+) -> int:
+    if checkpoint.get("schema_version") != "agi-100m-linear-attention-checkpoint-v1":
+        raise ValueError("unsupported checkpoint schema")
+    if checkpoint.get("contract") != expected_contract:
+        raise ValueError("checkpoint contract differs from corpus or training configuration")
+    completed_steps = checkpoint.get("completed_steps")
+    if isinstance(completed_steps, bool) or not isinstance(completed_steps, int):
+        raise TypeError("checkpoint completed_steps must be an integer")
+    if not 0 <= completed_steps <= total_steps:
+        raise ValueError("checkpoint completed_steps is outside the requested budget")
+    for key in ("model_state_dict", "optimizer_state_dict", "train_rng_state", "torch_rng_state"):
+        if key not in checkpoint:
+            raise ValueError(f"checkpoint is missing required state: {key}")
+    processed_tokens = checkpoint.get("processed_tokens")
+    expected_tokens = completed_steps * (
+        expected_contract["batch_size"]
+        * expected_contract["sequence_length"]
+        * expected_contract["gradient_accumulation_steps"]
+    )
+    if isinstance(processed_tokens, bool) or processed_tokens != expected_tokens:
+        raise ValueError("checkpoint processed_tokens disagrees with completed_steps")
+    return completed_steps
+
+
 def _resolve_device(value: str) -> torch.device:
     if value == "auto":
         return torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -319,6 +348,8 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError("learning rate and gradient clip must be positive; weight decay non-negative")
     if args.activation_checkpoint_chunk_size < 1:
         raise ValueError("activation checkpoint chunk size must be positive")
+    if args.checkpoint_every < 1:
+        raise ValueError("checkpoint interval must be positive")
     total_steps = steps_for_budget(
         args.token_budget,
         args.batch_size,
@@ -350,19 +381,90 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
     optimizer = optimizer_for(model, args.learning_rate, args.weight_decay)
     use_autocast = args.precision != "float32"
     amp_dtype = torch.bfloat16 if args.precision == "bfloat16" else torch.float16
-    scaler = torch.cuda.amp.GradScaler(enabled=args.precision == "float16")
+    if hasattr(torch.amp, "GradScaler"):
+        scaler = torch.amp.GradScaler("cuda", enabled=args.precision == "float16")
+    else:
+        scaler = torch.cuda.amp.GradScaler(enabled=args.precision == "float16")
     train_rng = random.Random(args.seed)
-    started = time.perf_counter()
+    checkpoint_path = args.output_dir / f"seed-{args.seed}-checkpoint.pt"
+    manifest_sha256 = hashlib.sha256(args.model_manifest.read_bytes()).hexdigest()
+    checkpoint_contract = {
+        "corpus_sha256": release["sha256"],
+        "model_manifest_sha256": manifest_sha256,
+        "seed": args.seed,
+        "token_budget": args.token_budget,
+        "batch_size": args.batch_size,
+        "sequence_length": args.sequence_length,
+        "gradient_accumulation_steps": args.gradient_accumulation_steps,
+        "activation_checkpoint_chunk_size": args.activation_checkpoint_chunk_size,
+        "learning_rate": args.learning_rate,
+        "weight_decay": args.weight_decay,
+        "gradient_clip_norm": args.gradient_clip_norm,
+        "warmup_ratio": args.warmup_ratio,
+        "precision": args.precision,
+        "eval_batches": args.eval_batches,
+    }
+
+    start_step = 0
     processed_tokens = 0
+    elapsed_before_resume = 0.0
     last_loss = float("nan")
     last_grad_norm = float("nan")
+    if args.resume_from is not None:
+        # Stage on CPU so RNG byte tensors stay on the host and checkpoint
+        # weights do not create a second full model allocation on CUDA.
+        saved = torch.load(args.resume_from, map_location="cpu", weights_only=False)
+        start_step = validate_checkpoint_contract(saved, checkpoint_contract, total_steps)
+        model.load_state_dict(saved["model_state_dict"])
+        optimizer.load_state_dict(saved["optimizer_state_dict"])
+        scaler.load_state_dict(saved.get("scaler_state_dict", {}))
+        train_rng.setstate(saved["train_rng_state"])
+        torch.set_rng_state(saved["torch_rng_state"].cpu())
+        if device.type == "cuda" and saved.get("cuda_rng_state") is not None:
+            torch.cuda.set_rng_state_all(saved["cuda_rng_state"])
+        processed_tokens = int(saved["processed_tokens"])
+        elapsed_before_resume = float(saved.get("elapsed_seconds", 0.0))
+        last_loss = float(saved.get("last_loss", float("nan")))
+        last_grad_norm = float(saved.get("last_grad_norm", float("nan")))
+        del saved
+        print(json.dumps({
+            "status": "resumed",
+            "checkpoint": str(args.resume_from),
+            "completed_steps": start_step,
+            "total_steps": total_steps,
+        }), flush=True)
+
+    started = time.perf_counter()
     log_interval = max(1, total_steps // 10)
+
+    def save_checkpoint(completed_steps: int) -> None:
+        elapsed = elapsed_before_resume + time.perf_counter() - started
+        state = {
+            "schema_version": "agi-100m-linear-attention-checkpoint-v1",
+            "contract": checkpoint_contract,
+            "model_state_dict": model.state_dict(),
+            "optimizer_state_dict": optimizer.state_dict(),
+            "scaler_state_dict": scaler.state_dict(),
+            "parameter_count": parameter_count,
+            "completed_steps": completed_steps,
+            "processed_tokens": processed_tokens,
+            "train_rng_state": train_rng.getstate(),
+            "torch_rng_state": torch.get_rng_state(),
+            "cuda_rng_state": torch.cuda.get_rng_state_all() if device.type == "cuda" else None,
+            "elapsed_seconds": elapsed,
+            "last_loss": last_loss,
+            "last_grad_norm": last_grad_norm,
+        }
+        _atomic_torch_save(checkpoint_path, state)
+
+    if start_step == total_steps:
+        print("Checkpoint already reached the requested token budget; running final evaluation.", flush=True)
 
     with ByteCorpus(args.corpus) as corpus:
         for split in ("train", "validation", "test"):
             corpus.sample_start(split, args.sequence_length, random.Random(args.seed))
         model.train()
-        for step in range(total_steps):
+        for step in range(start_step, total_steps):
             learning_rate = scheduled_learning_rate(
                 step, total_steps, args.learning_rate, args.warmup_ratio
             )
@@ -423,8 +525,11 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
 
             last_loss = update_loss
             last_grad_norm = float(grad_norm.detach())
+            elapsed_total = elapsed_before_resume + time.perf_counter() - started
+            if (step + 1) % args.checkpoint_every == 0 or step + 1 == total_steps:
+                save_checkpoint(step + 1)
             if (step + 1) % log_interval == 0 or step + 1 == total_steps:
-                elapsed = max(time.perf_counter() - started, 1e-9)
+                elapsed = max(elapsed_total, 1e-9)
                 print(json.dumps({
                     "step": step + 1,
                     "total_steps": total_steps,
@@ -457,10 +562,9 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
             device=device,
         )
 
-    elapsed = max(time.perf_counter() - started, 1e-9)
+    elapsed = max(elapsed_before_resume + time.perf_counter() - started, 1e-9)
     output_dir = args.output_dir
     report_path = output_dir / f"seed-{args.seed}-report.json"
-    checkpoint_path = output_dir / f"seed-{args.seed}-checkpoint.pt"
     runtime_manifest = model.parameter_manifest()
     report = {
         "schema_version": "agi-100m-linear-attention-training-run-v1",
@@ -482,6 +586,8 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
             "split_policy": {"train": 0.90, "validation": 0.05, "test": 0.05},
         },
         "training": {
+            "resumed_from": str(args.resume_from) if args.resume_from else None,
+            "checkpoint_every": args.checkpoint_every,
             "seed": args.seed,
             "token_budget": args.token_budget,
             "tokens_processed": processed_tokens,
@@ -514,17 +620,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         "formal_training_run": True,
         "capability_claim": "none; byte-language-model training run only",
     }
-    checkpoint = {
-        "schema_version": "agi-100m-linear-attention-checkpoint-v1",
-        "model_state_dict": model.state_dict(),
-        "optimizer_state_dict": optimizer.state_dict(),
-        "parameter_count": parameter_count,
-        "corpus_sha256": release["sha256"],
-        "seed": args.seed,
-        "completed_steps": total_steps,
-        "training_config": report["training"],
-    }
-    _atomic_torch_save(checkpoint_path, checkpoint)
+    save_checkpoint(total_steps)
     _atomic_write_json(report_path, report)
     print(json.dumps({
         "status": report["status"],
@@ -545,6 +641,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--corpus-manifest", type=Path, default=None)
     parser.add_argument("--model-manifest", type=Path, default=DEFAULT_MODEL_MANIFEST)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument("--resume-from", type=Path, default=None)
+    parser.add_argument("--checkpoint-every", type=int, default=1000, help="atomic checkpoint interval in optimizer steps")
     parser.add_argument(
         "--token-budget",
         type=int,

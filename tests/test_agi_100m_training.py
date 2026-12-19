@@ -227,3 +227,176 @@ def test_100m_training_cli_accepts_explicit_full_pretraining_budget(monkeypatch)
     )
     args = parse_args()
     assert args.token_budget == 1_999_998_976
+
+
+def test_checkpoint_contract_accepts_resume_and_rejects_drift() -> None:
+    from scripts.train_agi_100m_linear_attention import validate_checkpoint_contract
+
+    contract = {
+        "corpus_sha256": "a" * 64, "seed": 17,
+        "batch_size": 1, "sequence_length": 2,
+        "gradient_accumulation_steps": 1,
+    }
+    checkpoint = {
+        "schema_version": "agi-100m-linear-attention-checkpoint-v1",
+        "contract": contract,
+        "completed_steps": 7,
+        "processed_tokens": 14,
+        "model_state_dict": {},
+        "optimizer_state_dict": {},
+        "train_rng_state": (),
+        "torch_rng_state": torch.get_rng_state(),
+    }
+    assert validate_checkpoint_contract(checkpoint, contract, 10) == 7
+    with pytest.raises(ValueError, match="contract"):
+        validate_checkpoint_contract(checkpoint, {**contract, "seed": 29}, 10)
+    with pytest.raises(ValueError, match="outside"):
+        validate_checkpoint_contract(checkpoint, contract, 6)
+    checkpoint["completed_steps"] = 11
+    with pytest.raises(ValueError, match="outside"):
+        validate_checkpoint_contract(checkpoint, contract, 10)
+    checkpoint["completed_steps"] = 7
+    checkpoint["processed_tokens"] = 1
+    with pytest.raises(ValueError, match="processed_tokens"):
+        validate_checkpoint_contract(checkpoint, contract, 10)
+
+
+def _tiny_training_args(tmp_path, monkeypatch, native):
+    from scripts import train_agi_100m_linear_attention as trainer
+
+    class TinyModel(torch.nn.Sequential):
+        def __init__(self, candidate, **kwargs):
+            super().__init__(
+                torch.nn.Embedding(256, 8), torch.nn.Dropout(0.2),
+                torch.nn.Linear(8, 256),
+            )
+
+        def count_parameters(self):
+            return sum(p.numel() for p in self.parameters())
+
+        def parameter_manifest(self):
+            return {"solution": {"fixture": True}, "activation_checkpoint": False}
+
+    corpus = tmp_path / "synthetic.bin"
+    corpus.write_bytes(bytes(range(256)) * 512)
+    manifest, _ = load_model_candidate(MODEL_MANIFEST)
+    if native:
+        # Exercise the real two-layer recurrent scan at width 32 and FFN width 64.
+        manifest["architecture"].update(feature_dim=16, layer_count=2, context_length=16)
+        manifest["target_trainable_parameters"] = 23_104
+        manifest["source_candidate"] = "synthetic-recovery-fixture"
+        manifest["parameter_accounting"]["formula_trainable_parameters"] = 23_104
+    else:
+        manifest["parameter_accounting"]["formula_trainable_parameters"] = 4352
+        monkeypatch.setattr(trainer, "LinearAttentionFamilyModel", TinyModel)
+    fixture = tmp_path / "tiny.json"
+    fixture.write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setattr(trainer, "validate_release_manifest", lambda *_: {
+        "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
+        "actual_bytes": corpus.stat().st_size,
+        "release_manifest_path_label": "synthetic", "source_approvals": [],
+    })
+    monkeypatch.setattr(sys, "argv", [
+        "train", "--device", "cpu", "--threads", "1", "--corpus", str(corpus),
+        "--corpus-manifest", "synthetic", "--model-manifest", str(fixture),
+        "--activation-checkpoint-chunk-size", "4",
+        "--sequence-length", "16", "--gradient-accumulation-steps", "2",
+        "--token-budget", "128", "--checkpoint-every", "2", "--eval-batches", "1",
+    ])
+    args = parse_args()
+    return trainer, args
+
+
+def _interrupt_worker(directory, native):
+    import os
+
+    with pytest.MonkeyPatch.context() as patch:
+        trainer, args = _tiny_training_args(directory, patch, native)
+        args.output_dir = directory / "interrupted"
+        save = trainer._atomic_torch_save
+
+        def exit_after_save(path, state):
+            save(path, state)
+            assert state["completed_steps"] == 2
+            os._exit(73)  # No Python teardown or in-memory handoff.
+
+        patch.setattr(trainer, "_atomic_torch_save", exit_after_save)
+        trainer.run_training(args)
+
+
+@pytest.mark.parametrize("native", [False, True], ids=["dropout", "linear-attention"])
+@pytest.mark.parametrize("separate_process", [False, True], ids=["local", "process-exit"])
+def test_interrupted_cpu_training_matches_continuous_run(
+    tmp_path, monkeypatch, separate_process, native,
+):
+    """Check disk recovery and ensure the trainer does not replay completed steps."""
+    import subprocess
+
+    trainer, args = _tiny_training_args(tmp_path, monkeypatch, native)
+    args.output_dir = tmp_path / "continuous"
+    reference = trainer.run_training(args)
+    filename = f"seed-{args.seed}-checkpoint.pt"
+    expected = torch.load(args.output_dir / filename, weights_only=False)
+    args.output_dir = tmp_path / "interrupted"
+    save = trainer._atomic_torch_save
+
+    class Interrupted(Exception):
+        pass
+
+    def stop_after_save(path, state):
+        save(path, state)
+        assert state["completed_steps"] == 2
+        raise Interrupted
+
+    if separate_process:
+        worker = tmp_path / "worker"
+        worker.mkdir()
+        result = subprocess.run(
+            [
+                sys.executable, "-c",
+                ("import runpy, sys, pathlib; "
+                "runpy.run_path(sys.argv[1])['_interrupt_worker'](pathlib.Path(sys.argv[2]), int(sys.argv[3]))"),
+                str(Path(__file__).resolve()), str(worker), str(int(native)),
+            ],
+            cwd=ROOT, timeout=90, check=False,
+        )
+        assert result.returncode == 73
+        args.output_dir.mkdir()
+        (worker / "interrupted" / filename).replace(args.output_dir / filename)
+    else:
+        with monkeypatch.context() as patch:
+            patch.setattr(trainer, "_atomic_torch_save", stop_after_save)
+            with pytest.raises(Interrupted):
+                trainer.run_training(args)
+
+    updates = []
+    optimizer_for = trainer.optimizer_for
+
+    def tracked_optimizer(*params, **kwargs):
+        optimizer = optimizer_for(*params, **kwargs)
+        optimizer.register_step_post_hook(lambda *_: updates.append(1))
+        return optimizer
+
+    monkeypatch.setattr(trainer, "optimizer_for", tracked_optimizer)
+    args.resume_from = args.output_dir / filename
+    args.output_dir = tmp_path / "resumed"
+    resumed = trainer.run_training(args)
+    assert len(updates) == 2
+    actual = torch.load(args.output_dir / filename, weights_only=False)
+    assert actual["completed_steps"] == 4
+    assert actual["processed_tokens"] == 128
+    assert actual["train_rng_state"] == expected["train_rng_state"]
+    assert actual["last_loss"] == expected["last_loss"]
+    for key in ("model_state_dict", "optimizer_state_dict", "torch_rng_state"):
+        torch.testing.assert_close(actual[key], expected[key], rtol=0, atol=0)
+    for key in ("validation", "test"):
+        assert resumed[key]["bits_per_byte"] == reference[key]["bits_per_byte"]
+
+    # A completed run may be remounted on the next session. Never replay it.
+    args.resume_from = args.output_dir / filename
+    args.output_dir = tmp_path / "already-complete"
+    updates.clear()
+    complete = trainer.run_training(args)
+    assert not updates
+    for key in ("validation", "test"):
+        assert complete[key]["bits_per_byte"] == reference[key]["bits_per_byte"]
