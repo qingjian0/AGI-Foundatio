@@ -12,23 +12,24 @@ from native_memory_heldout_language import KEYS, encode, example
 from native_retrieval_lm import RetrievalLM
 
 
-def render(writes, key, held):
-    if held:
+def render(writes, key, fact_held, query_held):
+    query = f"Current number for {key}:" if query_held else f"What did {key} pick last?"
+    if fact_held:
         return "".join(f"{k} stored {v}. " if not revision else
                        f"Revision: {k} now has {v}. "
-                       for k, v, revision in writes) + f"Current number for {key}:"
+                       for k, v, revision in writes) + query
     return "".join(f"{k} picks {v}. " if not revision else
                    f"Update {k} to {v}. "
-                   for k, v, revision in writes) + f"What did {key} pick last?"
+                   for k, v, revision in writes) + query
 
 
-def oracle(text, held):
-    if held:
+def oracle(text, fact_held, query_held):
+    if fact_held:
         line_pat = r"(?:Revision: ([A-Z][a-z]{2}) now has|([A-Z][a-z]{2}) stored) ([1-8])"
-        query_pat = r"Current number for ([A-Z][a-z]{2}):"
     else:
         line_pat = r"(?:Update ([A-Z][a-z]{2}) to|([A-Z][a-z]{2}) picks) ([1-8])"
-        query_pat = r"What did ([A-Z][a-z]{2}) pick last\?"
+    query_pat = (r"Current number for ([A-Z][a-z]{2}):" if query_held else
+                 r"What did ([A-Z][a-z]{2}) pick last\?")
     *writes, query = text.split(". ")
     assert len(writes) == 4
     state = {}
@@ -38,7 +39,7 @@ def oracle(text, held):
     return state[re.fullmatch(query_pat, query)[1]]
 
 
-def paired(rng, held, overwrite):
+def paired(rng, fact_held, query_held, overwrite):
     target, untouched, decoy, other = rng.sample(KEYS, 4)
     old, new, keep, distract = rng.sample("12345678", 4)
     positions = rng.sample(range(3), 2)
@@ -51,35 +52,42 @@ def paired(rng, held, overwrite):
     writes[3] = (decoy, distract, False)
     swap = list(writes)
     swap[prior], swap[current] = ((writes[prior][0], new, False), (target, old, True))
-    a, b = render(writes, target, held), render(swap, target, held)
+    a, b = render(writes, target, fact_held, query_held), render(swap, target, fact_held, query_held)
     assert a != b and Counter(a) == Counter(b)
     assert sum(k == target for k, _, _ in writes) == (2 if overwrite else 1)
-    rows = [(a, new), (b, old), (render(writes, untouched, held), keep),
-            (render(swap, untouched, held), keep)]
-    assert all(oracle(x, held) == y for x, y in rows)
+    rows = [(a, new), (b, old), (render(writes, untouched, fact_held, query_held), keep),
+            (render(swap, untouched, fact_held, query_held), keep)]
+    assert all(oracle(x, fact_held, query_held) == y for x, y in rows)
     return rows, (old, new), current
 
 
 @torch.inference_mode()
-def metric(model, held, overwrite, mode):
+def metric(model, fact_held, query_held, overwrite, mode):
     rng = random.Random(97_333)
-    cases = [paired(rng, held, overwrite) for _ in range(96)]
+    cases = [paired(rng, fact_held, query_held, overwrite) for _ in range(96)]
     x, y = encode([p for group, _, _ in cases for p in group])
     model.enabled = mode != "off"
     handle = None
     if mode == "rotated_values":
         handle = model.v.register_forward_hook(lambda _m, _i, out: out.roll(1, 1))
     try:
-        pred = torch.cat([model(z)[:, -1].argmax(-1) for z in x.split(16)]).reshape(-1, 4)
+        logits = torch.cat([model(z)[:, -1] for z in x.split(16)])
     finally:
         if handle is not None:
             handle.remove()
+    pred = logits.argmax(-1).reshape(-1, 4)
+    restricted = (logits[:, ord("1"):ord("8")+1].argmax(-1) + ord("1")).reshape(-1, 4)
+    restricted_target = restricted.eq(y.reshape(-1, 4))
     hits = pred.eq(y.reshape(-1, 4))
     swapped = torch.tensor([[ord(a), ord(b)] for _, (a, b), _ in cases])
     opposite = int(pred[:, :2].eq(swapped).sum())
     return dict(maps=len(cases), target_both=int(hits[:, :2].all(1).sum()),
                 untouched_both=int(hits[:, 2:].all(1).sum()), joint_all=int(hits.all(1).sum()),
                 stale=opposite if overwrite else None,
+                restricted_target_both=int(restricted_target[:, :2].all(1).sum()),
+                restricted_joint=int(restricted_target.all(1).sum()),
+                restricted_uniform_independent_pair_chance=1/64,
+                restricted_uniform_independent_joint_chance=1/4096,
                 swapped_alternative=None if overwrite else opposite,
                 valid_digit=int(((pred >= ord("1")) & (pred <= ord("8"))).sum()),
                 target_positions=dict(Counter(pos for _, _, pos in cases)),
@@ -107,9 +115,9 @@ def main():
             opt.step()
         model.eval()
         modes = ("aligned", "off", "rotated_values") if enabled else ("off",)
-        result = {f"{'held' if h else 'familiar'}_{'overwrite' if o else 'no_overwrite'}":
-                  {m: metric(model, h, o, m) for m in modes}
-                  for h in (False, True) for o in (False, True)}
+        result = {f"fact_{int(f)}_query_{int(q)}_overwrite_{int(o)}":
+                  {m: metric(model, f, q, o, m) for m in modes}
+                  for f in (False, True) for q in (False, True) for o in (False, True)}
         print(json.dumps(dict(seed=args.seed, steps=args.steps, trained_retrieval=enabled,
                               parameters=sum(p.numel() for p in model.parameters()),
                               results=result)), flush=True)
