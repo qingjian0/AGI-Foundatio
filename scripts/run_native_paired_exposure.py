@@ -26,8 +26,8 @@ def main():
     p.add_argument("--seed", type=int, required=True)
     p.add_argument("--steps", type=int, choices=(12, 36), default=12)
     p.add_argument("--exclude-panel", type=Path)
-    p.add_argument("--dose-slots", type=int, choices=(0, 1, 3),
-                   help="Nested replacements in 12 updates: 0, 1 or 3 Chinese windows")
+    p.add_argument("--dose-slots", type=int, choices=(0, 1, 2, 3),
+                   help="Nested replacements in 12 updates: 0, 1, 2 or 3 Chinese windows")
     a = p.parse_args()
     repo = a.repo.resolve()
     rev = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
@@ -87,7 +87,7 @@ def main():
     dose_stream = stream(extras["zh"]) if a.dose_slots else []
     if dose_stream:
         assert len(dose_stream) >= TARGETS
-    schedule = (2, 0, 4) if a.steps == 12 else (2, 8, 14)
+    schedule = (2, 0, 4) if a.steps == 12 else (2, 14, 8)
     zh_slots = set(schedule[:a.dose_slots]) if a.dose_slots is not None else set()
     slot_languages = []
     torch.manual_seed(a.seed)
