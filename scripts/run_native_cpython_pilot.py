@@ -15,6 +15,7 @@ from pathlib import Path
 REV = "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7"
 ARCHIVE_SHA256 = "37c8e18b35e659da6ff4db74caea50ed4170cf66c6d51f97d22e436e338d7b5b"
 TRAINER_REV = "ffda9b5dec3a4d8a91eac168e1c2ce6ce064691b"
+REVERSIBLE_TRAINER_REV = "094ac0ca35f7de3f34455aac6ce00539da8f90af"
 BATCH, SEQ, SEED, EVAL_BATCHES = 1, 128, 17, 8
 EXPECTED_PARAMETERS = 97_632_000
 SPLITS = {"classes.rst": "validation", "stdlib2.rst": "test"}
@@ -92,14 +93,16 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="New directory, to avoid overwrite")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--steps", type=int, default=12)
+    parser.add_argument("--reversible", action="store_true", help="Use the separately fitted raw-text profile")
     args = parser.parse_args()
     repo, archive, out = args.repo.resolve(), args.archive.resolve(), args.out.resolve()
     actual = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
     dirty = subprocess.check_output(
         ["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=no"], text=True
     )
-    if actual != TRAINER_REV or dirty:
-        raise ValueError(f"Expected clean trainer revision {TRAINER_REV}")
+    expected_rev = REVERSIBLE_TRAINER_REV if args.reversible else TRAINER_REV
+    if actual != expected_rev or dirty:
+        raise ValueError(f"Expected clean trainer revision {expected_rev}")
     if args.steps < 4 or args.steps % 2:
         raise ValueError("--steps must be even and at least four")
     sys.path.insert(0, str(repo / "src"))
@@ -117,19 +120,28 @@ def main():
     if sha(archive) != ARCHIVE_SHA256:
         raise ValueError("CPython archive SHA-256 does not match the pinned input")
     docs = prepare(archive, out)
-    tok = out / "tokenizer"
-    run(repo, "train_tokenizer.py", "--input", out / "train.jsonl",
-        "--model-prefix", tok, "--vocab-size", 16384, log=out / "tokenizer.log")
-    model_path = tok.with_suffix(".model")
+    profile = None
+    if args.reversible:
+        bundle = out / "reversible-tokenizer"
+        run(repo, "experiment_reversible_sentencepiece.py", "--data", out,
+            "--export-candidate", bundle, log=out / "tokenizer.log")
+        model_path = bundle / "tokenizer.model"
+        profile = bundle / "profile.json"
+    else:
+        tok = out / "tokenizer"
+        run(repo, "train_tokenizer.py", "--input", out / "train.jsonl",
+            "--model-prefix", tok, "--vocab-size", 16384, log=out / "tokenizer.log")
+        model_path = tok.with_suffix(".model")
     actual_vocab = spm.SentencePieceProcessor(model_file=str(model_path)).get_piece_size()
     if actual_vocab != 16384:
         raise RuntimeError(f"Tokenizer got {actual_vocab} pieces, expected 16384")
     manifests = {}
+    encode_profile = ("--reversible-profile", profile) if profile is not None else ()
     for split in docs:
         base = out / split
         run(repo, "encode_corpus.py", "--input", base.with_suffix(".jsonl"), "--tokenizer",
             model_path, "--output", base.with_suffix(".bin"), "--manifest",
-            base.with_suffix(".manifest.json"), "--storage-format", "raw-int32")
+            base.with_suffix(".manifest.json"), "--storage-format", "raw-int32", *encode_profile)
         manifests[split] = json.loads(base.with_suffix(".manifest.json").read_text())
 
     def heldout():
@@ -163,11 +175,15 @@ def main():
         "--eval-batches", EVAL_BATCHES, "--device", args.device, "--seed", SEED,
         "--require-disk-backed-tokens",
     ]
+    if profile is not None:
+        base_args += ["--flat-resume-profile", profile, "--flat-resume-tokenizer", model_path]
     run(repo, "pretrain_lm100m.py", *base_args, log=out / "segment-a.log")
     phase_a_sha = sha(checkpoint)
     run(repo, "pretrain_lm100m.py", *base_args, "--resume", log=out / "segment-b.log")
     stored = torch.load(checkpoint, map_location="cpu", weights_only=True)
     tokens_seen = args.steps * BATCH * (SEQ - 1)
+    if profile is not None and stored["flat_resume_contract"]["profile_sha256"] != sha(profile):
+        raise RuntimeError("Checkpoint failed to bind the reversible tokenizer profile")
     if (stored["step"], stored["tokens_seen"]) != (args.steps, tokens_seen):
         raise RuntimeError("Incorrect resumed checkpoint state")
     final = AGI100MLM(LMConfig(**stored["config"]))
@@ -192,7 +208,9 @@ def main():
         "batch_size": BATCH, "sequence_length": SEQ, "steps": args.steps, "tokens_seen": tokens_seen,
         "validation_windows": EVAL_BATCHES, "validation_nll_before": baseline,
         "validation_nll_after": end_loss, "test_evaluated": False, "documents": docs,
-        "tokenizer_sha256": sha(model_path), "splits": {
+        "tokenizer_sha256": sha(model_path),
+        "tokenizer_profile_sha256": sha(profile) if profile is not None else None,
+        "reversible_tokenizer": args.reversible, "splits": {
             key: {item: value[item] for item in ("documents", "tokens", "output_sha256")}
             for key, value in manifests.items()
         },
