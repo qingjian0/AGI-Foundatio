@@ -29,17 +29,24 @@ def trial(seed, length, dim, window, mode, device, dtype, verify):
         if cuda:
             torch.cuda.synchronize(device)
 
+    def step():
+        opt.zero_grad(set_to_none=True)
+        y, h = execute((weights[0], weights[1], weights[2], weights[3].sigmoid(),
+                        0.95 + 0.05 * weights[4].sigmoid(), weights[5]), 32, window, mode)
+        loss = (y - target).square().mean() + h.square().mean()
+        loss.backward()
+        opt.step()
+        return y, h, loss
+
+    step()  # Populate AdamW moments before measuring a steady-state iteration.
+    opt.zero_grad(set_to_none=True)
     sync()
     if cuda:
         torch.cuda.reset_peak_memory_stats(device)
     start_allocated = torch.cuda.memory_allocated(device) if cuda else None
     start_reserved = torch.cuda.memory_reserved(device) if cuda else None
     start = time.perf_counter()
-    y, h = execute((weights[0], weights[1], weights[2], weights[3].sigmoid(),
-                    0.95 + 0.05 * weights[4].sigmoid(), weights[5]), 32, window, mode)
-    loss = (y - target).square().mean() + h.square().mean()
-    loss.backward()
-    opt.step()
+    y, h, loss = step()
     sync()
     elapsed = time.perf_counter() - start
     allocated = torch.cuda.max_memory_allocated(device) if cuda else None
@@ -124,7 +131,7 @@ def main():
                       "candidates": rows, "chosen": chosen, "replay_loss": replay[5],
                       "replay_peak_allocated_bytes": replay[1],
                       "replay_peak_reserved_bytes": replay[2],
-                      "scope": "Exact scan-kernel optimizer-step pilot; not end-to-end model training"},
+                      "scope": "Exact scan-kernel warm AdamW iteration pilot; not end-to-end model training"},
                      allow_nan=False), flush=True)
 
 
