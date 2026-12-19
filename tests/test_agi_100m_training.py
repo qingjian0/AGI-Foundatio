@@ -227,3 +227,26 @@ def test_100m_training_cli_accepts_explicit_full_pretraining_budget(monkeypatch)
     )
     args = parse_args()
     assert args.token_budget == 1_999_998_976
+
+
+def test_checkpoint_contract_accepts_resume_and_rejects_drift() -> None:
+    from scripts.train_agi_100m_linear_attention import validate_checkpoint_contract
+
+    contract = {"corpus_sha256": "a" * 64, "seed": 17}
+    checkpoint = {
+        "schema_version": "agi-100m-linear-attention-checkpoint-v1",
+        "contract": contract,
+        "completed_steps": 7,
+        "model_state_dict": {},
+        "optimizer_state_dict": {},
+        "train_rng_state": (),
+        "torch_rng_state": torch.get_rng_state(),
+    }
+    assert validate_checkpoint_contract(checkpoint, contract, 10) == 7
+    with pytest.raises(ValueError, match="contract"):
+        validate_checkpoint_contract(checkpoint, {**contract, "seed": 29}, 10)
+    with pytest.raises(ValueError, match="outside"):
+        validate_checkpoint_contract(checkpoint, contract, 6)
+    checkpoint["completed_steps"] = 11
+    with pytest.raises(ValueError, match="outside"):
+        validate_checkpoint_contract(checkpoint, contract, 10)
