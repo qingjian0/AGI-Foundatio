@@ -5,6 +5,38 @@ from native_gated_lm_compete import LM
 from native_geometry_scan import parallel
 from native_gated_fcp import chunk
 
+def bounded_write(k, u, b, a):
+    """Unit keys and k.u=1. Bound ||a(I-b u k^T)||_2 by one."""
+    z = u - k
+    # Work with a times the shear, avoiding division by tiny retention.
+    rad = (1 - a.square()) * (1 - (a * (1 - b)).square())
+    # Avoid infinite sqrt gradients at saturated sigmoid gates.
+    limit = torch.where(rad > 0, rad.clamp_min(1e-30).sqrt(), 0.)
+    shear = a * b * z.norm(dim=-1)
+    return k + (limit / shear.clamp_min(1e-12)).clamp(max=1).unsqueeze(-1) * z
+
+
+def check_bound():
+    g = torch.Generator().manual_seed(2026)
+    def sample(*shape):
+        return torch.rand(*shape, generator=g, dtype=torch.float64)
+    k = F.normalize(sample(128, 8) - .5, dim=-1)
+    raw = k / (.01 + sample(*k.shape))
+    u = raw / (k * raw).sum(-1, keepdim=True)
+    a, b = sample(128), sample(128)
+    a[:3] = torch.tensor([1., 0., 1.])
+    b[:3] = torch.tensor([1., 1., 0.])
+    a.requires_grad_()
+    b.requires_grad_()
+    w = bounded_write(k, u, b, a)
+    op = a[:, None, None] * (torch.eye(8, dtype=k.dtype) -
+         b[:, None, None] * w[:, :, None] * k[:, None, :])
+    assert torch.linalg.matrix_norm(op, ord=2).max() <= 1 + 1e-10
+    torch.testing.assert_close((k * w).sum(-1), torch.ones_like(a))
+    w.square().sum().backward()
+    assert torch.isfinite(a.grad).all() and torch.isfinite(b.grad).all()
+
+
 class GeometryLM(LM):
     def __init__(self,geometry):
         super().__init__(True)
@@ -26,6 +58,8 @@ class GeometryLM(LM):
                 stat=parallel(k,a,torch.zeros_like(k[:,0]))
                 u=k/(stat+.1)
                 u=u/(k*u).sum(-1,keepdim=True).clamp_min(1e-8)
+                if self.geometry == "bounded":
+                    u = bounded_write(k, u, b, a)
                 ys=[]
                 for i in range(0,t,32):
                     Q,K,U,V=q[:,i:i+32],k[:,i:i+32],u[:,i:i+32],v[:,i:i+32]
@@ -44,6 +78,7 @@ class GeometryLM(LM):
 
 def main():
     torch.set_num_threads(1)
+    check_bound()
     root=Path(__file__).resolve().parents[1]
     paths=sorted((p for p in root.rglob("*.md") if ".git" not in p.parts and p.stat().st_size>=512),key=lambda p:hashlib.sha256(p.relative_to(root).as_posix().encode()).hexdigest())
     cut=max(1,len(paths)//5)
@@ -54,7 +89,7 @@ def main():
         i=torch.randint(len(data)-t,(256//t,),generator=g)[:,None]+torch.arange(t+1)
         z=data[i];return z[:,:-1],z[:,1:]
     for seed in (17,29,43):
-        for geo in (False,True):
+        for geo in (False,True,"bounded"):
             torch.manual_seed(seed)
             m=GeometryLM(geo)
             x=torch.randint(256,(2,65))
