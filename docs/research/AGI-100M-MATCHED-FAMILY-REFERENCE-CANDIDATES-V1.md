@@ -164,3 +164,27 @@ The independent full-context forward/backward run 50356797755 also passed all fo
 - The separate 10M architecture audit still has 1,000 registry entries across 25 families, but only four selected family-native compilers/runtime validations. The factor grid is not matched across families (0 shared vectors); 1,000 candidates are not individually implemented or trained.
 
 Primary evidence: [AdamW workflow run 50356797726](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50356797726), [full-context profile run 50356797755](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50356797755), [10M audit run 50356797559](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50356797559).
+
+## 13. Latest repeated full-context CPU evidence — 2026-12-19
+
+A second, independent full-context profile workflow completed all four family jobs successfully: [Run 50437326163](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50437326163). Conditions: CPU, PyTorch 2.16.0+cpu, one thread, batch 1, FP32, sequence length 2,048. Transformer memory-ladder subprocesses passed at 256, 512, 1,024, and 2,048 tokens.
+
+| Family | Parameters | Forward (s) | Backward (s) | Forward tok/s | Backward tok/s | Peak RSS after backward |
+|---|---:|---:|---:|---:|---:|---:|
+| Transformer | 100,024,704 | 12.050 | 18.649 | 169.96 | 109.82 | 5,832,810,496 B |
+| Diagonal SSM | 99,999,240 | 12.720 | 27.584 | 161.00 | 74.25 | 3,652,501,504 B |
+| RWKV-inspired | 99,999,672 | 14.023 | 29.504 | 146.04 | 69.42 | 4,656,365,568 B |
+| Linear Attention | 99,971,370 | 57.119 | 169.641 | 35.85 | 12.07 | 3,045,101,568 B |
+
+All gradient tensors were finite. This repeat profile again places Transformer first on this CPU runner's full-context forward/backward throughput; Linear Attention remains slowest and has the lowest peak RSS. Runner-to-runner variation is visible, so these measurements are not a final architecture ranking.
+
+A second four-family full-context AdamW workflow also completed **4/4 successfully**: [Run 50437326188](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50437326188). It records one synthetic next-byte update per family under the same CPU/batch/context/precision setup, AdamW lr 3e-4, betas (0.9, 0.95), weight decay 0.1, foreach disabled. All gradients and optimizer states were finite, and each parameter probe changed.
+
+| Family | Forward (s) | Backward (s) | AdamW step (s) | Total (s) | Peak RSS after step | AdamW state bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| Transformer | 7.449 | 11.362 | 0.401 | 19.211 | 5,927,706,624 B | 800,198,220 |
+| Diagonal SSM | 15.640 | 41.238 | 0.330 | 57.208 | 4,107,579,392 B | 799,994,508 |
+| RWKV-inspired | 12.087 | 25.390 | 0.202 | 37.679 | 4,360,589,312 B | 799,998,828 |
+| Linear Attention | 49.423 | 147.821 | 0.866 | 198.110 | 3,007,528,960 B | 799,771,140 |
+
+The optimizer-step timing order differs from the earlier run 50356797726, which is expected for separate hosted CPU executions; do not average runs or infer a stable winner from one-step timings. The repeated evidence strengthens the engineering conclusion that all four family references can execute the 2,048-token AdamW smoke, while matched-token learning curves, multi-seed capability evaluation, and same-accelerator throughput comparison remain outstanding. **Formal 100M training runs remain 0.**
