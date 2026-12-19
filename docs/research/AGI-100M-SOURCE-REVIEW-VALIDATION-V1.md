@@ -69,3 +69,14 @@ Verification against the 14-source packet:
 - Current packet: `valid_pending_review`, 14 pending, 0 errors.
 - Negative check with one FineWeb snapshot hash removed: validator returned `invalid` and identified `fineweb_en`.
 - Snapshot contents were independently SHA-256 checked against all 14 packet entries; 5 FineWeb and 9 Common Pile references matched.
+
+
+## Record-license normalization fix (2026-12-20)
+
+The corpus preparer now recognizes explicit versioned Creative Commons URLs embedded in Common Pile metadata. It leaves bare `CC BY` unversioned and generic `Public Domain` jurisdiction-neutral, so neither is silently promoted to an allowlisted version/jurisdiction. Exact SPDX-like identifiers continue to normalize as before.
+
+Verification:
+
+- `python -m unittest tests.test_prepare_corpus_licenses -v`: 5 passed.
+- `python -m compileall -q scripts/prepare_corpus.py tests/test_prepare_corpus_licenses.py`: passed.
+- The existing pytest-based `tests/test_corpus_pipeline.py` could not be imported in this environment because pytest is not installed; its runtime suite remains unverified.
