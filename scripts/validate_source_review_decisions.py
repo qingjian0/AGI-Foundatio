@@ -181,6 +181,18 @@ def validate_packet(
             missing.append("decision")
         elif decision == "pending":
             pending.append(source_id)
+            # Evidence may be collected before a reviewer makes a decision. Validate
+            # any supplied evidence pointers so malformed partial records cannot pass.
+            for field in ("source_card_url", "license_terms_url"):
+                if is_nonempty(review.get(field)) and not is_https_url(review.get(field)):
+                    missing.append(field + ":https")
+            snapshot_uri = review.get("evidence_snapshot_uri")
+            snapshot_sha256 = review.get("evidence_snapshot_sha256")
+            if is_nonempty(snapshot_uri) or is_nonempty(snapshot_sha256):
+                if not is_https_url(snapshot_uri):
+                    missing.append("evidence_snapshot_uri:https")
+                if not SHA256_RE.fullmatch(str(snapshot_sha256 or "")):
+                    missing.append("evidence_snapshot_sha256:sha256")
         else:
             required = APPROVED_FIELDS if decision == "approved" else NONAPPROVED_FIELDS
             missing = [field for field in required if not is_nonempty(review.get(field))]
