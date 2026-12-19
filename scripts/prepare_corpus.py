@@ -19,8 +19,20 @@ from typing import Any, BinaryIO
 
 try:
     from scripts.validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
+    from scripts.validate_source_review_decisions import (
+        PACKET as SOURCE_REVIEW_PACKET,
+        git_blob_sha1,
+        read_json as read_review_json,
+        validate_packet,
+    )
 except ModuleNotFoundError:
     from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
+    from validate_source_review_decisions import (
+        PACKET as SOURCE_REVIEW_PACKET,
+        git_blob_sha1,
+        read_json as read_review_json,
+        validate_packet,
+    )
 
 
 def canonical_license(value: Any) -> str:
@@ -150,10 +162,29 @@ def prepare_corpus(
     mixture_path: Path = MIXTURE,
     approvals_path: Path = APPROVALS,
     block_bytes: int = 64 * 1024,
+    review_packet_path: Path | None = None,
 ) -> dict[str, Any]:
     registry = load_json(registry_path)
     mixture = load_json(mixture_path)
     approvals = load_json(approvals_path)
+    review_packet = None
+    review_audit = None
+    if review_packet_path is not None:
+        review_packet = read_review_json(review_packet_path)
+        review_audit = validate_packet(
+            registry,
+            mixture,
+            review_packet,
+            approvals,
+            registry_blob_sha1=git_blob_sha1(registry_path),
+            mixture_blob_sha1=git_blob_sha1(mixture_path),
+            strict_approved=True,
+        )
+        if review_audit["status"] != "all_active_sources_approved":
+            raise ValueError(
+                "source review evidence gate failed: "
+                + "; ".join(review_audit["errors"] or review_audit["pending_source_ids"])
+            )
     audit = validate_plan(registry, mixture, approvals, strict_approved=True)
     if audit["status"] == "failed":
         raise ValueError("invalid source plan: " + "; ".join(audit["errors"]))
@@ -299,6 +330,13 @@ def prepare_corpus(
                     "license_status": source["license_status"],
                     "approval_id": approved[source_id]["approval_id"],
                 }
+                if review_audit is not None:
+                    source_stats[source_id].update({
+                        "approval_evidence_snapshot_sha256": approved[source_id]["evidence_snapshot_sha256"],
+                        "approval_evidence_snapshot_uri": approved[source_id]["evidence_snapshot_uri"],
+                        "source_card_url": approved[source_id]["source_card_url"],
+                        "license_terms_url": approved[source_id]["license_terms_url"],
+                    })
             database.commit()
 
         _mix_spools(spool_paths, {key: value["target_bytes"] for key, value in allocations.items()},
@@ -334,6 +372,12 @@ def prepare_corpus(
         "duplicate_records": duplicate_count,
         "source_stats": source_stats,
     }
+    if review_audit is not None and review_packet_path is not None:
+        manifest["source_review_packet_sha256"] = hashlib.sha256(
+            review_packet_path.read_bytes()
+        ).hexdigest()
+        manifest["source_review_packet_git_blob_sha1"] = git_blob_sha1(review_packet_path)
+        manifest["source_review_audit_schema"] = review_audit["schema_version"]
     manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -345,10 +389,12 @@ def main() -> None:
     parser.add_argument("--inbox", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--review-packet", type=Path, default=SOURCE_REVIEW_PACKET)
     parser.add_argument("--block-bytes", type=int, default=64 * 1024)
     args = parser.parse_args()
     manifest = prepare_corpus(
-        args.inbox, args.output, args.manifest, block_bytes=args.block_bytes
+        args.inbox, args.output, args.manifest, block_bytes=args.block_bytes,
+        review_packet_path=args.review_packet,
     )
     print(json.dumps({
         "status": manifest["status"],
