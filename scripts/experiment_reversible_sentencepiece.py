@@ -10,9 +10,8 @@ from pathlib import Path
 import sentencepiece as spm
 
 
-ESC = "\ue000"
-ESCAPES = {ESC: "e", "\u2581": "s", "\n": "n", "\r": "r", "\t": "t"}
-UNESCAPES = {value: key for key, value in ESCAPES.items()}
+from agi_ai.reversible_codec import ESC, ESCAPES, PROFILE_SCHEMA, escape, unescape
+
 FIXTURE = [
     "  Lead  double space and trailing  ",
     "中文模型\t缩进，保留换行。\n第二段。",
@@ -26,24 +25,6 @@ FIXTURE = [
     "中🙂\u200d🚀\r空\u000b白\u000c\u3000",
 ]
 PAIRS = [(2, 3), (4, 5), (6, 7)]
-
-
-def escape(text: str) -> str:
-    return "".join(ESC + ESCAPES[c] if c in ESCAPES else c for c in text)
-
-
-def unescape(text: str) -> str:
-    stream = iter(text)
-    parts = []
-    for c in stream:
-        if c != ESC:
-            parts.append(c)
-            continue
-        code = next(stream, None)
-        if code not in UNESCAPES:
-            raise ValueError("Invalid or incomplete whitespace escape")
-        parts.append(UNESCAPES[code])
-    return "".join(parts)
 
 
 def fit(documents, before, size):
@@ -84,6 +65,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--vocab-size", type=int, default=16384)
+    parser.add_argument("--export-candidate", type=Path, help="Write model and profile to a new directory")
     args = parser.parse_args()
     by_split = {}
     seen = set()
@@ -106,6 +88,7 @@ def main():
     else:
         raise ValueError("Incomplete escape unexpectedly accepted")
     experiment = {}
+    candidate_model = None
     def identity(text):
         return text
     for name, before, after in (("identity_control", identity, identity),
@@ -122,6 +105,7 @@ def main():
             after(processor.decode(marker_ids)) == " "
         )
         if name == "reversible_v1":
+            candidate_model = model
             if any(v["documents"] != v["exact_byte_roundtrips"] for v in splits.values()):
                 raise ValueError("Candidate loses original bytes")
             if fixture["exact_byte_roundtrips"] != len(FIXTURE) or fixture["pair_collisions"]:
@@ -130,6 +114,19 @@ def main():
             "model_sha256": hashlib.sha256(model).hexdigest(),
             "vocab": processor.get_piece_size(), "splits": splits, "fixture": fixture,
         }
+    if args.export_candidate:
+        if candidate_model is None:
+            raise RuntimeError("No verified reversible candidate")
+        args.export_candidate.mkdir(parents=True, exist_ok=False)
+        (args.export_candidate / "tokenizer.model").write_bytes(candidate_model)
+        profile = {
+            "schema_version": PROFILE_SCHEMA,
+            "tokenizer_sha256": hashlib.sha256(candidate_model).hexdigest(),
+            "vocab_size": args.vocab_size,
+        }
+        (args.export_candidate / "profile.json").write_text(
+            json.dumps(profile, sort_keys=True, indent=2) + "\n", encoding="utf-8",
+        )
     print(json.dumps({
         "kind": "isolated_tokenizer_experiment_not_training_integration",
         "sentencepiece_version": spm.__version__,

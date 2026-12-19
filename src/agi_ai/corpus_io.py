@@ -9,11 +9,14 @@ from pathlib import Path
 
 
 def iter_text_documents(
-    paths: list[Path], input_format: str = "jsonl"
+    paths: list[Path], input_format: str = "jsonl", *, preserve_raw: bool = False
 ) -> Iterator[tuple[str, dict[str, object]]]:
     """Yield document text and minimal provenance without serializing JSON metadata as text."""
     if input_format not in {"jsonl", "text"}:
         raise ValueError("input_format must be 'jsonl' or 'text'")
+
+    if preserve_raw and input_format != "jsonl":
+        raise ValueError("Raw document preservation requires JSONL input")
 
     for path in paths:
         if not path.is_file():
@@ -48,7 +51,8 @@ def iter_text_documents(
                     source_id = source.get("source_id")
                     content_sha256 = record.get("content_sha256")
                     if not isinstance(content_sha256, str) or not content_sha256:
-                        content_sha256 = hashlib.sha256(text.strip().encode("utf-8")).hexdigest()
+                        payload = text if preserve_raw else text.strip()
+                        content_sha256 = hashlib.sha256(payload.encode("utf-8")).hexdigest()
                     metadata = {
                         "record_id": record.get("id", record.get(
                             "document_id", f"{path.name}:{line_number}"
@@ -64,7 +68,8 @@ def iter_text_documents(
                         "declared_license": source.get("declared_license", source.get("license")),
                         "license_review_status": source.get("license_review_status"),
                     }
-                text = text.strip()
+                if not preserve_raw:
+                    text = text.strip()
                 if text:
                     yield text, metadata
 

@@ -8,6 +8,7 @@ on:
       - "src/agi_ai/**"
       - "scripts/pretrain_lm100m.py"
       - "scripts/verify_native_pilot.py"
+      - "scripts/experiment_reversible_sentencepiece.py"
       - "scripts/run_native_cpython_pilot.py"
       - "scripts/train_tokenizer.py"
       - "scripts/encode_corpus.py"

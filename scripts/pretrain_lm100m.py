@@ -155,12 +155,18 @@ def make_flat_resume_contract(profile_path, tokenizer_path, train, validation):
     if not isinstance(profile, dict) or not profile:
         raise ValueError("flat resume profile must be a non-empty JSON object")
     tokenizer_digest = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
+    profile_digest = hashlib.sha256(profile_bytes).hexdigest()
 
     def bind(metadata, role):
         if metadata is None or metadata.get("split") != role:
             raise ValueError(f"strict flat {role} requires a raw-int32 manifest with the matching split label")
         if metadata.get("tokenizer_sha256") != tokenizer_digest:
             raise ValueError(f"strict flat {role} tokenizer SHA-256 does not match the supplied model")
+        declared_profile = metadata.get("tokenizer_profile_sha256")
+        if (declared_profile is not None or profile.get("schema_version") == "agi-reversible-sentencepiece-v1") and (
+            declared_profile != profile_digest
+        ):
+            raise ValueError(f"strict flat {role} manifest tokenizer profile SHA-256 mismatch")
         return {
             key: metadata[key]
             for key in ("output_sha256", "tokens", "storage_format", "token_id_min", "token_id_max")
@@ -168,7 +174,7 @@ def make_flat_resume_contract(profile_path, tokenizer_path, train, validation):
 
     return {
         "version": 1,
-        "profile_sha256": hashlib.sha256(profile_bytes).hexdigest(),
+        "profile_sha256": profile_digest,
         "tokenizer_sha256": tokenizer_digest,
         "train": bind(train, "train"),
         "validation": bind(validation, "validation") if validation is not None else None,
@@ -434,6 +440,11 @@ def main() -> None:
             raise ValueError(
                 "training and validation token manifests must share the same tokenizer SHA-256"
             )
+    if not strict_flat and any(
+        m is not None and m.get("tokenizer_profile_sha256") is not None
+        for m in (token_metadata, validation_metadata)
+    ):
+        raise ValueError("Profiled token streams require explicit strict flat resume arguments")
     flat_resume_contract = (
         make_flat_resume_contract(
             args.flat_resume_profile, args.flat_resume_tokenizer,

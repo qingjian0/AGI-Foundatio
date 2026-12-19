@@ -62,3 +62,59 @@ class PilotVerifierTest(unittest.TestCase):
         (self.base / "run.json").write_text(json.dumps(changed))
         with self.assertRaisesRegex(ValueError, "vocabulary do not match"):
             load_bundle(self.base, torch.device("cpu"))
+
+def test_reversible_jsonl_preserves_layout_and_binds_profile(tmp_path, monkeypatch):
+    import hashlib
+    import struct
+    import sys
+
+    import pytest
+
+    from agi_ai.reversible_codec import PROFILE_SCHEMA, escape, unescape
+    from scripts import encode_corpus
+    from scripts.pretrain_lm100m import make_flat_resume_contract
+
+    text = " \t def f():\r\n    return '中▁\ue000'  \r\n "
+    samples = [text, "plain line", " ", "def f():\nreturn 1\n"]
+    base = tmp_path / "pilot"
+    spm.SentencePieceTrainer.train(
+        sentence_iterator=iter([escape(value) for value in samples]),
+        model_prefix=str(base), vocab_size=512, model_type="bpe",
+        byte_fallback=True, hard_vocab_limit=False, num_threads=1, minloglevel=2,
+        normalization_rule_name="identity", add_dummy_prefix=False,
+        remove_extra_whitespaces=False, pad_id=0, unk_id=1, bos_id=2, eos_id=3,
+    )
+    model = base.with_suffix(".model")
+    tokenizer = spm.SentencePieceProcessor(model_file=str(model))
+    profile = tmp_path / "profile.json"
+    profile_data = {
+        "schema_version": PROFILE_SCHEMA,
+        "tokenizer_sha256": hashlib.sha256(model.read_bytes()).hexdigest(),
+        "vocab_size": tokenizer.get_piece_size(),
+    }
+    profile.write_text(json.dumps(profile_data), encoding="utf-8")
+    input_file = tmp_path / "train.jsonl"
+    input_file.write_text(json.dumps({"text": text, "split": "train"}) + "\n", encoding="utf-8")
+    output = tmp_path / "tokens.bin"
+    manifest_path = tmp_path / "tokens.json"
+    monkeypatch.setattr(sys, "argv", [
+        "encode_corpus", "--input", str(input_file), "--tokenizer", str(model),
+        "--reversible-profile", str(profile), "--output", str(output),
+        "--manifest", str(manifest_path), "--storage-format", "raw-int32",
+    ])
+    encode_corpus.main()
+    ids = [value for (value,) in struct.iter_unpack("<i", output.read_bytes())]
+    assert ids[-1] == tokenizer.eos_id()
+    assert unescape(tokenizer.decode(ids[:-1])) == text
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["tokenizer_profile_sha256"] == hashlib.sha256(profile.read_bytes()).hexdigest()
+    make_flat_resume_contract(profile, model, manifest, None)
+    manifest.pop("tokenizer_profile_sha256")
+    with pytest.raises(ValueError, match="manifest tokenizer profile SHA-256 mismatch"):
+        make_flat_resume_contract(profile, model, manifest, None)
+    profile_data["tokenizer_sha256"] = "0" * 64
+    profile.write_text(json.dumps(profile_data), encoding="utf-8")
+    before = output.read_bytes()
+    with pytest.raises(ValueError, match="profile tokenizer SHA-256 mismatch"):
+        encode_corpus.main()
+    assert output.read_bytes() == before

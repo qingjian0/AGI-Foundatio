@@ -12,6 +12,7 @@ import sentencepiece as spm
 import torch
 
 from agi_ai.corpus_io import iter_text_documents
+from agi_ai.reversible_codec import PROFILE_SCHEMA, escape, unescape
 from agi_ai.token_storage import RAW_INT32_FORMAT, write_int32_values
 
 
@@ -36,6 +37,7 @@ def main() -> None:
     parser.add_argument("--input", type=Path, nargs="+", required=True)
     parser.add_argument("--input-format", choices=("jsonl", "text"), default="jsonl")
     parser.add_argument("--tokenizer", type=Path, required=True)
+    parser.add_argument("--reversible-profile", type=Path, help="Verified raw-text tokenizer profile")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--document-index", type=Path)
@@ -48,6 +50,19 @@ def main() -> None:
     args = parser.parse_args()
 
     processor = spm.SentencePieceProcessor(model_file=str(args.tokenizer))
+    profile_digest = None
+    if args.reversible_profile is not None:
+        if args.input_format != "jsonl" or args.storage_format != "raw-int32":
+            raise ValueError("Reversible profile requires JSONL and raw-int32 storage")
+        raw_profile = args.reversible_profile.read_bytes()
+        profile = json.loads(raw_profile)
+        if not isinstance(profile, dict) or profile.get("schema_version") != PROFILE_SCHEMA:
+            raise ValueError("Unknown reversible tokenizer profile")
+        if profile.get("tokenizer_sha256") != sha256_file(args.tokenizer):
+            raise ValueError("Reversible profile tokenizer SHA-256 mismatch")
+        if profile.get("vocab_size") != processor.get_piece_size():
+            raise ValueError("Reversible profile vocabulary mismatch")
+        profile_digest = hashlib.sha256(raw_profile).hexdigest()
     eos_id = processor.eos_id()
     if eos_id < 0:
         raise ValueError("tokenizer must define an EOS token to preserve document boundaries")
@@ -81,7 +96,9 @@ def main() -> None:
         with index_tmp.open("w", encoding="utf-8") as index_handle:
             token_handle = output_tmp.open("wb") if args.storage_format == "raw-int32" else None
             try:
-                for text, metadata in iter_text_documents(args.input, args.input_format):
+                for text, metadata in iter_text_documents(
+                    args.input, args.input_format, preserve_raw=profile_digest is not None,
+                ):
                     split_value = metadata.get("split")
                     split = str(split_value) if split_value is not None else None
                     if args.input_format == "jsonl" and split is None:
@@ -97,7 +114,11 @@ def main() -> None:
                         source_counts[source_id] = source_counts.get(source_id, 0) + 1
 
                     token_start = token_count
-                    encoded = processor.encode(text, out_type=int)
+                    encoded = processor.encode(
+                        escape(text) if profile_digest is not None else text, out_type=int,
+                    )
+                    if profile_digest is not None and unescape(processor.decode(encoded)) != text:
+                        raise ValueError(f"Reversible tokenizer lost bytes in document {docs}")
                     encoded.append(eos_id)
                     current_min = min(encoded)
                     current_max = max(encoded)
@@ -167,6 +188,8 @@ def main() -> None:
                 "raw-int32 uses a little-endian int32 file and can be memory-mapped for pretraining."
             ),
         }
+        if profile_digest is not None:
+            manifest["tokenizer_profile_sha256"] = profile_digest
         manifest_tmp.write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
