@@ -118,8 +118,9 @@ def validate_release_manifest(
     registry_path: Path = DEFAULT_SOURCE_REGISTRY,
     mixture_path: Path = DEFAULT_MIXTURE,
     approvals_path: Path = DEFAULT_APPROVALS,
+    review_packet_path: Path = DEFAULT_SOURCE_REVIEW_PACKET,
 ) -> dict[str, Any]:
-    """Validate exact corpus bytes, all active approvals, source pins, quotas, and hash."""
+    """Validate corpus, source evidence, pins, quotas, and release hashes."""
     release = json.loads(release_manifest_path.read_text(encoding="utf-8"))
     registry = json.loads(registry_path.read_text(encoding="utf-8"))
     mixture = json.loads(mixture_path.read_text(encoding="utf-8"))
