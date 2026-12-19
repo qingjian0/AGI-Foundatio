@@ -258,6 +258,14 @@ def validate_checkpoint_contract(
     for key in ("model_state_dict", "optimizer_state_dict", "train_rng_state", "torch_rng_state"):
         if key not in checkpoint:
             raise ValueError(f"checkpoint is missing required state: {key}")
+    processed_tokens = checkpoint.get("processed_tokens")
+    expected_tokens = completed_steps * (
+        expected_contract["batch_size"]
+        * expected_contract["sequence_length"]
+        * expected_contract["gradient_accumulation_steps"]
+    )
+    if isinstance(processed_tokens, bool) or processed_tokens != expected_tokens:
+        raise ValueError("checkpoint processed_tokens disagrees with completed_steps")
     return completed_steps
 
 

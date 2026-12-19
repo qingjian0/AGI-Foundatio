@@ -1,0 +1,35 @@
+name: AGI-100M resumable trainer regression
+on:
+  push:
+    branches: [feat/agi100m-resumable-training-v1]
+    paths:
+      - '.github/workflows/agi100m-resumable-training.yml'
+      - 'scripts/train_agi_100m_linear_attention.py'
+      - 'tests/test_agi_100m_training.py'
+  pull_request:
+    branches: [research/agi-10m-1000-architecture-v2]
+    paths:
+      - '.github/workflows/agi100m-resumable-training.yml'
+      - 'scripts/train_agi_100m_linear_attention.py'
+      - 'tests/test_agi_100m_training.py'
+      - 'src/agi_ai/linear_attention_family.py'
+permissions:
+  contents: read
+jobs:
+  checkpoint-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install CPU PyTorch and project tests
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e '.[dev]'
+      - name: Run trainer and checkpoint contract regressions
+        run: python -m pytest tests/test_agi_100m_training.py
+      - name: Lint changed Python files
+        run: python -m ruff check scripts/train_agi_100m_linear_attention.py tests/test_agi_100m_training.py

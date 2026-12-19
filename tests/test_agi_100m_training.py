@@ -232,11 +232,16 @@ def test_100m_training_cli_accepts_explicit_full_pretraining_budget(monkeypatch)
 def test_checkpoint_contract_accepts_resume_and_rejects_drift() -> None:
     from scripts.train_agi_100m_linear_attention import validate_checkpoint_contract
 
-    contract = {"corpus_sha256": "a" * 64, "seed": 17}
+    contract = {
+        "corpus_sha256": "a" * 64, "seed": 17,
+        "batch_size": 1, "sequence_length": 2,
+        "gradient_accumulation_steps": 1,
+    }
     checkpoint = {
         "schema_version": "agi-100m-linear-attention-checkpoint-v1",
         "contract": contract,
         "completed_steps": 7,
+        "processed_tokens": 14,
         "model_state_dict": {},
         "optimizer_state_dict": {},
         "train_rng_state": (),
@@ -249,4 +254,8 @@ def test_checkpoint_contract_accepts_resume_and_rejects_drift() -> None:
         validate_checkpoint_contract(checkpoint, contract, 6)
     checkpoint["completed_steps"] = 11
     with pytest.raises(ValueError, match="outside"):
+        validate_checkpoint_contract(checkpoint, contract, 10)
+    checkpoint["completed_steps"] = 7
+    checkpoint["processed_tokens"] = 1
+    with pytest.raises(ValueError, match="processed_tokens"):
         validate_checkpoint_contract(checkpoint, contract, 10)
