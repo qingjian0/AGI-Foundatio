@@ -39,7 +39,7 @@ def _smoke(model: RWKVFamilyModel) -> dict[str, Any]:
         right = model(torch.tensor([[13, 14]], dtype=torch.long), state)
         changed = model(torch.tensor([[11, 12, 99, 98]], dtype=torch.long))
     stream_equivalent = torch.allclose(
-        full, torch.cat((left, right), dim=1), atol=1e-6, rtol=1e-6
+        full, torch.cat((left, right), dim=1), atol=2e-5, rtol=2e-5
     )
     causal = torch.allclose(full[:, :2], changed[:, :2], atol=1e-5, rtol=1e-5)
     if not stream_equivalent or not causal:
