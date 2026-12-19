@@ -167,6 +167,13 @@ def prepare_corpus(
     registry = load_json(registry_path)
     mixture = load_json(mixture_path)
     approvals = load_json(approvals_path)
+    if (
+        review_packet_path is None
+        and registry_path == REGISTRY
+        and mixture_path == MIXTURE
+        and approvals_path == APPROVALS
+    ):
+        review_packet_path = SOURCE_REVIEW_PACKET
     review_packet = None
     review_audit = None
     if review_packet_path is not None:
