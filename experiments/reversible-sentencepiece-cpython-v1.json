@@ -1,0 +1,92 @@
+{
+  "kind": "isolated_tokenizer_experiment_not_training_integration",
+  "sentencepiece_version": "0.2.1",
+  "codec": {
+    "U+E000": "e",
+    "U+2581": "s",
+    "U+000A": "n",
+    "U+000D": "r",
+    "U+0009": "t"
+  },
+  "train_split_only": true,
+  "experiments": {
+    "identity_control": {
+      "model_sha256": "84f5742bc8d959a6cd0e4721685eab18969653a29f3500ddd71cf13952867018",
+      "vocab": 16384,
+      "splits": {
+        "train": {
+          "documents": 14,
+          "original_utf8_bytes_and_byte_tokens": 209120,
+          "pieces_without_eos": 33783,
+          "bytes_per_piece": 6.190095610218157,
+          "exact_byte_roundtrips": 14
+        },
+        "validation": {
+          "documents": 1,
+          "original_utf8_bytes_and_byte_tokens": 37042,
+          "pieces_without_eos": 8477,
+          "bytes_per_piece": 4.369706264008493,
+          "exact_byte_roundtrips": 1
+        },
+        "test": {
+          "documents": 1,
+          "original_utf8_bytes_and_byte_tokens": 15197,
+          "pieces_without_eos": 4003,
+          "bytes_per_piece": 3.7964026979765175,
+          "exact_byte_roundtrips": 1
+        }
+      },
+      "fixture": {
+        "documents": 10,
+        "original_utf8_bytes_and_byte_tokens": 224,
+        "pieces_without_eos": 152,
+        "bytes_per_piece": 1.4736842105263157,
+        "exact_byte_roundtrips": 9,
+        "pair_collisions": 0,
+        "literal_metaspace_collides_with_ascii_space": true,
+        "literal_metaspace_output_is_ascii_space": true
+      }
+    },
+    "reversible_v1": {
+      "model_sha256": "27fa7fc0e535542b829ec8142a91f974f2ff2584d3e8b27d78d6604342cb5dfe",
+      "vocab": 16384,
+      "splits": {
+        "train": {
+          "documents": 14,
+          "original_utf8_bytes_and_byte_tokens": 209120,
+          "pieces_without_eos": 40299,
+          "bytes_per_piece": 5.189210650388347,
+          "exact_byte_roundtrips": 14
+        },
+        "validation": {
+          "documents": 1,
+          "original_utf8_bytes_and_byte_tokens": 37042,
+          "pieces_without_eos": 9349,
+          "bytes_per_piece": 3.962134987699219,
+          "exact_byte_roundtrips": 1
+        },
+        "test": {
+          "documents": 1,
+          "original_utf8_bytes_and_byte_tokens": 15197,
+          "pieces_without_eos": 4467,
+          "bytes_per_piece": 3.4020595477949405,
+          "exact_byte_roundtrips": 1
+        }
+      },
+      "fixture": {
+        "documents": 10,
+        "original_utf8_bytes_and_byte_tokens": 224,
+        "pieces_without_eos": 166,
+        "bytes_per_piece": 1.3493975903614457,
+        "exact_byte_roundtrips": 10,
+        "pair_collisions": 0,
+        "literal_metaspace_collides_with_ascii_space": false,
+        "literal_metaspace_output_is_ascii_space": false
+      }
+    }
+  },
+  "corpus_revision": "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7",
+  "corpus_recipe": "Prepare licensed CPython v3.13.0 archive with scripts/run_native_cpython_pilot.py prepare(); exclude index, 14 train chapters, classes validation, stdlib2 test.",
+  "research_gate": "Candidate only. Preserve raw text before legacy stripping, bind tokenizer bytes + codec profile + ordered data/token manifests at resume before loading weights. Equal vocab size does not imply checkpoint compatibility. No formal training.",
+  "score_contract": "Only after roundtrip on every evaluation document: compare canonical-path bits per identical raw UTF-8 byte span, aligned document boundaries and EOS policy; record equal byte budgets and measured compute separately."
+}
