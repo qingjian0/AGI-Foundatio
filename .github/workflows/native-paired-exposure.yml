@@ -21,8 +21,9 @@ jobs:
     env:
       PILOT_ARM: ${{ matrix.arm }}
       PILOT_SEED: ${{ matrix.seed }}
-      OMP_NUM_THREADS: "2"
-      MKL_NUM_THREADS: "2"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      ATEN_CPU_CAPABILITY: default
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,7 +69,7 @@ jobs:
           path: pairs
       - run: |
           python - <<'PY'
-          import json, statistics
+          import json, math, statistics
           from pathlib import Path
           def get(seed, arm):
               return json.loads(Path(f"pairs/native-paired-{seed}-{arm}/pair.json").read_text())
@@ -78,7 +79,7 @@ jobs:
               en, zh = (get(seed, arm) for arm in ("en", "zh"))
               assert [en["arm"], zh["arm"]] == ["en", "zh"]
               for key in ("seed", "steps", "targets", "tokenizer_sha256", "fixture_sha256",
-                          "fits_sha256", "supplements_sha256", "parameters", "context", "before"):
+                          "fits_sha256", "supplements_sha256", "parameters", "context", "initial_weights_sha256"):
                   assert en[key] == zh[key], key
               assert en["targets"] == {"common": 762, "exposure": 762}
               assert en["window_hashes"]["common"] == zh["window_hashes"]["common"]
@@ -86,10 +87,13 @@ jobs:
               refs.add((en["tokenizer_sha256"], en["fixture_sha256"]))
               for c in ("zh", "en", "code"):
                   before = en["before"][c]["bits_per_byte"]
+                  before_zh = zh["before"][c]["bits_per_byte"]
+                  assert math.isclose(before, before_zh, rel_tol=1e-6, abs_tol=1e-5), (c, before, before_zh)
                   control = en["after"][c]["bits_per_byte"]
                   exposure = zh["after"][c]["bits_per_byte"]
                   rows.append(dict(seed=seed, category=c, before=before,
-                                   en=control, zh=exposure, zh_minus_en=exposure-control))
+                                   before_zh=before_zh, en=control, zh=exposure,
+                                   zh_minus_en=(exposure-before_zh)-(control-before)))
           assert len(refs) == 1
           summary = {c: statistics.mean(r["zh_minus_en"] for r in rows if r["category"] == c)
                      for c in ("zh", "en", "code")}

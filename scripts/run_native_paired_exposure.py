@@ -73,6 +73,11 @@ def main():
     torch.manual_seed(a.seed)
     model = AGI100MLM(LMConfig()).to(device)
     assert model.trainable_parameter_count() == 97_632_000
+    # Hash exact initialized tensor bytes, independent of serialization metadata.
+    initial = hashlib.sha256()
+    for name, tensor in model.state_dict().items():
+        initial.update(name.encode("utf-8") + b"\0")
+        initial.update(memoryview(tensor.detach().contiguous().numpy()).cast("B"))
     before = score_diagnostic(model, tokenizer, evaluation, device)
     opt = torch.optim.AdamW(model.parameters(), lr=3e-4)
     rng = torch.Generator().manual_seed(a.seed + 900)
@@ -99,7 +104,7 @@ def main():
         targets_by_arm[group] += len(y)
         windows[group].append(digest(json.dumps(y).encode()))
     after = score_diagnostic(model, tokenizer, evaluation, device)
-    report = dict(arm=a.arm, seed=a.seed, steps=STEPS, targets=targets_by_arm, window_hashes=windows,
+    report = dict(initial_weights_sha256=initial.hexdigest(), arm=a.arm, seed=a.seed, steps=STEPS, targets=targets_by_arm, window_hashes=windows,
                   tokenizer_sha256=digest(model_bytes), source_sha=REV, trainer_sha=rev,
                   fixture_sha256=sha(a.fixture), supplements_sha256=sha(a.supplements),
                   fits_sha256=sha(a.fit), supplement_bytes=sum(len(d.encode()) for d in extras[a.arm]),
