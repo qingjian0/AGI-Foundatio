@@ -87,6 +87,80 @@ def run(repo, name, *args, log=None):
     print("\n".join(result.stdout.splitlines()[-4:]), flush=True)
 
 
+# Authored solely for this diagnostic, outside the pinned tutorial.
+DIAGNOSTIC_DOCUMENTS = {
+    "zh": (
+        "潮水退去以后，孩子们沿着礁石捡拾彩色贝壳。",
+        "值夜的园丁把温室门留了一条缝，让冷空气缓缓流过。",
+        "两把旧钥匙编号不同，只有第二把能打开蓝色木箱。",
+    ),
+    "en": (
+        "The tide receded before breakfast, revealing thin lines of mica in the sand.",
+        "After checking the gauge twice, Mira left a note for the next shift.",
+        "A paper bridge buckled under the third stone but held the first two.",
+    ),
+    "code": (
+        "def last_even(values):\n    for item in reversed(values):\n        if item % 2 == 0:\n            return item\n    return None\n",
+        "def pulse_edges(bits):\n    return sum(a != b for a, b in zip(bits, bits[1:]))\n",
+        "def collect_labels(rows):\n    labels = set()\n    for row in rows:\n        if row.get('active'):\n            labels.add(row['label'])\n    return sorted(labels)\n",
+    ),
+}
+
+
+def prepare_diagnostic(processor, out):
+    from agi_ai.reversible_codec import escape, unescape
+
+    old_documents = {
+        row["text"]
+        for split in ("train", "validation", "test")
+        for line in (out / f"{split}.jsonl").read_text(encoding="utf-8").splitlines()
+        if line and (row := json.loads(line))
+    }
+    if processor.eos_id() < 0:
+        raise ValueError("Diagnostic reset needs the training tokenizer's EOS ID")
+    result = {}
+    seen = set()
+    for category, documents in DIAGNOSTIC_DOCUMENTS.items():
+        result[category] = []
+        for doc in documents:
+            if doc in seen or any(doc in existing for existing in old_documents):
+                raise ValueError("Diagnostic document is duplicated or in the pinned corpus")
+            seen.add(doc)
+            raw = doc.encode("utf-8")
+            ids = processor.encode(escape(doc), out_type=int)
+            if not ids or len(ids) > SEQ or unescape(processor.decode(ids)) != doc:
+                raise ValueError("Diagnostic needs a reversible, untruncated encoding")
+            result[category].append((hashlib.sha256(raw).hexdigest(), len(raw), ids))
+    return result
+
+
+def score_diagnostic(model, processor, documents, device):
+    import torch
+    from torch.nn.functional import cross_entropy
+
+    scores = {}
+    model.eval()
+    with torch.inference_mode():
+        for category, rows in documents.items():
+            units = []
+            for doc_sha, byte_count, ids in rows:
+                # EOS is the same boundary token used between training documents.
+                # It is input-only; score every content piece but no terminal EOS.
+                inputs = torch.tensor([[processor.eos_id(), *ids[:-1]]], device=device)
+                targets = torch.tensor(ids, device=device)
+                logits = model(inputs)["logits"][0].float()
+                nats = float(cross_entropy(logits, targets, reduction="sum"))
+                if not math.isfinite(nats) or nats < 0:
+                    raise ValueError("Invalid diagnostic NLL")
+                units.append({"sha256": doc_sha, "bytes": byte_count, "tokens": len(ids), "nats": nats})
+            scores[category] = {
+                "documents": units,
+                "bits_per_byte": math.fsum(u["nats"] for u in units) /
+                                 (math.log(2) * sum(u["bytes"] for u in units)),
+            }
+    return scores
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True)
@@ -96,7 +170,10 @@ def main():
     parser.add_argument("--steps", type=int, default=12)
     parser.add_argument("--reversible", action="store_true", help="Use the separately fitted raw-text profile")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument("--authored-diagnostic", action="store_true")
     args = parser.parse_args()
+    if args.authored_diagnostic and not args.reversible:
+        parser.error("--authored-diagnostic requires --reversible")
     repo, archive, out = args.repo.resolve(), args.archive.resolve(), args.out.resolve()
     actual = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
     dirty = subprocess.check_output(
@@ -134,7 +211,9 @@ def main():
         run(repo, "train_tokenizer.py", "--input", out / "train.jsonl",
             "--model-prefix", tok, "--vocab-size", 16384, log=out / "tokenizer.log")
         model_path = tok.with_suffix(".model")
-    actual_vocab = spm.SentencePieceProcessor(model_file=str(model_path)).get_piece_size()
+    processor = spm.SentencePieceProcessor(model_file=str(model_path))
+    actual_vocab = processor.get_piece_size()
+    diagnostics = prepare_diagnostic(processor, out) if args.authored_diagnostic else None
     if actual_vocab != 16384:
         raise RuntimeError(f"Tokenizer got {actual_vocab} pieces, expected 16384")
     manifests = {}
@@ -163,6 +242,7 @@ def main():
     if actual_parameters != EXPECTED_PARAMETERS:
         raise ValueError(f"Unexpected parameter count: {actual_parameters}")
     baseline = eval_validation(initial)
+    before_diagnostic = score_diagnostic(initial, processor, diagnostics, device) if diagnostics else None
     del initial
     checkpoint = out / "checkpoint.pt"
     half = args.steps // 2
@@ -193,6 +273,7 @@ def main():
     del stored
     final = final.to(device)
     end_loss = eval_validation(final)
+    after_diagnostic = score_diagnostic(final, processor, diagnostics, device) if diagnostics else None
     # Preserve tied embedding storage in the weights-only export; exclude optimizer and text.
     export = out / "model-weights-fp32.pt"
     torch.save(final.cpu().state_dict(), export)
@@ -219,6 +300,12 @@ def main():
         "phase_a_checkpoint_sha256": phase_a_sha, "final_checkpoint_sha256": sha(checkpoint),
         "model_weights_sha256": sha(export),
     }
+    if diagnostics:
+        digest["authored_diagnostic"] = {
+            "scope": "nine small authored examples; not natural-language or code ability evidence",
+            "policy": "reset with input-only EOS; all canonical pieces scored; no terminal EOS",
+            "before": before_diagnostic, "after": after_diagnostic,
+        }
     (out / "run.json").write_text(json.dumps(digest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({key: value for key, value in digest.items() if key != "documents"}, indent=2))
 
