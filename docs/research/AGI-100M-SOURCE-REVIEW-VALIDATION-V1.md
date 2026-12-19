@@ -57,3 +57,15 @@ Pinned source-card evidence is now attached to all 14 active source rows while e
 - [Common Pile snapshot](https://github.com/qingjian0/AGI-Foundatio/blob/8e5a9a7ac14a8497749778216b17892421118dd2/docs/research/AGI-100M-COMMON-PILE-SOURCE-EVIDENCE-2026-12-20.md) — 9 sources; SHA-256 `f9da30f161ba542325a585ee203859f6eea43b333892b9e4d7417133f4f5f2c9`.
 
 The validator passed after these evidence URIs and hashes were written. It reports `valid_pending_review`, 0 approved, 14 pending, 0 errors. Strict mode still fails on those 14 pending decisions by design. The snapshot batch records source evidence and machine-checkable provenance; it does not make human decisions or approve corpus use. Common Pile entries retain per-record license/provenance filtering requirements. FineWeb entries retain the unresolved original-page rights and attribution review.
+
+
+## Pending-evidence validator check (2026-12-20)
+
+The validator now checks optional evidence attached to `pending` rows: supplied source-card and terms links must be HTTPS, and a supplied evidence snapshot URI/hash must be a valid pair. This does not turn a pending decision into an approval.
+
+Verification against the 14-source packet:
+
+- `python -m compileall -q scripts/validate_source_review_decisions.py`: passed.
+- Current packet: `valid_pending_review`, 14 pending, 0 errors.
+- Negative check with one FineWeb snapshot hash removed: validator returned `invalid` and identified `fineweb_en`.
+- Snapshot contents were independently SHA-256 checked against all 14 packet entries; 5 FineWeb and 9 Common Pile references matched.
