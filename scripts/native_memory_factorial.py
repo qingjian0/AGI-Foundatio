@@ -116,18 +116,25 @@ def main():
     p.add_argument("--steps", type=int, default=200)
     args = p.parse_args()
     torch.set_num_threads(1)
-    for mixed in (False, True):
+    # The earlier diagnostic trained answer-only. Here both arms train on
+    # exactly the same dense next-byte targets, with a fixed weight change.
+    for answer_weight in (1, 32):
         for enabled in (False, True):
             torch.manual_seed(args.seed)
             model = RetrievalLM(enabled)
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
             rng = random.Random(args.seed + 321)
             model.train()
+            predictions = 0
             for step in range(args.steps):
                 rows = [p for _ in range(2) for p in example(rng)[0]]
-                x, y = encode([styled(*entry, (step + i // 4) % 4 if mixed else 0)
+                x, y = encode([styled(*entry, (step + i // 4) % 4)
                                for i, entry in enumerate(rows)])
-                loss = F.cross_entropy(model(x)[:, -1], y)
+                target = torch.cat((x[:, 1:], y[:, None]), dim=1)
+                token_loss = F.cross_entropy(model(x).transpose(1, 2), target, reduction="none")
+                loss = (token_loss[:, :-1].sum() + answer_weight * token_loss[:, -1].sum()) / (
+                    x.size(0) * (x.size(1) - 1 + answer_weight))
+                predictions += target.numel()
                 opt.zero_grad()
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
@@ -137,8 +144,8 @@ def main():
             result = {f"fact_{int(f)}_query_{int(q)}_overwrite_{int(o)}":
                       {m: metric(model, f, q, o, m) for m in modes}
                       for f in (False, True) for q in (False, True) for o in (False, True)}
-            print(json.dumps(dict(seed=args.seed, steps=args.steps, mixed_queries=mixed,
-                                  trained_retrieval=enabled,
+            print(json.dumps(dict(seed=args.seed, steps=args.steps, answer_weight=answer_weight,
+                                  predictions=predictions, trained_retrieval=enabled,
                                   parameters=sum(p.numel() for p in model.parameters()),
                                   results=result)), flush=True)
 
