@@ -1,0 +1,18 @@
+name: JOT growth
+on:
+  push:
+    branches: [research/native-query-switch-pilot-v1]
+    paths: ['scripts/jot_growth.py', '.github/workflows/jot-growth.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m venv /tmp/jot
+          source /tmp/jot/bin/activate
+          pip install numpy
+          python scripts/jot_growth.py
