@@ -134,21 +134,13 @@ Before selecting a final AGI-100M baseline across both branches, use the same fr
 
 ## 10. Full-context AdamW optimizer-step gate — 2026-12-19
 
-The previous full-context profiles measured forward/backward only. They did not include the optimizer's lazily allocated first/second moments, so their peak RSS values cannot be used as the training-step memory budget.
+The full-context optimizer-step gate is now complete. All four family references completed one synthetic next-byte AdamW update at the shared 2,048-token context. Each run used CPU, batch 1, FP32, one thread, AdamW (learning rate 3e-4, betas 0.9/0.95, weight decay 0.1, foreach disabled).
 
-A separate four-family workflow, .github/workflows/agi-100m-family-optimizer-step.yml, now measures one synthetic next-byte update at the shared 2,048-token context:
+The reports record forward/backward/update time, parameter and gradient bytes, AdamW state bytes, finite gradients, finite optimizer state, a sampled parameter-change check, and peak process RSS. All four families passed those checks. This remains a single engineering update, not matched-token training; formal 100M training runs remain 0.
 
-- Candidate references: Transformer, diagonal SSM, RWKV-inspired, and Linear Attention.
-- CPU, batch 1, FP32, one thread; AdamW with learning rate 3e-4, betas (0.9, 0.95), weight decay 0.1, foreach disabled.
-- The report separates forward, backward, and optimizer-step time.
-- It records model parameter bytes, gradient bytes, AdamW state bytes by key, optimizer-state finiteness, a sampled parameter update check, and process peak RSS before and after the step.
-- Each family runs in a separate process. Workflow concurrency is limited to two jobs to reduce simultaneous memory pressure.
+Evidence: [full-context AdamW run 50356797726](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50356797726).
 
-This is a single synthetic engineering update, not a matched-token training result. Formal 100M training runs remain 0. The gate will determine whether each family can complete a genuine full-context optimizer step within the available runner memory. If a job is cancelled or is terminated by memory pressure, report it distinctly from a model/test assertion failure.
-
-Evidence from prior full-context forward/backward Run 50346209661 remains unchanged. The optimizer-step run must be inspected independently before comparing full training-step memory or promoting a family.
-
-## 8. Full-context AdamW update results — 2026-12-19
+## 11. Full-context AdamW update results — 2026-12-19
 
 Run 50356797726 completed all four jobs successfully at commit `abca5ca`. Each candidate ran on CPU, PyTorch 2.16.0+cpu, one thread, batch 1, FP32, sequence length 2,048, using AdamW (lr 3e-4, betas 0.9/0.95, weight decay 0.1, foreach disabled). Every model produced finite gradients, finite optimizer state, and a changed parameter probe.
 
@@ -163,7 +155,7 @@ Interpretation: RWKV has the shortest measured single-update wall time in this C
 
 The independent full-context forward/backward run 50356797755 also passed all four jobs. The Transformer memory ladder passed at 256, 512, 1,024, and 2,048 tokens. The 2,048-token forward/backward-only peak RSS values were approximately 5.853 GB (Transformer), 3.562 GB (SSM), 4.371 GB (RWKV), and 3.039 GB (Linear Attention).
 
-## 9. Evidence boundary and next gate
+## 12. Evidence boundary and next gate
 
 - Four 100M family references: parameter budget and formula/instantiation checks passed.
 - Four 100M family references: 2,048-token CPU forward/backward passed.
