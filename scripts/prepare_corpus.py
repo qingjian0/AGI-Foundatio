@@ -42,22 +42,21 @@ def canonical_license(value: Any) -> str:
     if raw.startswith("license:"):
         raw = raw.split(":", 1)[1].strip()
 
-    # Dataset rows often carry a human-readable label plus the exact Creative
-    # Commons URL. Prefer that versioned URL over the ambiguous label.
-    cc_url_patterns = (
-        (r"creativecommons\\.org/licenses/by/4\\.0(?:/|\\b)", "cc-by-4.0"),
-        (r"creativecommons\\.org/licenses/by-sa/4\\.0(?:/|\\b)", "cc-by-sa-4.0"),
-        (r"creativecommons\\.org/licenses/by-nc/4\\.0(?:/|\\b)", "cc-by-nc-4.0"),
-        (r"creativecommons\\.org/licenses/by-nc-sa/4\\.0(?:/|\\b)", "cc-by-nc-sa-4.0"),
-        (r"creativecommons\\.org/licenses/by-nd/4\\.0(?:/|\\b)", "cc-by-nd-4.0"),
-        (r"creativecommons\\.org/licenses/by-nc-nd/4\\.0(?:/|\\b)", "cc-by-nc-nd-4.0"),
-        (r"creativecommons\\.org/publicdomain/zero/1\\.0(?:/|\\b)", "cc0-1.0"),
+    # Prefer explicit versioned URLs over ambiguous human-readable labels.
+    cc_urls = (
+        ("creativecommons.org/licenses/by/4.0", "cc-by-4.0"),
+        ("creativecommons.org/licenses/by-sa/4.0", "cc-by-sa-4.0"),
+        ("creativecommons.org/licenses/by-nc/4.0", "cc-by-nc-4.0"),
+        ("creativecommons.org/licenses/by-nc-sa/4.0", "cc-by-nc-sa-4.0"),
+        ("creativecommons.org/licenses/by-nd/4.0", "cc-by-nd-4.0"),
+        ("creativecommons.org/licenses/by-nc-nd/4.0", "cc-by-nc-nd-4.0"),
+        ("creativecommons.org/publicdomain/zero/1.0", "cc0-1.0"),
     )
-    for pattern, license_id in cc_url_patterns:
-        if re.search(pattern, raw):
+    for url_fragment, license_id in cc_urls:
+        if url_fragment in raw:
             return license_id
 
-    normalized = re.sub(r"[\\s_]+", "-", raw).strip("- .;,")
+    normalized = "-".join(raw.split()).strip("- .;,")
     aliases = {
         "public-domain-us": "public-domain-us",
         "us-public-domain": "public-domain-us",
