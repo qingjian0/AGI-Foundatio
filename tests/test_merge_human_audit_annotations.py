@@ -88,3 +88,21 @@ def test_require_complete_enforces_all_rows():
     }
     with pytest.raises(ValueError, match="complete audit required"):
         merge_annotations(_sample(), annotations, require_complete=True)
+
+
+def test_merge_reads_full_text_review_packet_without_using_csv_text(tmp_path):
+    path = tmp_path / "annotations.csv"
+    fields = ["文档ID", "正文", "人工类别", "来源相关性", "人工语言", "人工质量", "审核备注"]
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(fields)
+        writer.writerow(["doc-1", "文" * 225_000, "en-general", "relevant", "en", "high", ""])
+    previous_limit = csv.field_size_limit(131_072)
+    try:
+        annotations = load_annotations(path)
+        assert csv.field_size_limit() == 131_072
+    finally:
+        csv.field_size_limit(previous_limit)
+    merged, report = merge_annotations(_sample(), annotations)
+    assert merged[0]["text"] == "original full text"
+    assert report["fully_labeled_records"] == 1

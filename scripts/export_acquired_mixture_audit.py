@@ -71,9 +71,15 @@ def load_sample(path: Path) -> list[dict[str, Any]]:
             src = row.get("source")
             if not isinstance(src, dict):
                 raise TypeError(f"{path}:{line_no}: source must be object")
-            for key in ("source_id", "config", "dataset_revision"):
-                if not isinstance(src.get(key), str) or not src[key]:
+            for key in ("source_id", "dataset_revision"):
+                if not isinstance(src.get(key), str) or not src[key].strip():
                     raise ValueError(f"{path}:{line_no}: source.{key} required")
+            # The collector writes an explicit null when it uses the default dataset config.
+            if "config" not in src:
+                raise ValueError(f"{path}:{line_no}: source.config required")
+            config = src["config"]
+            if config is not None and (not isinstance(config, str) or not config.strip()):
+                raise ValueError(f"{path}:{line_no}: source.config must be null or a name")
             if not isinstance(row.get("audit_stratum"), str) or not row["audit_stratum"]:
                 raise ValueError(f"{path}:{line_no}: audit_stratum required")
             weight = row.get("audit_sampling_weight")

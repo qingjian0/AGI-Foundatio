@@ -92,3 +92,39 @@ def test_invalid_fraction_fails(tmp_path):
     write_sample(sample, [row("1", "a")])
     with pytest.raises(ValueError, match="double_review_fraction"):
         export_packets(sample, tmp_path / "out", double_review_fraction=0)
+
+
+def test_export_accepts_explicit_null_default_config(tmp_path):
+    sample = tmp_path / "sample.jsonl"
+    item = row("1", "en-general|example/source|default-config")
+    item["source"]["config"] = None
+    write_sample(sample, [item])
+    output = tmp_path / "packets"
+    report = export_packets(sample, output)
+    with (output / report["reviewer_a_csv"]).open(
+        encoding="utf-8-sig", newline=""
+    ) as handle:
+        primary = list(csv.DictReader(handle))
+    assert primary[0]["配置"] == ""
+    assert primary[0]["来源版本"] == "a" * 40
+    assert primary[0]["审核分层"] == item["audit_stratum"]
+    assert json.loads(sample.read_text())["source"]["config"] is None
+
+
+@pytest.mark.parametrize("config", [1, "", " ", False, []])
+def test_export_rejects_invalid_config(tmp_path, config):
+    sample = tmp_path / "sample.jsonl"
+    item = row("1", "a")
+    item["source"]["config"] = config
+    write_sample(sample, [item])
+    with pytest.raises(ValueError, match="source.config must be null or a name"):
+        export_packets(sample, tmp_path / "packets")
+
+
+def test_export_rejects_missing_config(tmp_path):
+    sample = tmp_path / "sample.jsonl"
+    item = row("1", "a")
+    del item["source"]["config"]
+    write_sample(sample, [item])
+    with pytest.raises(ValueError, match="source.config required"):
+        export_packets(sample, tmp_path / "packets")

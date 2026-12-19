@@ -22,6 +22,10 @@ FIELD_LABELS = {
     "audited_language": {"zh", "en", "mixed", "other", "uncertain"},
     "audited_quality": {"high", "medium", "low", "unusable", "uncertain"},
 }
+# Review packets include full source text even though only label columns are merged.
+REVIEW_CSV_FIELD_LIMIT = 1024 * 1024
+
+
 CSV_TO_JSON = {
     "人工类别": "audited_category",
     "来源相关性": "audited_source_relevance",
@@ -53,22 +57,27 @@ def load_original(path: Path) -> list[dict[str, Any]]:
 
 def load_annotations(path: Path) -> dict[str, dict[str, str]]:
     annotations = {}
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        required = {"文档ID", *CSV_TO_JSON}
-        missing = required - set(reader.fieldnames or [])
-        if missing:
-            raise ValueError(f"annotation CSV missing columns: {sorted(missing)}")
-        for line_no, row in enumerate(reader, 2):
-            document_id = (row.get("文档ID") or "").strip()
-            if not document_id:
-                raise ValueError(f"CSV row {line_no}: empty 文档ID")
-            if document_id in annotations:
-                raise ValueError(f"CSV row {line_no}: duplicate 文档ID {document_id}")
-            annotations[document_id] = {
-                target: (row.get(source) or "").strip()
-                for source, target in CSV_TO_JSON.items()
-            }
+    previous_limit = csv.field_size_limit()
+    try:
+        csv.field_size_limit(max(previous_limit, REVIEW_CSV_FIELD_LIMIT))
+        with path.open(encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            required = {"文档ID", *CSV_TO_JSON}
+            missing = required - set(reader.fieldnames or [])
+            if missing:
+                raise ValueError(f"annotation CSV missing columns: {sorted(missing)}")
+            for line_no, row in enumerate(reader, 2):
+                document_id = (row.get("文档ID") or "").strip()
+                if not document_id:
+                    raise ValueError(f"CSV row {line_no}: empty 文档ID")
+                if document_id in annotations:
+                    raise ValueError(f"CSV row {line_no}: duplicate 文档ID {document_id}")
+                annotations[document_id] = {
+                    target: (row.get(source) or "").strip()
+                    for source, target in CSV_TO_JSON.items()
+                }
+    finally:
+        csv.field_size_limit(previous_limit)
     return annotations
 
 
