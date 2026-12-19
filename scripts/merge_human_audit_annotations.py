@@ -52,6 +52,16 @@ def load_original(path: Path) -> list[dict[str, Any]]:
 
 
 def load_annotations(path: Path) -> dict[str, dict[str, str]]:
+    # The 600-row acquisition sample includes seven texts over Python's CSV default.
+    previous = csv.field_size_limit()
+    try:
+        csv.field_size_limit(max(previous, 16 * 1024 * 1024))
+        return _read_annotations(path)
+    finally:
+        csv.field_size_limit(previous)
+
+
+def _read_annotations(path: Path) -> dict[str, dict[str, str]]:
     annotations = {}
     with path.open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
