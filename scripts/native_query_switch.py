@@ -31,7 +31,21 @@ def score(model, examples):
                 both=int(hits.all(1).sum()), unchanged=int(pred[:, 0].eq(pred[:, 1]).sum()))
 
 
-def run(seed):
+@torch.no_grad()
+def all_positions(model, examples):
+    model.eval()
+    prefix = examples[0][::2, :-1]
+    keys, targets = prefix[:, ::2], prefix[:, 1::2]
+    x = torch.cat((prefix.repeat_interleave(keys.size(1), 0), keys.reshape(-1, 1)), 1)
+    pred = torch.cat([model(part)[:, -1].argmax(-1) for part in x.split(32)]).view_as(keys)
+    hits = pred.eq(targets)
+    return dict(correct=hits.sum(0).tolist(), all_correct=int(hits.all(1).sum()),
+                constant=int(pred.eq(pred[:, :1]).all(1).sum()))
+
+
+def run(seed, randomized):
+    selector = torch.Generator().manual_seed(80000 + seed)
+    maps = hashlib.sha256()
     torch.manual_seed(seed)
     rng = torch.Generator().manual_seed(seed + 1000)
     held = torch.Generator().manual_seed(90001)
@@ -50,6 +64,12 @@ def run(seed):
     seen = set()
     for _ in range(600):
         x, y = batch(rng, 16, 4)
+        prefix = x[::2, :-1]
+        maps.update(bytes(prefix.flatten().tolist()))
+        if randomized:
+            positions = torch.rand(16, 4, generator=selector).argsort(1)[:, :2]
+            x[:, -1] = prefix[:, ::2].gather(1, positions).flatten()
+            y = prefix[:, 1::2].gather(1, positions)
         seen.update(tuple(row) for row in x[::2, :-1].tolist())
         loss = F.cross_entropy(model(x)[:, -1], y.flatten())
         opt.zero_grad(set_to_none=True)
@@ -59,14 +79,18 @@ def run(seed):
     assert not seen.intersection(map(tuple, probes[4][0][::2, :-1].tolist()))
     after = {n: score(model, p) for n, p in probes.items()}
     digest = hashlib.sha256(bytes(probes[4][0].flatten().tolist())).hexdigest()
-    return dict(seed=seed, four_fact_input_sha256=digest, before=before, after=after)
+    return dict(seed=seed, randomized=randomized, maps=maps.hexdigest(),
+                full=all_positions(model, probes[4]), four_fact_input_sha256=digest, before=before, after=after)
 
 
 if __name__ == "__main__":
     torch.set_num_threads(1)
     results = []
     for seed in (17, 29, 43):
-        row = run(seed)
-        print("QUERY_SWITCH", json.dumps(row), flush=True)
-        results.append(row)
+        pair = [run(seed, flag) for flag in (False, True)]
+        for field in ("maps", "before", "four_fact_input_sha256"):
+            assert pair[0][field] == pair[1][field]
+        for row in pair:
+            print("QUERY_SWITCH", json.dumps(row), flush=True)
+            results.append(row)
     Path("query-switch.json").write_text(json.dumps(results, indent=2) + "\n")
