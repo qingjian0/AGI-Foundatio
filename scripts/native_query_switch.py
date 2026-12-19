@@ -1,0 +1,72 @@
+"""Paired query-switch diagnostic for a small native byte model."""
+import hashlib
+import json
+from pathlib import Path
+
+import torch
+from torch.nn import functional as F
+
+from agi_ai.linear_attention_family import LinearAttentionFamilyModel
+
+
+def batch(rng, size, facts):
+    # Random permutations, disjoint byte alphabets and unique answers per map.
+    def sample():
+        return torch.rand(size, 32, generator=rng).argsort(1)[:, :facts]
+
+    keys, values = sample() + 32, sample() + 128
+    prefix = torch.stack((keys, values), dim=2).flatten(1)
+    queries = keys[:, [0, -1]].reshape(-1, 1)
+    inputs = torch.cat((prefix.repeat_interleave(2, 0), queries), dim=1)
+    return inputs, values[:, [0, -1]]
+
+
+@torch.no_grad()
+def score(model, examples):
+    model.eval()
+    x, y = examples
+    pred = torch.cat([model(part)[:, -1].argmax(-1) for part in x.split(32)]).view_as(y)
+    hits = pred.eq(y)
+    return dict(first=int(hits[:, 0].sum()), last=int(hits[:, 1].sum()),
+                both=int(hits.all(1).sum()), unchanged=int(pred[:, 0].eq(pred[:, 1]).sum()))
+
+
+def run(seed):
+    torch.manual_seed(seed)
+    rng = torch.Generator().manual_seed(seed + 1000)
+    held = torch.Generator().manual_seed(90001)
+    probes = {n: batch(held, 256, n) for n in (2, 4, 8, 16)}
+    model = LinearAttentionFamilyModel({
+        "family": "linear_attention", "parameter_target": 23104,
+        "parameter_tolerance_pct": 0,
+        "factors": {"kernel_map": "elu_plus_one", "feature_dim": 16,
+                    "recurrent_update": "additive_accumulator", "position": "none",
+                    "depth": 2, "context": 64},
+    }, activation_checkpoint_chunk_size=None)
+    assert model.count_parameters() == 23104
+    opt = torch.optim.AdamW(model.parameters(), lr=0.003)
+    before = {n: score(model, p) for n, p in probes.items()}
+    model.train()
+    seen = set()
+    for _ in range(600):
+        x, y = batch(rng, 16, 4)
+        seen.update(tuple(row) for row in x[::2, :-1].tolist())
+        loss = F.cross_entropy(model(x)[:, -1], y.flatten())
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+        opt.step()
+    assert not seen.intersection(map(tuple, probes[4][0][::2, :-1].tolist()))
+    after = {n: score(model, p) for n, p in probes.items()}
+    digest = hashlib.sha256(bytes(probes[4][0].flatten().tolist())).hexdigest()
+    return dict(seed=seed, four_fact_input_sha256=digest, before=before, after=after)
+
+
+if __name__ == "__main__":
+    torch.set_num_threads(1)
+    results = []
+    for seed in (17, 29, 43):
+        row = run(seed)
+        print("QUERY_SWITCH", json.dumps(row), flush=True)
+        results.append(row)
+    Path("query-switch.json").write_text(json.dumps(results, indent=2) + "\n")
