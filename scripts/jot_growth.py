@@ -5,7 +5,8 @@ import numpy as np
 
 
 class Store:
-    def __init__(self):
+    def __init__(self, ptype, stype):
+        self.ptype, self.stype = ptype, stype
         self.directory = {}
         self.banks = []
         self.count = 0
@@ -16,8 +17,8 @@ class Store:
         bank = self.directory.get(fp, {}).get(key)
         if bank is None and create:
             if self.count % 32 == 0:
-                self.banks.append((np.zeros((32,32), np.float32),
-                                   np.eye(32, dtype=np.float32)*1e5))
+                self.banks.append((np.zeros((32,32), self.stype),
+                                   np.eye(32, dtype=self.ptype)*1e5))
             bank = len(self.banks)-1
             self.directory.setdefault(fp, {})[key] = bank
             self.count += 1
@@ -42,7 +43,7 @@ class Store:
         return int(scores.argmax())
 
 
-def run(seed):
+def run(seed, ptype, stype):
     rng = np.random.default_rng(seed)
     def unit(x):
         return (x/np.linalg.norm(x, axis=1, keepdims=True)).astype(np.float32)
@@ -50,7 +51,7 @@ def run(seed):
     # Every 32nd key deliberately shares the preceding key's sign fingerprint.
     x[31::32] = np.copysign(x[31::32], x[30::32])
     unknown = unit(np.copysign(rng.normal(size=x.shape), x))
-    mem, oracle = Store(), {}
+    mem, oracle = Store(ptype, stype), {}
     start = 0
     for n in (512,1024,2048,4096):
         for i in range(start,n):
@@ -71,7 +72,7 @@ def run(seed):
         ok = np.array([mem.get(k)==oracle[k.tobytes()] for k in x[:n]])
         assert all(k.tobytes() not in oracle and mem.get(k) is None for k in unknown[:n])
         assert mem.count == n and len(mem.banks)==n//32
-        print(json.dumps(dict(seed=seed,n=n,banks=len(mem.banks),
+        print(json.dumps(dict(p=ptype.__name__,s=stype.__name__,seed=seed,n=n,banks=len(mem.banks),
             collisions=n-len(mem.directory), hot=int(ok[:n//2].sum()),
             cold=int(ok[n//2:].sum()), rejected=n, paired_seconds=seconds,
             matrix_bytes=sum(s.nbytes+p.nbytes for s,p in mem.banks))),flush=True)
@@ -79,4 +80,6 @@ def run(seed):
 
 
 for seed in (17,29,43):
-    run(seed)
+    for p in (np.float32, np.float64):
+        for s in (np.float32, np.float64):
+            run(seed, p, s)
