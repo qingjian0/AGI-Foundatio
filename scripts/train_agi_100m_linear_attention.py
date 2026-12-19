@@ -381,7 +381,10 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
     optimizer = optimizer_for(model, args.learning_rate, args.weight_decay)
     use_autocast = args.precision != "float32"
     amp_dtype = torch.bfloat16 if args.precision == "bfloat16" else torch.float16
-    scaler = torch.cuda.amp.GradScaler(enabled=args.precision == "float16")
+    if hasattr(torch.amp, "GradScaler"):
+        scaler = torch.amp.GradScaler("cuda", enabled=args.precision == "float16")
+    else:
+        scaler = torch.cuda.amp.GradScaler(enabled=args.precision == "float16")
     train_rng = random.Random(args.seed)
     checkpoint_path = args.output_dir / f"seed-{args.seed}-checkpoint.pt"
     manifest_sha256 = hashlib.sha256(args.model_manifest.read_bytes()).hexdigest()
@@ -408,7 +411,9 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
     last_loss = float("nan")
     last_grad_norm = float("nan")
     if args.resume_from is not None:
-        saved = torch.load(args.resume_from, map_location=device, weights_only=False)
+        # Stage on CPU so RNG byte tensors stay on the host and checkpoint
+        # weights do not create a second full model allocation on CUDA.
+        saved = torch.load(args.resume_from, map_location="cpu", weights_only=False)
         start_step = validate_checkpoint_contract(saved, checkpoint_contract, total_steps)
         model.load_state_dict(saved["model_state_dict"])
         optimizer.load_state_dict(saved["optimizer_state_dict"])
@@ -421,6 +426,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         elapsed_before_resume = float(saved.get("elapsed_seconds", 0.0))
         last_loss = float(saved.get("last_loss", float("nan")))
         last_grad_norm = float(saved.get("last_grad_norm", float("nan")))
+        del saved
         print(json.dumps({
             "status": "resumed",
             "checkpoint": str(args.resume_from),
