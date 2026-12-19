@@ -15,7 +15,7 @@
 
 ## Kaggle 使用
 
-在 Kaggle 新建 GPU Notebook，挂载正式 Dataset，提供以下路径：
+在 Kaggle 新建 Notebook，在 Settings 中启用 Internet 和 GPU 加速器，挂载正式 Dataset，提供以下路径：
 
 ```text
 /kaggle/input/agi-approved-byte-corpus/
@@ -23,7 +23,7 @@
   release-manifest.json
 ```
 
-顺序运行 Notebook 单元格。默认预算 10,000,384 byte-tokens，batch=1、sequence=2,048、gradient accumulation=1，共 4,883 个 optimizer steps。首次训练保持 `RESUME_CHECKPOINT=None`。训练结束后 Notebook 会调用 PR #55 评测器，对刚产生的 checkpoint 生成 `native-capability-report.json`。该评测集为合成任务，只作为诊断结果。结束后保存带 Output 的 Notebook Version。恢复时将已持久化 checkpoint 挂载为输入 Dataset 并填写路径，保持语料 hash、模型 manifest、seed、预算及其他训练参数完全相同。
+顺序运行 Notebook 单元格。默认预算 10,000,384 byte-tokens，batch=1、sequence=2,048、gradient accumulation=1，共 4,883 个 optimizer steps。首次训练保持 `RESUME_CHECKPOINT=None`。训练结束后 Notebook 会调用 PR #55 评测器，对刚产生的 checkpoint 生成 `native-capability-report.json`。评测长度包含 256、512、1,024、2,048、4,096、8,192 bytes；后两档记为相对 2,048-byte 训练窗口的长度外推诊断。该评测集为合成任务，只作为诊断结果。GPU 总显存和空闲显存会在训练前打印，作为运行环境记录；它不替代完整训练峰值测量。结束后保存带 Output 的 Notebook Version。恢复时将已持久化 checkpoint 挂载为输入 Dataset 并填写路径，保持语料 hash、模型 manifest、seed、预算及其他训练参数完全相同。
 
 不得用 `--dry-run` 或合成输入冒充真实语料训练；Notebook 不绕过发布门。
 
@@ -31,6 +31,6 @@
 
 1. 只接入 linear-attention 100M 候选；公平跨架构训练未完成。
 2. 10M pilot 用于训练闭环、吞吐和 bits/byte 基线，不证明理解、推理或 AGI。
-3. 当前模型上下文上限为 2,048 bytes，未达到最终长上下文目标。
+3. 训练序列长度为 2,048 bytes。线性递归模型代码可处理更长序列，Notebook 会跑至 8,192-byte 合成外推诊断；这只是评测入口，实际运行和有效利用率结果仍未知。
 4. Kaggle `/kaggle/working` 在会话中断后不会自动变成持久 checkpoint；需先保存 Notebook Version / Output，再跨会话挂载恢复。
 5. PR #52 的 CPU 回归成功不等于真实云 GPU 训练已经跑通；PR #55 的 evaluator 源码支持 trainer 的 `model_state_dict` 格式，参数量和架构 manifest 对齐，但 Notebook 中的跨分支 checkpoint 实际加载尚未执行。
