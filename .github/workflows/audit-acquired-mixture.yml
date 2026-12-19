@@ -12,7 +12,9 @@ on:
     paths:
       - ".github/workflows/audit-acquired-mixture.yml"
       - "scripts/audit_acquired_mixture.py"
-      - "tests/test_audit_acquired_mixture.py"\n      - "scripts/export_acquired_mixture_audit.py"\n      - "tests/test_export_acquired_mixture_audit.py"
+      - "tests/test_audit_acquired_mixture.py"
+      - "scripts/export_acquired_mixture_audit.py"
+      - "tests/test_export_acquired_mixture_audit.py"
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -109,8 +111,10 @@ jobs:
             find /tmp/agi-mixture -maxdepth 4 -type f -print >&2
             exit 1
           fi
-          printf '%s\n' "${files[@]}" > /tmp/agi-mixture/input-files.txt
-          printf 'count=%s\n' "${#files[@]}" >> "$GITHUB_OUTPUT"
+          printf '%s
+' "${files[@]}" > /tmp/agi-mixture/input-files.txt
+          printf 'count=%s
+' "${#files[@]}" >> "$GITHUB_OUTPUT"
       - name: Create reproducible provenance-aware human audit sample
         env:
           PER_STRATUM: ${{ github.event.inputs.per_stratum || '50' }}
@@ -178,7 +182,8 @@ jobs:
               "artifact_digest": os.environ["SOURCE_ARTIFACT_DIGEST"],
           }
           report_path.write_text(
-              json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+              json.dumps(report, ensure_ascii=False, indent=2) + "
+",
               encoding="utf-8",
           )
           PY
