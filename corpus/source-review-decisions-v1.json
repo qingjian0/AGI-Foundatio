@@ -174,14 +174,14 @@
         "approval_id": "",
         "reviewer": "",
         "reviewed_at": "",
-        "source_card_url": "",
-        "license_terms_url": "",
-        "license_basis": "",
-        "permitted_use": "",
+        "source_card_url": "https://huggingface.co/datasets/common-pile/stackv2/blob/d0e3266fce12d25de28f2576ffb7272c18b0148f/README.md",
+        "license_terms_url": "https://huggingface.co/datasets/common-pile/stackv2/blob/d0e3266fce12d25de28f2576ffb7272c18b0148f/README.md",
+        "license_basis": "Pinned upstream Common Pile card documents source-level and/or per-record licensing and warns automated license metadata may be inaccurate. Apply only the registry's per-record allowlist/provenance rule; details are fixed in the evidence snapshot.",
+        "permitted_use": "Pending human source review and row-level filtering; no record from this source is approved for corpus release by this evidence snapshot.",
         "record_license_basis": "",
         "decision_rationale": "",
-        "evidence_snapshot_uri": "",
-        "evidence_snapshot_sha256": ""
+        "evidence_snapshot_uri": "https://github.com/qingjian0/AGI-Foundatio/blob/8e5a9a7ac14a8497749778216b17892421118dd2/docs/research/AGI-100M-COMMON-PILE-SOURCE-EVIDENCE-2026-12-20.md",
+        "evidence_snapshot_sha256": "f9da30f161ba542325a585ee203859f6eea43b333892b9e4d7417133f4f5f2c9"
       }
     },
     {
@@ -211,14 +211,14 @@
         "approval_id": "",
         "reviewer": "",
         "reviewed_at": "",
-        "source_card_url": "",
-        "license_terms_url": "",
-        "license_basis": "",
-        "permitted_use": "",
+        "source_card_url": "https://huggingface.co/datasets/common-pile/arxiv_papers/blob/963fe980c55b353980653f1a27c1dc0c8a2d7058/README.md",
+        "license_terms_url": "https://huggingface.co/datasets/common-pile/arxiv_papers/blob/963fe980c55b353980653f1a27c1dc0c8a2d7058/README.md",
+        "license_basis": "Pinned upstream Common Pile card documents source-level and/or per-record licensing and warns automated license metadata may be inaccurate. Apply only the registry's per-record allowlist/provenance rule; details are fixed in the evidence snapshot.",
+        "permitted_use": "Pending human source review and row-level filtering; no record from this source is approved for corpus release by this evidence snapshot.",
         "record_license_basis": "",
         "decision_rationale": "",
-        "evidence_snapshot_uri": "",
-        "evidence_snapshot_sha256": ""
+        "evidence_snapshot_uri": "https://github.com/qingjian0/AGI-Foundatio/blob/8e5a9a7ac14a8497749778216b17892421118dd2/docs/research/AGI-100M-COMMON-PILE-SOURCE-EVIDENCE-2026-12-20.md",
+        "evidence_snapshot_sha256": "f9da30f161ba542325a585ee203859f6eea43b333892b9e4d7417133f4f5f2c9"
       }
     },
     {
@@ -249,14 +249,14 @@
         "approval_id": "",
         "reviewer": "",
         "reviewed_at": "",
-        "source_card_url": "",
-        "license_terms_url": "",
-        "license_basis": "",
-        "permitted_use": "",
+        "source_card_url": "https://huggingface.co/datasets/common-pile/libretexts_filtered/blob/70388bca52b4a93515e14b1d56618fd7944988fd/README.md",
+        "license_terms_url": "https://huggingface.co/datasets/common-pile/libretexts_filtered/blob/70388bca52b4a93515e14b1d56618fd7944988fd/README.md",
+        "license_basis": "Pinned upstream Common Pile card documents source-level and/or per-record licensing and warns automated license metadata may be inaccurate. Apply only the registry's per-record allowlist/provenance rule; details are fixed in the evidence snapshot.",
+        "permitted_use": "Pending human source review and row-level filtering; no record from this source is approved for corpus release by this evidence snapshot.",
         "record_license_basis": "",
         "decision_rationale": "",
-        "evidence_snapshot_uri": "",
-        "evidence_snapshot_sha256": ""
+        "evidence_snapshot_uri": "https://github.com/qingjian0/AGI-Foundatio/blob/8e5a9a7ac14a8497749778216b17892421118dd2/docs/research/AGI-100M-COMMON-PILE-SOURCE-EVIDENCE-2026-12-20.md",
+        "evidence_snapshot_sha256": "f9da30f161ba542325a585ee203859f6eea43b333892b9e4d7417133f4f5f2c9"
       }
     },
     {
@@ -286,14 +286,14 @@
         "approval_id": "",
         "reviewer": "",
         "reviewed_at": "",
-        "source_card_url": "",
-        "license_terms_url": "",
-        "license_basis": "",
-        "permitted_use": "",
+        "source_card_url": "https://huggingface.co/datasets/common-pile/pubmed/blob/648b8cfc93953ca0663c9a96a8d842a91b98fb64/README.md",
+        "license_terms_url": "https://huggingface.co/datasets/common-pile/pubmed/blob/648b8cfc93953ca0663c9a96a8d842a91b98fb64/README.md",
+        "license_basis": "Pinned upstream Common Pile card documents source-level and/or per-record licensing and warns automated license metadata may be inaccurate. Apply only the registry's per-record allowlist/provenance rule; details are fixed in the evidence snapshot.",
+        "permitted_use": "Pending human source review and row-level filtering; no record from this source is approved for corpus release by this evidence snapshot.",
         "record_license_basis": "",
         "decision_rationale": "",
-        "evidence_snapshot_uri": "",
-        "evidence_snapshot_sha256": ""
+        "evidence_snapshot_uri": "https://github.com/qingjian0/AGI-Foundatio/blob/8e5a9a7ac14a8497749778216b17892421118dd2/docs/research/AGI-100M-COMMON-PILE-SOURCE-EVIDENCE-2026-12-20.md",
+        "evidence_snapshot_sha256": "f9da30f161ba542325a585ee203859f6eea43b333892b9e4d7417133f4f5f2c9"
       }
     },
     {
@@ -318,14 +318,14 @@
         "approval_id": "",
         "reviewer": "",
         "reviewed_at": "",
-        "source_card_url": "",
-        "license_terms_url": "",
-        "license_basis": "",
-        "permitted_use": "",
+        "source_card_url": "https://huggingface.co/datasets/common-pile/arxiv_abstracts/blob/828e35d1000f94579da8850f5f640c138279bdb5/README.md",
+        "license_terms_url": "https://info.arxiv.org/help/license/index.html",
+        "license_basis": "Pinned upstream Common Pile card documents source-level and/or per-record licensing and warns automated license metadata may be inaccurate. Apply only the registry's per-record allowlist/provenance rule; details are fixed in the evidence snapshot.",
+        "permitted_use": "Pending human source review and row-level filtering; no record from this source is approved for corpus release by this evidence snapshot.",
         "record_license_basis": "",
         "decision_rationale": "",
-        "evidence_snapshot_uri": "",
-        "evidence_snapshot_sha256": ""
+        "evidence_snapshot_uri": "https://github.com/qingjian0/AGI-Foundatio/blob/8e5a9a7ac14a8497749778216b17892421118dd2/docs/research/AGI-100M-COMMON-PILE-SOURCE-EVIDENCE-2026-12-20.md",
+        "evidence_snapshot_sha256": "f9da30f161ba542325a585ee203859f6eea43b333892b9e4d7417133f4f5f2c9"
       }
     },
     {
@@ -353,14 +353,14 @@
         "approval_id": "",
         "reviewer": "",
         "reviewed_at": "",
-        "source_card_url": "",
-        "license_terms_url": "",
-        "license_basis": "",
-        "permitted_use": "",
+        "source_card_url": "https://huggingface.co/datasets/common-pile/usgpo/blob/0b314ed37117654d04c563b7d21b6ae3445a45df/README.md",
+        "license_terms_url": "https://huggingface.co/datasets/common-pile/usgpo/blob/0b314ed37117654d04c563b7d21b6ae3445a45df/README.md",
+        "license_basis": "Pinned upstream Common Pile card documents source-level and/or per-record licensing and warns automated license metadata may be inaccurate. Apply only the registry's per-record allowlist/provenance rule; details are fixed in the evidence snapshot.",
+        "permitted_use": "Pending human source review and row-level filtering; no record from this source is approved for corpus release by this evidence snapshot.",
         "record_license_basis": "",
         "decision_rationale": "",
-        "evidence_snapshot_uri": "",
-        "evidence_snapshot_sha256": ""
+        "evidence_snapshot_uri": "https://github.com/qingjian0/AGI-Foundatio/blob/8e5a9a7ac14a8497749778216b17892421118dd2/docs/research/AGI-100M-COMMON-PILE-SOURCE-EVIDENCE-2026-12-20.md",
+        "evidence_snapshot_sha256": "f9da30f161ba542325a585ee203859f6eea43b333892b9e4d7417133f4f5f2c9"
       }
     },
     {
@@ -389,14 +389,14 @@
         "approval_id": "",
         "reviewer": "",
         "reviewed_at": "",
-        "source_card_url": "",
-        "license_terms_url": "",
-        "license_basis": "",
-        "permitted_use": "",
+        "source_card_url": "https://huggingface.co/datasets/common-pile/news/blob/13e76bdc8d49ed14d710fac7e3b61186cf74c8d3/README.md",
+        "license_terms_url": "https://huggingface.co/datasets/common-pile/news/blob/13e76bdc8d49ed14d710fac7e3b61186cf74c8d3/README.md",
+        "license_basis": "Pinned upstream Common Pile card documents source-level and/or per-record licensing and warns automated license metadata may be inaccurate. Apply only the registry's per-record allowlist/provenance rule; details are fixed in the evidence snapshot.",
+        "permitted_use": "Pending human source review and row-level filtering; no record from this source is approved for corpus release by this evidence snapshot.",
         "record_license_basis": "",
         "decision_rationale": "",
-        "evidence_snapshot_uri": "",
-        "evidence_snapshot_sha256": ""
+        "evidence_snapshot_uri": "https://github.com/qingjian0/AGI-Foundatio/blob/8e5a9a7ac14a8497749778216b17892421118dd2/docs/research/AGI-100M-COMMON-PILE-SOURCE-EVIDENCE-2026-12-20.md",
+        "evidence_snapshot_sha256": "f9da30f161ba542325a585ee203859f6eea43b333892b9e4d7417133f4f5f2c9"
       }
     },
     {
@@ -426,14 +426,14 @@
         "approval_id": "",
         "reviewer": "",
         "reviewed_at": "",
-        "source_card_url": "",
-        "license_terms_url": "",
-        "license_basis": "",
-        "permitted_use": "",
+        "source_card_url": "https://huggingface.co/datasets/common-pile/library_of_congress/blob/efa378ea3f6feab6f64f407e7555457f0034a985/README.md",
+        "license_terms_url": "https://huggingface.co/datasets/common-pile/library_of_congress/blob/efa378ea3f6feab6f64f407e7555457f0034a985/README.md",
+        "license_basis": "Pinned upstream Common Pile card documents source-level and/or per-record licensing and warns automated license metadata may be inaccurate. Apply only the registry's per-record allowlist/provenance rule; details are fixed in the evidence snapshot.",
+        "permitted_use": "Pending human source review and row-level filtering; no record from this source is approved for corpus release by this evidence snapshot.",
         "record_license_basis": "",
         "decision_rationale": "",
-        "evidence_snapshot_uri": "",
-        "evidence_snapshot_sha256": ""
+        "evidence_snapshot_uri": "https://github.com/qingjian0/AGI-Foundatio/blob/8e5a9a7ac14a8497749778216b17892421118dd2/docs/research/AGI-100M-COMMON-PILE-SOURCE-EVIDENCE-2026-12-20.md",
+        "evidence_snapshot_sha256": "f9da30f161ba542325a585ee203859f6eea43b333892b9e4d7417133f4f5f2c9"
       }
     },
     {
@@ -461,14 +461,14 @@
         "approval_id": "",
         "reviewer": "",
         "reviewed_at": "",
-        "source_card_url": "",
-        "license_terms_url": "",
-        "license_basis": "",
-        "permitted_use": "",
+        "source_card_url": "https://huggingface.co/datasets/common-pile/project_gutenberg/blob/01dc90a5002f8977c7fb03a372c14bca29c65cf1/README.md",
+        "license_terms_url": "https://huggingface.co/datasets/common-pile/project_gutenberg/blob/01dc90a5002f8977c7fb03a372c14bca29c65cf1/README.md",
+        "license_basis": "Pinned upstream Common Pile card documents source-level and/or per-record licensing and warns automated license metadata may be inaccurate. Apply only the registry's per-record allowlist/provenance rule; details are fixed in the evidence snapshot.",
+        "permitted_use": "Pending human source review and row-level filtering; no record from this source is approved for corpus release by this evidence snapshot.",
         "record_license_basis": "",
         "decision_rationale": "",
-        "evidence_snapshot_uri": "",
-        "evidence_snapshot_sha256": ""
+        "evidence_snapshot_uri": "https://github.com/qingjian0/AGI-Foundatio/blob/8e5a9a7ac14a8497749778216b17892421118dd2/docs/research/AGI-100M-COMMON-PILE-SOURCE-EVIDENCE-2026-12-20.md",
+        "evidence_snapshot_sha256": "f9da30f161ba542325a585ee203859f6eea43b333892b9e4d7417133f4f5f2c9"
       }
     },
     {
