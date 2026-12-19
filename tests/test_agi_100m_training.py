@@ -261,7 +261,7 @@ def test_checkpoint_contract_accepts_resume_and_rejects_drift() -> None:
         validate_checkpoint_contract(checkpoint, contract, 10)
 
 
-def _tiny_training_args(tmp_path, monkeypatch):
+def _tiny_training_args(tmp_path, monkeypatch, native):
     from scripts import train_agi_100m_linear_attention as trainer
 
     class TinyModel(torch.nn.Sequential):
@@ -280,10 +280,17 @@ def _tiny_training_args(tmp_path, monkeypatch):
     corpus = tmp_path / "synthetic.bin"
     corpus.write_bytes(bytes(range(256)) * 512)
     manifest, _ = load_model_candidate(MODEL_MANIFEST)
-    manifest["parameter_accounting"]["formula_trainable_parameters"] = 4352
+    if native:
+        # Exercise the real two-layer recurrent scan at width 32 and FFN width 64.
+        manifest["architecture"].update(feature_dim=16, layer_count=2, context_length=16)
+        manifest["target_trainable_parameters"] = 23_104
+        manifest["source_candidate"] = "synthetic-recovery-fixture"
+        manifest["parameter_accounting"]["formula_trainable_parameters"] = 23_104
+    else:
+        manifest["parameter_accounting"]["formula_trainable_parameters"] = 4352
+        monkeypatch.setattr(trainer, "LinearAttentionFamilyModel", TinyModel)
     fixture = tmp_path / "tiny.json"
     fixture.write_text(json.dumps(manifest), encoding="utf-8")
-    monkeypatch.setattr(trainer, "LinearAttentionFamilyModel", TinyModel)
     monkeypatch.setattr(trainer, "validate_release_manifest", lambda *_: {
         "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
         "actual_bytes": corpus.stat().st_size,
@@ -292,6 +299,7 @@ def _tiny_training_args(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", [
         "train", "--device", "cpu", "--threads", "1", "--corpus", str(corpus),
         "--corpus-manifest", "synthetic", "--model-manifest", str(fixture),
+        "--activation-checkpoint-chunk-size", "4",
         "--sequence-length", "16", "--gradient-accumulation-steps", "2",
         "--token-budget", "128", "--checkpoint-every", "2", "--eval-batches", "1",
     ])
@@ -299,11 +307,11 @@ def _tiny_training_args(tmp_path, monkeypatch):
     return trainer, args
 
 
-def _interrupt_worker(directory):
+def _interrupt_worker(directory, native):
     import os
 
     with pytest.MonkeyPatch.context() as patch:
-        trainer, args = _tiny_training_args(directory, patch)
+        trainer, args = _tiny_training_args(directory, patch, native)
         args.output_dir = directory / "interrupted"
         save = trainer._atomic_torch_save
 
@@ -316,12 +324,15 @@ def _interrupt_worker(directory):
         trainer.run_training(args)
 
 
+@pytest.mark.parametrize("native", [False, True], ids=["dropout", "linear-attention"])
 @pytest.mark.parametrize("separate_process", [False, True], ids=["local", "process-exit"])
-def test_interrupted_cpu_training_matches_continuous_run(tmp_path, monkeypatch, separate_process):
+def test_interrupted_cpu_training_matches_continuous_run(
+    tmp_path, monkeypatch, separate_process, native,
+):
     """Check disk recovery and ensure the trainer does not replay completed steps."""
     import subprocess
 
-    trainer, args = _tiny_training_args(tmp_path, monkeypatch)
+    trainer, args = _tiny_training_args(tmp_path, monkeypatch, native)
     args.output_dir = tmp_path / "continuous"
     reference = trainer.run_training(args)
     filename = f"seed-{args.seed}-checkpoint.pt"
@@ -344,8 +355,8 @@ def test_interrupted_cpu_training_matches_continuous_run(tmp_path, monkeypatch, 
             [
                 sys.executable, "-c",
                 ("import runpy, sys, pathlib; "
-                "runpy.run_path(sys.argv[1])['_interrupt_worker'](pathlib.Path(sys.argv[2]))"),
-                str(Path(__file__).resolve()), str(worker),
+                "runpy.run_path(sys.argv[1])['_interrupt_worker'](pathlib.Path(sys.argv[2]), int(sys.argv[3]))"),
+                str(Path(__file__).resolve()), str(worker), str(int(native)),
             ],
             cwd=ROOT, timeout=90, check=False,
         )
@@ -380,3 +391,12 @@ def test_interrupted_cpu_training_matches_continuous_run(tmp_path, monkeypatch, 
         torch.testing.assert_close(actual[key], expected[key], rtol=0, atol=0)
     for key in ("validation", "test"):
         assert resumed[key]["bits_per_byte"] == reference[key]["bits_per_byte"]
+
+    # A completed run may be remounted on the next session. Never replay it.
+    args.resume_from = args.output_dir / filename
+    args.output_dir = tmp_path / "already-complete"
+    updates.clear()
+    complete = trainer.run_training(args)
+    assert not updates
+    for key in ("validation", "test"):
+        assert complete[key]["bits_per_byte"] == reference[key]["bits_per_byte"]
