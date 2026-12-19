@@ -1,0 +1,25 @@
+name: Native learned recency
+on:
+  push:
+    branches: [research/native-query-switch-pilot-v1]
+    paths: ['scripts/native_learned_recency.py', '.github/workflows/native-learned-recency.yml']
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: |
+          set -o pipefail
+          PYTHONPATH=src python scripts/native_learned_recency.py | tee learned-recency.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: learned-recency
+          path: learned-recency.json
+          if-no-files-found: error
