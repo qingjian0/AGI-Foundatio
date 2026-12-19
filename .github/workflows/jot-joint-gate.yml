@@ -1,0 +1,18 @@
+name: JOT joint_gate
+on:
+  push:
+    branches: [research/native-query-switch-pilot-v1]
+    paths: ['scripts/jot_compressed.py', 'scripts/jot_joint_gate.py', '.github/workflows/jot-joint-gate.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m venv /tmp/jot
+          source /tmp/jot/bin/activate
+          pip install numpy
+          OPENBLAS_NUM_THREADS=1 python scripts/jot_joint_gate.py
