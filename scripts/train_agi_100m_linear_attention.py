@@ -39,6 +39,21 @@ except ModuleNotFoundError:
         scheduled_learning_rate,
     )
 
+try:
+    from scripts.validate_source_review_decisions import (
+        PACKET as SOURCE_REVIEW_PACKET,
+        git_blob_sha1,
+        read_json as read_review_json,
+        validate_packet,
+    )
+except ModuleNotFoundError:
+    from validate_source_review_decisions import (
+        PACKET as SOURCE_REVIEW_PACKET,
+        git_blob_sha1,
+        read_json as read_review_json,
+        validate_packet,
+    )
+
 from agi_ai.linear_attention_family import LinearAttentionFamilyModel
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +64,7 @@ DEFAULT_OUTPUT_DIR = Path("agi-100m-run")
 DEFAULT_SOURCE_REGISTRY = ROOT / "corpus/source-registry-v1.json"
 DEFAULT_MIXTURE = ROOT / "corpus/mixture-v1.json"
 DEFAULT_APPROVALS = ROOT / "corpus/approvals-v1.json"
+DEFAULT_SOURCE_REVIEW_PACKET = ROOT / "corpus/source-review-decisions-v1.json"
 EXPECTED_CORPUS_BYTES = 2_000_000_000
 EXPECTED_ACTIVE_APPROVALS = 14
 
