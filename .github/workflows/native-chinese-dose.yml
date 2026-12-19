@@ -1,0 +1,122 @@
+name: Nested native Chinese exposure dose
+on:
+  push:
+    branches: [fix/agi-p0-audit-resume-20261219]
+    paths:
+      - ".github/workflows/native-chinese-dose.yml"
+permissions:
+  contents: read
+concurrency:
+  group: native-chinese-dose-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scientific-cpu-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [17, 29]
+        dose: [0, 1, 3]
+    env:
+      PILOT_DOSE: ${{ matrix.dose }}
+      PILOT_SEED: ${{ matrix.seed }}
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      ATEN_CPU_CAPABILITY: default
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned trainer
+        uses: actions/checkout@v4
+        with:
+          path: trainer-pinned
+          ref: 094ac0ca35f7de3f34455aac6ce00539da8f90af
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install sentencepiece==0.2.1 numpy==2.2.6
+      - name: Train paired native exposure model
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --max-time 60 \
+            --output "$RUNNER_TEMP/cpython-pinned.tar.gz" \
+            https://codeload.github.com/python/cpython/tar.gz/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7
+          python scripts/run_native_paired_exposure.py --repo trainer-pinned \
+            --archive "$RUNNER_TEMP/cpython-pinned.tar.gz" \
+            --fit experiments/tokenizer_fit_extra_zh.json \
+            --supplements experiments/native_paired_exposure_docs.json \
+            --fixture experiments/native_holdouts_v2.json --arm en --dose-slots "$PILOT_DOSE" --seed "$PILOT_SEED" \
+            --report "$RUNNER_TEMP/pair.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-dose-${{ matrix.seed }}-${{ matrix.dose }}
+          path: ${{ runner.temp }}/pair.json
+          if-no-files-found: error
+          retention-days: 14
+  aggregate:
+    needs: scientific-cpu-pilot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-dose-*
+          path: doses
+      - run: |
+          python - <<'PY'
+          import json, math, statistics
+          from pathlib import Path
+          rows = []
+          refs = set()
+          for seed in (17, 29):
+              runs = {d: json.loads(Path(f"doses/native-dose-{seed}-{d}/pair.json").read_text())
+                      for d in (0, 1, 3)}
+              base = runs[0]
+              refs.add((base["tokenizer_sha256"], base["fixture_sha256"]))
+              for dose, run in runs.items():
+                  assert run["seed"] == seed and run["dose_slots"] == dose
+                  assert run["achieved_chinese_target_fraction"] == dose/12
+                  assert run["targets"] == {"common": 762, "exposure": 762}
+                  for key in ("seed", "steps", "targets", "context", "parameters", "tokenizer_sha256",
+                              "fixture_sha256", "initial_weights_sha256", "fits_sha256", "supplements_sha256"):
+                      assert run[key] == base[key], key
+                  assert run["window_hashes"]["common"] == base["window_hashes"]["common"]
+                  slots = set((2, 0, 4)[:dose])
+                  assert run["exposure_slot_languages"] == ["zh" if i in slots else "en" for i in range(6)]
+                  for i in range(6):
+                      ref = runs[3] if i in slots else base
+                      assert run["window_hashes"]["exposure"][i] == ref["window_hashes"]["exposure"][i]
+                      if i in slots:
+                          assert run["window_hashes"]["exposure"][i] != base["window_hashes"]["exposure"][i]
+                  scores = {}
+                  for c in ("zh", "en", "code"):
+                      b0 = base["before"][c]["bits_per_byte"]
+                      b = run["before"][c]["bits_per_byte"]
+                      assert math.isclose(b, b0, rel_tol=1e-6, abs_tol=1e-5)
+                      post = run["after"][c]["bits_per_byte"]
+                      ref_post = base["after"][c]["bits_per_byte"]
+                      scores[c] = (post-b)-(ref_post-b0)
+                  rows.append(dict(seed=seed, chinese_pct=dose/12*100, chinese_targets=dose*127,
+                                   other_exposure_targets=(6-dose)*127, slots=sorted(slots),
+                                   bits_per_byte_delta_vs_english=scores))
+          assert len(refs) == 1
+          means = {d: {c: statistics.mean(r["bits_per_byte_delta_vs_english"][c]
+                                          for r in rows if r["chinese_targets"] == d*127)
+                       for c in ("zh", "en", "code")} for d in (0, 1, 3)}
+          report = json.dumps({"paired": rows, "means_by_replaced_window_count": means,
+                               "scope": "Two paired seeds, 12 steps, fixed 36 authored holdouts; not dose selection or broad capability"},
+                              indent=2)
+          print(report)
+          Path("dose-summary.json").write_text(report+"\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-dose-summary
+          path: dose-summary.json
+          if-no-files-found: error
+          retention-days: 14

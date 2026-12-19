@@ -24,6 +24,8 @@ def main():
         p.add_argument("--" + fld, type=Path, required=True)
     p.add_argument("--arm", choices=("zh", "en"), required=True)
     p.add_argument("--seed", type=int, required=True)
+    p.add_argument("--dose-slots", type=int, choices=(0, 1, 3),
+                   help="Nested replacements in 12 updates: 0, 1 or 3 Chinese windows")
     a = p.parse_args()
     repo = a.repo.resolve()
     rev = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
@@ -70,6 +72,13 @@ def main():
 
     base, intervention = stream(train), stream(extras[a.arm])
     assert len(intervention) >= TARGETS
+    if a.dose_slots is not None and a.arm != "en":
+        p.error("Dose arms use English by default with nested Chinese replacements")
+    dose_stream = stream(extras["zh"]) if a.dose_slots else []
+    if dose_stream:
+        assert len(dose_stream) >= TARGETS
+    zh_slots = set((2, 0, 4)[:a.dose_slots]) if a.dose_slots is not None else set()
+    slot_languages = []
     torch.manual_seed(a.seed)
     model = AGI100MLM(LMConfig()).to(device)
     assert model.trainable_parameter_count() == 97_632_000
@@ -91,8 +100,11 @@ def main():
             y = base[start:start+TARGETS]
             group = "common"
         else:
-            start = (step//2 * TARGETS) % len(intervention)
-            y = [intervention[(start+i) % len(intervention)] for i in range(TARGETS)]
+            slot = step // 2
+            selected = dose_stream if slot in zh_slots else intervention
+            slot_languages.append("zh" if slot in zh_slots else a.arm)
+            start = (slot * TARGETS) % len(selected)
+            y = [selected[(start+i) % len(selected)] for i in range(TARGETS)]
             group = "exposure"
         x = torch.tensor([[eos, *y]], dtype=torch.long)
         opt.zero_grad(set_to_none=True)
@@ -111,6 +123,11 @@ def main():
                   supplement_stream_pieces=len(intervention), parameters=model.trainable_parameter_count(),
                   context=128, shared_learning_rate=3e-4, before=before, after=after,
                   scope="half of targets are repeated authored exposure; no formal corpus or sealed test access")
+    if a.dose_slots is not None:
+        report["dose_slots"] = a.dose_slots
+        report["exposure_slot_languages"] = slot_languages
+        report["achieved_chinese_target_fraction"] = slot_languages.count("zh") / STEPS
+        report["chinese_window_hashes"] = [windows["exposure"][i] for i in sorted(zh_slots)]
     a.report.write_text(json.dumps(report, indent=2) + "\n")
     print({c: after[c]["bits_per_byte"] - before[c]["bits_per_byte"] for c in evaluation})
 
