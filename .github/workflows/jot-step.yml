@@ -1,0 +1,20 @@
+name: JOT AdamW
+on:
+  push:
+    branches: [research/native-query-switch-pilot-v1]
+    paths: ['scripts/jot_training_step.py', 'scripts/jot_region.py', '.github/workflows/jot-step.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m venv /tmp/jot
+          source /tmp/jot/bin/activate
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          for t in 1024 1025 1409 4097; do
+            python scripts/jot_training_step.py --length "$t"
+          done
