@@ -333,6 +333,7 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--checkpoint-provenance", default=None)
     parser.add_argument("--candidate-id", default=None)
     parser.add_argument("--family-manifest", type=Path, default=DEFAULT_FAMILY_MANIFEST)
     parser.add_argument("--memory-capacity", type=int, default=128)
@@ -447,6 +448,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         },
         "reproducibility": {
             "checkpoint_path_label": args.checkpoint.name,
+            "checkpoint_provenance": args.checkpoint_provenance,
             "family_manifest_sha256": (
                 hashlib.sha256(args.family_manifest.read_bytes()).hexdigest()
                 if args.model not in {"foundation-a", "foundation-b"}
