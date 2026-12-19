@@ -2,7 +2,7 @@ name: Native exact trust
 on:
   push:
     branches: [research/native-query-switch-pilot-v1]
-    paths: ['scripts/native_exact_trust.py','.github/workflows/native-exact-trust.yml']
+    paths: ['scripts/native_geometry_lm_compete.py','scripts/native_exact_trust.py','.github/workflows/native-exact-trust.yml']
 permissions:
   contents: read
 jobs:
@@ -15,3 +15,10 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: python scripts/native_exact_trust.py
+      - name: Paired byte LM with decay-bounded updates
+        run: python scripts/native_geometry_lm_compete.py | tee geometry-lm.jsonl
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geometry-lm
+          path: geometry-lm.jsonl
