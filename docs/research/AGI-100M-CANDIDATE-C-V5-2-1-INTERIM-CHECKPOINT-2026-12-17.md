@@ -66,3 +66,21 @@ The first new-seed cell is encouraging and clears the frozen cell-level gates, i
 3. Verify each of the 8 targeted failure combinations has a fully passing 600- or 800-update curve.
 4. Inspect per-fact, per-query, per-map results and clustered confidence intervals.
 5. If any gate fails, classify the failure by seed, fact count, query type, and update count; preserve the original thresholds and design the next controlled experiment.
+
+
+## Full aggregate result — 2026-12-19
+
+The complete v5.2.1 aggregate is now available from workflow [50349509497](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50349509497), artifact `17289333378` (`explicit-kv-v5-2-1-aggregate`). The workflow concluded **failure at the experiment gate**; the aggregate artifact is present and reports `status=failed`. This is a metric-gate failure, not a missing-cell or infrastructure failure.
+
+- 44 expected cells are represented: 20 new-seed confirmation cells and 8 targeted update curves at 400/600/800 updates.
+- All 20 new-seed cells completed. 17/20 passed every frozen gate. Three cells missed only the 64-fact OOD exact-match threshold: model seed 127 with dataset seed 20261224; model seed 173 with dataset seed 20261224; model seed 197 with dataset seed 20261225.
+- Five of eight targeted curves were rescued at 600 or 800 updates. Three did not clear all gates at any tested update count:
+  - `101:20261221`: 4/8/16/32 aggregate fact gate and 64-fact gate remained below threshold through 800 updates.
+  - `113:20261222`: 4/8/16/32 aggregate fact gate remained below threshold through 800 updates.
+  - `173:20261221`: 64-fact gate remained below threshold through 800 updates.
+- The map-clustered 64-fact OOD exact-match mean was 93.4375%, with 95% CI [92.3047%, 94.3945%]. This aggregate mean does not override the per-cell gate failures.
+- The 4-fact mean was 100%; 8-fact mean 99.8438%; 16-fact mean 99.4531%; 32-fact mean 98.7891%.
+
+The frozen thresholds were not changed. The correct decision is **not promoted**: the new-seed confirmation gate and targeted-rescue gate both remain false. The result is limited to a 129,600-parameter synthetic byte-level associative-retrieval task; it does not establish natural-language memory, planning, general reasoning, or AGI.
+
+A subsequent workflow rerun was triggered by the PR #30 documentation update: [run 50440059364](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50440059364). It was pending at the time of this report and is not counted as evidence until its aggregate artifact is inspected.
