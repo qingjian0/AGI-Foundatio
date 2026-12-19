@@ -148,6 +148,38 @@ def _append_domain_validation_observation(
         handle.flush()
         os.fsync(handle.fileno())
 
+def make_flat_resume_contract(profile_path, tokenizer_path, train, validation):
+    """Bind actual tokenizer/profile bytes and verified flat token stream identities."""
+    profile_bytes = profile_path.read_bytes()
+    profile = json.loads(profile_bytes)
+    if not isinstance(profile, dict) or not profile:
+        raise ValueError("flat resume profile must be a non-empty JSON object")
+    tokenizer_digest = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
+
+    def bind(metadata, role):
+        if metadata is None or metadata.get("split") != role:
+            raise ValueError(f"strict flat {role} requires a raw-int32 manifest with the matching split label")
+        if metadata.get("tokenizer_sha256") != tokenizer_digest:
+            raise ValueError(f"strict flat {role} tokenizer SHA-256 does not match the supplied model")
+        return {
+            key: metadata[key]
+            for key in ("output_sha256", "tokens", "storage_format", "token_id_min", "token_id_max")
+        }
+
+    return {
+        "version": 1,
+        "profile_sha256": hashlib.sha256(profile_bytes).hexdigest(),
+        "tokenizer_sha256": tokenizer_digest,
+        "train": bind(train, "train"),
+        "validation": bind(validation, "validation") if validation is not None else None,
+    }
+
+
+def require_matching_flat_resume_contract(saved, current):
+    if saved != current:
+        raise ValueError("flat resume contract mismatch: tokenizer, profile, or token streams changed")
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     input_group = parser.add_mutually_exclusive_group(required=True)
@@ -160,6 +192,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--tokens-format", choices=("auto", "torch", "raw-int32"), default="auto")
     parser.add_argument("--token-manifest", type=Path)
     parser.add_argument("--verify-token-sha256", action="store_true")
+    parser.add_argument("--flat-resume-profile", type=Path, help="Opt in to strict flat resume using a JSON tokenizer profile")
+    parser.add_argument("--flat-resume-tokenizer", type=Path, help="Tokenizer model bytes required by the strict flat profile")
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--steps", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=2)
@@ -260,6 +294,15 @@ def main() -> None:
     device = torch.device(args.device)
     if device.type == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA requested but unavailable")
+
+    strict_flat = args.flat_resume_profile is not None or args.flat_resume_tokenizer is not None
+    if strict_flat:
+        if args.flat_resume_profile is None or args.flat_resume_tokenizer is None:
+            raise ValueError("strict flat resume requires both tokenizer profile and model paths")
+        if args.tokens is None or args.validation_mixture_manifest:
+            raise ValueError("strict flat resume applies only to flat raw-int32 training")
+        args.verify_token_sha256 = True
+        args.require_disk_backed_tokens = True
 
     if (args.mixture_plan or args.mixture_schedule) and not args.mixture_manifest:
         raise ValueError("--mixture-plan and --mixture-schedule require --mixture-manifest")
@@ -391,6 +434,13 @@ def main() -> None:
             raise ValueError(
                 "training and validation token manifests must share the same tokenizer SHA-256"
             )
+    flat_resume_contract = (
+        make_flat_resume_contract(
+            args.flat_resume_profile, args.flat_resume_tokenizer,
+            token_metadata, validation_metadata,
+        )
+        if strict_flat else None
+    )
     if args.small_model:
         config = LMConfig(vocab_size=256, max_seq_len=max(args.sequence_length, 8),
                           n_layers=2, hidden_size=32, n_heads=4,
@@ -472,6 +522,7 @@ def main() -> None:
     if args.resume:
         state = torch.load(args.checkpoint, map_location=device, weights_only=False)
         resume_state = state
+        require_matching_flat_resume_contract(state.get("flat_resume_contract"), flat_resume_contract)
         saved_metrics_enabled = state.get("domain_validation_metrics_enabled", False)
         if not isinstance(saved_metrics_enabled, bool):
             raise TypeError("checkpoint domain validation metrics flag must be boolean")
@@ -705,6 +756,7 @@ def main() -> None:
 
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
     state = {
+        "flat_resume_contract": flat_resume_contract,
         "model": model.state_dict(),
         "optimizer": optimizer.state_dict(),
         "step": start_step + args.steps,
