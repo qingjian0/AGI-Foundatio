@@ -94,33 +94,53 @@ def metric(model, fact_held, query_held, overwrite, mode):
                 fixture_oracle_exact=4 * len(cases))
 
 
+TRAIN_QUESTIONS = (
+    "What did {key} pick last?",
+    "What did {key} get today?",
+    "What does {key} hold now?",
+    "Give the number for {key}",
+)
+
+
+def styled(example_text, answer, style):
+    match = re.search(r"What did ([A-Z][a-z]{2}) pick last\?$", example_text)
+    assert match
+    question = TRAIN_QUESTIONS[style].format(key=match[1])
+    assert len(question) == len(match[0])
+    return example_text[:match.start()] + question, answer
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--seed", type=int, required=True)
     p.add_argument("--steps", type=int, default=200)
     args = p.parse_args()
     torch.set_num_threads(1)
-    for enabled in (False, True):
-        torch.manual_seed(args.seed)
-        model = RetrievalLM(enabled)
-        opt = torch.optim.AdamW(model.parameters(), lr=.002)
-        rng = random.Random(args.seed + 321)
-        model.train()
-        for _ in range(args.steps):
-            x, y = encode([p for _ in range(2) for p in example(rng)[0]])
-            loss = F.cross_entropy(model(x)[:, -1], y)
-            opt.zero_grad()
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
-            opt.step()
-        model.eval()
-        modes = ("aligned", "off", "rotated_values") if enabled else ("off",)
-        result = {f"fact_{int(f)}_query_{int(q)}_overwrite_{int(o)}":
-                  {m: metric(model, f, q, o, m) for m in modes}
-                  for f in (False, True) for q in (False, True) for o in (False, True)}
-        print(json.dumps(dict(seed=args.seed, steps=args.steps, trained_retrieval=enabled,
-                              parameters=sum(p.numel() for p in model.parameters()),
-                              results=result)), flush=True)
+    for mixed in (False, True):
+        for enabled in (False, True):
+            torch.manual_seed(args.seed)
+            model = RetrievalLM(enabled)
+            opt = torch.optim.AdamW(model.parameters(), lr=.002)
+            rng = random.Random(args.seed + 321)
+            model.train()
+            for step in range(args.steps):
+                rows = [p for _ in range(2) for p in example(rng)[0]]
+                x, y = encode([styled(*entry, (step + i // 4) % 4 if mixed else 0)
+                               for i, entry in enumerate(rows)])
+                loss = F.cross_entropy(model(x)[:, -1], y)
+                opt.zero_grad()
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
+                opt.step()
+            model.eval()
+            modes = ("aligned", "off", "rotated_values") if enabled else ("off",)
+            result = {f"fact_{int(f)}_query_{int(q)}_overwrite_{int(o)}":
+                      {m: metric(model, f, q, o, m) for m in modes}
+                      for f in (False, True) for q in (False, True) for o in (False, True)}
+            print(json.dumps(dict(seed=args.seed, steps=args.steps, mixed_queries=mixed,
+                                  trained_retrieval=enabled,
+                                  parameters=sum(p.numel() for p in model.parameters()),
+                                  results=result)), flush=True)
 
 
 if __name__ == "__main__":
