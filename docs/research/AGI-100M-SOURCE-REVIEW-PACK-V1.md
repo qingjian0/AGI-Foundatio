@@ -379,6 +379,17 @@
 - Exclusions, unresolved questions, decision rationale: {{fill}}
 - Evidence snapshot date and immutable artifact hash: {{fill}}
 
+## Non-active sources: reserve or quarantine, excluded from this mixture
+
+| Source ID | State | Registry note |
+|---|---|---|
+| `fineweb2_multilingual_wikipedia_reserve` | reserve_only | CC-BY-SA/GFDL attribution and share-alike need a separate written review. |
+| `gair_mathpile_commercial_reserve` | reserve_only | Gated dataset; access was not granted to the connected account. |
+| `openwebmath_quarantine` | quarantined | Explicit license metadata is missing in the inspected source record. |
+| `codeparrot_github_code_clean_quarantine` | quarantined | A dataset-level Apache tag does not establish one license for upstream code. |
+
+These four entries are outside the active 2B-byte mixture and must not enter ingestion through this review packet.
+
 ## Completion criteria
 
 - 14 active sources have individual review records; current mixture totals 2,000,000,000 UTF-8 bytes.
