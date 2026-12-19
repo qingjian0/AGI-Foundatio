@@ -38,22 +38,49 @@ except ModuleNotFoundError:
 def canonical_license(value: Any) -> str:
     if not isinstance(value, str):
         return ""
-    normalized = value.strip().lower().replace("_", "-").replace(" ", "-")
-    if normalized.startswith("license:"):
-        normalized = normalized.split(":", 1)[1]
+    raw = value.strip().lower().replace("_", "-")
+    if raw.startswith("license:"):
+        raw = raw.split(":", 1)[1].strip()
+
+    # Dataset rows often carry a human-readable label plus the exact Creative
+    # Commons URL. Prefer that versioned URL over the ambiguous label.
+    cc_url_patterns = (
+        (r"creativecommons\\.org/licenses/by/4\\.0(?:/|\\b)", "cc-by-4.0"),
+        (r"creativecommons\\.org/licenses/by-sa/4\\.0(?:/|\\b)", "cc-by-sa-4.0"),
+        (r"creativecommons\\.org/licenses/by-nc/4\\.0(?:/|\\b)", "cc-by-nc-4.0"),
+        (r"creativecommons\\.org/licenses/by-nc-sa/4\\.0(?:/|\\b)", "cc-by-nc-sa-4.0"),
+        (r"creativecommons\\.org/licenses/by-nd/4\\.0(?:/|\\b)", "cc-by-nd-4.0"),
+        (r"creativecommons\\.org/licenses/by-nc-nd/4\\.0(?:/|\\b)", "cc-by-nc-nd-4.0"),
+        (r"creativecommons\\.org/publicdomain/zero/1\\.0(?:/|\\b)", "cc0-1.0"),
+    )
+    for pattern, license_id in cc_url_patterns:
+        if re.search(pattern, raw):
+            return license_id
+
+    normalized = re.sub(r"[\\s_]+", "-", raw).strip("- .;,")
     aliases = {
-        "public-domain": "public-domain-us",
         "public-domain-us": "public-domain-us",
         "us-public-domain": "public-domain-us",
+        "public-domain-(us)": "public-domain-us",
+        "public-domain-united-states": "public-domain-us",
         "cc0": "cc0-1.0",
         "cc0-1.0": "cc0-1.0",
-        "cc-by": "cc-by-4.0",
         "cc-by-4.0": "cc-by-4.0",
+        "cc-by-v4.0": "cc-by-4.0",
+        "cc-by-sa-4.0": "cc-by-sa-4.0",
+        "cc-by-nc-4.0": "cc-by-nc-4.0",
+        "cc-by-nc-sa-4.0": "cc-by-nc-sa-4.0",
+        "cc-by-nd-4.0": "cc-by-nd-4.0",
+        "cc-by-nc-nd-4.0": "cc-by-nc-nd-4.0",
         "mit-license": "mit",
         "apache-license-2.0": "apache-2.0",
+        "apache-2.0-license": "apache-2.0",
+        "bsd-2-clause-license": "bsd-2-clause",
+        "bsd-3-clause-license": "bsd-3-clause",
+        "isc-license": "isc",
+        "zlib-license": "zlib",
     }
     return aliases.get(normalized, normalized)
-
 
 def normalize_text(value: str) -> str:
     normalized = unicodedata.normalize("NFC", value)
