@@ -198,16 +198,24 @@ def validate_packet(
                 if manifest_row is None:
                     missing.append("approvals-v1.json entry")
                 else:
-                    for field in ("approval_id", "reviewer", "reviewed_at", "license_basis", "permitted_use"):
+                    approval_fields = (
+                        "approval_id", "reviewer", "reviewed_at", "license_basis",
+                        "permitted_use", "decision", "source_card_url",
+                        "license_terms_url", "decision_rationale",
+                        "evidence_snapshot_uri", "evidence_snapshot_sha256",
+                    )
+                    if source.get("record_license_required"):
+                        approval_fields += ("record_license_basis",)
+                    for field in approval_fields:
                         if manifest_row.get(field) != review.get(field):
                             missing.append("approvals-v1.json:" + field)
                     for field in ("dataset_id", "revision", "config", "split"):
                         if manifest_row.get(field) != expected.get(field):
                             missing.append("approvals-v1.json:" + field)
-                    if manifest_row.get("evidence_snapshot_sha256") != review.get("evidence_snapshot_sha256"):
-                        missing.append("approvals-v1.json:evidence_snapshot_sha256")
                 approved.append(source_id)
             else:
+                if source_id in approval_map:
+                    missing.append("approvals-v1.json:decision-not-approved")
                 pending.append(source_id)
         if mismatches or missing:
             invalid.append(source_id)
