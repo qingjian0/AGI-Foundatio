@@ -252,7 +252,7 @@ def validate_checkpoint_contract(
         raise ValueError("checkpoint contract differs from corpus or training configuration")
     completed_steps = checkpoint.get("completed_steps")
     if isinstance(completed_steps, bool) or not isinstance(completed_steps, int):
-        raise ValueError("checkpoint completed_steps must be an integer")
+        raise TypeError("checkpoint completed_steps must be an integer")
     if not 0 <= completed_steps <= total_steps:
         raise ValueError("checkpoint completed_steps is outside the requested budget")
     for key in ("model_state_dict", "optimizer_state_dict", "train_rng_state", "torch_rng_state"):
