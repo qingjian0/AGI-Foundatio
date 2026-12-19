@@ -1,0 +1,35 @@
+# 手机云端 AGI-100M 训练入口说明
+
+## 目的
+
+`notebooks/agi100m_phone_cloud_training.ipynb` 将 PR #52 的可恢复 UTF-8 Byte 训练器接入 Kaggle GPU。它是 linear-attention 家族的 10M byte-token 短程 pilot，不是最终架构决策，也不构成智能能力结果。
+
+## 当前状态
+
+- 训练器：`scripts/train_agi_100m_linear_attention.py`，PR #52。
+- Notebook 固定到训练器提交 `0fc71d57b635238d666a85ab295e215769acaae5`。
+- 发布校验要求精确 2,000,000,000 字节、14 个活动来源、registry/mixture/approval 记录匹配以及 corpus SHA-256 一致。
+- 当前数据审核状态为 0/14 来源批准，没有正式语料 release；Notebook 会在强校验处停止。
+- Kaggle 实机 GPU 执行和跨会话恢复尚未验证。
+
+## Kaggle 使用
+
+在 Kaggle 新建 GPU Notebook，挂载正式 Dataset，提供以下路径：
+
+```text
+/kaggle/input/agi-approved-byte-corpus/
+  corpus.bin
+  release-manifest.json
+```
+
+顺序运行 Notebook 单元格。默认预算 10,000,384 byte-tokens，batch=1、sequence=2,048、gradient accumulation=1，共 4,883 个 optimizer steps。首次训练保持 `RESUME_CHECKPOINT=None`。结束后保存带 Output 的 Notebook Version。恢复时将已持久化 checkpoint 挂载为输入 Dataset 并填写路径，保持语料 hash、模型 manifest、seed、预算及其他训练参数完全相同。
+
+不得用 `--dry-run` 或合成输入冒充真实语料训练；Notebook 不绕过发布门。
+
+## 已知限制
+
+1. 只接入 linear-attention 100M 候选；公平跨架构训练未完成。
+2. 10M pilot 用于训练闭环、吞吐和 bits/byte 基线，不证明理解、推理或 AGI。
+3. 当前模型上下文上限为 2,048 bytes，未达到最终长上下文目标。
+4. Kaggle `/kaggle/working` 在会话中断后不会自动变成持久 checkpoint；需先保存 Notebook Version / Output，再跨会话挂载恢复。
+5. PR #52 的 CPU 回归成功不等于真实云 GPU 训练已经跑通。
