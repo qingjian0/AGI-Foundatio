@@ -343,8 +343,8 @@ def test_interrupted_cpu_training_matches_continuous_run(tmp_path, monkeypatch, 
         result = subprocess.run(
             [
                 sys.executable, "-c",
-                "import runpy, sys, pathlib; "
-                "runpy.run_path(sys.argv[1])['_interrupt_worker'](pathlib.Path(sys.argv[2]))",
+                ("import runpy, sys, pathlib; "
+                "runpy.run_path(sys.argv[1])['_interrupt_worker'](pathlib.Path(sys.argv[2]))"),
                 str(Path(__file__).resolve()), str(worker),
             ],
             cwd=ROOT, timeout=90, check=False,
