@@ -1,0 +1,65 @@
+{
+  "kind": "same_original_text_sequence_cost_no_training",
+  "sentencepiece_version": "0.2.1",
+  "tokenizer_sha256": "00fc50f5f3763ef389985e8009c2cc739d765afb612cac45e6af6840ab3abae8",
+  "vocabulary": 16384,
+  "inputs": [
+    {
+      "file": "train.jsonl",
+      "sha256": "3c3ac1ac7d19af8f2f27cee330545f2e3712ebe5d7656523d45a9dd7d10a2fdb"
+    },
+    {
+      "file": "validation.jsonl",
+      "sha256": "caf5b25e211a80b4bd12e4e8cebd35723934f39919c5798c5119e873559e7a01"
+    },
+    {
+      "file": "test.jsonl",
+      "sha256": "aa50c33a3519736fc9c36bf023cc2286043ce4cfeb9eee3933c7a88e02501eb9"
+    }
+  ],
+  "splits": {
+    "test": {
+      "documents": 1,
+      "utf8_byte_tokens": 15197,
+      "sentencepiece_without_eos": 3697,
+      "sentencepiece_with_one_eos_per_document": 3698,
+      "raw_bytes_per_piece": 4.110630240735731,
+      "observed_min_bytes_per_piece": 4.110630240735731,
+      "observed_max_bytes_per_piece": 4.110630240735731,
+      "estimate_original_bytes_per_2048_sentencepiece_tokens": 8419,
+      "exact_text_roundtrip_documents": 0
+    },
+    "train": {
+      "documents": 14,
+      "utf8_byte_tokens": 209120,
+      "sentencepiece_without_eos": 43207,
+      "sentencepiece_with_one_eos_per_document": 43221,
+      "raw_bytes_per_piece": 4.839956488531951,
+      "observed_min_bytes_per_piece": 4.559663493469117,
+      "observed_max_bytes_per_piece": 5.55632183908046,
+      "estimate_original_bytes_per_2048_sentencepiece_tokens": 9912,
+      "exact_text_roundtrip_documents": 0
+    },
+    "validation": {
+      "documents": 1,
+      "utf8_byte_tokens": 37042,
+      "sentencepiece_without_eos": 8289,
+      "sentencepiece_with_one_eos_per_document": 8290,
+      "raw_bytes_per_piece": 4.468814090963928,
+      "observed_min_bytes_per_piece": 4.468814090963928,
+      "observed_max_bytes_per_piece": 4.468814090963928,
+      "estimate_original_bytes_per_2048_sentencepiece_tokens": 9152,
+      "exact_text_roundtrip_documents": 0
+    }
+  },
+  "caveats": [
+    "Neither primary count includes document separators; with-EOS count is separate.",
+    "Byte means 1 ID per original UTF-8 byte, not 1 ID per Unicode character.",
+    "Capacity is estimated from aggregate ratios, not a measured long-context window.",
+    "SentencePiece normalization can discard textual distinctions; exact roundtrips are counted.",
+    "English tutorial is one domain; no training, quality or throughput inference."
+  ],
+  "source_revision": "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7",
+  "training_pipeline_revision": "97dc968ae0cb252891acba6592a78a6b17ca9773",
+  "tokenizer_note": "Retrained via scripts/train_tokenizer.py on train.jsonl only. EOS counts match the earlier pilot, but the serialized model hash differs; this is not the delivered pilot model file."
+}
