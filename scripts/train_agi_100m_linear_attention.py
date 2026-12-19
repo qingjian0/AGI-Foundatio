@@ -125,6 +125,27 @@ def validate_release_manifest(
     registry = json.loads(registry_path.read_text(encoding="utf-8"))
     mixture = json.loads(mixture_path.read_text(encoding="utf-8"))
     approval_manifest = json.loads(approvals_path.read_text(encoding="utf-8"))
+    review_packet = read_review_json(review_packet_path)
+    review_audit = validate_packet(
+        registry,
+        mixture,
+        review_packet,
+        approval_manifest,
+        registry_blob_sha1=git_blob_sha1(registry_path),
+        mixture_blob_sha1=git_blob_sha1(mixture_path),
+        strict_approved=True,
+    )
+    if review_audit["status"] != "all_active_sources_approved":
+        details = review_audit["errors"] or review_audit["pending_source_ids"]
+        raise ValueError("source review evidence gate failed: " + "; ".join(details))
+    packet_sha256 = hashlib.sha256(review_packet_path.read_bytes()).hexdigest()
+    packet_git_blob_sha1 = git_blob_sha1(review_packet_path)
+    if release.get("source_review_packet_sha256") != packet_sha256:
+        raise ValueError("release source-review packet SHA-256 does not match current packet")
+    if release.get("source_review_packet_git_blob_sha1") != packet_git_blob_sha1:
+        raise ValueError("release source-review packet Git blob SHA-1 does not match current packet")
+    if release.get("source_review_audit_schema") != review_audit["schema_version"]:
+        raise ValueError("release source-review audit schema does not match current validator")
     if release.get("status") != "prepared":
         raise ValueError("corpus release status must be 'prepared'")
     target_bytes = int(release.get("target_bytes", -1))
