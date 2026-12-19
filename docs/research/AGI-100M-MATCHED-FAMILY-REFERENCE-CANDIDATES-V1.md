@@ -188,3 +188,26 @@ A second four-family full-context AdamW workflow also completed **4/4 successful
 | Linear Attention | 49.423 | 147.821 | 0.866 | 198.110 | 3,007,528,960 B | 799,771,140 |
 
 The optimizer-step timing order differs from the earlier run 50356797726, which is expected for separate hosted CPU executions; do not average runs or infer a stable winner from one-step timings. The repeated evidence strengthens the engineering conclusion that all four family references can execute the 2,048-token AdamW smoke, while matched-token learning curves, multi-seed capability evaluation, and same-accelerator throughput comparison remain outstanding. **Formal 100M training runs remain 0.**
+
+
+## 14. Latest full-context repeat on the diagnostic-validation commit — 2026-12-19
+
+The subsequent PR validation commit also produced a fresh four-family profile: [Run 50438020504](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50438020504), with all four jobs successful. The paired full-context AdamW workflow [Run 50438020480](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50438020480) also completed 4/4 successfully. Conditions remained CPU, PyTorch 2.16.0+cpu, one thread, batch 1, FP32, context 2,048; AdamW used lr 3e-4, betas (0.9, 0.95), weight decay 0.1, foreach disabled.
+
+| Family | Forward (s) | Backward (s) | Forward tok/s | Backward tok/s | Peak RSS after backward |
+|---|---:|---:|---:|---:|---:|
+| Transformer | 11.698 | 18.234 | 175.08 | 112.32 | 5.853 GB |
+| Diagonal SSM | 12.826 | 26.186 | 159.68 | 78.21 | 3.959 GB |
+| RWKV-inspired | 7.976 | 22.048 | 256.79 | 92.89 | 4.380 GB |
+| Linear Attention | 68.346 | 193.446 | 29.97 | 10.59 | 3.001 GB |
+
+| Family | AdamW step (s) | Total forward+backward+step (s) | Peak RSS after step | AdamW state bytes |
+|---|---:|---:|---:|---:|
+| Transformer | 0.306 | 30.791 | 5.919 GB | 800,198,220 |
+| Diagonal SSM | 0.202 | 38.163 | 4.113 GB | 799,994,508 |
+| RWKV-inspired | 0.340 | 28.952 | 4.371 GB | 799,998,828 |
+| Linear Attention | 0.905 | 258.763 | 3.020 GB | 799,771,140 |
+
+All four profile and optimizer-step artifacts report finite gradients; all optimizer reports show finite state and a changed parameter probe. The Transformer memory ladder passed 256/512/1,024/2,048. This repeat continues to show that all four references can execute a full-context CPU AdamW smoke. RWKV has the lowest total time in this particular paired run, while Transformer remains competitive; run-to-run ordering varies, so no family is promoted from these isolated CPU measurements.
+
+Formal matched-budget training remains 0. GPU throughput, frozen-data matched-token learning curves, multi-seed evaluation, and held-out task comparisons remain the promotion gates.
