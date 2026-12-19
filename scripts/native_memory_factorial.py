@@ -39,8 +39,8 @@ def oracle(text, fact_held, query_held):
     return state[re.fullmatch(query_pat, query)[1]]
 
 
-def paired(rng, fact_held, query_held, overwrite):
-    target, untouched, decoy, other = rng.sample(KEYS, 4)
+def paired(rng, fact_held, query_held, overwrite, pool=KEYS):
+    target, untouched, decoy, other = rng.sample(pool, 4)
     old, new, keep, distract = rng.sample("12345678", 4)
     positions = rng.sample(range(3), 2)
     prior, current = sorted(positions)
@@ -110,6 +110,76 @@ def styled(example_text, answer, style):
     return example_text[:match.start()] + question, answer
 
 
+# Same length and same character inventory; these spellings never train.
+NEW_KEYS = ("Aen", "Bea", "Eia", "Iva", "Lio", "Moe", "Nae", "Zia")
+assert not set(NEW_KEYS) & set(KEYS)
+assert set("".join(NEW_KEYS)) <= set("".join(KEYS))
+
+
+@torch.inference_mode()
+def intervene(model, fact_held, query_held, pool):
+    rng = random.Random(97_333)
+    cases = [paired(rng, fact_held, query_held, True, pool) for _ in range(96)]
+    examples = [row for group, _, _ in cases for row in group]
+    x, y = encode(examples)
+    swaps = {"target": [], "unrelated": []}
+    alternatives = []
+    missed = 0
+    for group, (old, new), _ in cases:
+        for i, (txt, _) in enumerate(group):
+            locs = {m[0]: m.start() for m in re.finditer(r"[1-8]", txt)}
+            if len(locs) != 4:
+                missed += 1
+                # Do not treat an unparsed intervention as measured evidence.
+                continue
+            swaps["target"].append((locs[old], locs[new]))
+            others = sorted(v for v in locs if v not in (old, new))
+            swaps["unrelated"].append(tuple(locs[v] for v in others))
+        alternatives += [ord(old), ord(new)]
+    if missed:
+        return {"maps": len(cases), "missed_parse": missed}
+    alt = torch.tensor(alternatives).reshape(-1, 2)
+    y = y.reshape(-1, 4)
+    preds = {}
+    for mode in ("aligned", "off", "target", "unrelated"):
+        model.enabled = mode != "off"
+        chunks = []
+        for start in range(0, len(x), 16):
+            batch = x[start:start + 16]
+            hook = None
+            if mode in swaps:
+                pos = torch.tensor(swaps[mode][start:start + len(batch)])
+                ids = torch.arange(len(batch))
+                def exchange(_module, _inputs, value):
+                    changed = value.clone()
+                    changed[ids, pos[:, 0]] = value[ids, pos[:, 1]]
+                    changed[ids, pos[:, 1]] = value[ids, pos[:, 0]]
+                    return changed
+                hook = model.v.register_forward_hook(exchange)
+            try:
+                chunks.append(model(batch)[:, -1].argmax(-1))
+            finally:
+                if hook is not None:
+                    hook.remove()
+        preds[mode] = torch.cat(chunks).reshape(-1, 4)
+    baseline_correct = preds["aligned"][:, :2].eq(y[:, :2])
+    result = {"maps": len(cases), "missed_parse": 0,
+              "eligible_baseline_target_responses": int(baseline_correct.sum())}
+    for mode, pred in preds.items():
+        h = pred.eq(y)
+        follow = pred[:, :2].eq(alt)
+        result[mode] = dict(target_both=int(h[:, :2].all(1).sum()),
+                            retained_both=int(h[:, 2:].all(1).sum()),
+                            joint_all=int(h.all(1).sum()),
+                            follows_stale=int(follow.sum()),
+                            follows_stale_given_baseline_correct=int((follow & baseline_correct).sum()),
+                            valid_digits=int(((pred >= ord("1")) & (pred <= ord("8"))).sum()))
+    result["target_minus_unrelated_conditional_follow"] = (
+        result["target"]["follows_stale_given_baseline_correct"] -
+        result["unrelated"]["follows_stale_given_baseline_correct"])
+    return result
+
+
 def layout_group(rows, layout_index):
     # Fixed previous layout A B A* D versus uniform among the three orders
     # where original A precedes update A* and decoy D remains last.
@@ -132,8 +202,8 @@ def main():
     p.add_argument("--steps", type=int, default=200)
     args = p.parse_args()
     torch.set_num_threads(1)
-    for randomized in (False, True):
-        for enabled in (False, True):
+    for randomized in (True,):
+        for enabled in (True,):
             torch.manual_seed(args.seed)
             model = RetrievalLM(enabled)
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
@@ -165,10 +235,10 @@ def main():
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
                 opt.step()
             model.eval()
-            modes = ("aligned", "off", "rotated_values") if enabled else ("off",)
-            result = {f"fact_{int(f)}_query_{int(q)}_overwrite_{int(o)}":
-                      {m: metric(model, f, q, o, m) for m in modes}
-                      for f in (False, True) for q in (False, True) for o in (False, True)}
+            result = {f"entity_{label}_surface_{int(held)}":
+                      intervene(model, held, held, pool)
+                      for held in (False, True)
+                      for label, pool in (("seen", KEYS), ("novel", NEW_KEYS))}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
                                   trained_retrieval=enabled,
