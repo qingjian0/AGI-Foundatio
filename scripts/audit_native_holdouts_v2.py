@@ -27,6 +27,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for option in ("repo", "archive", "fixture", "report"):
         p.add_argument("--" + option, required=True, type=Path)
+    p.add_argument("--fit-extra", type=Path, help="Extra authored training JSON; never read from a holdout")
     args = p.parse_args()
     repo, archive = args.repo.resolve(), args.archive.resolve()
     rev = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
@@ -41,6 +42,17 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         split_manifest = prepare(archive, out)
+        extras = []
+        if args.fit_extra:
+            extras = json.loads(args.fit_extra.read_text(encoding="utf-8"))
+            if not isinstance(extras, list) or any(not isinstance(d, str) or not d.strip() for d in extras):
+                raise ValueError("Expected nonempty authored training documents")
+            if not extras or len({norm(d) for d in extras}) != len(extras):
+                raise ValueError("Empty or duplicate training additions")
+            with (out / "train.jsonl").open("a", encoding="utf-8") as f:
+                for i, body in enumerate(extras):
+                    f.write(json.dumps({"text": body, "split": "train",
+                                        "record_id": f"fit-extra-{i}"}, ensure_ascii=False) + "\n")
         bundle = out / "reversible"
         run(repo, "experiment_reversible_sentencepiece.py", "--data", out,
             "--export-candidate", bundle, log=out / "tokenizer.log")
@@ -99,7 +111,10 @@ def main():
         report = {"kind": "static-authored-holdout-gate-not-model-eval", "fixture_sha256": sha(args.fixture),
                   "tokenizer_sha256": sha(model), "tokenizer_profile_sha256": sha(bundle / "profile.json"),
                   "trainer_sha": rev, "source_sha": REV, "source_archive_sha256": sha(archive),
-                  "split_manifest": split_manifest, "checks": per_split, "topic_groups": sorted(groups),
+                  "split_manifest": split_manifest, "checks": per_split,
+                  "fit_extra": [{"bytes": len(d.encode("utf-8")),
+                                 "sha256": hashlib.sha256(d.encode("utf-8")).hexdigest()} for d in extras],
+                  "fit_extra_file_sha256": sha(args.fit_extra) if args.fit_extra else None, "topic_groups": sorted(groups),
                   "limits": "NFKC/casefold/whitespace exact containment and shared 32-character windows only, no fuzzy paraphrase or translation detection; no checkpoints scored",
                   "stats": stats, "documents": manifest}
         args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
