@@ -8,7 +8,7 @@ This evaluator measures one checkpoint at a time. The checkpoint itself must con
 - The four registered 100M byte families: transformer, state_space, rwkv, and linear_attention. Their training checkpoint uses model_state_dict.
 - A raw PyTorch state dictionary is also accepted.
 
-The evaluator constructs the selected model from repository code, loads weights strictly, and records checkpoint SHA-256, model family, resolved candidate ID, parameter count, family-manifest SHA-256, benchmark-example SHA-256, seed, device, and source commit when available.
+The evaluator constructs the selected model from repository code, loads weights strictly, and records checkpoint SHA-256, model family, resolved candidate ID, parameter count, family-manifest SHA-256, benchmark-example SHA-256, seed, device, checkpoint provenance when supplied, and source commit when available.
 
 ## Run
 
@@ -42,3 +42,7 @@ The long-context generator places a key/value fact among distractor bytes. The r
 ## Interpretation limits
 
 The current task suite and long-context retrieval generator are synthetic diagnostics. They do not test natural-language comprehension, broad reasoning, independent causal discovery, or real-world transfer. A configured or supported window is not a measure of effective context by itself. This evaluator is the shared execution interface; the capability contract in `SINGLE-NATIVE-MODEL-CAPABILITY-CONTRACT-V1.md` remains the promotion standard.
+
+## Archived checkpoint evaluation
+
+The evaluator workflow also loads one fixed checkpoint from the completed Candidate B memory-ablation Actions artifact. This is a 129.6K-parameter synthetic copy-lookup mechanism experiment, not a natural-language-pretrained or 100M model. Its report is retained as an integration and cross-task diagnostic; it must not be used to rank the 100M family candidates.
