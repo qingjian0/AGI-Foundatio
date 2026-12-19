@@ -6,127 +6,92 @@ Status: operating protocol; does not approve any source or release.
 
 ## 1. Evidence snapshot
 
-The latest integrated-mixture audit artifact is attached to GitHub Actions run [50437460128](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50437460128), artifact `17289435489`.
+Integrated-mixture audit: [run 50437460128](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50437460128), artifact `17289435489`.
 
-- Population after the artifact's NFKC + collapsed-whitespace deduplication: 846,685 documents.
-- Sample: 600 documents, selected deterministically with seed `20261212`.
-- Allocation: 12 category × source × config strata, 50 rows per stratum.
-- Duplicate documents removed during audit preparation: 10,463; cross-category duplicates removed: 0.
-- The report status is `sample_manifest_only_pending_human_review`.
-- All five annotation columns are present but unfilled: `audited_category`, `audited_source_relevance`, `audited_language`, `audited_quality`, `audit_notes`.
-- The five source IDs represented in the integrated sample have license-review status `pending`. This is not the complete 14-source approval ledger.
+- 846,685 deduplicated documents; 600-row deterministic sample; 12 category × source × config strata, 50 rows each.
+- Seed `20261212`; 10,463 duplicates removed; 0 cross-category duplicates.
+- Status: `sample_manifest_only_pending_human_review`; all annotation fields remain blank.
+- Chinese/science pilot [run 50437460114](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50437460114) is a separate 180-row review population.
 
-The separate Chinese/science pilot on run [50437460114](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50437460114) completed acquisition and assembly for six candidate source/config shards. Its human sample and source license reviews remain separate work items; successful acquisition is not approval.
+## 2. Executable annotation schema
 
-## 2. Row-level annotation protocol
+The exact labels below match `scripts/merge_human_audit_annotations.py` and `scripts/evaluate_acquired_mixture_audit.py`. This executable contract takes precedence over conflicting shorthand in older research notes.
 
-Annotators must inspect the full available document text and the attached source/config metadata. Do not infer correctness, provenance, or license permissions from fluent prose alone.
+### `audited_category`
 
-### 2.1 `audited_category`
+`zh-general`, `en-general`, `math-logic`, `code`, `science-tech`, `books-encyclopedia`, `education-tutorials`, `other-languages`, `uncertain`.
 
-Choose one primary content category:
+Classify dominant training-use domain, not merely language. An English scientific paper is `science-tech`; Chinese mathematical proofs are `math-logic`.
 
-- `zh-general`
-- `en-general`
-- `code`
-- `math-logic`
-- `science-tech`
-- `books-encyclopedia`
-- `education-tutorials`
-- `other-languages`
-- `other`
-- `uncertain`
+### `audited_source_relevance`
 
-Classify by the document's dominant content, not by the language in which it is written. An English scientific paper remains `science-tech`, not `en-general`.
+`relevant`, `partially_relevant`, `irrelevant`, `uncertain`.
 
-### 2.2 `audited_source_relevance`
+Judge alignment with declared source/config and intended category. This is not a license decision.
 
-Choose one:
+### `audited_language`
 
-- `relevant`: document matches the registered dataset/config and intended source description.
-- `partially_relevant`: mixed or weakly aligned content, with a useful portion in scope.
-- `irrelevant`: unrelated, corrupted, boilerplate-only, or clearly mismatched content.
-- `uncertain`: available text/metadata is insufficient to decide.
+`zh`, `en`, `mixed`, `other`, `uncertain`.
 
-Record a short reason in `audit_notes` for every `partially_relevant`, `irrelevant`, or `uncertain` decision.
+Judge substantive content language. Code identifiers and math notation do not make a document English.
 
-### 2.3 `audited_language`
+### `audited_quality`
 
-Choose the dominant language tag used by the project, preserving distinctions between Chinese, English, mixed-language, and other languages. Use `mixed` when substantial content is genuinely multilingual; do not use it merely because proper nouns or code identifiers are foreign.
+`high`, `medium`, `low`, `unusable`, `uncertain`.
 
-### 2.4 `audited_quality`
+- `high`: coherent, substantive, sufficiently complete, readable, useful.
+- `medium`: mostly useful with notable noise, missing context, or formatting defects.
+- `low`: repetitive, shallow, severely incomplete, or materially affected by extraction artifacts.
+- `unusable`: empty, garbled, spam-like, boilerplate-only, or non-content.
+- `uncertain`: insufficient evidence or expertise.
 
-Use an ordinal 1–5 scale:
+This is a categorical rubric, not a 1–5 numeric score. Quality is not a factuality or license verdict. Any `uncertain` label requires a non-empty `audit_notes` value.
 
-- `5`: coherent, information-dense, well-structured, and useful for the declared category.
-- `4`: good quality with minor noise or formatting issues.
-- `3`: usable but noticeably noisy, repetitive, shallow, or incomplete.
-- `2`: mostly low-value, malformed, boilerplate-heavy, or weakly relevant.
-- `1`: unusable, corrupted, spam-like, nonsensical, or effectively empty.
+## 3. Automated review packet
 
-Quality is about training usefulness and text integrity. It is not a factuality, safety, copyright, or license verdict.
+The acquisition audit workflow now exports:
 
-### 2.5 `audit_notes`
+- `reviewer-a-600.csv`: all 600 records.
+- `reviewer-b-double-review.csv`: deterministic 20% overlap, stratified across all 12 strata (120 records for the current sample).
+- `review-packet-manifest.json`: source sample SHA-256, seed, per-stratum counts, overlap size, and exact merge schema.
 
-Use concise, evidence-based notes. Record the visible reason for category mismatch, language ambiguity, quality defects, duplicated boilerplate, truncation, or suspicious metadata. Do not copy large passages from the source document.
+Exporter: `scripts/export_acquired_mixture_audit.py`. Both CSVs preserve document ID, full text, source/config/revision, content hash, predicted category, stratum, and sampling weight. Annotation columns begin blank. The second reviewer must work independently without seeing the first reviewer's labels.
 
-## 3. Review workflow and quality control
+Preserve both raw CSVs. Adjudicate disagreements into a separate final CSV; do not overwrite either original annotation packet.
 
-1. Preserve the original JSONL and its SHA-256. Annotate a separate copy; never overwrite the acquisition artifact.
-2. Complete all 600 rows. Empty fields are unresolved, not implicit approvals.
-3. Double-annotate a fixed 10% subset (60 rows), stratified across all 12 strata. Keep annotator identities and independent first-pass labels.
-4. Resolve disagreements through a recorded adjudication pass. Never silently replace the first labels.
-5. Report raw agreement and category/language agreement separately; for ordinal quality, report exact agreement and weighted agreement.
-6. Calculate population-weighted estimates using each row's stratum expansion weight. Also report unweighted sample counts so the weighting is auditable.
-7. Publish per-stratum counts, unresolved rows, disagreement counts, and confidence intervals. Do not report only a pooled score.
-8. Keep the 180-row Chinese/science pilot review separate from the 600-row integrated-mixture review. Do not combine their denominators.
+## 4. Merge and evaluate
 
-The 10% overlap is a quality-control allocation, not a replacement for annotating the remaining rows.
+The adjudicated final CSV must contain these exact columns:
 
-## 4. Source-level provenance and license review are separate gates
+```text
+文档ID,人工类别,来源相关性,人工语言,人工质量,审核备注
+```
 
-A positive row-level quality label does not approve a dataset source. For each active source, record:
+```bash
+python scripts/merge_human_audit_annotations.py \
+  --sample /path/to/human-audit-sample.jsonl \
+  --annotations-csv /path/to/adjudicated-final.csv \
+  --output data/human-audit-labeled.jsonl \
+  --report data/human-audit-merge-report.json \
+  --require-complete
 
-- exact dataset ID and configuration;
-- pinned revision/content hash;
-- upstream dataset card and license URL;
-- license identifier and any additional terms;
-- attribution requirements;
-- permitted-use determination for model training and redistribution;
-- upstream component/subset provenance where applicable;
-- reviewer, review timestamp, decision, and approval ID.
+python scripts/evaluate_acquired_mixture_audit.py \
+  --input data/human-audit-labeled.jsonl \
+  --output data/human-audit-evaluation.json
+```
 
-Allowed source-review states should remain explicit: `pending`, `approved`, or `rejected`. A source with missing or ambiguous terms remains pending until reviewed. Do not convert a dataset-card claim into an independently verified legal conclusion.
+Merge by `document_id`, never row number. The merge tool rejects duplicate/unknown IDs and invalid labels, and preserves original text, provenance, and sampling weights.
 
-## 5. Reporting and release calculations
+## 5. Agreement and weighted reporting
 
-The audit report must include:
+For the 120 double-reviewed rows, report per-field raw agreement, Cohen's kappa, per-class agreement, and disagreement tables. Retain both raw labels and adjudicated results.
 
-- sample artifact ID and SHA-256;
-- population and sample sizes;
-- sampling seed, stratum definitions, and expansion weights;
-- number of completed, missing, and adjudicated annotations;
-- weighted and unweighted category, language, relevance, and quality distributions;
-- per-stratum results and uncertainty intervals;
-- source-level review status, kept separate from row labels.
+For population estimates, use supplied stratum expansion weights. Publish weighted and unweighted distributions, coverage, effective sample size, per-stratum counts, and stratified uncertainty intervals. Keep the 180-row Chinese/science pilot separate from the 600-row integrated audit.
 
-The current release target uses the `identity_utf8_byte_v1` tokenizer. Count only the globally deduplicated, eligible, approved text with that exact tokenizer. Raw archive bytes, JSONL framing bytes, and historical SentencePiece token counts are not corpus coverage.
+## 6. Source provenance and release gate
 
-## 6. Release gate remains unchanged
+Content quality labels do not approve source rights. Each active source/config/revision requires pinned revision, dataset card, license and terms evidence, upstream component provenance, attribution/permitted-use review, reviewer, timestamp, decision, and approval ID.
 
-This protocol does not relax or replace existing gates. The current state remains:
+Current state: source approvals 0/14; formally released corpus 0; formal AGI-100M pretraining runs 0. Release requires completed human review, source-level rights review, approved-source rebuild, global deduplication, exact tokenizer recount, quota checks, contamination/privacy checks, split isolation, immutable manifest, and release hash.
 
-- source approvals: 0/14;
-- formal released corpus: 0;
-- formal AGI-100M pretraining runs: 0.
-
-Release proceeds only after the existing human-review, source-provenance/license, approved-source rebuild, global deduplication, exact byte-token recount, quota, manifest, and release-hash checks all pass.
-
-## 7. Immediate execution order
-
-1. Export the 600-row integrated sample with the five annotation fields and source metadata intact.
-2. Assign the 12 strata across annotators and reserve the 60-row overlap subset.
-3. Finish the six-source Chinese/science sample as a separate annotation batch.
-4. Complete source-by-source provenance review for all 14 active allocations.
-5. Run the adjudication and weighted reporting pipeline.
-6. Only then rebuild and recount an approved-only corpus release.
+The historical 1,207,648,609 count is SentencePiece tokens. It is not directly comparable to the separate 2B UTF-8 byte-token contract.

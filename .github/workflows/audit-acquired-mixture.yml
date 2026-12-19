@@ -12,7 +12,7 @@ on:
     paths:
       - ".github/workflows/audit-acquired-mixture.yml"
       - "scripts/audit_acquired_mixture.py"
-      - "tests/test_audit_acquired_mixture.py"
+      - "tests/test_audit_acquired_mixture.py"\n      - "scripts/export_acquired_mixture_audit.py"\n      - "tests/test_export_acquired_mixture_audit.py"
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -182,6 +182,13 @@ jobs:
               encoding="utf-8",
           )
           PY
+      - name: Build ready-to-annotate CSV packets
+        run: |
+          set -euo pipefail
+          python scripts/export_acquired_mixture_audit.py \\
+            --input /tmp/agi-mixture-audit/human-audit-sample.jsonl \\
+            --output-dir /tmp/agi-mixture-audit/review-packets \\
+            --double-review-fraction 0.20 --seed 20261219
       - name: Upload human audit pack
         uses: actions/upload-artifact@v4
         with:
