@@ -42,8 +42,16 @@ def _smoke(model: RWKVFamilyModel) -> dict[str, Any]:
         full, torch.cat((left, right), dim=1), atol=2e-5, rtol=2e-5
     )
     causal = torch.allclose(full[:, :2], changed[:, :2], atol=1e-5, rtol=1e-5)
+    stream_max_abs_error = float((full - torch.cat((left, right), dim=1)).abs().max())
+    causal_max_abs_error = float((full[:, :2] - changed[:, :2]).abs().max())
     if not stream_equivalent or not causal:
-        raise RuntimeError("RWKV streaming or causal-prefix smoke test failed")
+        raise RuntimeError(
+            "RWKV sequence invariant failed: "
+            f"streaming_equivalent={stream_equivalent}, "
+            f"stream_max_abs_error={stream_max_abs_error:.9g}, "
+            f"causal_prefix_invariant={causal}, "
+            f"causal_max_abs_error={causal_max_abs_error:.9g}"
+        )
     return {
         "forward_shape": list(logits.shape),
         "finite_outputs": True,
