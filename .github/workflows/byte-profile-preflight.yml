@@ -1,0 +1,52 @@
+name: Byte corpus and GPU profile preflight
+on:
+  pull_request:
+    branches: [research/agi-10m-1000-architecture-v2]
+    paths:
+      - '.github/workflows/byte-profile-preflight.yml'
+      - 'scripts/profile_agi_100m_family_optimizer_step.py'
+      - 'scripts/validate_corpus_plan.py'
+      - 'tests/test_corpus_review_queue.py'
+      - 'notebooks/byte_family_gpu.ipynb'
+permissions:
+  contents: read
+jobs:
+  cpu-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate plan and notebook syntax
+        run: |
+          python -m unittest discover -s tests -p test_corpus_review_queue.py
+          python scripts/validate_corpus_plan.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for cell in json.loads(Path("notebooks/byte_family_gpu.ipynb").read_text())["cells"]:
+              if cell["cell_type"] == "code":
+                  compile("".join(cell["source"]), cell["id"], "exec")
+          PY
+      - name: Run CPU regressions and ensure CUDA requests never fall back to CPU
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e '.[dev]'
+          python -m pytest tests/test_corpus_pipeline.py tests/test_corpus_staging_audit.py tests/test_profile_agi_100m_family_optimizer_step.py
+          python - <<'PY'
+          from scripts.profile_agi_100m_family_optimizer_step import profile_optimizer_step
+          try:
+              profile_optimizer_step("A100-TRF-001", sequence_length=2048, threads=1, device="cuda")
+          except RuntimeError as exc:
+              if "CUDA requested but unavailable" not in str(exc):
+                  raise
+          else:
+              raise AssertionError("CPU job accepted a CUDA profile")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: byte-corpus-plan-preflight
+          path: reports/corpus-plan-audit-v1.json
+          if-no-files-found: error
