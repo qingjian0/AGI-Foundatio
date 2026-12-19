@@ -76,9 +76,55 @@ def read(model, x, mode):
     if mode == "rotated":
         values = values.roll(1, dims=1)
     query = emb(x[:, -1]) @ model.address
-    weights = ((keys * query[:, None]).sum(-1) / 32**0.5).softmax(-1)
+    scores = (keys * query[:, None]).sum(-1) / 32**0.5
+    if mode == "last_write":
+        # Explicit inference rule, independent of the query and learned scores.
+        ids = x[:, :-1:2]
+        stale = (ids[:, :, None] == ids[:, None, :]).triu(1).any(-1)
+        scores = scores.masked_fill(stale, -torch.inf)
+    weights = scores.softmax(-1)
     retrieved = (weights.unsqueeze(-1) * values).sum(1)
     return logits + (retrieved @ emb.weight.T) * 4.0
+
+
+@torch.no_grad()
+def overwrite(model, examples, trained):
+    """Insert a second write mid-prefix, leaving trailing distractors."""
+    model.eval()
+    prefix = examples[0][::2, :-1]
+    keys, vals = prefix[:, ::2], prefix[:, 1::2]
+    n = keys.size(1)
+    alternatives = (keys[:, :1] + OFFSETS[16:]) % 32 + 128
+    valid = ~(alternatives[:, :, None] == vals[:, None, :]).any(-1)
+    # At 16 facts all 16 options might be occupied. Fail instead of leaking.
+    assert valid.any(1).all()
+    rng = torch.Generator().manual_seed(700 + n)
+    index = torch.rand(valid.shape, generator=rng).masked_fill(~valid, -1).argmax(1)
+    new = alternatives.gather(1, index[:, None])
+    cut = 2 * (n // 2)
+    a = torch.cat((prefix[:, :cut], keys[:, :1], new, prefix[:, cut:]), 1)
+    b = a.clone()
+    b[:, 1], b[:, cut + 1] = a[:, cut + 1], a[:, 1]
+    assert not (edges(a) | edges(b)) & trained
+    assert (a[:, 1] != b[:, 1]).all()
+
+    def predict(context, query, mode):
+        x = torch.cat((context, query), 1)
+        return torch.cat([read(model, part, mode).argmax(-1) for part in x.split(32)])
+
+    result = {}
+    # Probe an unchanged key that precedes the second write.
+    control = predict(prefix, keys[:, 1:2], "aligned")
+    for mode in ("aligned", "last_write"):
+        left, right = [predict(c, keys[:, :1], mode) for c in (a, b)]
+        other = torch.stack([predict(c, keys[:, 1:2], mode) for c in (a, b)])
+        ok = (left == new[:, 0]) & (right == vals[:, 0])
+        result[mode] = dict(both=int(ok.sum()), same=int((left == right).sum()),
+                            latest=int((left == new[:, 0]).sum() + (right == vals[:, 0]).sum()),
+                            unaffected_hits=int((other == vals[:, 1]).sum()),
+                            lost=int(((control == vals[:, 1]) & (other != vals[:, 1])).sum()),
+                            control_hits=int((control == vals[:, 1]).sum()))
+    return result
 
 
 def run(seed, randomized, binding=False):
@@ -136,7 +182,8 @@ def run(seed, randomized, binding=False):
     modes = ("off", "aligned", "rotated") if binding else ("off",)
     tests = {mode: {n: all_positions(model, p, mode) for n, p in probes.items()}
              for mode in modes}
-    return dict(seed=seed, familiar=matched, pair_counts=[len(trained), len(novel), len(trained & novel)], binding=binding, initial=initial, tests=tests,
+    updates = {n: overwrite(model, probes[n], trained) for n in (4, 8, 16)} if binding else {}
+    return dict(seed=seed, updates=updates, familiar=matched, pair_counts=[len(trained), len(novel), len(trained & novel)], binding=binding, initial=initial, tests=tests,
                 parameters=sum(p.numel() for p in model.parameters()),
                 randomized=randomized, maps=maps.hexdigest(),
                 full=all_positions(model, probes[4]), four_fact_input_sha256=digest, before=before, backbone_after=after)
@@ -150,6 +197,6 @@ if __name__ == "__main__":
         for field in ("maps", "before", "four_fact_input_sha256"):
             assert pair[0][field] == pair[1][field]
         for row in pair:
-            print("BINDING", json.dumps(row), flush=True)
+            print("OVERWRITE", json.dumps([seed, row["updates"]]), flush=True)
             results.append(row)
     Path("query-switch.json").write_text(json.dumps(results, indent=2) + "\n")
