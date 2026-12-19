@@ -411,7 +411,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "model_family": args.model,
             "parameter_count": parameter_count,
             "checkpoint_sha256": hashlib.sha256(args.checkpoint.read_bytes()).hexdigest(),
-            "candidate_id": args.candidate_id,
+            "candidate_id": (model_id if args.model not in {"foundation-a", "foundation-b"} else None),
             "configured_context_limit_bytes": max_context,
         },
         "evaluation": {
