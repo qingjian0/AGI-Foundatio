@@ -10,7 +10,8 @@
 - Notebook 固定到训练器提交 `0fc71d57b635238d666a85ab295e215769acaae5`。
 - 发布校验要求精确 2,000,000,000 字节、14 个活动来源、registry/mixture/approval 记录匹配以及 corpus SHA-256 一致。
 - 当前数据审核状态为 0/14 来源批准，没有正式语料 release；Notebook 会在强校验处停止。
-- Kaggle 实机 GPU 执行和跨会话恢复尚未验证。
+- Notebook 训练完成后会另行 clone 固定的 PR #55 evaluator commit `56459e9cac687c43647ed3ee67a28b6e1ff99c3b`，对同一 checkpoint 生成合成认知与上下文报告；上下文评测限制到 256/512/1024/2048 bytes。
+- Kaggle 实机 GPU 执行、实际 checkpoint 严格加载和跨会话恢复尚未验证。
 
 ## Kaggle 使用
 
@@ -22,7 +23,7 @@
   release-manifest.json
 ```
 
-顺序运行 Notebook 单元格。默认预算 10,000,384 byte-tokens，batch=1、sequence=2,048、gradient accumulation=1，共 4,883 个 optimizer steps。首次训练保持 `RESUME_CHECKPOINT=None`。结束后保存带 Output 的 Notebook Version。恢复时将已持久化 checkpoint 挂载为输入 Dataset 并填写路径，保持语料 hash、模型 manifest、seed、预算及其他训练参数完全相同。
+顺序运行 Notebook 单元格。默认预算 10,000,384 byte-tokens，batch=1、sequence=2,048、gradient accumulation=1，共 4,883 个 optimizer steps。首次训练保持 `RESUME_CHECKPOINT=None`。训练结束后 Notebook 会调用 PR #55 评测器，对刚产生的 checkpoint 生成 `native-capability-report.json`。该评测集为合成任务，只作为诊断结果。结束后保存带 Output 的 Notebook Version。恢复时将已持久化 checkpoint 挂载为输入 Dataset 并填写路径，保持语料 hash、模型 manifest、seed、预算及其他训练参数完全相同。
 
 不得用 `--dry-run` 或合成输入冒充真实语料训练；Notebook 不绕过发布门。
 
@@ -32,4 +33,4 @@
 2. 10M pilot 用于训练闭环、吞吐和 bits/byte 基线，不证明理解、推理或 AGI。
 3. 当前模型上下文上限为 2,048 bytes，未达到最终长上下文目标。
 4. Kaggle `/kaggle/working` 在会话中断后不会自动变成持久 checkpoint；需先保存 Notebook Version / Output，再跨会话挂载恢复。
-5. PR #52 的 CPU 回归成功不等于真实云 GPU 训练已经跑通。
+5. PR #52 的 CPU 回归成功不等于真实云 GPU 训练已经跑通；PR #55 的 evaluator 源码支持 trainer 的 `model_state_dict` 格式，参数量和架构 manifest 对齐，但 Notebook 中的跨分支 checkpoint 实际加载尚未执行。
