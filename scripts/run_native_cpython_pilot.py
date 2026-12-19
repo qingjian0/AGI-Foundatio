@@ -16,7 +16,8 @@ REV = "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7"
 ARCHIVE_SHA256 = "37c8e18b35e659da6ff4db74caea50ed4170cf66c6d51f97d22e436e338d7b5b"
 TRAINER_REV = "ffda9b5dec3a4d8a91eac168e1c2ce6ce064691b"
 REVERSIBLE_TRAINER_REV = "094ac0ca35f7de3f34455aac6ce00539da8f90af"
-BATCH, SEQ, SEED, EVAL_BATCHES = 1, 128, 17, 8
+BATCH, SEQ, DEFAULT_SEED, EVAL_BATCHES = 1, 128, 17, 8
+VALIDATION_SEED = 18
 EXPECTED_PARAMETERS = 97_632_000
 SPLITS = {"classes.rst": "validation", "stdlib2.rst": "test"}
 
@@ -94,6 +95,7 @@ def main():
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--steps", type=int, default=12)
     parser.add_argument("--reversible", action="store_true", help="Use the separately fitted raw-text profile")
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     args = parser.parse_args()
     repo, archive, out = args.repo.resolve(), args.archive.resolve(), args.out.resolve()
     actual = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
@@ -150,12 +152,12 @@ def main():
                                dtype=torch.int32)
 
     def eval_validation(model):
-        loss = evaluate(model, heldout(), BATCH, SEQ, device, EVAL_BATCHES, SEED + 1)
+        loss = evaluate(model, heldout(), BATCH, SEQ, device, EVAL_BATCHES, VALIDATION_SEED)
         if not math.isfinite(loss):
             raise ValueError("Non-finite validation loss")
         return loss
 
-    torch.manual_seed(SEED)
+    torch.manual_seed(args.seed)
     initial = AGI100MLM(LMConfig()).to(device)
     actual_parameters = sum(p.numel() for p in initial.parameters() if p.requires_grad)
     if actual_parameters != EXPECTED_PARAMETERS:
@@ -171,8 +173,8 @@ def main():
         "--validation-tokens-format", "raw-int32",
         "--validation-token-manifest", out / "validation.manifest.json",
         "--checkpoint", checkpoint, "--steps", half, "--total-steps", args.steps,
-        "--batch-size", BATCH, "--sequence-length", SEQ, "--eval-interval", half,
-        "--eval-batches", EVAL_BATCHES, "--device", args.device, "--seed", SEED,
+        "--batch-size", BATCH, "--sequence-length", SEQ, "--eval-interval", 0,
+        "--eval-batches", EVAL_BATCHES, "--device", args.device, "--seed", args.seed,
         "--require-disk-backed-tokens",
     ]
     if profile is not None:
@@ -204,7 +206,7 @@ def main():
         "source_url": f"https://github.com/python/cpython/tree/{REV}/Doc/tutorial",
         "torch": torch.__version__, "sentencepiece": spm.__version__,
         "python": sys.version.split()[0], "device": str(device),
-        "seed": SEED, "parameters": actual_parameters, "vocabulary": actual_vocab,
+        "seed": args.seed, "validation_seed": VALIDATION_SEED, "parameters": actual_parameters, "vocabulary": actual_vocab,
         "batch_size": BATCH, "sequence_length": SEQ, "steps": args.steps, "tokens_seen": tokens_seen,
         "validation_windows": EVAL_BATCHES, "validation_nll_before": baseline,
         "validation_nll_after": end_loss, "test_evaluated": False, "documents": docs,

@@ -14,7 +14,12 @@ jobs:
   scientific-cpu-pilot:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [17, 29, 43]
     env:
+      PILOT_SEED: ${{ matrix.seed }}
       OMP_NUM_THREADS: "2"
       MKL_NUM_THREADS: "2"
     steps:
@@ -42,11 +47,54 @@ jobs:
             https://codeload.github.com/python/cpython/tar.gz/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7
           python scripts/run_native_cpython_pilot.py --reversible \
             --repo trainer-pinned --archive "$RUNNER_TEMP/cpython-pinned.tar.gz" \
-            --out "$RUNNER_TEMP/native-reversible-run" --device cpu --steps 12
+            --out "$RUNNER_TEMP/native-reversible-run" --device cpu --steps 12 --seed "$PILOT_SEED"
       - name: Upload metrics and hashes only
         uses: actions/upload-artifact@v4
         with:
-          name: native-reversible-pilot-metrics
+          name: native-reversible-pilot-metrics-${{ matrix.seed }}
           path: ${{ runner.temp }}/native-reversible-run/run.json
+          if-no-files-found: error
+          retention-days: 14
+  aggregate:
+    needs: scientific-cpu-pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-reversible-pilot-metrics-*
+          path: summaries
+      - name: Compare fixed-window validation across seeds
+        run: |
+          python - <<'PY'
+          import json, math, statistics
+          from pathlib import Path
+
+          seeds = (17, 29, 43)
+          data = [json.loads((Path("summaries") / f"native-reversible-pilot-metrics-{s}" / "run.json")
+                             .read_text(encoding="utf-8")) for s in seeds]
+          assert [r["seed"] for r in data] == list(seeds)
+          for field in ("tokenizer_sha256", "tokenizer_profile_sha256", "splits",
+                        "validation_seed", "validation_windows", "trainer_sha"):
+              assert all(r[field] == data[0][field] for r in data), field
+          rows = []
+          for r in data:
+              assert r["steps"] == 12 and r["tokens_seen"] == 1524
+              assert r["parameters"] == 97632000 and not r["test_evaluated"]
+              before, after = r["validation_nll_before"], r["validation_nll_after"]
+              assert math.isfinite(before) and math.isfinite(after)
+              rows.append({"seed": r["seed"], "before": before, "after": after,
+                           "delta": after - before})
+          report = {"runs": rows, "mean_delta": statistics.mean(r["delta"] for r in rows),
+                    "decreased": sum(r["delta"] < 0 for r in rows), "test_evaluated": False,
+                    "scope": "fixed windows in one English tutorial chapter, not generalization"}
+          out = json.dumps(report, indent=2)
+          print(out)
+          Path("seed-summary.json").write_text(out + "\n", encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-reversible-seed-summary
+          path: seed-summary.json
           if-no-files-found: error
           retention-days: 14
