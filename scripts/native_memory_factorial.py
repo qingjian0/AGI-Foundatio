@@ -110,35 +110,55 @@ def styled(example_text, answer, style):
     return example_text[:match.start()] + question, answer
 
 
+def layout_group(rows, layout_index):
+    # Fixed previous layout A B A* D versus uniform among the three orders
+    # where original A precedes update A* and decoy D remains last.
+    # Same slots on all four responses in each counterfactual group.
+    order = ((0, 1, 2, 3), (0, 2, 1, 3), (1, 0, 2, 3))[layout_index]
+    out = []
+    for txt, answer in rows:
+        *facts, query = txt.split(". ")
+        assert len(facts) == 4
+        changed = ". ".join([*(facts[i] for i in order), query])
+        assert len(txt) == len(changed) and Counter(txt) == Counter(changed)
+        assert oracle(changed, False, False) == answer
+        out.append((changed, answer))
+    return out
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--seed", type=int, required=True)
     p.add_argument("--steps", type=int, default=200)
     args = p.parse_args()
     torch.set_num_threads(1)
-    for paired_weight in (0., 1.):
+    for randomized in (False, True):
         for enabled in (False, True):
             torch.manual_seed(args.seed)
             model = RetrievalLM(enabled)
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
             rng = random.Random(args.seed + 321)
+            layout_rng = random.Random(args.seed + 7333)
+            layouts = Counter()
             model.train()
             predictions = 0
             for step in range(args.steps):
-                rows = [p for _ in range(2) for p in example(rng)[0]]
+                rows = []
+                for _ in range(2):
+                    latents = example(rng)[0]
+                    index = layout_rng.randrange(3) if randomized else 0
+                    rows.extend(layout_group(latents, index))
+                    layouts[index] += 1
                 x, y = encode([styled(*entry, (step + i // 4) % 4)
                                for i, entry in enumerate(rows)])
                 logits = model(x)[:, -1]
                 loss = F.cross_entropy(logits, y)
-                # Target rows 0,1 are a matched pair; 2,3 are untouched controls.
-                # Each pair supplies both directions, without using held-out labels.
                 pair_logits = logits.reshape(-1, 4, logits.size(-1))[:, :2]
                 pair_ids = y.reshape(-1, 4)[:, :2]
                 assert (pair_ids[:, 0] != pair_ids[:, 1]).all()
                 own = pair_logits.gather(-1, pair_ids.unsqueeze(-1)).squeeze(-1)
                 swapped = pair_logits.gather(-1, pair_ids.flip(1).unsqueeze(-1)).squeeze(-1)
-                contrast = F.softplus(1. - (own - swapped)).mean()
-                loss = loss + paired_weight * contrast
+                loss = loss + F.softplus(1. - (own - swapped)).mean()
                 predictions += y.numel()
                 opt.zero_grad()
                 loss.backward()
@@ -149,8 +169,9 @@ def main():
             result = {f"fact_{int(f)}_query_{int(q)}_overwrite_{int(o)}":
                       {m: metric(model, f, q, o, m) for m in modes}
                       for f in (False, True) for q in (False, True) for o in (False, True)}
-            print(json.dumps(dict(seed=args.seed, steps=args.steps, paired_weight=paired_weight,
-                                  predictions=predictions, trained_retrieval=enabled,
+            print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
+                                  layout_histogram=dict(layouts), predictions=predictions,
+                                  trained_retrieval=enabled,
                                   parameters=sum(p.numel() for p in model.parameters()),
                                   results=result)), flush=True)
 
