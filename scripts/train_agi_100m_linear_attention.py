@@ -39,6 +39,21 @@ except ModuleNotFoundError:
         scheduled_learning_rate,
     )
 
+try:
+    from scripts.validate_source_review_decisions import (
+        PACKET as SOURCE_REVIEW_PACKET,
+        git_blob_sha1,
+        read_json as read_review_json,
+        validate_packet,
+    )
+except ModuleNotFoundError:
+    from validate_source_review_decisions import (
+        PACKET as SOURCE_REVIEW_PACKET,
+        git_blob_sha1,
+        read_json as read_review_json,
+        validate_packet,
+    )
+
 from agi_ai.linear_attention_family import LinearAttentionFamilyModel
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +64,7 @@ DEFAULT_OUTPUT_DIR = Path("agi-100m-run")
 DEFAULT_SOURCE_REGISTRY = ROOT / "corpus/source-registry-v1.json"
 DEFAULT_MIXTURE = ROOT / "corpus/mixture-v1.json"
 DEFAULT_APPROVALS = ROOT / "corpus/approvals-v1.json"
+DEFAULT_SOURCE_REVIEW_PACKET = ROOT / "corpus/source-review-decisions-v1.json"
 EXPECTED_CORPUS_BYTES = 2_000_000_000
 EXPECTED_ACTIVE_APPROVALS = 14
 
@@ -102,12 +118,34 @@ def validate_release_manifest(
     registry_path: Path = DEFAULT_SOURCE_REGISTRY,
     mixture_path: Path = DEFAULT_MIXTURE,
     approvals_path: Path = DEFAULT_APPROVALS,
+    review_packet_path: Path = DEFAULT_SOURCE_REVIEW_PACKET,
 ) -> dict[str, Any]:
-    """Validate exact corpus bytes, all active approvals, source pins, quotas, and hash."""
+    """Validate corpus, source evidence, pins, quotas, and release hashes."""
     release = json.loads(release_manifest_path.read_text(encoding="utf-8"))
     registry = json.loads(registry_path.read_text(encoding="utf-8"))
     mixture = json.loads(mixture_path.read_text(encoding="utf-8"))
     approval_manifest = json.loads(approvals_path.read_text(encoding="utf-8"))
+    review_packet = read_review_json(review_packet_path)
+    review_audit = validate_packet(
+        registry,
+        mixture,
+        review_packet,
+        approval_manifest,
+        registry_blob_sha1=git_blob_sha1(registry_path),
+        mixture_blob_sha1=git_blob_sha1(mixture_path),
+        strict_approved=True,
+    )
+    if review_audit["status"] != "all_active_sources_approved":
+        details = review_audit["errors"] or review_audit["pending_source_ids"]
+        raise ValueError("source review evidence gate failed: " + "; ".join(details))
+    packet_sha256 = hashlib.sha256(review_packet_path.read_bytes()).hexdigest()
+    packet_git_blob_sha1 = git_blob_sha1(review_packet_path)
+    if release.get("source_review_packet_sha256") != packet_sha256:
+        raise ValueError("release source-review packet SHA-256 does not match current packet")
+    if release.get("source_review_packet_git_blob_sha1") != packet_git_blob_sha1:
+        raise ValueError("release source-review packet Git blob SHA-1 does not match current packet")
+    if release.get("source_review_audit_schema") != review_audit["schema_version"]:
+        raise ValueError("release source-review audit schema does not match current validator")
     if release.get("status") != "prepared":
         raise ValueError("corpus release status must be 'prepared'")
     target_bytes = int(release.get("target_bytes", -1))
@@ -201,6 +239,17 @@ def validate_release_manifest(
             raise ValueError(f"{source_id} approval decision is not approved")
         if approval.get("approval_id") != approval_id:
             raise ValueError(f"{source_id} release approval ID does not match approvals-v1.json")
+        evidence_pairs = (
+            ("approval_evidence_snapshot_sha256", "evidence_snapshot_sha256"),
+            ("approval_evidence_snapshot_uri", "evidence_snapshot_uri"),
+            ("source_card_url", "source_card_url"),
+            ("license_terms_url", "license_terms_url"),
+        )
+        for stats_field, approval_field in evidence_pairs:
+            if stats.get(stats_field) != approval.get(approval_field):
+                raise ValueError(
+                    f"{source_id} release {stats_field} does not match approval evidence"
+                )
         pinned_approval_ids.append(approval_id)
     if set(pinned_approval_ids) != set(approvals):
         raise ValueError("source approval list does not match per-source approval records")
