@@ -1,0 +1,87 @@
+"""Synthetic explicit byte slots, tied copy readout, learned delta gate."""
+import torch
+from torch import nn
+from torch.nn.functional import one_hot, cross_entropy
+from anc_tree_lm import LM
+
+
+class Memory(LM):
+    def __init__(self):
+        super().__init__()
+        self.gate = nn.Linear(32, 1)
+        self.scale = nn.Parameter(torch.tensor(1.))
+
+    def forward(self, k, v, q, mode='on'):
+        prefix = torch.stack((k,v), dim=-1).flatten(1)
+        seq = torch.cat((prefix,q[:,None]),1).T
+        logits, direct = super().forward(seq, True)
+        if mode == 'off':
+            return logits[-1], direct
+        if mode == 'rotate':
+            v = v.roll(1,1)
+        beta = self.gate(self.embed(k)).sigmoid()
+        slots = logits.new_zeros(len(k),32,32)
+        keys = one_hot(k-65,32).double()
+        values = one_hot(v-128,32).double()
+        for t in range(k.size(1)):
+            key = keys[:,t,:,None]
+            old = (key*slots).sum(1)
+            slots = slots + key*(beta[:,t]*(values[:,t]-old))[:,None,:]
+        read = slots[torch.arange(len(k)),q-65]
+        bonus = nn.functional.pad(read,(128,96))
+        return logits[-1]+self.scale.exp()*bonus, direct
+
+
+def draw(r,b,n):
+    # All values distinct. The overwritten key is followed by two distractors.
+    keys = torch.rand(b,32,generator=r).argsort(1)[:,:n]+65
+    values = torch.rand(b,32,generator=r).argsort(1)[:,:n+1]+128
+    k = torch.cat((keys[:,:-2],keys[:,:1],keys[:,-2:]),1)
+    return k,values,keys[:,0],keys[:,1]
+
+
+def run(seed):
+    torch.manual_seed(seed)
+    m = Memory().double()
+    opt = torch.optim.AdamW(m.parameters(),lr=.03)
+    rng = torch.Generator().manual_seed(seed)
+    direct = 0
+    for i in range(80):
+        k,v,q,u = draw(rng,32,4)
+        keep = torch.rand(32,generator=rng)<.5
+        pred,ok = m(k,v,torch.where(keep,u,q))
+        direct += ok
+        loss = cross_entropy(pred,torch.where(keep,v[:,1],v[:,-3]))
+        opt.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(m.parameters(),1.,error_if_nonfinite=True)
+        opt.step()
+    with torch.no_grad():
+        for n in (4,16):
+            r = torch.Generator().manual_seed(907+n)
+            totals = torch.zeros(6,dtype=torch.long)
+            accepted = 0
+            for _ in range(8):
+                k,v,q,u = draw(r,32,n)
+                swap = v.clone()
+                swap[:,[0,-3]] = v[:,[-3,0]]
+                def predict(vals,query,mode='on'):
+                    nonlocal accepted
+                    logits,ok = m(k,vals,query,mode)
+                    assert torch.isfinite(logits).all()
+                    accepted += ok
+                    return logits.argmax(-1)
+                p = predict(v,q)
+                hit = p==v[:,-3]
+                totals += torch.stack([hit,p==v[:,0],hit & (predict(swap,q)==v[:,0]),
+                    predict(v,u)==v[:,1],predict(v,q,'off')==v[:,-3],
+                    predict(v,q,'rotate')==v[:,-3]]).sum(1)
+            print(dict(seed=seed,keys=n,maps=256,train_direct=direct,eval_direct=accepted,
+                       counts=dict(zip(('new','stale','both_orders','retain','off','rotate'),
+                                       totals.tolist()))),flush=True)
+
+
+if __name__ == '__main__':
+    torch.set_num_threads(1)
+    for seed in (17,29,43):
+        run(seed)
