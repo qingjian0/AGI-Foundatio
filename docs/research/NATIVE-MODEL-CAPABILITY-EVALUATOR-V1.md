@@ -30,14 +30,14 @@ For a Foundation checkpoint, select `--model foundation-a` or `--model foundatio
 
 ## Report fields
 
-The report separates:
+The report records the training context separately from a hard runtime limit. The Transformer reference enforces its configured limit; the current SSM, RWKV, linear-attention, and recurrent Foundation implementations can be evaluated beyond their training context, with such rows explicitly marked as length extrapolation. Actual memory and throughput still bound each run.\n\nThe report separates:
 
 - in-distribution and held-out exact-match accuracy by task;
 - byte-token accuracy, mean next-byte NLL, multiclass Brier score, and 10-bin token ECE;
 - synthetic key retrieval accuracy by context window and evidence position;
 - unsupported context lengths, rather than silently shortening them.
 
-The long-context generator places a key/value fact among distractor bytes. The reported window is the model-visible conditioning length in UTF-8 bytes, including the teacher-forced target prefix used to score all answer bytes. A sequence-level exact match is true only when the greedy next-byte choice matches every target byte, including the newline stop byte.
+The long-context generator places a key/value fact among distractor bytes. The reported window is the model-visible conditioning length in UTF-8 bytes, including the teacher-forced target prefix used to score all answer bytes. A row above the recorded training context is an extrapolation measurement, not evidence that the model was trained to use that length. A sequence-level exact match is true only when the greedy next-byte choice matches every target byte, including the newline stop byte.
 
 ## Interpretation limits
 
