@@ -116,9 +116,7 @@ def main():
     p.add_argument("--steps", type=int, default=200)
     args = p.parse_args()
     torch.set_num_threads(1)
-    # The earlier diagnostic trained answer-only. Here both arms train on
-    # exactly the same dense next-byte targets, with a fixed weight change.
-    for answer_weight in (1, 32):
+    for paired_weight in (0., 1.):
         for enabled in (False, True):
             torch.manual_seed(args.seed)
             model = RetrievalLM(enabled)
@@ -130,11 +128,18 @@ def main():
                 rows = [p for _ in range(2) for p in example(rng)[0]]
                 x, y = encode([styled(*entry, (step + i // 4) % 4)
                                for i, entry in enumerate(rows)])
-                target = torch.cat((x[:, 1:], y[:, None]), dim=1)
-                token_loss = F.cross_entropy(model(x).transpose(1, 2), target, reduction="none")
-                loss = (token_loss[:, :-1].sum() + answer_weight * token_loss[:, -1].sum()) / (
-                    x.size(0) * (x.size(1) - 1 + answer_weight))
-                predictions += target.numel()
+                logits = model(x)[:, -1]
+                loss = F.cross_entropy(logits, y)
+                # Target rows 0,1 are a matched pair; 2,3 are untouched controls.
+                # Each pair supplies both directions, without using held-out labels.
+                pair_logits = logits.reshape(-1, 4, logits.size(-1))[:, :2]
+                pair_ids = y.reshape(-1, 4)[:, :2]
+                assert (pair_ids[:, 0] != pair_ids[:, 1]).all()
+                own = pair_logits.gather(-1, pair_ids.unsqueeze(-1)).squeeze(-1)
+                swapped = pair_logits.gather(-1, pair_ids.flip(1).unsqueeze(-1)).squeeze(-1)
+                contrast = F.softplus(1. - (own - swapped)).mean()
+                loss = loss + paired_weight * contrast
+                predictions += y.numel()
                 opt.zero_grad()
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
@@ -144,7 +149,7 @@ def main():
             result = {f"fact_{int(f)}_query_{int(q)}_overwrite_{int(o)}":
                       {m: metric(model, f, q, o, m) for m in modes}
                       for f in (False, True) for q in (False, True) for o in (False, True)}
-            print(json.dumps(dict(seed=args.seed, steps=args.steps, answer_weight=answer_weight,
+            print(json.dumps(dict(seed=args.seed, steps=args.steps, paired_weight=paired_weight,
                                   predictions=predictions, trained_retrieval=enabled,
                                   parameters=sum(p.numel() for p in model.parameters()),
                                   results=result)), flush=True)
