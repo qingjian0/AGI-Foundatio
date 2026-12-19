@@ -1,0 +1,30 @@
+name: Native exact pretrain fixture
+on:
+  push:
+    branches: [research/native-query-switch-pilot-v1]
+    paths: ['scripts/native_exact_pretrain.py','.github/workflows/native-exact-pretrain-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Generate synthetic structured byte fixture
+        run: |
+          python - <<'PY'
+          import random
+          from pathlib import Path
+          g=random.Random(17)
+          rows=[]
+          for _ in range(2048):
+              a,b=g.randrange(100),g.randrange(100)
+              rows.append(f"{a:02d}+{b:02d}={a+b:03d}\n")
+          Path('/tmp/native-fixture.txt').write_text(''.join(rows),encoding='utf-8')
+          PY
+      - run: python scripts/native_exact_pretrain.py /tmp/native-fixture.txt --steps 30 --length 32 --chunk 8 --batch 2
