@@ -74,14 +74,25 @@ def run(seed):
         opt.step()
     m.eval()
     with torch.no_grad():
-        for n in (4,16):
+        for n, shuffled in ((4,False),(16,False),(4,True),(16,True)):
             r = torch.Generator().manual_seed(907+n)
             totals = torch.zeros(6,dtype=torch.long)
             accepted = 0
             for _ in range(8):
                 k,v,q,u = draw(r,32,n)
+                rows = torch.arange(len(q))
+                if shuffled:
+                    order = torch.rand(k.shape, generator=r).argsort(1)
+                    k = k.gather(1, order)
+                    v = v.gather(1, order)
+                match = k == q[:,None]
+                assert (match.sum(1)==2).all()
+                first = match.long().argmax(1)
+                last = n - match.flip(1).long().argmax(1)
+                old, new = v[rows,first], v[rows,last]
+                kept = v[rows,(k==u[:,None]).long().argmax(1)]
                 swap = v.clone()
-                swap[:,[0,-3]] = v[:,[-3,0]]
+                swap[rows,first], swap[rows,last] = new, old
                 def predict(vals,query,mode='on'):
                     nonlocal accepted
                     logits,ok = m(k,vals,query,mode)
@@ -89,13 +100,17 @@ def run(seed):
                     accepted += ok
                     return logits.argmax(-1)
                 p = predict(v,q)
-                hit = p==v[:,-3]
-                totals += torch.stack([hit,p==v[:,0],hit & (predict(swap,q)==v[:,0]),
-                    predict(v,u)==v[:,1],predict(v,q,'off')==v[:,-3],
-                    predict(v,q,'rotate')==v[:,-3]]).sum(1)
-            print(dict(seed=seed,keys=n,maps=256,train_direct=direct,all_chunks_direct=accepted,
+                hit = p==new
+                totals += torch.stack([hit,p==old,hit & (predict(swap,q)==old),
+                    predict(v,u)==kept,predict(v,q,'off')==new,
+                    predict(v,q,'rotate')==new]).sum(1)
+            print(dict(seed=seed,shuffled=shuffled,keys=n,maps=256,train_direct=direct,all_chunks_direct=accepted,
                        counts=dict(zip(('new','stale','both_orders','retain','off','rotate'),
                                        totals.tolist()))),flush=True)
+            if not shuffled:
+                assert direct == 80 and accepted == 40
+                assert totals[:4].tolist() == [256,0,256,256]
+                assert totals[4] <= 25 and totals[5] == 0
 
 
 if __name__ == '__main__':
