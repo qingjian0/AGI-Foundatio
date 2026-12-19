@@ -1,0 +1,20 @@
+name: Native FLA reference
+on:
+  push:
+    branches: [research/native-query-switch-pilot-v1]
+    paths: ['scripts/native_fla_backend.py','.github/workflows/native-fla-reference.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip freeze
+      - run: python scripts/native_fla_backend.py --device cpu
+      - run: echo "CPU reference only; CUDA parity not verified" >> "$GITHUB_STEP_SUMMARY"
