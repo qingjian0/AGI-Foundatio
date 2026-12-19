@@ -1,0 +1,31 @@
+name: ANC certified scan reference
+on:
+  pull_request:
+    paths:
+      - 'scripts/anc_certified_scan.py'
+      - 'scripts/test_anc_certified_scan.py'
+      - '.github/workflows/anc-certified-scan.yml'
+  push:
+    branches: ['research/native-query-switch-pilot-v1']
+    paths:
+      - 'scripts/anc_certified_scan.py'
+      - 'scripts/test_anc_certified_scan.py'
+      - '.github/workflows/anc-certified-scan.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cpu-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5
+      - run: OPENBLAS_NUM_THREADS=1 python scripts/test_anc_certified_scan.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anc-certified-scan-results
+          path: anc_certified_scan_results.json
