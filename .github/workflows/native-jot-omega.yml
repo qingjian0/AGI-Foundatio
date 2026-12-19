@@ -1,0 +1,40 @@
+name: Native JOT omega optimizer
+on:
+  push:
+    branches: [research/jot-omega-ssr-pilot]
+    paths: ['scripts/native_jot_omega.py', '.github/workflows/native-jot-omega.yml']
+permissions:
+  contents: read
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Optimize and verify exact CPU policy
+        run: |
+          set -o pipefail
+          python scripts/native_jot_omega.py | tee jot-result.json
+      - name: Require honest memory accounting
+        run: |
+          python - <<'PY'
+          import json
+          r = json.load(open('jot-result.json'))
+          assert len(r['candidates']) == 7
+          assert r['chosen'] in r['candidates']
+          assert r['device'] == 'cpu'
+          assert all(x['peak_allocated_bytes'] is None and x['peak_reserved_bytes'] is None for x in r['candidates'])
+          PY
+          if python scripts/native_jot_omega.py --device cuda >cuda.log 2>&1; then exit 1; fi
+          grep 'CUDA required but unavailable' cuda.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jot-omega-cpu
+          path: jot-result.json
+          if-no-files-found: error
