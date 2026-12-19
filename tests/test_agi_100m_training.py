@@ -261,8 +261,7 @@ def test_checkpoint_contract_accepts_resume_and_rejects_drift() -> None:
         validate_checkpoint_contract(checkpoint, contract, 10)
 
 
-def test_interrupted_cpu_training_matches_continuous_run(tmp_path, monkeypatch):
-    """Exercise the actual loop and disk checkpoint with a tiny stochastic byte LM."""
+def _tiny_training_args(tmp_path, monkeypatch):
     from scripts import train_agi_100m_linear_attention as trainer
 
     class TinyModel(torch.nn.Sequential):
@@ -297,6 +296,32 @@ def test_interrupted_cpu_training_matches_continuous_run(tmp_path, monkeypatch):
         "--token-budget", "128", "--checkpoint-every", "2", "--eval-batches", "1",
     ])
     args = parse_args()
+    return trainer, args
+
+
+def _interrupt_worker(directory):
+    import os
+
+    with pytest.MonkeyPatch.context() as patch:
+        trainer, args = _tiny_training_args(directory, patch)
+        args.output_dir = directory / "interrupted"
+        save = trainer._atomic_torch_save
+
+        def exit_after_save(path, state):
+            save(path, state)
+            assert state["completed_steps"] == 2
+            os._exit(73)  # No Python teardown or in-memory handoff.
+
+        patch.setattr(trainer, "_atomic_torch_save", exit_after_save)
+        trainer.run_training(args)
+
+
+@pytest.mark.parametrize("separate_process", [False, True], ids=["local", "process-exit"])
+def test_interrupted_cpu_training_matches_continuous_run(tmp_path, monkeypatch, separate_process):
+    """Check disk recovery and ensure the trainer does not replay completed steps."""
+    import subprocess
+
+    trainer, args = _tiny_training_args(tmp_path, monkeypatch)
     args.output_dir = tmp_path / "continuous"
     reference = trainer.run_training(args)
     filename = f"seed-{args.seed}-checkpoint.pt"
@@ -312,14 +337,40 @@ def test_interrupted_cpu_training_matches_continuous_run(tmp_path, monkeypatch):
         assert state["completed_steps"] == 2
         raise Interrupted
 
-    with monkeypatch.context() as patch:
-        patch.setattr(trainer, "_atomic_torch_save", stop_after_save)
-        with pytest.raises(Interrupted):
-            trainer.run_training(args)
+    if separate_process:
+        worker = tmp_path / "worker"
+        worker.mkdir()
+        result = subprocess.run(
+            [
+                sys.executable, "-c",
+                "import runpy, sys, pathlib; "
+                "runpy.run_path(sys.argv[1])['_interrupt_worker'](pathlib.Path(sys.argv[2]))",
+                str(Path(__file__).resolve()), str(worker),
+            ],
+            cwd=ROOT, timeout=90, check=False,
+        )
+        assert result.returncode == 73
+        args.output_dir.mkdir()
+        (worker / "interrupted" / filename).replace(args.output_dir / filename)
+    else:
+        with monkeypatch.context() as patch:
+            patch.setattr(trainer, "_atomic_torch_save", stop_after_save)
+            with pytest.raises(Interrupted):
+                trainer.run_training(args)
 
+    updates = []
+    optimizer_for = trainer.optimizer_for
+
+    def tracked_optimizer(*params, **kwargs):
+        optimizer = optimizer_for(*params, **kwargs)
+        optimizer.register_step_post_hook(lambda *_: updates.append(1))
+        return optimizer
+
+    monkeypatch.setattr(trainer, "optimizer_for", tracked_optimizer)
     args.resume_from = args.output_dir / filename
     args.output_dir = tmp_path / "resumed"
     resumed = trainer.run_training(args)
+    assert len(updates) == 2
     actual = torch.load(args.output_dir / filename, weights_only=False)
     assert actual["completed_steps"] == 4
     assert actual["processed_tokens"] == 128
