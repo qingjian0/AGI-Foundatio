@@ -55,9 +55,10 @@ def _build_model(
     candidate_id: str | None,
     manifest_path: Path,
     memory_capacity: int,
-) -> tuple[nn.Module, str, int | None]:
+) -> tuple[nn.Module, str, int | None, int | None]:
     candidate: dict[str, Any] | None = None
     max_context: int | None = None
+    training_context: int | None = None
     if model_name == "foundation-a":
         from agi_ai.foundation import FoundationModel
 
@@ -101,19 +102,21 @@ def _build_model(
             from agi_ai.linear_attention_family import LinearAttentionFamilyModel
 
             model = LinearAttentionFamilyModel(
-                candidate, activation_checkpoint_chunk_size=None
+                candidate, activation_checkpoint_chunk_size=64
             )
         else:
             raise ValueError(f"unsupported model family: {model_name}")
         model_id = str(candidate["candidate_id"])
         factor_context = candidate.get("factors", {}).get("context")
         if factor_context is not None:
-            max_context = int(factor_context)
+            training_context = int(factor_context)
+            if model_name == "transformer":
+                max_context = training_context
     if max_context is None:
         value = getattr(model, "context_length", None)
         if value is not None:
             max_context = int(value)
-    return model, model_id, max_context
+    return model, model_id, max_context, training_context
 
 
 def _extract_logits(model: nn.Module, input_ids: Tensor) -> Tensor:
@@ -337,7 +340,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--examples-per-task", type=int, default=16)
-    parser.add_argument("--context-lengths", type=_parse_ints, default=[256, 512, 1024, 2048])
+    parser.add_argument("--context-lengths", type=_parse_ints, default=[256, 512, 1024, 2048, 4096, 8192])
     parser.add_argument("--evidence-positions", type=_parse_positions, default=[0.05, 0.5, 0.95])
     parser.add_argument("--long-context-repetitions", type=int, default=3)
     parser.add_argument("--output", type=Path, default=Path("native-capability-report.json"))
@@ -359,7 +362,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         ) else "cpu"
     )
     torch.set_num_threads(args.threads)
-    model, model_id, max_context = _build_model(
+    model, model_id, max_context, training_context = _build_model(
         args.model, args.candidate_id, args.family_manifest, args.memory_capacity
     )
     state_dict = _read_state_dict(args.checkpoint, device)
@@ -396,6 +399,10 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             context_results[context_key] = {
                 "status": "measured",
                 "conditioning_window_bytes": context_length,
+                "training_context_bytes": training_context,
+                "length_extrapolation": (
+                    training_context is not None and context_length > training_context
+                ),
                 "evidence_positions": position_results,
             }
 
@@ -412,7 +419,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "parameter_count": parameter_count,
             "checkpoint_sha256": hashlib.sha256(args.checkpoint.read_bytes()).hexdigest(),
             "candidate_id": (model_id if args.model not in {"foundation-a", "foundation-b"} else None),
-            "configured_context_limit_bytes": max_context,
+            "hard_runtime_context_limit_bytes": max_context,
+            "training_context_bytes": training_context,
         },
         "evaluation": {
             "seed": args.seed,
