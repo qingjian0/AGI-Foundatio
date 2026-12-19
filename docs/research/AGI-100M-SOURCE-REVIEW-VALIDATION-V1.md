@@ -35,3 +35,15 @@ Neither command infers permission from public access, a dataset tag, or registry
 - `all_active_sources_approved`: all 14 active decisions have complete evidence and matching approval-manifest records.
 
 This is a machine-checkable review record; source evidence must be examined and entered by a human.
+
+## Verification record (2026-12-20)
+
+Against the PR #59 head at the time of verification (`d53295bc0e4a61ed9b3f8adea59a9c894e4a8385`):
+
+- `python -m compileall -q scripts/validate_source_review_decisions.py scripts/validate_corpus_plan.py scripts/prepare_corpus.py scripts/train_agi_100m_linear_attention.py`: passed.
+- `validate_source_review_decisions.py` in non-strict mode: `valid_pending_review`; 18 registry rows, 14 active, 4 excluded, zero approvals, no pin or schema errors.
+- `validate_corpus_plan.py` in non-strict mode: `valid_plan_pending_human_approvals`; 2,000,000,000 target bytes, 14 active sources, zero approvals.
+- Both strict validators exited nonzero as expected and named all 14 pending source approvals.
+- The 100M training entry point and end-to-end training were not executed in this environment; PyTorch is unavailable locally. No GitHub Actions run was recorded for the current PR #56/#57/#59 heads at verification time.
+
+These checks validate source-packet and plan consistency only. They do not approve a source, release a corpus, or establish model training capability.
