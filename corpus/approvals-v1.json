@@ -1,0 +1,5 @@
+{
+  "schema_version": "agi-corpus-approvals-v1",
+  "approved_sources": [],
+  "note": "Empty by default. A source enters ingestion only after a human reviewer adds a source_id, approval_id, reviewer, reviewed_at, license_basis and permitted_use. Do not infer approval from public access or a Hub license tag."
+}

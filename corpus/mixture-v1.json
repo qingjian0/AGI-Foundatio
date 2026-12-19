@@ -1,0 +1,150 @@
+{
+  "schema_version": "agi-corpus-mixture-v1",
+  "plan_name": "AGI-100M candidate corpus byte mixture v1",
+  "status": "proposed_not_collected",
+  "target_units": 2000000000,
+  "unit": "utf8_bytes_equal_to_byte_tokenizer_tokens",
+  "categories": [
+    {
+      "category": "chinese",
+      "share_pct": 35,
+      "target_bytes": 700000000,
+      "allocations": [
+        {
+          "source_id": "fineweb2_mandarin",
+          "target_bytes": 550000000
+        },
+        {
+          "source_id": "fineweb2_cantonese",
+          "target_bytes": 150000000
+        }
+      ]
+    },
+    {
+      "category": "english",
+      "share_pct": 20,
+      "target_bytes": 400000000,
+      "allocations": [
+        {
+          "source_id": "fineweb_edu_en",
+          "target_bytes": 250000000
+        },
+        {
+          "source_id": "fineweb_en",
+          "target_bytes": 150000000
+        }
+      ]
+    },
+    {
+      "category": "code",
+      "share_pct": 15,
+      "target_bytes": 300000000,
+      "allocations": [
+        {
+          "source_id": "commonpile_stackv2_open_code",
+          "target_bytes": 300000000
+        }
+      ]
+    },
+    {
+      "category": "math_logic",
+      "share_pct": 10,
+      "target_bytes": 200000000,
+      "allocations": [
+        {
+          "source_id": "commonpile_arxiv_math_cc",
+          "target_bytes": 160000000
+        },
+        {
+          "source_id": "commonpile_libretexts_math",
+          "target_bytes": 40000000
+        }
+      ]
+    },
+    {
+      "category": "science_technology",
+      "share_pct": 10,
+      "target_bytes": 200000000,
+      "allocations": [
+        {
+          "source_id": "commonpile_pubmed_scitech",
+          "target_bytes": 120000000
+        },
+        {
+          "source_id": "commonpile_arxiv_abstracts_scitech",
+          "target_bytes": 40000000
+        },
+        {
+          "source_id": "commonpile_usgpo_scitech",
+          "target_bytes": 40000000
+        }
+      ]
+    },
+    {
+      "category": "general_web",
+      "share_pct": 5,
+      "target_bytes": 100000000,
+      "allocations": [
+        {
+          "source_id": "commonpile_news_cc",
+          "target_bytes": 100000000
+        }
+      ]
+    },
+    {
+      "category": "books_encyclopedia",
+      "share_pct": 3,
+      "target_bytes": 60000000,
+      "allocations": [
+        {
+          "source_id": "commonpile_library_of_congress_books",
+          "target_bytes": 40000000
+        },
+        {
+          "source_id": "commonpile_project_gutenberg_books",
+          "target_bytes": 20000000
+        }
+      ]
+    },
+    {
+      "category": "other",
+      "share_pct": 2,
+      "target_bytes": 40000000,
+      "allocations": [
+        {
+          "source_id": "fineweb2_multilingual_other",
+          "target_bytes": 40000000
+        }
+      ]
+    }
+  ],
+  "adaptive_mix": {
+    "enabled": false,
+    "mode": "phasewise_offline_rebuild",
+    "algorithm": "validation_loss_ratio_ema_v1",
+    "ema_alpha": 0.25,
+    "share_update_smoothing": 0.2,
+    "max_abs_share_delta_pct_points_per_phase": 2,
+    "relative_multiplier_min": 0.5,
+    "relative_multiplier_max": 1.5,
+    "normalization": "renormalize_to_100_percent",
+    "min_source_share_pct": 0,
+    "max_source_share_pct": 100,
+    "evidence_required": [
+      "per_category_validation_loss",
+      "at_least_3_seeds",
+      "held_out_category_metrics"
+    ],
+    "note": "Phase-wise corpus rebuild only; no online dynamic sampler has been implemented. Disable until category evaluation metrics exist."
+  },
+  "data_policy": {
+    "deduplication": "exact_sha256_of_normalized_utf8_text_global_across_sources",
+    "normalization": "Unicode NFC; normalize CRLF/CR to LF; preserve meaningful whitespace; trim outer whitespace",
+    "minimum_record_bytes": 64,
+    "record_license_policy": "source-specific allowlist; absent/unknown/not-allowed license is rejected",
+    "missing_source_approval": "reject_source",
+    "output_encoding": "UTF-8",
+    "global_split": "contiguous 90/5/5 after byte-balanced mixture assembly",
+    "manifest_required": true
+  }
+}

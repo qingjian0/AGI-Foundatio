@@ -1,0 +1,829 @@
+{
+  "report_version": "agi-10m-factor-applicability-v1",
+  "candidate_count": 1000,
+  "family_count": 25,
+  "total_existing_factor_slots": 9000,
+  "generic_factor_keys": [
+    "attention",
+    "memory",
+    "routing",
+    "position",
+    "depth",
+    "context",
+    "norm",
+    "state_update",
+    "inner_expansion_ratio"
+  ],
+  "ignored_generic_factor_slots": 2320,
+  "ignored_generic_factor_slot_ratio": 0.257778,
+  "candidates_with_at_least_one_ignored_generic_factor": 960,
+  "missing_native_axis_slots": 4880,
+  "missing_native_axis_keys": {
+    "acquisition_objective": 40,
+    "action_space": 40,
+    "adaptation_steps": 40,
+    "aggregation": 40,
+    "arbitration_policy": 40,
+    "balance_objective": 40,
+    "belief_update": 40,
+    "broadcast_policy": 40,
+    "capability_predictor": 40,
+    "capacity": 40,
+    "causal_graph": 80,
+    "cell_type": 40,
+    "channel_mix": 40,
+    "chunking_policy": 40,
+    "competition_rule": 40,
+    "component_order": 40,
+    "component_pair": 40,
+    "composition_depth": 40,
+    "composition_policy": 40,
+    "compute_budget": 40,
+    "confidence_calibration": 40,
+    "consolidation_policy": 40,
+    "controller_type": 40,
+    "conv_kernel": 40,
+    "conv_variant": 40,
+    "counterfactual_objective": 40,
+    "coupling_policy": 40,
+    "decay_parameterization": 40,
+    "denoiser": 40,
+    "denoising_steps": 40,
+    "diffusion_process": 40,
+    "dilation": 40,
+    "dt_parameterization": 40,
+    "dynamics_type": 40,
+    "edge_conditioning": 40,
+    "episodic_capacity": 40,
+    "error_detector": 40,
+    "execution_feedback": 40,
+    "executor": 40,
+    "experiment_budget": 40,
+    "experiment_policy": 40,
+    "expert_count": 40,
+    "expert_expansion_ratio": 40,
+    "feature_dim": 40,
+    "feedback_signal": 40,
+    "free_energy_terms": 40,
+    "fusion_policy": 40,
+    "fusion_type": 40,
+    "gating": 40,
+    "generative_model": 40,
+    "graph_operator": 40,
+    "graph_position": 40,
+    "grounding_interface": 40,
+    "head_size": 40,
+    "hidden_expansion_ratio": 40,
+    "identifiability_assumption": 40,
+    "index_type": 40,
+    "inner_update_rule": 40,
+    "integration_step": 40,
+    "interface_type": 40,
+    "interpreter": 40,
+    "intervention_interface": 40,
+    "intervention_operator": 80,
+    "kernel_map": 40,
+    "kernel_size": 40,
+    "key_dim": 40,
+    "latent_state_dim": 40,
+    "latent_transition": 40,
+    "load_balance_objective": 40,
+    "long_term_capacity": 40,
+    "memory_policy": 40,
+    "memory_type": 40,
+    "meta_optimizer": 40,
+    "module_registry": 40,
+    "noise_schedule": 40,
+    "operator_library": 40,
+    "operator_system": 40,
+    "outer_objective": 40,
+    "planning_horizon": 40,
+    "policy_selection": 40,
+    "precision_policy": 40,
+    "prediction_target": 40,
+    "prediction_type": 40,
+    "program_representation": 40,
+    "read_policy": 40,
+    "recurrent_update": 40,
+    "refresh_policy": 40,
+    "repair_operator": 40,
+    "retrieval_policy": 80,
+    "retriever_type": 40,
+    "reward_head": 40,
+    "rollout_horizon": 80,
+    "router_policy": 40,
+    "router_type": 40,
+    "routing_granularity": 40,
+    "sampling_policy": 40,
+    "scan_algorithm": 40,
+    "search_policy": 40,
+    "self_state_schema": 40,
+    "solver": 40,
+    "specialist_registry": 40,
+    "ssm_variant": 40,
+    "state_dim": 80,
+    "stochasticity": 40,
+    "structural_mechanism": 40,
+    "symbol_representation": 40,
+    "task_distribution": 40,
+    "tier_layout": 40,
+    "time_constant_policy": 40,
+    "time_mix": 40,
+    "top_k": 120,
+    "transition_model": 40,
+    "working_capacity": 40,
+    "workspace_capacity": 40,
+    "write_policy": 40
+  },
+  "families_with_candidate_level_ignored_factors": 24,
+  "families_with_missing_native_axes": 24,
+  "families": [
+    {
+      "family": "transformer",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "attention",
+        "position",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "attention",
+        "position",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "ignored_generic_factor_slots": 80,
+      "missing_native_axis_slots": 0,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 0,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "recurrent",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "cell_type",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "hidden_expansion_ratio"
+      ],
+      "ignored_generic_factor_slots": 120,
+      "missing_native_axis_slots": 80,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "state_space",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "ssm_variant",
+        "scan_algorithm",
+        "state_dim",
+        "conv_kernel",
+        "dt_parameterization",
+        "depth",
+        "context"
+      ],
+      "ignored_generic_factor_slots": 120,
+      "missing_native_axis_slots": 200,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "linear_attention",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "attention",
+        "position",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "kernel_map",
+        "feature_dim",
+        "recurrent_update",
+        "position",
+        "depth",
+        "context"
+      ],
+      "ignored_generic_factor_slots": 40,
+      "missing_native_axis_slots": 120,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "convolution",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "position"
+      ],
+      "required_native_axes": [
+        "conv_variant",
+        "kernel_size",
+        "dilation",
+        "gating",
+        "depth",
+        "context"
+      ],
+      "ignored_generic_factor_slots": 160,
+      "missing_native_axis_slots": 160,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "rwkv",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "time_mix",
+        "channel_mix",
+        "decay_parameterization",
+        "head_size",
+        "depth"
+      ],
+      "ignored_generic_factor_slots": 120,
+      "missing_native_axis_slots": 160,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "hybrid_sequence",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "attention",
+        "memory",
+        "routing",
+        "position",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [],
+      "required_native_axes": [
+        "component_pair",
+        "component_order",
+        "interface_type",
+        "fusion_policy",
+        "depth"
+      ],
+      "ignored_generic_factor_slots": 0,
+      "missing_native_axis_slots": 160,
+      "candidates_with_ignored_generic_factors": 0,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "mixture_of_experts",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "attention",
+        "memory"
+      ],
+      "required_native_axes": [
+        "expert_count",
+        "router_type",
+        "top_k",
+        "balance_objective",
+        "expert_expansion_ratio",
+        "depth"
+      ],
+      "ignored_generic_factor_slots": 80,
+      "missing_native_axis_slots": 200,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "memory_augmented",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "memory",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "routing"
+      ],
+      "required_native_axes": [
+        "controller_type",
+        "memory_type",
+        "read_policy",
+        "write_policy",
+        "capacity",
+        "key_dim",
+        "top_k"
+      ],
+      "ignored_generic_factor_slots": 120,
+      "missing_native_axis_slots": 280,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "hierarchical_memory",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "memory",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "routing"
+      ],
+      "required_native_axes": [
+        "tier_layout",
+        "consolidation_policy",
+        "working_capacity",
+        "episodic_capacity",
+        "long_term_capacity",
+        "retrieval_policy"
+      ],
+      "ignored_generic_factor_slots": 120,
+      "missing_native_axis_slots": 240,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "retrieval_neural",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "retriever_type",
+        "index_type",
+        "fusion_type",
+        "top_k",
+        "chunking_policy",
+        "refresh_policy"
+      ],
+      "ignored_generic_factor_slots": 120,
+      "missing_native_axis_slots": 240,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "world_model_latent",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "memory",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention",
+        "position"
+      ],
+      "required_native_axes": [
+        "latent_state_dim",
+        "transition_model",
+        "prediction_target",
+        "rollout_horizon",
+        "stochasticity",
+        "reward_head"
+      ],
+      "ignored_generic_factor_slots": 80,
+      "missing_native_axis_slots": 240,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "graph_relational",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "attention",
+        "depth",
+        "context",
+        "norm"
+      ],
+      "optional_generic_factors": [
+        "memory",
+        "routing"
+      ],
+      "required_native_axes": [
+        "graph_operator",
+        "edge_conditioning",
+        "aggregation",
+        "graph_position",
+        "sampling_policy"
+      ],
+      "ignored_generic_factor_slots": 120,
+      "missing_native_axis_slots": 200,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "liquid_continuous",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "state_update",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "dynamics_type",
+        "time_constant_policy",
+        "solver",
+        "integration_step",
+        "state_dim"
+      ],
+      "ignored_generic_factor_slots": 120,
+      "missing_native_axis_slots": 200,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "diffusion_autoregressive",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "attention",
+        "memory",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "position"
+      ],
+      "required_native_axes": [
+        "diffusion_process",
+        "noise_schedule",
+        "denoiser",
+        "denoising_steps",
+        "coupling_policy",
+        "prediction_type"
+      ],
+      "ignored_generic_factor_slots": 80,
+      "missing_native_axis_slots": 240,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "causal_structural",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm"
+      ],
+      "optional_generic_factors": [
+        "memory",
+        "routing"
+      ],
+      "required_native_axes": [
+        "causal_graph",
+        "structural_mechanism",
+        "intervention_operator",
+        "identifiability_assumption",
+        "counterfactual_objective"
+      ],
+      "ignored_generic_factor_slots": 160,
+      "missing_native_axis_slots": 200,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "active_inference",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "generative_model",
+        "belief_update",
+        "policy_selection",
+        "free_energy_terms",
+        "precision_policy",
+        "planning_horizon"
+      ],
+      "ignored_generic_factor_slots": 80,
+      "missing_native_axis_slots": 240,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "neurosymbolic",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "symbol_representation",
+        "operator_system",
+        "executor",
+        "grounding_interface",
+        "composition_policy"
+      ],
+      "ignored_generic_factor_slots": 80,
+      "missing_native_axis_slots": 200,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "cognitive_workspace",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "workspace_capacity",
+        "arbitration_policy",
+        "broadcast_policy",
+        "specialist_registry",
+        "competition_rule"
+      ],
+      "ignored_generic_factor_slots": 80,
+      "missing_native_axis_slots": 200,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "compositional_program",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "program_representation",
+        "operator_library",
+        "interpreter",
+        "search_policy",
+        "execution_feedback",
+        "composition_depth"
+      ],
+      "ignored_generic_factor_slots": 80,
+      "missing_native_axis_slots": 240,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "meta_learning_controller",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "inner_update_rule",
+        "outer_objective",
+        "task_distribution",
+        "adaptation_steps",
+        "meta_optimizer"
+      ],
+      "ignored_generic_factor_slots": 40,
+      "missing_native_axis_slots": 200,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "active_experimenter",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "action_space",
+        "experiment_policy",
+        "acquisition_objective",
+        "intervention_interface",
+        "experiment_budget"
+      ],
+      "ignored_generic_factor_slots": 80,
+      "missing_native_axis_slots": 200,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "self_modeling",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "self_state_schema",
+        "capability_predictor",
+        "error_detector",
+        "repair_operator",
+        "confidence_calibration"
+      ],
+      "ignored_generic_factor_slots": 80,
+      "missing_native_axis_slots": 200,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "causal_memory_world",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "attention",
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [],
+      "required_native_axes": [
+        "causal_graph",
+        "memory_policy",
+        "latent_transition",
+        "retrieval_policy",
+        "intervention_operator",
+        "rollout_horizon"
+      ],
+      "ignored_generic_factor_slots": 40,
+      "missing_native_axis_slots": 240,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    },
+    {
+      "family": "adaptive_cognitive_router",
+      "candidate_count": 40,
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "module_registry",
+        "router_policy",
+        "routing_granularity",
+        "feedback_signal",
+        "load_balance_objective",
+        "compute_budget"
+      ],
+      "ignored_generic_factor_slots": 120,
+      "missing_native_axis_slots": 240,
+      "candidates_with_ignored_generic_factors": 40,
+      "candidates_missing_native_axes": 40,
+      "status": "schema_only_not_compiled"
+    }
+  ],
+  "compiler_gate": "Do not compile a candidate until all required native axes are specified. Ignore or reject generic factor values outside that family's applicable and optional factor sets; never silently reinterpret them.",
+  "candidate_variants_compiled": 0,
+  "candidate_models_instantiated": 0,
+  "candidate_training_runs": 0,
+  "status": "family_factor_schema_defined_existing_registry_requires_native_axis_migration"
+}

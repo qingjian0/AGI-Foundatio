@@ -1,0 +1,769 @@
+{
+  "schema_version": "agi-10m-family-factor-schema-v1",
+  "purpose": "Define family-native experimental axes. The existing registry's universal nine-factor vector is retained only as historical metadata and is not a valid executable schema for all families.",
+  "factor_contract": {
+    "current_generic_keys": [
+      "attention",
+      "memory",
+      "routing",
+      "position",
+      "depth",
+      "context",
+      "norm",
+      "state_update",
+      "inner_expansion_ratio"
+    ],
+    "rule": "Only factors listed as applicable may affect a family compiler. Required native axes must be explicitly specified. Optional axes are legal only when a candidate opts into the corresponding mechanism. Unused generic factors must not silently alter model topology."
+  },
+  "families": [
+    {
+      "family": "transformer",
+      "applicable_generic_factors": [
+        "attention",
+        "position",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "attention",
+        "position",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "compiler_outputs": [
+        "attention_impl",
+        "position_impl",
+        "block_count",
+        "hidden_width",
+        "ffn_width",
+        "head_count"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "recurrent",
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "cell_type",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "hidden_expansion_ratio"
+      ],
+      "compiler_outputs": [
+        "cell_type",
+        "gate_layout",
+        "state_handoff",
+        "hidden_width",
+        "layer_count"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "state_space",
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "ssm_variant",
+        "scan_algorithm",
+        "state_dim",
+        "conv_kernel",
+        "dt_parameterization",
+        "depth",
+        "context"
+      ],
+      "compiler_outputs": [
+        "ssm_variant",
+        "scan_algorithm",
+        "state_dim",
+        "conv_kernel",
+        "selective_dt",
+        "layer_count"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "linear_attention",
+      "applicable_generic_factors": [
+        "attention",
+        "position",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "kernel_map",
+        "feature_dim",
+        "recurrent_update",
+        "position",
+        "depth",
+        "context"
+      ],
+      "compiler_outputs": [
+        "kernel_map",
+        "feature_dim",
+        "update_rule",
+        "causal_scan",
+        "layer_count",
+        "hidden_width",
+        "feed_forward_width",
+        "state_accumulator_shape",
+        "state_normalizer_shape"
+      ],
+      "status": "family_native_compiler_runtime_validated"
+    },
+    {
+      "family": "convolution",
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "position"
+      ],
+      "required_native_axes": [
+        "conv_variant",
+        "kernel_size",
+        "dilation",
+        "gating",
+        "depth",
+        "context"
+      ],
+      "compiler_outputs": [
+        "conv_variant",
+        "kernel_size",
+        "dilation",
+        "padding",
+        "gating",
+        "layer_count"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "rwkv",
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "time_mix",
+        "channel_mix",
+        "decay_parameterization",
+        "head_size",
+        "depth"
+      ],
+      "compiler_outputs": [
+        "time_mix",
+        "channel_mix",
+        "decay_parameterization",
+        "state_layout",
+        "layer_count"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "hybrid_sequence",
+      "applicable_generic_factors": [
+        "attention",
+        "memory",
+        "routing",
+        "position",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [],
+      "required_native_axes": [
+        "component_pair",
+        "component_order",
+        "interface_type",
+        "fusion_policy",
+        "depth"
+      ],
+      "compiler_outputs": [
+        "component_pair",
+        "component_order",
+        "interface_type",
+        "fusion_policy",
+        "layer_count"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "mixture_of_experts",
+      "applicable_generic_factors": [
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "attention",
+        "memory"
+      ],
+      "required_native_axes": [
+        "expert_count",
+        "router_type",
+        "top_k",
+        "balance_objective",
+        "expert_expansion_ratio",
+        "depth"
+      ],
+      "compiler_outputs": [
+        "expert_count",
+        "router_type",
+        "top_k",
+        "balance_objective",
+        "expert_width",
+        "shared_attention"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "memory_augmented",
+      "applicable_generic_factors": [
+        "memory",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "routing"
+      ],
+      "required_native_axes": [
+        "controller_type",
+        "memory_type",
+        "read_policy",
+        "write_policy",
+        "capacity",
+        "key_dim",
+        "top_k"
+      ],
+      "compiler_outputs": [
+        "controller_type",
+        "memory_type",
+        "read_policy",
+        "write_policy",
+        "capacity",
+        "key_dim",
+        "retrieval_top_k"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "hierarchical_memory",
+      "applicable_generic_factors": [
+        "memory",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "routing"
+      ],
+      "required_native_axes": [
+        "tier_layout",
+        "consolidation_policy",
+        "working_capacity",
+        "episodic_capacity",
+        "long_term_capacity",
+        "retrieval_policy"
+      ],
+      "compiler_outputs": [
+        "tier_layout",
+        "consolidation_policy",
+        "working_capacity",
+        "episodic_capacity",
+        "long_term_capacity"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "retrieval_neural",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "retriever_type",
+        "index_type",
+        "fusion_type",
+        "top_k",
+        "chunking_policy",
+        "refresh_policy"
+      ],
+      "compiler_outputs": [
+        "retriever_type",
+        "index_type",
+        "fusion_type",
+        "top_k",
+        "chunking_policy",
+        "refresh_policy"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "world_model_latent",
+      "applicable_generic_factors": [
+        "memory",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention",
+        "position"
+      ],
+      "required_native_axes": [
+        "latent_state_dim",
+        "transition_model",
+        "prediction_target",
+        "rollout_horizon",
+        "stochasticity",
+        "reward_head"
+      ],
+      "compiler_outputs": [
+        "latent_state_dim",
+        "transition_model",
+        "prediction_target",
+        "rollout_horizon",
+        "stochasticity",
+        "reward_head"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "graph_relational",
+      "applicable_generic_factors": [
+        "attention",
+        "depth",
+        "context",
+        "norm"
+      ],
+      "optional_generic_factors": [
+        "memory",
+        "routing"
+      ],
+      "required_native_axes": [
+        "graph_operator",
+        "edge_conditioning",
+        "aggregation",
+        "graph_position",
+        "sampling_policy"
+      ],
+      "compiler_outputs": [
+        "graph_operator",
+        "edge_conditioning",
+        "aggregation",
+        "graph_position",
+        "sampling_policy"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "liquid_continuous",
+      "applicable_generic_factors": [
+        "state_update",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "memory"
+      ],
+      "required_native_axes": [
+        "dynamics_type",
+        "time_constant_policy",
+        "solver",
+        "integration_step",
+        "state_dim"
+      ],
+      "compiler_outputs": [
+        "dynamics_type",
+        "time_constant_policy",
+        "solver",
+        "integration_step",
+        "state_dim"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "diffusion_autoregressive",
+      "applicable_generic_factors": [
+        "attention",
+        "memory",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "position"
+      ],
+      "required_native_axes": [
+        "diffusion_process",
+        "noise_schedule",
+        "denoiser",
+        "denoising_steps",
+        "coupling_policy",
+        "prediction_type"
+      ],
+      "compiler_outputs": [
+        "diffusion_process",
+        "noise_schedule",
+        "denoiser",
+        "denoising_steps",
+        "coupling_policy",
+        "prediction_type"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "causal_structural",
+      "applicable_generic_factors": [
+        "depth",
+        "context",
+        "norm"
+      ],
+      "optional_generic_factors": [
+        "memory",
+        "routing"
+      ],
+      "required_native_axes": [
+        "causal_graph",
+        "structural_mechanism",
+        "intervention_operator",
+        "identifiability_assumption",
+        "counterfactual_objective"
+      ],
+      "compiler_outputs": [
+        "causal_graph",
+        "structural_mechanism",
+        "intervention_operator",
+        "identifiability_assumption",
+        "counterfactual_objective"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "active_inference",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "generative_model",
+        "belief_update",
+        "policy_selection",
+        "free_energy_terms",
+        "precision_policy",
+        "planning_horizon"
+      ],
+      "compiler_outputs": [
+        "generative_model",
+        "belief_update",
+        "policy_selection",
+        "free_energy_terms",
+        "precision_policy",
+        "planning_horizon"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "neurosymbolic",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "symbol_representation",
+        "operator_system",
+        "executor",
+        "grounding_interface",
+        "composition_policy"
+      ],
+      "compiler_outputs": [
+        "symbol_representation",
+        "operator_system",
+        "executor",
+        "grounding_interface",
+        "composition_policy"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "cognitive_workspace",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "workspace_capacity",
+        "arbitration_policy",
+        "broadcast_policy",
+        "specialist_registry",
+        "competition_rule"
+      ],
+      "compiler_outputs": [
+        "workspace_capacity",
+        "arbitration_policy",
+        "broadcast_policy",
+        "specialist_registry",
+        "competition_rule"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "compositional_program",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "program_representation",
+        "operator_library",
+        "interpreter",
+        "search_policy",
+        "execution_feedback",
+        "composition_depth"
+      ],
+      "compiler_outputs": [
+        "program_representation",
+        "operator_library",
+        "interpreter",
+        "search_policy",
+        "execution_feedback",
+        "composition_depth"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "meta_learning_controller",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "inner_update_rule",
+        "outer_objective",
+        "task_distribution",
+        "adaptation_steps",
+        "meta_optimizer"
+      ],
+      "compiler_outputs": [
+        "inner_update_rule",
+        "outer_objective",
+        "task_distribution",
+        "adaptation_steps",
+        "meta_optimizer"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "active_experimenter",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "action_space",
+        "experiment_policy",
+        "acquisition_objective",
+        "intervention_interface",
+        "experiment_budget"
+      ],
+      "compiler_outputs": [
+        "action_space",
+        "experiment_policy",
+        "acquisition_objective",
+        "intervention_interface",
+        "experiment_budget"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "self_modeling",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "self_state_schema",
+        "capability_predictor",
+        "error_detector",
+        "repair_operator",
+        "confidence_calibration"
+      ],
+      "compiler_outputs": [
+        "self_state_schema",
+        "capability_predictor",
+        "error_detector",
+        "repair_operator",
+        "confidence_calibration"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "causal_memory_world",
+      "applicable_generic_factors": [
+        "attention",
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm",
+        "state_update",
+        "inner_expansion_ratio"
+      ],
+      "optional_generic_factors": [],
+      "required_native_axes": [
+        "causal_graph",
+        "memory_policy",
+        "latent_transition",
+        "retrieval_policy",
+        "intervention_operator",
+        "rollout_horizon"
+      ],
+      "compiler_outputs": [
+        "causal_graph",
+        "memory_policy",
+        "latent_transition",
+        "retrieval_policy",
+        "intervention_operator",
+        "rollout_horizon"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    },
+    {
+      "family": "adaptive_cognitive_router",
+      "applicable_generic_factors": [
+        "memory",
+        "routing",
+        "depth",
+        "context",
+        "norm"
+      ],
+      "optional_generic_factors": [
+        "attention"
+      ],
+      "required_native_axes": [
+        "module_registry",
+        "router_policy",
+        "routing_granularity",
+        "feedback_signal",
+        "load_balance_objective",
+        "compute_budget"
+      ],
+      "compiler_outputs": [
+        "module_registry",
+        "router_policy",
+        "routing_granularity",
+        "feedback_signal",
+        "load_balance_objective",
+        "compute_budget"
+      ],
+      "status": "schema_defined_candidate_migration_required"
+    }
+  ]
+}

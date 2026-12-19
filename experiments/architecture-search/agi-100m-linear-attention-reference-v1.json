@@ -1,0 +1,150 @@
+{
+  "schema_version": "agi-100m-linear-attention-reference-v1",
+  "status": "full_context_cpu_forward_backward_validated_not_trained",
+  "source_candidate": "F10-LIN-019",
+  "family": "linear_attention",
+  "target_trainable_parameters": 100000000,
+  "parameter_tolerance_pct": 1,
+  "architecture": {
+    "kernel_map": "elu_plus_one",
+    "feature_dim": 384,
+    "recurrent_update": "additive_accumulator",
+    "position": "none",
+    "layer_count": 3,
+    "context_length": 2048,
+    "hidden_width": 2286,
+    "feed_forward_width": 4572,
+    "vocabulary_size": 256,
+    "tied_input_output_embeddings": true
+  },
+  "parameter_accounting": {
+    "formula": "V*d + 2*d + L*(2*d*m + 2*m + 2*d*d + 5*d + 2*d*f + f)",
+    "variables": {
+      "V": 256,
+      "d": 2286,
+      "m": 384,
+      "L": 3,
+      "f": 4572
+    },
+    "formula_trainable_parameters": 99971370,
+    "absolute_error": 28630,
+    "relative_error_pct": 0.02863,
+    "instantiated_parameter_count": 99971370
+  },
+  "recurrent_state": {
+    "elements_per_sequence": 2634624,
+    "bytes_per_sequence_float32": 10538496,
+    "note": "Excludes activations, gradients, optimizer state, and allocator overhead."
+  },
+  "training_memory_estimate": {
+    "fp32_parameters_bytes": 399885480,
+    "fp32_gradients_bytes": 399885480,
+    "adam_two_moment_bytes": 799770960,
+    "subtotal_bytes": 1599541920,
+    "subtotal_gib": 1.49,
+    "note": "Lower-bound parameter/gradient/Adam-state subtotal; excludes activations, temporary buffers, recurrent state, and allocator overhead.",
+    "eager_recurrent_activation_scaling": {
+      "context_length": 2048,
+      "estimated_bytes": 21582839808,
+      "estimated_gib": 20.1005859375,
+      "basis": "first-order state-per-position estimate; analytical only, not a measured peak."
+    },
+    "activation_checkpoint": {
+      "enabled_by_default": true,
+      "chunk_size_tokens": 64,
+      "checkpoint_chunks": 32,
+      "recurrent_boundary_state_bytes_per_sequence": 10538496,
+      "recurrent_boundary_state_gibibytes": 0.3140716552734375,
+      "estimated_total_boundary_state_bytes": 337231872,
+      "note": "Analytical recurrent checkpoint-boundary storage only; excludes hidden chunk inputs, other activations, gradients, Adam state, temporary buffers, and allocator overhead."
+    }
+  },
+  "evidence": {
+    "source_10m_candidate_runtime_validated": true,
+    "parameter_formula_solved": true,
+    "model_instantiated": true,
+    "instantiated_parameter_count": 99971370,
+    "forward_backward_validated": true,
+    "cpu_smoke_workflow_run": 50163069196,
+    "activation_checkpoint_regression_tested": true,
+    "context_2048_peak_memory_measured": true,
+    "optimizer_step_validated": true,
+    "training_runs": 0,
+    "promotion_status": "not_promoted",
+    "formal_training_runs": 0,
+    "context_2048_optimizer_step_validated": false,
+    "gpu_profile_measured": false
+  },
+  "runtime_validation": {
+    "workflow_run_id": 50163875896,
+    "commit_sha": "dad0828ce7fc5e4f537c793a613d12dbebf9bf49",
+    "device": "cpu",
+    "torch_version": "2.16.0+cpu",
+    "threads": 1,
+    "batch_size": 1,
+    "sequence_length": 2,
+    "input_shape": [
+      1,
+      2
+    ],
+    "logits_shape": [
+      1,
+      2,
+      256
+    ],
+    "trainable_tensor_count": 45,
+    "finite_gradient_tensors": 45,
+    "parameter_bytes_fp32": 399885480,
+    "gradient_bytes_fp32": 399885480,
+    "peak_rss_bytes_after_backward": 1400139776,
+    "model_initialization_seconds": 0.40424111299999765,
+    "forward_seconds": 0.9236000320000031,
+    "backward_seconds": 0.5420097809999973,
+    "activation_checkpoint_chunk_size_tokens": 64,
+    "loss": 1.0077059268951416,
+    "evidence_boundary": "CPU forward/backward smoke only; no optimizer update or training run.",
+    "optimizer_step_validated": true,
+    "adamw_moment_bytes": 799770960,
+    "optimizer_state_metadata_bytes": 180,
+    "optimizer_step_seconds": 0.657101603000001,
+    "parameter_changed_after_optimizer_step": true,
+    "finite_parameters_after_optimizer_step": true,
+    "peak_rss_bytes_after_optimizer_step": 2197282816,
+    "loss_after_forward": 0.8925555944442749
+  },
+  "runtime_validation_full_context_profile": {
+    "workflow_run_id": 50166171324,
+    "push_workflow_run_id": 50166158433,
+    "commit_sha": "ab140cf998283e2d1556da1aa58aac5dbf70d3b0",
+    "device": "cpu",
+    "torch_version": "2.16.0+cpu",
+    "threads": 1,
+    "batch_size": 1,
+    "sequence_length": 2048,
+    "activation_checkpoint_chunk_size": 64,
+    "activation_checkpoint_chunks": 32,
+    "trainable_parameter_count": 99971370,
+    "finite_gradient_tensors": 45,
+    "trainable_tensor_count": 45,
+    "forward_seconds": 55.303396502,
+    "backward_seconds": 147.475925874,
+    "forward_tokens_per_second": 37.03208355251627,
+    "backward_tokens_per_second": 13.887012323284301,
+    "peak_rss_bytes_after_backward": 3037753344,
+    "optimizer_step_included": false,
+    "evidence_boundary": "full-context CPU forward/backward only; AdamW step validated separately at sequence length 2"
+  },
+  "full_pretraining_budget_estimate": {
+    "processed_byte_tokens": 1999998976,
+    "tokens_per_parameter": 20.00571739689073,
+    "batch_size": 1,
+    "sequence_length": 2048,
+    "gradient_accumulation_steps": 1,
+    "optimizer_steps": 976562,
+    "measured_forward_backward_seconds_per_update": 202.779322376,
+    "projected_single_thread_cpu_seconds": 198026580.61815134,
+    "projected_single_thread_cpu_days": 2291.974312710085,
+    "projected_single_thread_cpu_years": 6.279381678657767,
+    "projection_note": "Linear projection from one full-context CPU forward/backward measurement; excludes optimizer, evaluation, saving, and data-loading overhead; not a hardware-independent run-time prediction."
+  }
+}
