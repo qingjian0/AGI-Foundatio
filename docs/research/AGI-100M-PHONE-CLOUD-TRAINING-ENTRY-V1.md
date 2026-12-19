@@ -7,8 +7,8 @@
 ## 当前状态
 
 - 训练器：`scripts/train_agi_100m_linear_attention.py`，PR #52。
-- Notebook 固定到训练器提交 `0fc71d57b635238d666a85ab295e215769acaae5`。
-- 发布校验要求精确 2,000,000,000 字节、14 个活动来源、registry/mixture/approval 记录匹配以及 corpus SHA-256 一致。
+- Notebook 固定到 PR #59 的证据绑定训练器提交 `d53295bc0e4a61ed9b3f8adea59a9c894e4a8385`。
+- 发布校验要求精确 2,000,000,000 字节、14 个活动来源、registry/mixture/approval 记录匹配、机器审核包完整及逐源证据哈希一致；release manifest 固定审核包指纹，训练器再次核对。
 - 当前数据审核状态为 0/14 来源批准，没有正式语料 release；Notebook 会在强校验处停止。
 - Notebook 训练完成后会另行 clone 固定的 PR #55 evaluator commit `56459e9cac687c43647ed3ee67a28b6e1ff99c3b`，对同一 checkpoint 生成合成认知与上下文报告；上下文评测限制到 256/512/1024/2048 bytes。
 - Kaggle 实机 GPU 执行、实际 checkpoint 严格加载和跨会话恢复尚未验证。
