@@ -5,6 +5,27 @@ import numpy as np
 from jot_compressed import unit, encode, decode
 
 
+def nonempty_probes(scores, counts, p):
+    """Choose up to p populated inverted lists, never empty clusters."""
+    valid = np.flatnonzero(counts)
+    if p < 1 or len(valid) == 0:
+        raise ValueError("IVF probing requires a positive budget and nonempty index")
+    k = min(p, len(valid))
+    return valid[np.argpartition(-scores[:, valid], k - 1, axis=1)[:, :k]]
+
+
+def regression_empty_clusters():
+    # Highest scoring centroids 1 and 3 are empty.
+    scores = np.array([[.2, .9, .4, .8], [.5, .9, .1, .8]])
+    counts = np.array([3, 0, 4, 0])
+    assert np.array_equal(nonempty_probes(scores, counts, 1), [[2], [0]])
+    for p in (2, 8):
+        result = nonempty_probes(scores, counts, p)
+        assert result.shape == (2, 2)
+        assert np.array_equal(np.sort(result, axis=1), [[0, 2], [0, 2]])
+    print("PASS: empty-list routing and probe budget regression", flush=True)
+
+
 def run(n, seed):
     rng = np.random.default_rng(seed)
     def noise(k):
@@ -25,7 +46,8 @@ def run(n, seed):
         centers[used] = unit(sums[used])
     labels = np.concatenate([(x @ centers.T).argmax(1) for x in np.array_split(base,16)])
     order = labels.argsort().astype(np.int32)
-    ends = np.bincount(labels,minlength=256).cumsum()[:-1]
+    counts = np.bincount(labels,minlength=256)
+    ends = counts.cumsum()[:-1]
     lists = np.split(base[order],ends)
     lookup = np.split(order,ends)
     build = perf_counter()-start
@@ -39,7 +61,7 @@ def run(n, seed):
                 out.extend((x @ base.T).argmax(1))
             count = n*len(q)
         else:
-            probes = np.argpartition(-(q @ centers.T),p-1,axis=1)[:,:p]
+            probes = nonempty_probes(q @ centers.T, counts, p)
             for x, group in zip(q,probes):
                 pool = np.concatenate([lists[i] for i in group])
                 ids = np.concatenate([lookup[i] for i in group])
@@ -63,6 +85,7 @@ def run(n, seed):
 
 
 if __name__ == "__main__":
+    regression_empty_clusters()
     for seed in (17,29,43):
         for n in (16384,65536,100000):
             run(n,seed)
