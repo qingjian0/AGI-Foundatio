@@ -18,14 +18,16 @@ python scripts/validate_source_review_decisions.py --report reports/source-revie
 ```
 
 4. The report lists missing fields and pin mismatches per source. Pending and rejected/deferred rows remain in the queue.
-5. Before corpus preparation, require all 14 active sources:
+5. The production `prepare_corpus.py` entry point now invokes this evidence validator in strict mode before reading staged source records. It records the review-packet SHA-256/Git blob SHA-1 and per-source evidence hashes in the corpus release manifest. The 100M trainer rechecks those fingerprints and approval records before training.
+
+6. Run the explicit command first for a readable review report; require all active sources:
 
 ```bash
 python scripts/validate_source_review_decisions.py --strict-approved
 python scripts/validate_corpus_plan.py --strict-approved
 ```
 
-The first command checks evidence and packet-to-manifest consistency. The second keeps the existing approved-only ingestion gate. Neither command infers permission from public access, a dataset tag, or registry text.
+The first command provides a readable preflight report. The second retains the source-plan gate; corpus preparation and the 100M trainer independently enforce the evidence packet and its fingerprints. No stage infers permission from public access, a dataset tag, or registry text.
 
 ## Status contract
 
