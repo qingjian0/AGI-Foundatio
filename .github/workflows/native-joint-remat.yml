@@ -1,0 +1,32 @@
+name: Native joint rematerialization
+on:
+  push:
+    branches: [research/native-query-switch-pilot-v1]
+    paths: ['scripts/native_joint_remat.py', '.github/workflows/native-joint-remat.yml']
+  workflow_dispatch:
+    inputs:
+      gpu:
+        description: Run on configured self-hosted GPU runner
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python scripts/native_joint_remat.py --device cpu
+  gpu:
+    if: github.event_name == 'workflow_dispatch' && inputs.gpu
+    runs-on: [self-hosted, linux, gpu]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: nvidia-smi
+      - run: python scripts/native_joint_remat.py --device cuda --length 4097 --dim 64
