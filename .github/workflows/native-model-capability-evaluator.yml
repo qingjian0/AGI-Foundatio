@@ -1,0 +1,36 @@
+name: Native model capability evaluator
+on:
+  push:
+    branches: [feat/native-model-capability-evaluator-v1]
+    paths:
+      - 'scripts/evaluate_native_model_capabilities.py'
+      - 'docs/research/NATIVE-MODEL-CAPABILITY-EVALUATOR-V1.md'
+      - '.github/workflows/native-model-capability-evaluator.yml'
+  pull_request:
+    branches: [research/single-native-model-capability-contract-v1]
+    paths:
+      - 'scripts/evaluate_native_model_capabilities.py'
+      - 'docs/research/NATIVE-MODEL-CAPABILITY-EVALUATOR-V1.md'
+      - '.github/workflows/native-model-capability-evaluator.yml'
+permissions:
+  contents: read
+jobs:
+  evaluator-entrypoint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install CPU PyTorch and project tools
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e '.[train,dev]'
+      - name: Check evaluator syntax and CLI
+        run: |
+          python -m py_compile scripts/evaluate_native_model_capabilities.py
+          python scripts/evaluate_native_model_capabilities.py --help
+      - name: Lint evaluator
+        run: python -m ruff check scripts/evaluate_native_model_capabilities.py
