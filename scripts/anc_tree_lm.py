@@ -1,0 +1,83 @@
+"""Matched CPU FP64 next-byte training regression on synthetic English."""
+import copy
+import math
+import torch
+from torch import nn
+from anc_tree_vjp import Tree, reference
+
+
+class LM(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.embed = nn.Embedding(256, 32)
+        self.w = nn.Parameter(torch.randn(8, 4, 4) * .08)
+        self.head = nn.Linear(32, 256)
+
+    def forward(self, tokens, tree):
+        t, b = tokens.shape
+        x = self.embed(tokens).reshape(t, b, 8, 4)
+        w = self.w.expand(t, b, -1, -1, -1)
+        h = x.new_zeros(b, 8, 4)
+        y, ok = Tree.apply(x, w, h, 9) if tree else (reference(x, w, h), 0)
+        return self.head(y.flatten(2)), int(ok)
+
+
+def batch(start):
+    # Disjoint numeric IDs, shared template. No formal corpus.
+    return torch.tensor([list(f"the red bird visits nest {i:04d} at noon.\n".encode())
+                         for i in range(start, start+8)]).T.contiguous()
+
+
+def loss(model, data, tree):
+    logits, ok = model(data[:-1], tree)
+    return nn.functional.cross_entropy(logits.flatten(0, 1), data[1:].flatten()), ok
+
+
+def run(seed):
+    torch.manual_seed(seed)
+    a = LM().double()
+    b = copy.deepcopy(a)
+    opts = [torch.optim.AdamW(m.parameters(), lr=.01) for m in (a,b)]
+    val = batch(9000)
+    before = loss(a, val, False)[0].item()/math.log(2)
+    direct = 0
+    peak = dict(loss=0., grad=0., weight=0.)
+
+    def check(key, u, v):
+        torch.testing.assert_close(u, v, atol=1e-8, rtol=0)
+        peak[key] = max(peak[key], (u-v).detach().abs().max().item())
+
+    for step in range(32):
+        data = batch(8*step)
+        for opt in opts:
+            opt.zero_grad(set_to_none=True)
+        left, _ = loss(a, data, False)
+        right, ok = loss(b, data, True)
+        direct += ok
+        check('loss', left, right)
+        left.backward()
+        right.backward()
+        for p,q in zip(a.parameters(), b.parameters()):
+            check('grad', p.grad, q.grad)
+        for opt in opts:
+            opt.step()
+        for p,q in zip(a.parameters(), b.parameters()):
+            check('weight', p, q)
+    with torch.no_grad():
+        ref, _ = loss(a, val, False)
+        result, accepted = loss(b, val, True)
+        check('loss', ref, result)
+        after = result.item()/math.log(2)
+        altered = val.clone()
+        altered[16:] = (altered[16:]+1)%256
+        check_prefix = b(val, True)[0][:16]
+        torch.testing.assert_close(check_prefix, b(altered, True)[0][:16], atol=1e-9, rtol=0)
+    assert direct == 32 and accepted and after < before
+    print(dict(seed=seed, params=sum(p.numel() for p in a.parameters()),
+               direct=direct, initial_bpb=before, final_bpb=after, peak=peak))
+
+
+if __name__ == '__main__':
+    torch.set_num_threads(1)
+    for seed in (17, 29, 43):
+        run(seed)
