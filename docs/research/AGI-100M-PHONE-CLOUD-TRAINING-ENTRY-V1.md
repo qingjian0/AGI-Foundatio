@@ -10,7 +10,7 @@
 - Notebook 固定到 PR #59 的证据绑定训练器提交 `d53295bc0e4a61ed9b3f8adea59a9c894e4a8385`。
 - 发布校验要求精确 2,000,000,000 字节、14 个活动来源、registry/mixture/approval 记录匹配、机器审核包完整及逐源证据哈希一致；release manifest 固定审核包指纹，训练器再次核对。
 - 当前数据审核状态为 0/14 来源批准，没有正式语料 release；Notebook 会在强校验处停止。
-- Notebook 训练完成后会另行 clone 固定的 PR #55 evaluator commit `56459e9cac687c43647ed3ee67a28b6e1ff99c3b`，对同一 checkpoint 生成合成认知与上下文报告；上下文评测限制到 256/512/1024/2048 bytes。
+- Notebook 训练完成后会另行 clone 固定的 PR #55 evaluator commit `56459e9cac687c43647ed3ee67a28b6e1ff99c3b`，对同一 checkpoint 生成合成认知与上下文报告；评测长度为 256/512/1024/2048/4096/8192 bytes，4096 与 8192 是相对 2048-byte 训练窗口的长度外推诊断。
 - Kaggle 实机 GPU 执行、实际 checkpoint 严格加载和跨会话恢复尚未验证。
 
 ## Kaggle 使用
@@ -34,3 +34,10 @@
 3. 训练序列长度为 2,048 bytes。线性递归模型代码可处理更长序列，Notebook 会跑至 8,192-byte 合成外推诊断；这只是评测入口，实际运行和有效利用率结果仍未知。
 4. Kaggle `/kaggle/working` 在会话中断后不会自动变成持久 checkpoint；需先保存 Notebook Version / Output，再跨会话挂载恢复。
 5. PR #52 的 CPU 回归成功不等于真实云 GPU 训练已经跑通；PR #55 的 evaluator 源码支持 trainer 的 `model_state_dict` 格式，参数量和架构 manifest 对齐，但 Notebook 中的跨分支 checkpoint 实际加载尚未执行。
+
+
+## 静态核验记录（2026-12-20）
+
+- Notebook JSON 可解析，符合 nbformat 4；7 个 Python 代码单元均通过 `ast.parse` 语法检查。
+- 本次只做结构与语法核验，没有在 Kaggle 执行单元、下载语料、实例化 GPU 或加载实际 checkpoint。
+- 当前 PR #56 head `ddb444a82b9ad3391713111bb9ef04f51c6aa509` 未发现 GitHub Actions workflow run。
