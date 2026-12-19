@@ -27,14 +27,17 @@ def decode(code, bits):
 
 def search(code, bits, queries):
     best = np.full(len(queries), -np.inf)
+    second = best.copy()
     ids = np.zeros(len(queries), dtype=int)
     for i in range(0,len(code),256):
         scores = queries @ decode(code[i:i+256],bits).T
         j = scores.argmax(1)
         top = scores[np.arange(len(j)),j]
         take = top > best
+        scores[np.arange(len(j)),j] = -np.inf
+        second = np.maximum(np.minimum(best, top), np.maximum(second, scores.max(1)))
         best[take], ids[take] = top[take], i+j[take]
-    return best, ids
+    return best, ids, best-second
 
 
 def run(seed):
@@ -52,14 +55,17 @@ def run(seed):
     queries = np.concatenate([cal,test,noise(2048),*qs])
     for bits in (32,4,1):
         code = encode(keys,bits)
-        scores, ids = search(code,bits,queries)
+        scores, ids, gap = search(code,bits,queries)
         assert np.isfinite(scores).all()
+        margin = gap > np.sort(gap[:2048])[-21]
         threshold = np.sort(scores[:2048])[-21]
         accept = scores > threshold
         hits = (ids[6144:].reshape(3,-1)==true)
         if bits == 32:
             assert hits[0].all()
         print(json.dumps(dict(seed=seed,bits=bits,bytes=code.nbytes,
+            margin_false=int(margin[2048:4096].sum()), margin_random=int(margin[4096:6144].sum()),
+            margin_hits=(hits & margin[6144:].reshape(3,-1)).sum(1).tolist(),
             threshold=float(threshold), sibling=int(accept[2048:4096].sum()),
             random=int(accept[4096:6144].sum()), top=hits.sum(1).tolist(),
             correct=(hits & accept[6144:].reshape(3,-1)).sum(1).tolist())),flush=True)
