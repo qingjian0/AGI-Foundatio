@@ -9,12 +9,33 @@ from torch.nn import functional as F
 from agi_ai.linear_attention_family import LinearAttentionFamilyModel
 
 
-def batch(rng, size, facts):
+# Each key and value has 16 possible partners in each disjoint split.
+OFFSETS = torch.randperm(32, generator=torch.Generator().manual_seed(1907))
+
+
+def edges(prefix):
+    return set(map(tuple, prefix.reshape(-1, 2).tolist()))
+
+
+def batch(rng, size, facts, held_out=False):
     # Random permutations, disjoint byte alphabets and unique answers per map.
     def sample():
         return torch.rand(size, 32, generator=rng).argsort(1)[:, :facts]
 
-    keys, values = sample() + 32, sample() + 128
+    assert 1 <= facts <= 16
+    keys = sample() + 32
+    offsets = OFFSETS[16:] if held_out else OFFSETS[:16]
+    used = torch.zeros(size, 32, dtype=torch.bool)
+    columns = []
+    for key in keys.T:
+        choices = (key[:, None] + offsets) % 32
+        scores = torch.rand(size, 16, generator=rng)
+        scores.masked_fill_(used.gather(1, choices), -1)
+        chosen = choices.gather(1, scores.argmax(1, keepdim=True))
+        assert not used.gather(1, chosen).any()
+        used.scatter_(1, chosen, True)
+        columns.append(chosen + 128)
+    values = torch.cat(columns, 1)
     prefix = torch.stack((keys, values), dim=2).flatten(1)
     queries = keys[:, [0, -1]].reshape(-1, 1)
     inputs = torch.cat((prefix.repeat_interleave(2, 0), queries), dim=1)
@@ -66,7 +87,9 @@ def run(seed, randomized, binding=False):
     torch.manual_seed(seed)
     rng = torch.Generator().manual_seed(seed + 1000)
     held = torch.Generator().manual_seed(90001)
-    probes = {n: batch(held, 256, n) for n in (2, 4, 8, 16)}
+    probes = {n: batch(held, 256, n, held_out=True) for n in (2, 4, 8, 16)}
+    familiar = {n: batch(held, 256, n) for n in probes}
+    trained = set()
     model = LinearAttentionFamilyModel({
         "family": "linear_attention", "parameter_target": 23104,
         "parameter_tolerance_pct": 0,
@@ -85,6 +108,7 @@ def run(seed, randomized, binding=False):
     for _ in range(600):
         x, y = batch(rng, 16, 4)
         prefix = x[::2, :-1]
+        trained.update(edges(prefix))
         maps.update(bytes(prefix.flatten().tolist()))
         if randomized:
             positions = torch.rand(16, 4, generator=selector).argsort(1)[:, :2]
@@ -97,12 +121,22 @@ def run(seed, randomized, binding=False):
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
         opt.step()
     assert not seen.intersection(map(tuple, probes[4][0][::2, :-1].tolist()))
+    novel = set().union(*(edges(p[0][::2, :-1]) for p in probes.values()))
+    known = set().union(*(edges(p[0][::2, :-1]) for p in familiar.values()))
+    assert known == trained and len(trained) == len(novel) == 512
+    assert trained.isdisjoint(novel)
+    for column in (0, 1):
+        assert len({pair[column] for pair in trained}) == 32
+        assert len({pair[column] for pair in novel}) == 32
+    assert not seen.intersection(map(tuple, familiar[4][0][::2, :-1].tolist()))
+    matched = {n: all_positions(model, p, "aligned" if binding else "off")
+               for n, p in familiar.items()}
     after = {n: score(model, p) for n, p in probes.items()}
     digest = hashlib.sha256(bytes(probes[4][0].flatten().tolist())).hexdigest()
     modes = ("off", "aligned", "rotated") if binding else ("off",)
     tests = {mode: {n: all_positions(model, p, mode) for n, p in probes.items()}
              for mode in modes}
-    return dict(seed=seed, binding=binding, initial=initial, tests=tests,
+    return dict(seed=seed, familiar=matched, pair_counts=[len(trained), len(novel), len(trained & novel)], binding=binding, initial=initial, tests=tests,
                 parameters=sum(p.numel() for p in model.parameters()),
                 randomized=randomized, maps=maps.hexdigest(),
                 full=all_positions(model, probes[4]), four_fact_input_sha256=digest, before=before, backbone_after=after)
