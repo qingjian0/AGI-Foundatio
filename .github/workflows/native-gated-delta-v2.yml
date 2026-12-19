@@ -1,0 +1,25 @@
+name: Native gated delta v2
+on:
+  push:
+    branches: [research/native-query-switch-pilot-v1]
+    paths: ['scripts/native_gated_delta_v2.py', '.github/workflows/native-gated-delta-v2.yml']
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: |
+          set -o pipefail
+          PYTHONPATH=src python scripts/native_gated_delta_v2.py | tee gated-delta-v2.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gated-delta-v2
+          path: gated-delta-v2.json
+          if-no-files-found: error
