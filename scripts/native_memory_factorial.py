@@ -42,7 +42,7 @@ def paired(rng, held, overwrite):
     target, untouched, decoy, other = rng.sample(KEYS, 4)
     old, new, keep, distract = rng.sample("12345678", 4)
     positions = rng.sample(range(3), 2)
-    prior, current = sorted(positions) if overwrite else positions
+    prior, current = sorted(positions)
     remaining = next(i for i in range(3) if i not in positions)
     writes = [None] * 4
     writes[prior] = (target if overwrite else other, old, False)
