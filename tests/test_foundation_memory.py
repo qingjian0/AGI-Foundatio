@@ -68,3 +68,39 @@ def test_memory_shape_is_validated() -> None:
     invalid = torch.zeros((1, 3, MEMORY_HIDDEN_SIZE))
     with pytest.raises(ValueError):
         model(ids, memory=invalid)
+
+
+def test_default_memory_capacity_covers_retrieval_prompt_window() -> None:
+    model = FoundationMemoryModel()
+    assert model.memory_capacity == 256
+
+
+
+def test_memory_read_modes_preserve_exact_parameter_budget() -> None:
+    for mode in ("learned", "disabled", "shuffled_values"):
+        model = FoundationMemoryModel(memory_capacity=4, memory_read_mode=mode)
+        assert model.count_parameters() == MEMORY_PARAMETER_BUDGET
+
+
+def test_disabled_memory_read_returns_zero() -> None:
+    model = FoundationMemoryModel(memory_read_mode="disabled")
+    state = torch.randn(2, MEMORY_HIDDEN_SIZE)
+    memory = torch.randn(2, 3, MEMORY_HIDDEN_SIZE)
+    assert torch.equal(model._read_memory(state, memory), torch.zeros_like(state))
+
+
+def test_shuffled_values_break_key_value_alignment() -> None:
+    torch.manual_seed(7)
+    learned = FoundationMemoryModel(memory_capacity=4, memory_read_mode="learned")
+    shuffled = FoundationMemoryModel(memory_capacity=4, memory_read_mode="shuffled_values")
+    shuffled.load_state_dict(learned.state_dict())
+    state = torch.randn(2, MEMORY_HIDDEN_SIZE)
+    memory = torch.randn(2, 4, MEMORY_HIDDEN_SIZE)
+    expected = learned._read_memory(state, memory)
+    actual = shuffled._read_memory(state, memory)
+    assert not torch.allclose(expected, actual)
+
+
+def test_memory_read_mode_is_validated() -> None:
+    with pytest.raises(ValueError):
+        FoundationMemoryModel(memory_read_mode="randomized")

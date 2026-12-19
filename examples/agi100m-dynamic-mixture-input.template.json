@@ -1,0 +1,26 @@
+{
+  "$comment": "Intentionally blocked template: all release gates are false and windows are empty. Replace immutable IDs, record real review results, and add measured per-seed proxy losses before execution.",
+  "corpus_snapshot_id": "REPLACE_WITH_IMMUTABLE_CORPUS_SNAPSHOT_ID",
+  "proxy_experiment_id": "REPLACE_WITH_IMMUTABLE_PROXY_EXPERIMENT_ID",
+  "seed_count": 3,
+  "tokens_per_window": 100000000,
+  "baseline_shares": {
+    "zh-general": 0.32,
+    "en-general": 0.18,
+    "math-logic": 0.1,
+    "code": 0.12,
+    "science-tech": 0.1,
+    "books-encyclopedia": 0.08,
+    "education-tutorials": 0.05,
+    "other-languages": 0.05
+  },
+  "release_gates": {
+    "source_rights_verified": false,
+    "privacy_review_complete": false,
+    "human_quality_review_complete": false,
+    "deduplication_complete": false,
+    "benchmark_contamination_review_complete": false,
+    "split_isolation_verified": false
+  },
+  "windows": []
+}

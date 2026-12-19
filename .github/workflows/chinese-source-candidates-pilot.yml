@@ -1,0 +1,299 @@
+name: AGI-100M Chinese and science source candidate pilot
+run-name: AGI-100M Chinese/science source candidate pilot (${{ github.sha }})
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/chinese-source-candidates-pilot.yml"
+      - "scripts/collect_hf_corpus.py"
+      - "scripts/audit_acquired_mixture.py"
+      - "scripts/summarize_source_candidate_pilot.py"
+      - "tests/test_summarize_source_candidate_pilot.py"
+      - "tests/test_collect_hf_corpus.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agi-100m-source-candidates-pilot
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - shard: fineweb2-cmn
+            shuffle_buffer_size: 256
+            dataset: HuggingFaceFW/fineweb-2
+            config: cmn_Hani
+            revision: af9c13333eb981300149d5ca60a8e9d659b276b9
+            category: zh-general
+            source_language: zh
+            language: zh
+            language_field: language
+            min_language_score: "0.90"
+            min_quality_score: ""
+            min_score: ""
+            max_toxicity_score: ""
+            license: ODC-BY
+            records: 10000
+            max_bytes: 100000000
+            text_fields: ""
+          - shard: cc-zh
+            dataset: TiWu-Lab/CC-zh
+            data_files: cc-zh-00001.parquet
+            columns: "text score"
+            config: default
+            revision: 8c011f28d295f7acdea05b3364af5fdd10940fe2
+            category: zh-general
+            source_language: zh
+            language: all
+            language_field: ""
+            min_language_score: ""
+            min_quality_score: ""
+            min_score: "4"
+            max_toxicity_score: ""
+            license: ODC-BY
+            records: 2000
+            max_bytes: 20000000
+            shuffle_buffer_size: 64
+            text_fields: ""
+          - shard: ultrafineweb-zh
+            dataset: openbmb/Ultra-FineWeb
+            config: ""
+            split: zh
+            revision: 02c85641e3d19a854be2e09139c25adaa9518063
+            category: zh-general
+            source_language: zh
+            language: all
+            language_field: ""
+            min_language_score: ""
+            min_quality_score: ""
+            min_score: ""
+            max_toxicity_score: ""
+            license: Apache-2.0
+            records: 10000
+            max_bytes: 100000000
+            text_fields: content
+            columns: "content score source"
+          - shard: fineweb2-hq-cmn
+            dataset: epfml/FineWeb2-HQ
+            config: cmn_Hani
+            revision: c0c06e94fd3a44ae9e802b2b0fc533817601eb5e
+            category: zh-general
+            source_language: zh
+            language: zh
+            language_field: language
+            min_language_score: "0.90"
+            min_quality_score: ""
+            min_score: ""
+            max_toxicity_score: ""
+            license: ODC-BY
+            records: 10000
+            max_bytes: 100000000
+            text_fields: ""
+            columns: "text id date dump file_path language language_score language_script minhash_cluster_size top_langs url quality_score"
+          - shard: chineseweb2-highquality
+            dataset: Morton-Li/ChineseWebText2.0-HighQuality
+            config: default
+            revision: 8007a3ed1f6b9351f82afb2643f8bb6ff094b029
+            category: zh-general
+            source_language: zh
+            language: all
+            language_field: ""
+            min_language_score: ""
+            min_quality_score: "0.90"
+            min_score: ""
+            max_toxicity_score: "0.01"
+            license: Apache-2.0
+            records: 10000
+            max_bytes: 100000000
+            text_fields: ""
+          - shard: scientific-papers-3
+            dataset: scientifi-papers/scientific-papers
+            config: papers-3
+            revision: 2afbff4d28c3a8d5ebb30e881c75208e6c8c7cbc
+            category: science-tech
+            source_language: en
+            language: all
+            language_field: ""
+            min_language_score: ""
+            min_quality_score: ""
+            min_score: ""
+            max_toxicity_score: ""
+            license: CC-BY-4.0
+            records: 2000
+            max_bytes: 100000000
+            text_fields: "title abstract raw_fulltext"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install streaming dependencies
+        run: python -m pip install -e '.[data]'
+      - name: Collect small pinned candidate sample
+        env:
+          ARROW_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          HF_HUB_DISABLE_XET: "1"
+          HF_HUB_DOWNLOAD_TIMEOUT: "120"
+          HF_HUB_ETAG_TIMEOUT: "30"
+          HF_DATASETS_DISABLE_PROGRESS_BARS: "1"
+          DATASET: ${{ matrix.dataset }}
+          CONFIG: ${{ matrix.config }}
+          DATA_FILES: ${{ matrix.data_files }}
+          SPLIT: ${{ matrix.split || 'train' }}
+          REVISION: ${{ matrix.revision }}
+          SHARD: ${{ matrix.shard }}
+          CATEGORY: ${{ matrix.category }}
+          SOURCE_LANGUAGE: ${{ matrix.source_language }}
+          LANGUAGE: ${{ matrix.language }}
+          LANGUAGE_FIELD: ${{ matrix.language_field }}
+          MIN_LANGUAGE_SCORE: ${{ matrix.min_language_score }}
+          MIN_QUALITY_SCORE: ${{ matrix.min_quality_score }}
+          MIN_SCORE: ${{ matrix.min_score }}
+          MAX_TOXICITY_SCORE: ${{ matrix.max_toxicity_score }}
+          DECLARED_LICENSE: ${{ matrix.license }}
+          MAX_RECORDS: ${{ matrix.records }}
+          MAX_BYTES: ${{ matrix.max_bytes }}
+          SHUFFLE_BUFFER_SIZE: ${{ matrix.shuffle_buffer_size }}
+          TEXT_FIELDS: ${{ matrix.text_fields }}
+          DATA_COLUMNS: ${{ matrix.columns }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          config_args=()
+          if [ -n "$CONFIG" ]; then config_args+=(--config "$CONFIG"); fi
+          data_files_args=()
+          if [ -n "$DATA_FILES" ]; then data_files_args+=(--data-files "$DATA_FILES"); fi
+          language_args=()
+          if [ -n "$LANGUAGE_FIELD" ]; then language_args+=(--language-field "$LANGUAGE_FIELD"); fi
+          text_args=()
+          if [ -n "$TEXT_FIELDS" ]; then
+            read -r -a fields <<< "$TEXT_FIELDS"
+            text_args=(--text-fields "${fields[@]}")
+          fi
+          column_args=()
+          if [ -n "$DATA_COLUMNS" ]; then
+            read -r -a selected_columns <<< "$DATA_COLUMNS"
+            column_args=(--columns "${selected_columns[@]}")
+          fi
+          filter_args=()
+          shuffle_args=()
+          if [ -n "$SHUFFLE_BUFFER_SIZE" ]; then shuffle_args+=(--shuffle-buffer-size "$SHUFFLE_BUFFER_SIZE"); fi
+          if [ -n "$MIN_LANGUAGE_SCORE" ]; then filter_args+=(--min-language-score "$MIN_LANGUAGE_SCORE"); fi
+          if [ -n "$MIN_QUALITY_SCORE" ]; then filter_args+=(--min-quality-score "$MIN_QUALITY_SCORE"); fi
+          if [ -n "$MIN_SCORE" ]; then filter_args+=(--min-score "$MIN_SCORE"); fi
+          if [ -n "$MAX_TOXICITY_SCORE" ]; then filter_args+=(--max-toxicity-score "$MAX_TOXICITY_SCORE"); fi
+          attempt=1
+          while true; do
+            if python scripts/collect_hf_corpus.py \
+            --dataset "$DATASET" "${config_args[@]}" "${data_files_args[@]}" \
+            --split "$SPLIT" --revision "$REVISION" --category "$CATEGORY" \
+            --source-language "$SOURCE_LANGUAGE" --language "$LANGUAGE" "${language_args[@]}" \
+            --declared-license "$DECLARED_LICENSE" "${filter_args[@]}" "${text_args[@]}" \
+            "${column_args[@]}" "${shuffle_args[@]}" --max-records "$MAX_RECORDS" --max-bytes "$MAX_BYTES" --seed 20261213 \
+            --output "out/$SHARD.jsonl"; then
+              break
+            fi
+            if [ "$attempt" -ge 3 ]; then
+              echo "Collection failed after $attempt attempts for $SHARD" >&2
+              exit 1
+            fi
+            echo "Collection attempt $attempt failed for $SHARD; retrying from a clean output."
+            rm -f "out/$SHARD.jsonl" "out/$SHARD.jsonl.metadata.json"
+            sleep $((attempt * 15))
+            attempt=$((attempt + 1))
+          done
+      - name: Upload candidate shard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chinese-source-candidate-${{ matrix.shard }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  assemble:
+    if: always()
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download candidate shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chinese-source-candidate-*
+          path: /tmp/agi-source-candidates/raw
+          merge-multiple: true
+      - name: Write candidate source completeness manifest first
+        run: |
+          python scripts/summarize_source_candidate_pilot.py \
+            --raw-dir /tmp/agi-source-candidates/raw \
+            --output /tmp/agi-source-candidates/candidate-pilot-summary.json \
+            --expected-shard fineweb2-cmn \
+            --expected-shard cc-zh \
+            --expected-shard ultrafineweb-zh \
+            --expected-shard fineweb2-hq-cmn \
+            --expected-shard chineseweb2-highquality \
+            --expected-shard scientific-papers-3
+      - name: Generate partial human audit sample if any shards exist
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/agi-source-candidates/audit
+          mapfile -t files < <(find /tmp/agi-source-candidates/raw -maxdepth 1 -type f -name '*.jsonl' | sort)
+          if [ "${#files[@]}" -gt 0 ]; then
+            python scripts/audit_acquired_mixture.py \
+              --input "${files[@]}" \
+              --output /tmp/agi-source-candidates/audit/human-audit-sample.jsonl \
+              --report /tmp/agi-source-candidates/audit/human-audit-report.json \
+              --per-stratum 30 --seed 20261213 --dedupe-exact
+            python scripts/summarize_source_candidate_pilot.py \
+              --raw-dir /tmp/agi-source-candidates/raw \
+              --audit-report /tmp/agi-source-candidates/audit/human-audit-report.json \
+              --output /tmp/agi-source-candidates/candidate-pilot-summary.json \
+              --expected-shard fineweb2-cmn \
+              --expected-shard cc-zh \
+              --expected-shard ultrafineweb-zh \
+              --expected-shard fineweb2-hq-cmn \
+              --expected-shard chineseweb2-highquality \
+              --expected-shard scientific-papers-3
+          else
+            echo "No candidate JSONL shards were uploaded; source summary retained."
+          fi
+      - name: Require complete six-source candidate coverage
+        if: always()
+        run: |
+          python scripts/summarize_source_candidate_pilot.py \
+            --raw-dir /tmp/agi-source-candidates/raw \
+            --audit-report /tmp/agi-source-candidates/audit/human-audit-report.json \
+            --output /tmp/agi-source-candidates/candidate-pilot-summary.json \
+            --expected-shard fineweb2-cmn \
+            --expected-shard cc-zh \
+            --expected-shard ultrafineweb-zh \
+            --expected-shard fineweb2-hq-cmn \
+            --expected-shard chineseweb2-highquality \
+            --expected-shard scientific-papers-3 \
+            --require-complete
+      - name: Upload candidate comparison and human audit pack
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi-100m-chinese-source-candidate-pilot-v1
+          path: /tmp/agi-source-candidates/
+          if-no-files-found: warn
+          retention-days: 30

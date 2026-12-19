@@ -16,7 +16,7 @@ from torch import Tensor, nn
 MEMORY_VOCAB_SIZE = 256
 MEMORY_HIDDEN_SIZE = 240
 MEMORY_KEY_SIZE = 22
-MEMORY_CAPACITY = 128
+MEMORY_CAPACITY = 256
 MEMORY_PARAMETER_BUDGET = 129_600
 
 
@@ -33,11 +33,18 @@ class FoundationMemoryModel(nn.Module):
     content addressing. The new hidden state is appended to a FIFO memory.
     """
 
-    def __init__(self, memory_capacity: int = MEMORY_CAPACITY) -> None:
+    def __init__(
+        self,
+        memory_capacity: int = MEMORY_CAPACITY,
+        memory_read_mode: str = "learned",
+    ) -> None:
         super().__init__()
         if memory_capacity < 1:
             raise ValueError("memory_capacity must be positive")
+        if memory_read_mode not in {"learned", "disabled", "shuffled_values"}:
+            raise ValueError("memory_read_mode must be learned, disabled, or shuffled_values")
         self.memory_capacity = memory_capacity
+        self.memory_read_mode = memory_read_mode
         self.embedding = nn.Embedding(MEMORY_VOCAB_SIZE, MEMORY_HIDDEN_SIZE)
         self.recurrent = nn.Parameter(torch.empty(MEMORY_HIDDEN_SIZE, MEMORY_HIDDEN_SIZE))
         self.query = nn.Parameter(torch.empty(MEMORY_KEY_SIZE, MEMORY_HIDDEN_SIZE))
@@ -78,13 +85,17 @@ class FoundationMemoryModel(nn.Module):
         }
 
     def _read_memory(self, state: Tensor, memory: Tensor) -> Tensor:
-        if memory.shape[1] == 0:
+        if memory.shape[1] == 0 or self.memory_read_mode == "disabled":
             return torch.zeros_like(state)
         query = state @ self.query.t()
         keys = memory @ self.key.t()
         scores = torch.einsum("bd,bmd->bm", query, keys) / math.sqrt(MEMORY_KEY_SIZE)
         weights = torch.softmax(scores, dim=-1)
-        return torch.einsum("bm,bmh->bh", weights, memory)
+        values = memory
+        if self.memory_read_mode == "shuffled_values" and memory.shape[1] > 1:
+            # Keep each slot's key but rotate the value bank, breaking key/value binding.
+            values = memory.roll(shifts=1, dims=1)
+        return torch.einsum("bm,bmh->bh", weights, values)
 
     def forward(
         self,

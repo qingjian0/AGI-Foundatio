@@ -3,8 +3,30 @@ name: Foundation validation
 on:
   push:
     branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "tests/**"
+      - "configs/**"
+      - "corpus/**"
+      - "pyproject.toml"
+      - "README.md"
+      - ".github/workflows/ci.yml"
   pull_request:
     branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "tests/**"
+      - "configs/**"
+      - "corpus/**"
+      - "pyproject.toml"
+      - "README.md"
+      - ".github/workflows/ci.yml"
+
+concurrency:
+  group: foundation-validation-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -18,9 +40,46 @@ jobs:
       - name: Install CPU PyTorch
         run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Install package and development dependencies
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev,data]"
       - name: Run tests
         run: python -m pytest
+      - name: Generate and validate 1,000 static architecture candidates
+        run: |
+          python scripts/generate_architecture_candidates.py \
+            --output-jsonl /tmp/agi100m-architecture-search/candidates.jsonl \
+            --output-summary /tmp/agi100m-architecture-search/summary.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("/tmp/agi100m-architecture-search")
+          rows = [json.loads(line) for line in (root / "candidates.jsonl").read_text().splitlines()]
+          summary = json.loads((root / "summary.json").read_text())
+          assert len(rows) == 1000
+          assert summary["unique_configuration_count"] == 1000
+          assert all(row["status"] == "static_candidate_not_trained" for row in rows)
+          print(f"architecture candidates validated: {len(rows)}")
+          PY
+      - name: Upload static architecture candidate manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi100m-1000-architecture-candidates-10m-v1
+          path: /tmp/agi100m-architecture-search/
+          if-no-files-found: error
+      - name: Instantiate and audit all 1,000 architecture candidates
+        timeout-minutes: 25
+        run: |
+          python scripts/audit_architecture_candidates.py \
+            --input /tmp/agi100m-architecture-search/candidates.jsonl \
+            --output /tmp/agi100m-architecture-search/instantiated-audit.jsonl \
+            --summary /tmp/agi100m-architecture-search/instantiated-audit-summary.json
+      - name: Upload instantiated architecture audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi100m-1000-instantiated-architecture-audit-v1
+          path: |
+            /tmp/agi100m-architecture-search/instantiated-audit.jsonl
+            /tmp/agi100m-architecture-search/instantiated-audit-summary.json
+          if-no-files-found: error
       - name: Smoke-train both candidates
         run: |
           python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
@@ -33,5 +92,151 @@ jobs:
       - name: Smoke-run multi-seed experiment orchestrator
         run: |
           python scripts/run_task_experiments.py --candidates a b --seeds 17 --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --output-dir /tmp/task-experiment-smoke
+      - name: Smoke-test deterministic corpus filtering and splits
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows = [
+              {"text": "A sufficiently long unique document about language modeling and data quality."},
+              {"text": "A sufficiently long unique document about language modeling and data quality."},
+              {"text": "Another sufficiently long unique document about tokenizer training and evaluation."},
+          ]
+          Path("/tmp/agi100m-corpus.jsonl").write_text(
+              "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+          )
+          PY
+          python scripts/filter_split_corpus.py --input /tmp/agi100m-corpus.jsonl --output-dir /tmp/agi100m-splits --min-chars 10
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("/tmp/agi100m-splits/manifest.json").read_text())
+          assert manifest["counts"]["duplicates_exact"] == 1
+          assert sum(manifest["counts"].get(key, 0) for key in ("train", "validation", "test")) == 2
+          PY
+      - name: Smoke-test JSONL tokenizer and document-aware encoding
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows = [
+              {"id": "doc-1", "text": "Chinese language model research and data provenance.", "split": "train", "source": {"source_id": "fixture-zh"}},
+              {"id": "doc-2", "text": "English language modeling and tokenizer evaluation.", "split": "train", "source": {"source_id": "fixture-en"}},
+              {"id": "doc-3", "text": "A separate document about causal attention and transformers.", "split": "train", "source": {"source_id": "fixture-en"}},
+          ]
+          Path("/tmp/agi100m-tokenizer-input.jsonl").write_text(
+              "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+              encoding="utf-8",
+          )
+          PY
+          python scripts/train_tokenizer.py --input /tmp/agi100m-tokenizer-input.jsonl --input-format jsonl --model-prefix /tmp/agi100m-smoke-tokenizer --vocab-size 16384
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          long_text = "𠮷" * 3000
+          row = {"id": "long-doc", "text": long_text, "split": "train"}
+          Path("/tmp/agi100m-long-tokenizer-input.jsonl").write_text(
+              json.dumps(row) + "\n", encoding="utf-8"
+          )
+          PY
+          long_run=$(python scripts/train_tokenizer.py \
+            --input /tmp/agi100m-long-tokenizer-input.jsonl --input-format jsonl \
+            --model-prefix /tmp/agi100m-long-tokenizer --vocab-size 16384 \
+            --chunk-bytes 1024 --max-sentence-length 2048 2>&1)
+          echo "$long_run"
+          echo "$long_run" | grep -Eq 'documents=1 chunks=12'
+          echo "$long_run" | grep -Eq 'preprocessed 12 sentences'
+          python scripts/encode_corpus.py --input /tmp/agi100m-tokenizer-input.jsonl --input-format jsonl --tokenizer /tmp/agi100m-smoke-tokenizer.model --output /tmp/agi100m-jsonl-tokens.pt --manifest /tmp/agi100m-jsonl-manifest.json
+          python scripts/encode_corpus.py --input /tmp/agi100m-tokenizer-input.jsonl --input-format jsonl --tokenizer /tmp/agi100m-smoke-tokenizer.model --storage-format raw-int32 --output /tmp/agi100m-jsonl-tokens.i32 --manifest /tmp/agi100m-jsonl-raw-manifest.json
+          python - <<'PY'
+          from pathlib import Path
+          import torch
+          from agi_ai.token_storage import load_token_tensor
+          legacy = torch.load("/tmp/agi100m-jsonl-tokens.pt", weights_only=True)
+          mapped, metadata = load_token_tensor(
+              Path("/tmp/agi100m-jsonl-tokens.i32"),
+              "raw-int32",
+              Path("/tmp/agi100m-jsonl-raw-manifest.json"),
+              verify_sha256=True,
+          )
+          assert torch.equal(legacy, mapped)
+          assert metadata["storage_format"] == "raw-int32-le"
+          PY
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import torch
+          manifest = json.loads(Path("/tmp/agi100m-jsonl-manifest.json").read_text())
+          index = [json.loads(line) for line in Path(manifest["document_index"]).read_text().splitlines()]
+          tokens = torch.load("/tmp/agi100m-jsonl-tokens.pt", weights_only=True)
+          assert manifest["documents"] == 3
+          assert manifest["split"] == "train"
+          assert manifest["source_document_counts"] == {"fixture-en": 2, "fixture-zh": 1}
+          assert len(index) == 3
+          assert [item["record_id"] for item in index] == ["doc-1", "doc-2", "doc-3"]
+          assert index[0]["token_end_exclusive"] <= index[1]["token_start"]
+          assert tokens.numel() == manifest["tokens"]
+          PY
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("/tmp/agi100m-heldout.jsonl").write_text(
+              json.dumps({"id": "heldout-1", "text": "Held out validation document.", "split": "validation"}) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          if python scripts/train_tokenizer.py --input /tmp/agi100m-heldout.jsonl --input-format jsonl --model-prefix /tmp/agi100m-invalid-tokenizer --vocab-size 16384; then
+            echo "Tokenizer unexpectedly accepted validation data"
+            exit 1
+          else
+            echo "Tokenizer correctly rejected held-out data"
+          fi
+      - name: Smoke-test AGI-100M pretraining and resume
+        run: |
+          python - <<'PY'
+          import array
+          import hashlib
+          import json
+          from pathlib import Path
+          import torch
+          tokens = torch.randint(0, 256, (512,), dtype=torch.int32)
+          torch.save(tokens, "/tmp/agi100m-tokens.pt")
+          raw_path = Path("/tmp/agi100m-tokens.i32")
+          with raw_path.open("wb") as handle:
+              array.array("i", tokens.tolist()).tofile(handle)
+          manifest = {
+              "storage_format": "raw-int32-le",
+              "dtype": "int32",
+              "byte_order": "little",
+              "tokens": tokens.numel(),
+              "token_file_bytes": raw_path.stat().st_size,
+              "token_id_min": int(tokens.min()),
+              "token_id_max": int(tokens.max()),
+              "output_sha256": hashlib.sha256(raw_path.read_bytes()).hexdigest(),
+          }
+          Path("/tmp/agi100m-tokens-manifest.json").write_text(
+              json.dumps(manifest), encoding="utf-8"
+          )
+          PY
+          python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.pt --checkpoint /tmp/agi100m-smoke.pt --steps 1 --batch-size 2 --sequence-length 16 --small-model --device cpu
+          python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.pt --checkpoint /tmp/agi100m-smoke.pt --steps 1 --batch-size 2 --sequence-length 16 --small-model --device cpu --resume
+          python - <<'PY'
+          import torch
+          state = torch.load("/tmp/agi100m-smoke.pt", map_location="cpu", weights_only=False)
+          assert state["step"] == 2
+          assert state["tokens_seen"] == 60
+          assert state["total_steps"] == 1000
+          assert "scheduler" in state
+          PY
+          python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.i32 --tokens-format raw-int32 --token-manifest /tmp/agi100m-tokens-manifest.json --verify-token-sha256 --validation-tokens /tmp/agi100m-tokens.i32 --validation-tokens-format raw-int32 --validation-token-manifest /tmp/agi100m-tokens-manifest.json --eval-interval 1 --eval-batches 1 --checkpoint /tmp/agi100m-raw-smoke.pt --steps 1 --batch-size 1 --sequence-length 8 --small-model --device cpu
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          import torch
+          state = torch.load("/tmp/agi100m-raw-smoke.pt", map_location="cpu", weights_only=False)
+          assert state["training_token_storage_format"] == "raw-int32-le"
+          expected = hashlib.sha256(Path("/tmp/agi100m-tokens-manifest.json").read_bytes()).hexdigest()
+          assert state["training_token_manifest_sha256"] == expected
+          PY
       - name: Lint
         run: ruff check .
