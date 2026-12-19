@@ -1,0 +1,149 @@
+{
+  "schema": "authored-v3-confirmation/1",
+  "docs": [
+    {
+      "id": "confirm-aquarium-0",
+      "group": "aquarium",
+      "category": "zh",
+      "body": "养护员关掉一排灯，等鱼群散开再清理水槽里的碎叶。"
+    },
+    {
+      "id": "confirm-aquarium-1",
+      "group": "aquarium",
+      "category": "zh",
+      "body": "玻璃缸底有一条细细的气泡线，早晨比傍晚明显。"
+    },
+    {
+      "id": "confirm-aquarium-2",
+      "group": "aquarium",
+      "category": "en",
+      "body": "Pale fish circled the intake screen after the overhead lamps went dark."
+    },
+    {
+      "id": "confirm-aquarium-3",
+      "group": "aquarium",
+      "category": "en",
+      "body": "The smallest tank warmed faster because the pump barely moved the water."
+    },
+    {
+      "id": "confirm-aquarium-4",
+      "group": "aquarium",
+      "category": "code",
+      "body": "def safe_depth(depth, minimum):\n    return depth >= minimum\n"
+    },
+    {
+      "id": "confirm-aquarium-5",
+      "group": "aquarium",
+      "category": "code",
+      "body": "def oxygen_alert(readings):\n    return any(r < 4 for r in readings)\n"
+    },
+    {
+      "id": "confirm-kiln-glass-0",
+      "group": "kiln-glass",
+      "category": "zh",
+      "body": "玻璃杯的边缘刚冷却，师傅便把它移到架子第二层。"
+    },
+    {
+      "id": "confirm-kiln-glass-1",
+      "group": "kiln-glass",
+      "category": "zh",
+      "body": "量杯略微倾斜，透明液面在刻度间慢慢停住。"
+    },
+    {
+      "id": "confirm-kiln-glass-2",
+      "group": "kiln-glass",
+      "category": "en",
+      "body": "A cracked beaker lay upside down beside the cooling rack."
+    },
+    {
+      "id": "confirm-kiln-glass-3",
+      "group": "kiln-glass",
+      "category": "en",
+      "body": "The maker drew a thin rod from the furnace and checked it for bends."
+    },
+    {
+      "id": "confirm-kiln-glass-4",
+      "group": "kiln-glass",
+      "category": "code",
+      "body": "def ratio(parts):\n    total = sum(parts)\n    return [p / total for p in parts] if total else []\n"
+    },
+    {
+      "id": "confirm-kiln-glass-5",
+      "group": "kiln-glass",
+      "category": "code",
+      "body": "def thermal_span(samples):\n    return max(samples) - min(samples)\n"
+    },
+    {
+      "id": "confirm-relay-0",
+      "group": "relay",
+      "category": "zh",
+      "body": "调度员在控制台听到短促的提示音，随后抄下错误编号。"
+    },
+    {
+      "id": "confirm-relay-1",
+      "group": "relay",
+      "category": "zh",
+      "body": "更换电池以后，指示灯只闪了一次便恢复常亮。"
+    },
+    {
+      "id": "confirm-relay-2",
+      "group": "relay",
+      "category": "en",
+      "body": "A spare coil rested on the bench while the relay cooled."
+    },
+    {
+      "id": "confirm-relay-3",
+      "group": "relay",
+      "category": "en",
+      "body": "The technician wrote the fault code on the outside of the casing."
+    },
+    {
+      "id": "confirm-relay-4",
+      "group": "relay",
+      "category": "code",
+      "body": "def parity(bits):\n    return sum(bits) % 2\n"
+    },
+    {
+      "id": "confirm-relay-5",
+      "group": "relay",
+      "category": "code",
+      "body": "def relay_state(signal, threshold):\n    return bool(signal > threshold)\n"
+    },
+    {
+      "id": "confirm-seed-bank-0",
+      "group": "seed-bank",
+      "category": "zh",
+      "body": "种子袋按采收月份摆放，最旧的一批被挪到架子前沿。"
+    },
+    {
+      "id": "confirm-seed-bank-1",
+      "group": "seed-bank",
+      "category": "zh",
+      "body": "助手数了发芽的颗粒，又检查盘底是否还有积水。"
+    },
+    {
+      "id": "confirm-seed-bank-2",
+      "group": "seed-bank",
+      "category": "en",
+      "body": "Dry kernels rattled when the researcher tipped the tin sideways."
+    },
+    {
+      "id": "confirm-seed-bank-3",
+      "group": "seed-bank",
+      "category": "en",
+      "body": "A damp tray was moved away from the envelopes waiting to be labelled."
+    },
+    {
+      "id": "confirm-seed-bank-4",
+      "group": "seed-bank",
+      "category": "code",
+      "body": "def sprouted(plot):\n    return sum(row['emerged'] for row in plot)\n"
+    },
+    {
+      "id": "confirm-seed-bank-5",
+      "group": "seed-bank",
+      "category": "code",
+      "body": "def germination_fraction(total, live):\n    return live / total if total else 0.0\n"
+    }
+  ]
+}

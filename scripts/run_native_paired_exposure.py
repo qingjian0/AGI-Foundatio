@@ -24,6 +24,8 @@ def main():
         p.add_argument("--" + fld, type=Path, required=True)
     p.add_argument("--arm", choices=("zh", "en"), required=True)
     p.add_argument("--seed", type=int, required=True)
+    p.add_argument("--steps", type=int, choices=(12, 36), default=12)
+    p.add_argument("--exclude-panel", type=Path)
     p.add_argument("--dose-slots", type=int, choices=(0, 1, 3),
                    help="Nested replacements in 12 updates: 0, 1 or 3 Chinese windows")
     a = p.parse_args()
@@ -48,6 +50,14 @@ def main():
     fit_extra = json.loads(a.fit.read_text(encoding="utf-8"))
     extras = json.loads(a.supplements.read_text(encoding="utf-8"))
     held = json.loads(a.fixture.read_text(encoding="utf-8"))["docs"]
+    if a.exclude_panel:
+        excluded = json.loads(a.exclude_panel.read_text(encoding="utf-8"))["docs"]
+        for row in held:
+            n = norm(row["body"])
+            for d in train + fit_extra + [e["body"] for e in excluded]:
+                t = norm(d)
+                if n in t or t in n or ngrams(n) & ngrams(t):
+                    raise ValueError(f"Confirmation panel overlaps prior material: {row['id']}")
     for collection in (fit_extra, extras["en"], extras["zh"]):
         for d in collection:
             assert all(norm(d) not in norm(h["body"]) and norm(h["body"]) not in norm(d)
@@ -77,7 +87,8 @@ def main():
     dose_stream = stream(extras["zh"]) if a.dose_slots else []
     if dose_stream:
         assert len(dose_stream) >= TARGETS
-    zh_slots = set((2, 0, 4)[:a.dose_slots]) if a.dose_slots is not None else set()
+    schedule = (2, 0, 4) if a.steps == 12 else (2, 8, 14)
+    zh_slots = set(schedule[:a.dose_slots]) if a.dose_slots is not None else set()
     slot_languages = []
     torch.manual_seed(a.seed)
     model = AGI100MLM(LMConfig()).to(device)
@@ -90,11 +101,11 @@ def main():
     before = score_diagnostic(model, tokenizer, evaluation, device)
     opt = torch.optim.AdamW(model.parameters(), lr=3e-4)
     rng = torch.Generator().manual_seed(a.seed + 900)
-    base_positions = torch.randint(0, len(base)-TARGETS, (STEPS//2,), generator=rng).tolist()
+    base_positions = torch.randint(0, len(base)-TARGETS, (a.steps//2,), generator=rng).tolist()
     targets_by_arm = {"common": 0, "exposure": 0}
     windows = {"common": [], "exposure": []}
     model.train()
-    for step in range(STEPS):
+    for step in range(a.steps):
         if step % 2 == 0:
             start = base_positions[step//2]
             y = base[start:start+TARGETS]
@@ -116,7 +127,7 @@ def main():
         targets_by_arm[group] += len(y)
         windows[group].append(digest(json.dumps(y).encode()))
     after = score_diagnostic(model, tokenizer, evaluation, device)
-    report = dict(initial_weights_sha256=initial.hexdigest(), arm=a.arm, seed=a.seed, steps=STEPS, targets=targets_by_arm, window_hashes=windows,
+    report = dict(initial_weights_sha256=initial.hexdigest(), arm=a.arm, seed=a.seed, steps=a.steps, targets=targets_by_arm, window_hashes=windows,
                   tokenizer_sha256=digest(model_bytes), source_sha=REV, trainer_sha=rev,
                   fixture_sha256=sha(a.fixture), supplements_sha256=sha(a.supplements),
                   fits_sha256=sha(a.fit), supplement_bytes=sum(len(d.encode()) for d in extras[a.arm]),
@@ -126,7 +137,7 @@ def main():
     if a.dose_slots is not None:
         report["dose_slots"] = a.dose_slots
         report["exposure_slot_languages"] = slot_languages
-        report["achieved_chinese_target_fraction"] = slot_languages.count("zh") / STEPS
+        report["achieved_chinese_target_fraction"] = slot_languages.count("zh") / a.steps
         report["chinese_window_hashes"] = [windows["exposure"][i] for i in sorted(zh_slots)]
     a.report.write_text(json.dumps(report, indent=2) + "\n")
     print({c: after[c]["bits_per_byte"] - before[c]["bits_per_byte"] for c in evaluation})
