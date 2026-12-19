@@ -1,0 +1,119 @@
+"""Factor surface-form transfer from update handling; parser is a fixture oracle."""
+import argparse
+import json
+import random
+import re
+from collections import Counter
+
+import torch
+from torch.nn import functional as F
+
+from native_memory_heldout_language import KEYS, encode, example
+from native_retrieval_lm import RetrievalLM
+
+
+def render(writes, key, held):
+    if held:
+        return "".join(f"{k} stored {v}. " if not revision else
+                       f"Revision: {k} now has {v}. "
+                       for k, v, revision in writes) + f"Current number for {key}:"
+    return "".join(f"{k} picks {v}. " if not revision else
+                   f"Update {k} to {v}. "
+                   for k, v, revision in writes) + f"What did {key} pick last?"
+
+
+def oracle(text, held):
+    if held:
+        line_pat = r"(?:Revision: ([A-Z][a-z]{2}) now has|([A-Z][a-z]{2}) stored) ([1-8])"
+        query_pat = r"Current number for ([A-Z][a-z]{2}):"
+    else:
+        line_pat = r"(?:Update ([A-Z][a-z]{2}) to|([A-Z][a-z]{2}) picks) ([1-8])"
+        query_pat = r"What did ([A-Z][a-z]{2}) pick last\?"
+    *writes, query = text.split(". ")
+    assert len(writes) == 4
+    state = {}
+    for write in writes:
+        revised, initial, value = re.fullmatch(line_pat, write).groups()
+        state[revised or initial] = value
+    return state[re.fullmatch(query_pat, query)[1]]
+
+
+def paired(rng, held, overwrite):
+    target, untouched, decoy, other = rng.sample(KEYS, 4)
+    old, new, keep, distract = rng.sample("12345678", 4)
+    positions = rng.sample(range(3), 2)
+    prior, current = sorted(positions) if overwrite else positions
+    remaining = next(i for i in range(3) if i not in positions)
+    writes = [None] * 4
+    writes[prior] = (target if overwrite else other, old, False)
+    writes[current] = (target, new, True)
+    writes[remaining] = (untouched, keep, False)
+    writes[3] = (decoy, distract, False)
+    swap = list(writes)
+    swap[prior], swap[current] = ((writes[prior][0], new, False), (target, old, True))
+    a, b = render(writes, target, held), render(swap, target, held)
+    assert a != b and Counter(a) == Counter(b)
+    assert sum(k == target for k, _, _ in writes) == (2 if overwrite else 1)
+    rows = [(a, new), (b, old), (render(writes, untouched, held), keep),
+            (render(swap, untouched, held), keep)]
+    assert all(oracle(x, held) == y for x, y in rows)
+    return rows, (old, new), current
+
+
+@torch.inference_mode()
+def metric(model, held, overwrite, mode):
+    rng = random.Random(97_333)
+    cases = [paired(rng, held, overwrite) for _ in range(96)]
+    x, y = encode([p for group, _, _ in cases for p in group])
+    model.enabled = mode != "off"
+    handle = None
+    if mode == "rotated_values":
+        handle = model.v.register_forward_hook(lambda _m, _i, out: out.roll(1, 1))
+    try:
+        pred = torch.cat([model(z)[:, -1].argmax(-1) for z in x.split(16)]).reshape(-1, 4)
+    finally:
+        if handle is not None:
+            handle.remove()
+    hits = pred.eq(y.reshape(-1, 4))
+    swapped = torch.tensor([[ord(a), ord(b)] for _, (a, b), _ in cases])
+    opposite = int(pred[:, :2].eq(swapped).sum())
+    return dict(maps=len(cases), target_both=int(hits[:, :2].all(1).sum()),
+                untouched_both=int(hits[:, 2:].all(1).sum()), joint_all=int(hits.all(1).sum()),
+                stale=opposite if overwrite else None,
+                swapped_alternative=None if overwrite else opposite,
+                valid_digit=int(((pred >= ord("1")) & (pred <= ord("8"))).sum()),
+                target_positions=dict(Counter(pos for _, _, pos in cases)),
+                fixture_oracle_exact=4 * len(cases))
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--seed", type=int, required=True)
+    p.add_argument("--steps", type=int, default=200)
+    args = p.parse_args()
+    torch.set_num_threads(1)
+    for enabled in (False, True):
+        torch.manual_seed(args.seed)
+        model = RetrievalLM(enabled)
+        opt = torch.optim.AdamW(model.parameters(), lr=.002)
+        rng = random.Random(args.seed + 321)
+        model.train()
+        for _ in range(args.steps):
+            x, y = encode([p for _ in range(2) for p in example(rng)[0]])
+            loss = F.cross_entropy(model(x)[:, -1], y)
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
+            opt.step()
+        model.eval()
+        modes = ("aligned", "off", "rotated_values") if enabled else ("off",)
+        result = {f"{'held' if h else 'familiar'}_{'overwrite' if o else 'no_overwrite'}":
+                  {m: metric(model, h, o, m) for m in modes}
+                  for h in (False, True) for o in (False, True)}
+        print(json.dumps(dict(seed=args.seed, steps=args.steps, trained_retrieval=enabled,
+                              parameters=sum(p.numel() for p in model.parameters()),
+                              results=result)), flush=True)
+
+
+if __name__ == "__main__":
+    main()
