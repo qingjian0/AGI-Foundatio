@@ -1,0 +1,21 @@
+name: JOT region
+on:
+  push:
+    branches: [research/native-query-switch-pilot-v1]
+    paths: ['scripts/jot_region.py', 'scripts/jot_pareto.py', '.github/workflows/jot-region.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 scripts/jot_pareto.py --self-test
+          python3 -m venv /tmp/jot
+          source /tmp/jot/bin/activate
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          for t in 1024 1025 1409; do
+            python scripts/jot_region.py --length "$t"
+          done
