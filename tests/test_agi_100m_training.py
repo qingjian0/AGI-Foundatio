@@ -259,3 +259,73 @@ def test_checkpoint_contract_accepts_resume_and_rejects_drift() -> None:
     checkpoint["processed_tokens"] = 1
     with pytest.raises(ValueError, match="processed_tokens"):
         validate_checkpoint_contract(checkpoint, contract, 10)
+
+
+def test_interrupted_cpu_training_matches_continuous_run(tmp_path, monkeypatch):
+    """Exercise the actual loop and disk checkpoint with a tiny stochastic byte LM."""
+    from scripts import train_agi_100m_linear_attention as trainer
+
+    class TinyModel(torch.nn.Sequential):
+        def __init__(self, candidate, **kwargs):
+            super().__init__(
+                torch.nn.Embedding(256, 8), torch.nn.Dropout(0.2),
+                torch.nn.Linear(8, 256),
+            )
+
+        def count_parameters(self):
+            return sum(p.numel() for p in self.parameters())
+
+        def parameter_manifest(self):
+            return {"solution": {"fixture": True}, "activation_checkpoint": False}
+
+    corpus = tmp_path / "synthetic.bin"
+    corpus.write_bytes(bytes(range(256)) * 512)
+    manifest, _ = load_model_candidate(MODEL_MANIFEST)
+    manifest["parameter_accounting"]["formula_trainable_parameters"] = 4352
+    fixture = tmp_path / "tiny.json"
+    fixture.write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setattr(trainer, "LinearAttentionFamilyModel", TinyModel)
+    monkeypatch.setattr(trainer, "validate_release_manifest", lambda *_: {
+        "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
+        "actual_bytes": corpus.stat().st_size,
+        "release_manifest_path_label": "synthetic", "source_approvals": [],
+    })
+    monkeypatch.setattr(sys, "argv", [
+        "train", "--device", "cpu", "--threads", "1", "--corpus", str(corpus),
+        "--corpus-manifest", "synthetic", "--model-manifest", str(fixture),
+        "--sequence-length", "16", "--gradient-accumulation-steps", "2",
+        "--token-budget", "128", "--checkpoint-every", "2", "--eval-batches", "1",
+    ])
+    args = parse_args()
+    args.output_dir = tmp_path / "continuous"
+    reference = trainer.run_training(args)
+    filename = f"seed-{args.seed}-checkpoint.pt"
+    expected = torch.load(args.output_dir / filename, weights_only=False)
+    args.output_dir = tmp_path / "interrupted"
+    save = trainer._atomic_torch_save
+
+    class Interrupted(Exception):
+        pass
+
+    def stop_after_save(path, state):
+        save(path, state)
+        assert state["completed_steps"] == 2
+        raise Interrupted
+
+    with monkeypatch.context() as patch:
+        patch.setattr(trainer, "_atomic_torch_save", stop_after_save)
+        with pytest.raises(Interrupted):
+            trainer.run_training(args)
+
+    args.resume_from = args.output_dir / filename
+    args.output_dir = tmp_path / "resumed"
+    resumed = trainer.run_training(args)
+    actual = torch.load(args.output_dir / filename, weights_only=False)
+    assert actual["completed_steps"] == 4
+    assert actual["processed_tokens"] == 128
+    assert actual["train_rng_state"] == expected["train_rng_state"]
+    assert actual["last_loss"] == expected["last_loss"]
+    for key in ("model_state_dict", "optimizer_state_dict", "torch_rng_state"):
+        torch.testing.assert_close(actual[key], expected[key], rtol=0, atol=0)
+    for key in ("validation", "test"):
+        assert resumed[key]["bits_per_byte"] == reference[key]["bits_per_byte"]
