@@ -1,6 +1,6 @@
 # AGI-100M Matched Family Reference Candidates V1
 
-**Status:** four family-native 100M references passed parameter-budget audit, short-sequence smoke, and 2,048-token CPU forward/backward profile. Transformer, RWKV, SSM, and Linear Attention now have full-context CPU measurements; no family winner selected.
+**Status:** four family-native 100M references passed parameter-budget audit, 2,048-token CPU forward/backward, and one full-context AdamW update. No family winner selected; matched-budget training remains unrun.
 
 ## 1. Shared comparison contract
 
@@ -147,3 +147,28 @@ A separate four-family workflow, .github/workflows/agi-100m-family-optimizer-ste
 This is a single synthetic engineering update, not a matched-token training result. Formal 100M training runs remain 0. The gate will determine whether each family can complete a genuine full-context optimizer step within the available runner memory. If a job is cancelled or is terminated by memory pressure, report it distinctly from a model/test assertion failure.
 
 Evidence from prior full-context forward/backward Run 50346209661 remains unchanged. The optimizer-step run must be inspected independently before comparing full training-step memory or promoting a family.
+
+## 8. Full-context AdamW update results — 2026-12-19
+
+Run 50356797726 completed all four jobs successfully at commit `abca5ca`. Each candidate ran on CPU, PyTorch 2.16.0+cpu, one thread, batch 1, FP32, sequence length 2,048, using AdamW (lr 3e-4, betas 0.9/0.95, weight decay 0.1, foreach disabled). Every model produced finite gradients, finite optimizer state, and a changed parameter probe.
+
+| Candidate | Forward | Backward | AdamW step | Total | Peak RSS after step | AdamW state bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| Transformer | 13.774 s | 20.491 s | 0.374 s | 34.639 s | 5.919 GB | 800,198,220 |
+| Diagonal SSM | 11.832 s | 26.258 s | 0.204 s | 38.294 s | 3.780 GB | 799,994,508 |
+| RWKV-inspired | 8.290 s | 17.602 s | 0.150 s | 26.042 s | 4.355 GB | 799,998,828 |
+| Linear Attention | 57.743 s | 166.665 s | 0.781 s | 225.188 s | 3.020 GB | 799,771,140 |
+
+Interpretation: RWKV has the shortest measured single-update wall time in this CPU setup; Linear Attention has the lowest peak RSS but is substantially slower; Transformer has the highest peak RSS; SSM is the middle ground on memory and update time. These are engineering measurements on one CPU runner, not accelerator throughput rankings or learning-quality rankings.
+
+The independent full-context forward/backward run 50356797755 also passed all four jobs. The Transformer memory ladder passed at 256, 512, 1,024, and 2,048 tokens. The 2,048-token forward/backward-only peak RSS values were approximately 5.853 GB (Transformer), 3.562 GB (SSM), 4.371 GB (RWKV), and 3.039 GB (Linear Attention).
+
+## 9. Evidence boundary and next gate
+
+- Four 100M family references: parameter budget and formula/instantiation checks passed.
+- Four 100M family references: 2,048-token CPU forward/backward passed.
+- Four 100M family references: one full-context AdamW update passed, including optimizer-state allocation and post-step parameter checks.
+- Formal training runs: 0. Matched corpus/token budget, validation protocol, multi-seed learning curves, and accelerator throughput comparison remain unrun.
+- The separate 10M architecture audit still has 1,000 registry entries across 25 families, but only four selected family-native compilers/runtime validations. The factor grid is not matched across families (0 shared vectors); 1,000 candidates are not individually implemented or trained.
+
+Primary evidence: [AdamW workflow run 50356797726](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50356797726), [full-context profile run 50356797755](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50356797755), [10M audit run 50356797559](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50356797559).

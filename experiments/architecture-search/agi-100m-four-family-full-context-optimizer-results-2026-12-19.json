@@ -1,0 +1,92 @@
+{
+  "schema_version": "agi-100m-four-family-full-context-optimizer-results-v1",
+  "run_id": 50356797726,
+  "profile_run_id": 50356797755,
+  "commit": "abca5ca02132adca41cf0110014c3c5d6e835bc0",
+  "environment": {
+    "device": "cpu",
+    "torch_version": "2.16.0+cpu",
+    "threads": 1,
+    "batch_size": 1,
+    "sequence_length": 2048,
+    "precision": "FP32",
+    "optimizer": "AdamW",
+    "learning_rate": 0.0003,
+    "betas": [
+      0.9,
+      0.95
+    ],
+    "weight_decay": 0.1,
+    "foreach": false
+  },
+  "status": "all_four_full_context_adamw_steps_passed",
+  "results": [
+    {
+      "candidate_id": "A100-TRF-001",
+      "family": "transformer",
+      "parameters": 100024704,
+      "forward_seconds": 13.77404681,
+      "backward_seconds": 20.49086349,
+      "optimizer_step_seconds": 0.374045666,
+      "peak_rss_bytes": 5918900224,
+      "optimizer_state_bytes": 800198220,
+      "total_step_seconds": 34.638955966,
+      "optimizer_state_finite": true,
+      "finite_gradients": true,
+      "parameter_changed": true,
+      "formal_training_runs": 0
+    },
+    {
+      "candidate_id": "A100-SSM-001",
+      "family": "diagonal_ssm",
+      "parameters": 99999240,
+      "forward_seconds": 11.832249786999995,
+      "backward_seconds": 26.257792448,
+      "optimizer_step_seconds": 0.204375948,
+      "peak_rss_bytes": 3780141056,
+      "optimizer_state_bytes": 799994508,
+      "total_step_seconds": 38.294418183,
+      "optimizer_state_finite": true,
+      "finite_gradients": true,
+      "parameter_changed": true,
+      "formal_training_runs": 0
+    },
+    {
+      "candidate_id": "A100-RWKV-001",
+      "family": "rwkv",
+      "parameters": 99999672,
+      "forward_seconds": 8.290099297999987,
+      "backward_seconds": 17.601984598,
+      "optimizer_step_seconds": 0.14986362199999803,
+      "peak_rss_bytes": 4355059712,
+      "optimizer_state_bytes": 799998828,
+      "total_step_seconds": 26.041947517999986,
+      "optimizer_state_finite": true,
+      "finite_gradients": true,
+      "parameter_changed": true,
+      "formal_training_runs": 0
+    },
+    {
+      "candidate_id": "A100-LIN-001",
+      "family": "linear_attention",
+      "parameters": 99971370,
+      "forward_seconds": 57.74306614499999,
+      "backward_seconds": 166.664598958,
+      "optimizer_step_seconds": 0.7808547869999529,
+      "peak_rss_bytes": 3019665408,
+      "optimizer_state_bytes": 799771140,
+      "total_step_seconds": 225.18851988999995,
+      "optimizer_state_finite": true,
+      "finite_gradients": true,
+      "parameter_changed": true,
+      "formal_training_runs": 0
+    }
+  ],
+  "interpretation": {
+    "fastest_total_single_update": "A100-RWKV-001",
+    "lowest_peak_rss": "A100-LIN-001",
+    "highest_peak_rss": "A100-TRF-001",
+    "slowest_total_single_update": "A100-LIN-001",
+    "caveat": "One synthetic full-context engineering update per family; not a matched-token training run, loss-curve comparison, or architecture winner selection."
+  }
+}
