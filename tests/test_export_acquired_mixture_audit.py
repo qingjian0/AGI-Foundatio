@@ -1,6 +1,10 @@
 from __future__ import annotations
-import csv, json
+
+import csv
+import json
+
 import pytest
+
 from scripts.export_acquired_mixture_audit import export_packets
 
 def row(doc, stratum):
