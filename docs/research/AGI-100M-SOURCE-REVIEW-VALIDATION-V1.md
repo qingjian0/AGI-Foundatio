@@ -47,3 +47,13 @@ Against the PR #59 head at the time of verification (`d53295bc0e4a61ed9b3f8adea5
 - The 100M training entry point and end-to-end training were not executed in this environment; PyTorch is unavailable locally. No GitHub Actions run was recorded for the current PR #56/#57/#59 heads at verification time.
 
 These checks validate source-packet and plan consistency only. They do not approve a source, release a corpus, or establish model training capability.
+
+
+## Evidence snapshot batch (2026-12-20)
+
+Pinned source-card evidence is now attached to all 14 active source rows while every decision remains pending:
+
+- [FineWeb family snapshot](https://github.com/qingjian0/AGI-Foundatio/blob/9616ac6ef874a9a9dd7e96a73efae8fb8a39ed5c/docs/research/AGI-100M-FINEWEB-SOURCE-EVIDENCE-2026-12-20.md) — 5 sources; SHA-256 `bd85bc14262df6711058040e28e1e962ec285034f49e6ad8a748391c2fdaa683`.
+- [Common Pile snapshot](https://github.com/qingjian0/AGI-Foundatio/blob/8e5a9a7ac14a8497749778216b17892421118dd2/docs/research/AGI-100M-COMMON-PILE-SOURCE-EVIDENCE-2026-12-20.md) — 9 sources; SHA-256 `f9da30f161ba542325a585ee203859f6eea43b333892b9e4d7417133f4f5f2c9`.
+
+The validator passed after these evidence URIs and hashes were written. It reports `valid_pending_review`, 0 approved, 14 pending, 0 errors. Strict mode still fails on those 14 pending decisions by design. The snapshot batch records source evidence and machine-checkable provenance; it does not make human decisions or approve corpus use. Common Pile entries retain per-record license/provenance filtering requirements. FineWeb entries retain the unresolved original-page rights and attribution review.
