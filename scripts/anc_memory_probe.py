@@ -201,6 +201,32 @@ class SlotParallelAdjoint(SlotAdjoint):
         return None, beta*q, (q*(values-prev)).sum(-1, keepdim=True), grad*retention.unsqueeze(-1)
 
 
+def affine_tree_prefix(keys, a, z):
+    """Work-efficient inclusive segmented affine scan, arbitrary length."""
+    n = keys.size(1)
+    if n <= 1:
+        return a, z
+    pairs = n // 2
+    left = slice(0, 2*pairs, 2)
+    right = slice(1, 2*pairs, 2)
+    same = (keys[:, left] == keys[:, right]).unsqueeze(-1)
+    ra = a[:, right]*torch.where(same,a[:, left],torch.ones_like(a[:, left]))
+    rz = z[:, right]+a[:, right]*torch.where(same,z[:, left],torch.zeros_like(z[:, left]))
+    pa,pz = affine_tree_prefix(keys[:, right],ra,rz)
+    # Even endpoints receive the prefix of the preceding pair if same key.
+    k = keys[:, 2::2]
+    m = k.size(1)
+    same = (k == keys[:, 1:2*m:2]).unsqueeze(-1)
+    ea = a[:, 2::2]*torch.where(same,pa[:, :m],torch.ones_like(pa[:, :m]))
+    ez = z[:, 2::2]+a[:, 2::2]*torch.where(same,pz[:, :m],torch.zeros_like(pz[:, :m]))
+    ea = torch.cat((a[:, :1],ea),dim=1)
+    ez = torch.cat((z[:, :1],ez),dim=1)
+    out_a,out_z = torch.empty_like(a),torch.empty_like(z)
+    out_a[:, ::2],out_a[:, 1::2] = ea,pa
+    out_z[:, ::2],out_z[:, 1::2] = ez,pz
+    return out_a,out_z
+
+
 class SlotBidirectionalAdjoint(SlotParallelAdjoint):
     """Parallel segmented affine prefix and analytic suffix VJP, FP64 oracle."""
     @staticmethod
@@ -214,14 +240,7 @@ class SlotBidirectionalAdjoint(SlotParallelAdjoint):
         b = beta.gather(1, order.unsqueeze(-1))
         a = 1-b
         z = b*values.gather(1, index)
-        step = 1
-        while step < keys.size(1):
-            same = (keys[:, step:] == keys[:, :-step]).unsqueeze(-1)
-            aa = a[:, step:]*torch.where(same,a[:, :-step],torch.ones_like(a[:, :-step]))
-            zz = z[:, step:]+a[:, step:]*torch.where(same,z[:, :-step],torch.zeros_like(z[:, :-step]))
-            a = torch.cat((a[:, :step],aa),dim=1)
-            z = torch.cat((z[:, :step],zz),dim=1)
-            step *= 2
+        a, z = affine_tree_prefix(keys, a, z)
         start = initial.gather(1,keys.unsqueeze(-1).expand_as(values))
         states = a*start+z
         same = (keys[:, 1:] == keys[:, :-1]).unsqueeze(-1)
