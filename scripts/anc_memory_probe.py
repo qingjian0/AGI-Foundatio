@@ -65,6 +65,74 @@ class Memory(LM):
         return logits[-1]+self.scale.exp()*bonus, direct
 
 
+def slot_scan(indices, values, beta, initial):
+    """Parallel affine composition of explicitly addressed slot writes."""
+    if indices.size(1) == 0:
+        return initial
+    index = indices.unsqueeze(-1)
+    factors = beta.new_ones(indices.size(0),indices.size(1),initial.size(1))
+    factors = factors.scatter(2, index, 1-beta)
+    reverse = factors.flip(1).cumprod(1).flip(1)
+    suffix = torch.cat((reverse[:, 1:], torch.ones_like(reverse[:, :1])), dim=1)
+    weight = beta * suffix.gather(2, index)
+    additions = torch.zeros_like(initial).scatter_add(
+        1, index.expand(-1,-1,values.size(-1)), weight*values
+    )
+    return initial*reverse[:, 0, :, None] + additions
+
+
+def slot_reference(indices, values, beta, initial):
+    keys = one_hot(indices,initial.size(1)).to(initial.dtype)
+    slots = initial
+    for t in range(indices.size(1)):
+        key = keys[:,t,:,None]
+        old = (key*slots).sum(1)
+        slots = slots + key*(beta[:,t]*(values[:,t]-old))[:,None,:]
+    return slots
+
+
+def slot_scan_contract(seed):
+    """Compare forward and all continuous input gradients; time only writes."""
+    from time import perf_counter
+    from statistics import median
+    rng = torch.Generator().manual_seed(3000+seed)
+    for length in (1,17,128):
+        index = torch.randint(0,32,(8,length),generator=rng)
+        args = [torch.randn(8,length,16,generator=rng,dtype=torch.double),
+                torch.rand(8,length,1,generator=rng,dtype=torch.double),
+                torch.randn(8,32,16,generator=rng,dtype=torch.double)]
+        args = [a.requires_grad_() for a in args]
+        y = slot_reference(index,*args)
+        z = slot_scan(index,*args)
+        torch.testing.assert_close(z,y,atol=1e-9,rtol=0)
+        cotangent = torch.randn(y.shape,generator=rng,dtype=torch.double)
+        expected = torch.autograd.grad(y,args,cotangent)
+        actual = torch.autograd.grad(z,args,cotangent)
+        for left,right in zip(expected,actual):
+            torch.testing.assert_close(left,right,atol=1e-9,rtol=0)
+        print(dict(seed=seed,slot_scan_length=length,
+                   output_error=(y-z).abs().max().item(),
+                   gradient_error=max((l-r).abs().max().item()
+                                      for l,r in zip(expected,actual))),flush=True)
+    with torch.no_grad():
+        for length in (17,128,1024):
+            index = torch.randint(0,32,(32,length),generator=rng)
+            args = (torch.randn(32,length,32,generator=rng,dtype=torch.double),
+                    torch.rand(32,length,1,generator=rng,dtype=torch.double),
+                    torch.zeros(32,32,32,dtype=torch.double))
+            times = {}
+            for name,fn in (("reference",slot_reference),("scan",slot_scan)):
+                fn(index,*args)
+                samples = []
+                for _ in range(7):
+                    start = perf_counter()
+                    fn(index,*args)
+                    samples.append((perf_counter()-start)*1000)
+                times[name] = median(samples)
+            print(dict(seed=seed,slot_benchmark_length=length,ms=times,
+                       speedup=times["reference"]/times["scan"]),flush=True)
+
+
 def draw(r,b,n):
     # All values distinct. The overwritten key is followed by two distractors.
     keys = torch.rand(b,32,generator=r).argsort(1)[:,:n]+65
@@ -74,6 +142,7 @@ def draw(r,b,n):
 
 
 def run(seed):
+    slot_scan_contract(seed)
     torch.manual_seed(seed)
     m = Memory().double()
     opt = torch.optim.AdamW(m.parameters(),lr=.03)
