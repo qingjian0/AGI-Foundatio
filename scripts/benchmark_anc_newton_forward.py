@@ -100,11 +100,14 @@ def _benchmark_budget(
     repeats: int,
 ) -> dict[str, Any]:
     update_counts: list[int] = []
+    acceptance_flags: list[bool] = []
+
     def run_once() -> tuple[Tensor, bool]:
         (state, accepted), updates = _newton_with_iteration_count(
             x, weight, initial_state, budget=budget,
         )
         update_counts.append(updates)
+        acceptance_flags.append(bool(accepted))
         return state, accepted
 
     median, output, samples = _median_time(
@@ -112,14 +115,15 @@ def _benchmark_budget(
     )
     state, accepted = output
     timed_updates = update_counts[-repeats:]
-    accepted_runs = [bool(item[1]) for item in []]
-    accepted_all = bool(accepted) and len(timed_updates) == repeats
+    timed_acceptances = acceptance_flags[-repeats:]
+    accepted_all = len(timed_acceptances) == repeats and all(timed_acceptances)
+    accepted_last = bool(timed_acceptances[-1]) if timed_acceptances else False
     state_error = (
         float((state - serial_state).abs().max()) if accepted_all else None
     )
     return {
         "budget": budget,
-        "accepted_last_run": bool(accepted),
+        "accepted_last_run": accepted_last,
         "accepted_all_timed_runs": accepted_all,
         "serial_fallback_observed": not accepted_all,
         "affine_prefix_updates_per_timed_run": timed_updates,
@@ -152,6 +156,8 @@ def benchmark_pair(
         raise ValueError("recurrent weight shape does not match grouped state")
     if budget < 1:
         raise ValueError("Newton budget must be positive")
+    if any(value < 1 for value in budget_sweep):
+        raise ValueError("all Newton sweep budgets must be positive")
     device = x.device
 
     serial_median, serial_state, serial_samples = _median_time(
