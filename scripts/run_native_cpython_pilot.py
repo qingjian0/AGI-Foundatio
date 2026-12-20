@@ -7,6 +7,7 @@ import json
 import math
 import os
 import subprocess
+import shutil
 import sys
 import tarfile
 import unicodedata
@@ -196,7 +197,12 @@ def main():
     parser.add_argument("--architecture-window", type=int, choices=(0,64))
     parser.add_argument('--paired-reset', type=int, choices=(0,128))
     parser.add_argument('--document-contained-pair', action='store_true')
+    parser.add_argument('--learning-curve', action='store_true')
     args = parser.parse_args()
+    if args.learning_curve and not (args.steps == 48 and args.document_contained_pair and
+                                      args.paired_reset == 0 and args.record_step_zero and
+                                      not args.profile_optimizer):
+        parser.error('Learning curve is 48 planned steps, full contained 512, with step-zero provenance')
     if args.document_contained_pair and args.paired_reset is None:
         parser.error('contained pairing requires explicit --paired-reset')
     if args.paired_reset is not None and (args.architecture_window != 0 or args.profile_optimizer):
@@ -231,6 +237,8 @@ def main():
         expected_rev = "0816ba77cde5a35330d97d253ba99a37c5cc6ebd"
     if args.document_contained_pair:
         expected_rev = "cead61c4ab68d7aa294f28d4544b190739c147f6"
+    if args.learning_curve:
+        expected_rev = "4c83a9867d6d09ac0c72a305e7b1d0e778b1dfc8"
     if actual != expected_rev or dirty:
         raise ValueError(f"Expected clean trainer revision {expected_rev}")
     if args.steps < 4 or args.steps % 2:
@@ -303,7 +311,7 @@ def main():
     before_diagnostic = score_diagnostic(initial, processor, diagnostics, device) if diagnostics else None
     del initial
     checkpoint = out / "checkpoint.pt"
-    half = args.steps if args.uninterrupted else args.steps // 2
+    half = 6 if args.learning_curve else (args.steps if args.uninterrupted else args.steps // 2)
     base_args = [
         "--tokens", out / "train.bin", "--tokens-format", "raw-int32",
         "--token-manifest", out / "train.manifest.json", "--verify-token-sha256",
@@ -325,6 +333,8 @@ def main():
         base_args += ['--paired-attention-reset', args.paired_reset]
     if args.document_contained_pair:
         base_args += ['--paired-document-contained']
+    if args.learning_curve:
+        base_args += ['--record-initial-state-digest']
     def profile_args(segment):
         return (["--profile-optimizer-json", out/f"profile-{segment}.json",
                  "--profile-warmup-steps", args.profile_warmup_steps]
@@ -334,86 +344,107 @@ def main():
     phase_a_sha = sha(checkpoint)
     if not args.uninterrupted:
         run(repo, "pretrain_lm100m.py", *base_args, *profile_args("b"), "--resume", log=out / "segment-b.log")
-    stored = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    tokens_seen = args.steps * BATCH * (sequence_length - 1 - (3 if args.paired_reset is not None else 0))
-    if profile is not None and stored["flat_resume_contract"]["profile_sha256"] != sha(profile):
-        raise RuntimeError("Checkpoint failed to bind the reversible tokenizer profile")
-    if (stored["step"], stored["tokens_seen"]) != (args.steps, tokens_seen):
-        raise RuntimeError("Incorrect resumed checkpoint state")
-    if args.architecture_window is not None and stored.get("attention_window") != args.architecture_window:
-        raise ValueError("Actual trainer window differs")
-    final = AGI100MLM(LMConfig(**stored["config"]), **arch_kwargs)
-    final.load_state_dict(stored["model"])
-    stored_policy = stored.get("rematerialization_policy")
-    stored_reset = stored.get("paired_attention_reset")
-    stored_windows = stored.get("paired_window_hashes")
-    stored_contained = stored.get("paired_contained_windows")
-    index_hash = stored.get("paired_document_index_sha256")
-    del stored
-    final = final.to(device)
-    end_loss = eval_validation(final)
-    after_diagnostic = score_diagnostic(final, processor, diagnostics, device) if diagnostics else None
-    # Preserve tied embedding storage in the weights-only export; exclude optimizer and text.
-    export = out / "model-weights-fp32.pt"
-    torch.save(final.cpu().state_dict(), export)
-    (out / "model-config.json").write_text(
-        json.dumps(final.config.__dict__, sort_keys=True, indent=2) + "\n", encoding="utf-8"
-    )
-    digest = {
-        "kind": "short_private_technical_pilot_not_model_quality",
-        "trainer_sha": actual, "source_sha": REV,
-        "source_archive_sha256": sha(archive), "source_licenses": ["PSF-2.0", "0BSD examples"],
-        "source_url": f"https://github.com/python/cpython/tree/{REV}/Doc/tutorial",
-        "torch": torch.__version__, "sentencepiece": spm.__version__,
-        "python": sys.version.split()[0], "device": str(device),
-        "seed": args.seed, "validation_seed": VALIDATION_SEED, "parameters": actual_parameters, "vocabulary": actual_vocab,
-        "batch_size": BATCH, "sequence_length": sequence_length, "steps": args.steps, "tokens_seen": tokens_seen,
-        "validation_windows": EVAL_BATCHES, "validation_nll_before": baseline,
-        "validation_nll_after": end_loss, "test_evaluated": False, "documents": docs,
-        "tokenizer_sha256": sha(model_path),
-        "tokenizer_profile_sha256": sha(profile) if profile is not None else None,
-        "reversible_tokenizer": args.reversible, "splits": {
-            key: {item: value[item] for item in ("documents", "tokens", "output_sha256")}
-            for key, value in manifests.items()
-        },
-        "phase_a_checkpoint_sha256": phase_a_sha, "final_checkpoint_sha256": sha(checkpoint),
-        "model_weights_sha256": sha(export),
-    }
-    if args.paired_block_policy:
-        if stored_policy != args.paired_block_policy:
-            raise ValueError('Actual trainer did not persist requested policy')
-        digest['rematerialization_policy'] = stored_policy
-    if args.record_step_zero:
-        digest["pilot_step_zero"] = {
-            "steps": 0, "training_targets": 0, "seed": args.seed,
-            "state_tensor_sha256": initial_digest,
+    def export_stage(steps, stage_out, stage_checkpoint):
+        stored = torch.load(stage_checkpoint, map_location="cpu", weights_only=True)
+        tokens_seen = steps * BATCH * (sequence_length - 1 - (3 if args.paired_reset is not None else 0))
+        if profile is not None and stored["flat_resume_contract"]["profile_sha256"] != sha(profile):
+            raise RuntimeError("Checkpoint failed to bind the reversible tokenizer profile")
+        if (stored["step"], stored["tokens_seen"]) != (steps, tokens_seen):
+            raise RuntimeError("Incorrect resumed checkpoint state")
+        if args.architecture_window is not None and stored.get("attention_window") != args.architecture_window:
+            raise ValueError("Actual trainer window differs")
+        final = AGI100MLM(LMConfig(**stored["config"]), **arch_kwargs)
+        final.load_state_dict(stored["model"])
+        if args.learning_curve:
+            if (stored["total_steps"] != 48 or stored["initial_state_tensor_sha256"] != initial_digest
+                or stored["scheduler"]["last_epoch"] != steps
+                or {int(v["step"]) for v in stored["optimizer"]["state"].values()} != {steps}):
+                raise ValueError("Learning curve horizon, initialization or optimizer lineage mismatch")
+        stored_policy = stored.get("rematerialization_policy")
+        stored_reset = stored.get("paired_attention_reset")
+        stored_windows = stored.get("paired_window_hashes")
+        stored_contained = stored.get("paired_contained_windows")
+        index_hash = stored.get("paired_document_index_sha256")
+        del stored
+        final = final.to(device)
+        end_loss = eval_validation(final)
+        after_diagnostic = score_diagnostic(final, processor, diagnostics, device) if diagnostics else None
+        # Preserve tied embedding storage in the weights-only export; exclude optimizer and text.
+        export = stage_out / "model-weights-fp32.pt"
+        torch.save(final.cpu().state_dict(), export)
+        (stage_out / "model-config.json").write_text(
+            json.dumps(final.config.__dict__, sort_keys=True, indent=2) + "\n", encoding="utf-8"
+        )
+        digest = {
+            "kind": "short_private_technical_pilot_not_model_quality",
+            "trainer_sha": actual, "source_sha": REV,
+            "source_archive_sha256": sha(archive), "source_licenses": ["PSF-2.0", "0BSD examples"],
+            "source_url": f"https://github.com/python/cpython/tree/{REV}/Doc/tutorial",
+            "torch": torch.__version__, "sentencepiece": spm.__version__,
+            "python": sys.version.split()[0], "device": str(device),
+            "seed": args.seed, "validation_seed": VALIDATION_SEED, "parameters": actual_parameters, "vocabulary": actual_vocab,
+            "batch_size": BATCH, "sequence_length": sequence_length, "steps": steps, "tokens_seen": tokens_seen,
+            "validation_windows": EVAL_BATCHES, "validation_nll_before": baseline,
+            "validation_nll_after": end_loss, "test_evaluated": False, "documents": docs,
+            "tokenizer_sha256": sha(model_path),
+            "tokenizer_profile_sha256": sha(profile) if profile is not None else None,
+            "reversible_tokenizer": args.reversible, "splits": {
+                key: {item: value[item] for item in ("documents", "tokens", "output_sha256")}
+                for key, value in manifests.items()
+            },
+            "phase_a_checkpoint_sha256": phase_a_sha, "final_checkpoint_sha256": sha(stage_checkpoint),
+            "model_weights_sha256": sha(export),
         }
-    if args.architecture_window is not None:
-        digest['attention_window'] = args.architecture_window
-    if args.paired_reset is not None:
-        if stored_reset != args.paired_reset or len(stored_windows) != args.steps:
-            raise ValueError("Paired reset checkpoint lost policy or window ledger")
-        digest['paired_attention_reset'] = stored_reset
-        digest['paired_window_hashes'] = stored_windows
-    if args.document_contained_pair:
-        if len(stored_contained) != args.steps or index_hash != manifests['train']['document_index_sha256']:
-            raise ValueError("Contained checkpoint lacks exact document evidence")
-        digest['paired_document_index_sha256'] = index_hash
-        digest['paired_contained_windows'] = stored_contained
-    if args.profile_optimizer:
-        digest['optimizer_profiles'] = [json.loads((out/f"profile-{part}.json").read_text())
-                                        for part in ("a",) if args.uninterrupted] if args.uninterrupted else [
-                                            json.loads((out/f"profile-{part}.json").read_text())
-                                            for part in ("a", "b")]
-        digest['uninterrupted'] = args.uninterrupted
-    if diagnostics:
-        digest["authored_diagnostic"] = {
-            "scope": "nine small authored examples; not natural-language or code ability evidence",
-            "policy": "reset with input-only EOS; all canonical pieces scored; no terminal EOS",
-            "before": before_diagnostic, "after": after_diagnostic,
-        }
-    (out / "run.json").write_text(json.dumps(digest, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({key: value for key, value in digest.items() if key != "documents"}, indent=2))
+        if args.paired_block_policy:
+            if stored_policy != args.paired_block_policy:
+                raise ValueError('Actual trainer did not persist requested policy')
+            digest['rematerialization_policy'] = stored_policy
+        if args.learning_curve:
+            digest['planned_total_steps'] = 48
+            digest['trainer_initial_state_sha256'] = initial_digest
+        if args.record_step_zero:
+            digest["pilot_step_zero"] = {
+                "steps": 0, "training_targets": 0, "seed": args.seed,
+                "state_tensor_sha256": initial_digest,
+            }
+        if args.architecture_window is not None:
+            digest['attention_window'] = args.architecture_window
+        if args.paired_reset is not None:
+            if stored_reset != args.paired_reset or len(stored_windows) != steps:
+                raise ValueError("Paired reset checkpoint lost policy or window ledger")
+            digest['paired_attention_reset'] = stored_reset
+            digest['paired_window_hashes'] = stored_windows
+        if args.document_contained_pair:
+            if len(stored_contained) != steps or index_hash != manifests['train']['document_index_sha256']:
+                raise ValueError("Contained checkpoint lacks exact document evidence")
+            digest['paired_document_index_sha256'] = index_hash
+            digest['paired_contained_windows'] = stored_contained
+        if args.profile_optimizer:
+            digest['optimizer_profiles'] = [json.loads((out/f"profile-{part}.json").read_text())
+                                            for part in ("a",) if args.uninterrupted] if args.uninterrupted else [
+                                                json.loads((out/f"profile-{part}.json").read_text())
+                                                for part in ("a", "b")]
+            digest['uninterrupted'] = args.uninterrupted
+        if diagnostics:
+            digest["authored_diagnostic"] = {
+                "scope": "nine small authored examples; not natural-language or code ability evidence",
+                "policy": "reset with input-only EOS; all canonical pieces scored; no terminal EOS",
+                "before": before_diagnostic, "after": after_diagnostic,
+            }
+        (stage_out / "run.json").write_text(json.dumps(digest, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({key: value for key, value in digest.items() if key != "documents"}, indent=2))
+
+    if args.learning_curve:
+        stage = out / "step12"
+        stage.mkdir()
+        for name in ("train.jsonl","validation.jsonl","reversible-tokenizer"):
+            (stage/name).symlink_to(out/name)
+        shutil.copyfile(checkpoint, stage/"checkpoint.pt")
+        export_stage(12,stage,stage/"checkpoint.pt")
+        continuation = list(base_args)
+        continuation[continuation.index("--steps")+1] = 36
+        run(repo, "pretrain_lm100m.py", *continuation, "--resume", log=out/"segment-c.log")
+    export_stage(args.steps,out,checkpoint)
 
 
 if __name__ == "__main__":
