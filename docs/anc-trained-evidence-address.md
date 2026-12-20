@@ -4,7 +4,7 @@
 
 The first ANC evidence-bank prototype can retrieve notes when address vectors are supplied or when the model's current hidden representations already cluster by the same fact. The unresolved question is whether the ANC representation itself can learn a key/query-compatible address without adding a separate trainable address head.
 
-This experiment trains the existing 7,552-parameter ANC diagnostic model with a symmetric contrastive objective. Note and query encodings share the same ANC model weights. The note contains an entity, attribute, and randomly changing value; the query contains only the entity and attribute. Training and evaluation use disjoint entity–attribute combinations while retaining all atomic entity and attribute symbols in the training split.
+This experiment trains the existing 7,552-parameter ANC diagnostic model with a symmetric contrastive objective. Note and query encodings share the same ANC model weights. The note contains an entity, attribute, and randomly changing value; the query contains only the entity and attribute. Training and evaluation use disjoint entity–attribute combinations while retaining all atomic entity and attribute symbols in the training split. The follow-up comparison adds a second equal-length note/query template pair, with per-example note and query template choices randomized independently during the augmented arm.
 
 ## Training objective
 
@@ -26,6 +26,8 @@ For each seed, report:
 - retrieval on seen training combinations;
 - retrieval on unseen entity–attribute combinations;
 - retrieval with a held-out note/query template;
+- matched single-template versus cross-template-augmentation training;
+- sweep of semantic/dynamic address weights and CPU query latency;
 - direct dense cosine retrieval;
 - the integrated ANCEvidenceBank dual-address route;
 - semantic-only addressing;

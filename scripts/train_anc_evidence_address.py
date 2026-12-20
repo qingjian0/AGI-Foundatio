@@ -75,7 +75,7 @@ def render_note(pair: tuple[int, int], value: int, style: str) -> str:
     if style == "train":
         return f"MEM E{entity:02d} ATTR A{attribute:02d} VAL {value:02X}"
     if style == "shifted":
-        return f"RECORD E{entity:02d} FIELD A{attribute:02d} VALUE {value:02X}"
+        return f"ROW E{entity:02d} KEYS A{attribute:02d} VAL {value:02X}"
     raise ValueError(f"unknown note template: {style}")
 
 
@@ -84,7 +84,7 @@ def render_query(pair: tuple[int, int], style: str) -> str:
     if style == "train":
         return f"FIND E{entity:02d} ATTR A{attribute:02d}"
     if style == "shifted":
-        return f"LOOKUP E{entity:02d} FIELD A{attribute:02d}"
+        return f"SEEK E{entity:02d} KEYS A{attribute:02d}"
     raise ValueError(f"unknown query template: {style}")
 
 
@@ -111,10 +111,26 @@ def contrastive_logits(
     *,
     style: str = "train",
     temperature: float = 0.08,
+    augment_templates: bool = False,
+    style_rng: random.Random | None = None,
 ) -> tuple[Tensor, Tensor]:
-    note_texts = [render_note(pair, value, style) for pair, value in zip(pairs, values, strict=True)]
     query_pairs = [pairs[index] for index in query_order]
-    query_texts = [render_query(pair, style) for pair in query_pairs]
+    if augment_templates:
+        if style_rng is None:
+            raise ValueError("style_rng is required for template augmentation")
+        note_styles = [style_rng.choice(("train", "shifted")) for _ in pairs]
+        query_styles = [style_rng.choice(("train", "shifted")) for _ in query_pairs]
+    else:
+        note_styles = [style] * len(pairs)
+        query_styles = [style] * len(query_pairs)
+    note_texts = [
+        render_note(pair, value, note_style)
+        for pair, value, note_style in zip(pairs, values, note_styles, strict=True)
+    ]
+    query_texts = [
+        render_query(pair, query_style)
+        for pair, query_style in zip(query_pairs, query_styles, strict=True)
+    ]
     notes, _ = feature_batch(model, note_texts)
     queries, _ = feature_batch(model, query_texts)
     pair_to_index = {pair: index for index, pair in enumerate(pairs)}
@@ -152,29 +168,49 @@ def evaluate_archive(
     dense_prediction = dense_scores.argmax(dim=-1)
     dense_accuracy = float(dense_prediction.eq(torch.arange(len(pairs))).float().mean())
 
-    bank = ANCEvidenceBank(capacity=len(pairs), max_note_tokens=CONTEXT)
-    semantic_only = ANCEvidenceBank(
-        capacity=len(pairs), max_note_tokens=CONTEXT,
-        semantic_weight=1.0, dynamic_weight=0.0,
-    )
+    weight_modes = {
+        "semantic_only": (1.0, 0.0),
+        "semantic_95_dynamic_05": (0.95, 0.05),
+        "semantic_90_dynamic_10": (0.90, 0.10),
+        "semantic_75_dynamic_25": (0.75, 0.25),
+        "balanced": (0.50, 0.50),
+    }
+    banks = {
+        name: ANCEvidenceBank(
+            capacity=len(pairs), max_note_tokens=CONTEXT,
+            semantic_weight=weights[0], dynamic_weight=weights[1],
+        )
+        for name, weights in weight_modes.items()
+    }
     for index, tokens in enumerate(note_tokens):
         semantic = note_features[index]
         fast = note_state.fast_memory[-1][index].reshape(-1)
         slow = note_state.slow_memory[-1][index].reshape(-1)
-        bank.write(tokens, semantic, fast, slow, position=index)
-        semantic_only.write(tokens, semantic, fast, slow, position=index)
+        for bank in banks.values():
+            bank.write(tokens, semantic, fast, slow, position=index)
 
-    dual_hits, semantic_hits = [], []
+    hit_ids: dict[str, list[int]] = {name: [] for name in banks}
+    query_times: dict[str, list[float]] = {name: [] for name in banks}
     for index in range(len(pairs)):
         fast = query_state.fast_memory[-1][index].reshape(-1)
         slow = query_state.slow_memory[-1][index].reshape(-1)
-        dual_hits.append(bank.retrieve(query_features[index], fast, slow, top_k=1)[0].note_id)
-        semantic_hits.append(
-            semantic_only.retrieve(query_features[index], fast, slow, top_k=1)[0].note_id,
-        )
+        for name, bank in banks.items():
+            started = time.perf_counter()
+            hit = bank.retrieve(query_features[index], fast, slow, top_k=1)[0]
+            query_times[name].append((time.perf_counter() - started) * 1000.0)
+            hit_ids[name].append(hit.note_id)
 
-    dual_accuracy = sum(int(hit == i) for i, hit in enumerate(dual_hits)) / len(pairs)
-    semantic_accuracy = sum(int(hit == i) for i, hit in enumerate(semantic_hits)) / len(pairs)
+    weight_accuracy = {
+        name: sum(int(hit == i) for i, hit in enumerate(hits)) / len(pairs)
+        for name, hits in hit_ids.items()
+    }
+    weight_latency = {}
+    for name, values_ms in query_times.items():
+        ordered = sorted(values_ms)
+        weight_latency[name] = {
+            "mean_ms": statistics.fmean(values_ms),
+            "p95_ms": ordered[min(len(ordered) - 1, int(0.95 * len(ordered)))],
+        }
 
     shuffled_order = list(range(len(pairs)))
     rng.shuffle(shuffled_order)
@@ -193,15 +229,18 @@ def evaluate_archive(
         shuffled_correct += int(shuffled_order[hit.note_id] == index)
 
     random_correct = sum(int(rng.randrange(len(pairs)) == index) for index in range(len(pairs)))
+    default_dual = weight_accuracy["semantic_75_dynamic_25"]
     return {
         "pairs": len(pairs),
         "dense_cosine_top1": dense_accuracy,
-        "evidence_bank_dual_address_top1": dual_accuracy,
-        "evidence_bank_semantic_only_top1": semantic_accuracy,
+        "evidence_bank_dual_address_top1": default_dual,
+        "evidence_bank_semantic_only_top1": weight_accuracy["semantic_only"],
+        "address_weight_sweep_top1": weight_accuracy,
+        "address_weight_sweep_latency_ms": weight_latency,
         "shuffled_binding_exact": shuffled_correct / len(pairs),
         "random_top1": random_correct / len(pairs),
-        "archive_storage_bytes": bank.estimated_storage_bytes,
-        "archive_bytes_per_note": bank.estimated_storage_bytes / len(pairs),
+        "archive_storage_bytes": banks["semantic_only"].estimated_storage_bytes,
+        "archive_bytes_per_note": banks["semantic_only"].estimated_storage_bytes / len(pairs),
     }
 
 
@@ -216,12 +255,16 @@ def make_monitor_batch(
     return picked, values, query_order
 
 
-def run_seed(seed: int, *, steps: int = 200, batch_size: int = 16) -> dict[str, Any]:
+def run_seed(
+    seed: int, *, steps: int = 200, batch_size: int = 16,
+    augment_templates: bool = False,
+) -> dict[str, Any]:
     if steps < 1 or batch_size < 2:
         raise ValueError("steps must be positive and batch_size at least two")
     torch.set_num_threads(1)
     torch.manual_seed(seed)
     rng = random.Random(seed)
+    style_rng = random.Random(seed + 10_001)
     train_pairs, heldout_pairs = split_pairs()
     model = ANCOmegaModel(candidate(), activation_checkpoint_chunk_size=None)
     if model.count_parameters() != PARAMETERS:
@@ -244,7 +287,10 @@ def run_seed(seed: int, *, steps: int = 200, batch_size: int = 16) -> dict[str, 
         values = [rng.randrange(256) for _ in selected]
         query_order = list(range(batch_size))
         rng.shuffle(query_order)
-        logits, targets = contrastive_logits(model, selected, values, query_order)
+        logits, targets = contrastive_logits(
+            model, selected, values, query_order,
+            augment_templates=augment_templates, style_rng=style_rng,
+        )
         loss = symmetric_contrastive_loss(logits, targets)
         if not bool(torch.isfinite(loss)):
             raise RuntimeError("non-finite contrastive loss")
@@ -265,6 +311,7 @@ def run_seed(seed: int, *, steps: int = 200, batch_size: int = 16) -> dict[str, 
 
     return {
         "seed": seed,
+        "training_mode": "cross_template_augmentation" if augment_templates else "single_template",
         "steps": steps,
         "batch_size": batch_size,
         "train_pair_count": len(train_pairs),
@@ -290,35 +337,60 @@ def main() -> None:
     args = parser.parse_args()
     if not args.seeds or len(set(args.seeds)) != len(args.seeds):
         parser.error("seeds must be nonempty and unique")
-    reports = [
-        run_seed(seed, steps=args.steps, batch_size=args.batch_size)
-        for seed in args.seeds
-    ]
+    reports = []
+    for seed in args.seeds:
+        for augment in (False, True):
+            reports.append(run_seed(
+                seed, steps=args.steps, batch_size=args.batch_size,
+                augment_templates=augment,
+            ))
 
-    def average(path: tuple[str, ...]) -> float:
+    def mean_for(mode: str, path: tuple[str, ...]) -> float:
         values = []
         for report in reports:
+            if report["training_mode"] != mode:
+                continue
             value: Any = report
             for key in path:
                 value = value[key]
             values.append(float(value))
         return statistics.fmean(values)
 
+    modes = {}
+    for mode in ("single_template", "cross_template_augmentation"):
+        modes[mode] = {
+            "mean_monitor_loss_before": mean_for(mode, ("initial_monitor_loss",)),
+            "mean_monitor_loss_after": mean_for(mode, ("final_monitor_loss",)),
+            "mean_unseen_default_dual_top1": mean_for(
+                mode, ("heldout_unseen_compositions", "evidence_bank_dual_address_top1"),
+            ),
+            "mean_unseen_semantic_only_top1": mean_for(
+                mode, ("heldout_unseen_compositions", "evidence_bank_semantic_only_top1"),
+            ),
+            "mean_template_shift_default_dual_top1": mean_for(
+                mode, ("heldout_template_shift", "evidence_bank_dual_address_top1"),
+            ),
+            "mean_template_shift_semantic_only_top1": mean_for(
+                mode, ("heldout_template_shift", "evidence_bank_semantic_only_top1"),
+            ),
+            "mean_unseen_shuffled_binding": mean_for(
+                mode, ("heldout_unseen_compositions", "shuffled_binding_exact"),
+            ),
+            "mean_unseen_random_top1": mean_for(
+                mode, ("heldout_unseen_compositions", "random_top1"),
+            ),
+        }
+
     summary = {
         "schema_version": SCHEMA,
+        "training_budget": {
+            "seeds": args.seeds,
+            "steps_per_seed_per_mode": args.steps,
+            "batch_size": args.batch_size,
+            "matched_initialization_and_pair_streams": True,
+        },
+        "modes": modes,
         "seeds": reports,
-        "mean_monitor_loss_before": average(("initial_monitor_loss",)),
-        "mean_monitor_loss_after": average(("final_monitor_loss",)),
-        "mean_unseen_bank_top1": average((
-            "heldout_unseen_compositions", "evidence_bank_dual_address_top1",
-        )),
-        "mean_unseen_shuffled_binding": average((
-            "heldout_unseen_compositions", "shuffled_binding_exact",
-        )),
-        "mean_unseen_random_top1": average(("heldout_unseen_compositions", "random_top1")),
-        "mean_template_shift_bank_top1": average((
-            "heldout_template_shift", "evidence_bank_dual_address_top1",
-        )),
         "evidence_scope": "small_anc_contrastive_address_training_not_100m_pretraining",
     }
     rendered = json.dumps(summary, allow_nan=False, sort_keys=True, indent=2)

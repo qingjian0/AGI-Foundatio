@@ -40,10 +40,10 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: python -m ruff check scripts/train_anc_evidence_address.py tests/test_anc_evidence_address.py
       - run: python -m pytest tests/test_anc_evidence_address.py -v
-      - run: python scripts/train_anc_evidence_address.py --seeds 17 29 43 --steps 200 --batch-size 16 --output reports/anc-trained-evidence-address-v1.json
+      - run: python scripts/train_anc_evidence_address.py --seeds 17 29 43 --steps 200 --batch-size 16 --output reports/anc-trained-evidence-address-v2.json
       - uses: actions/upload-artifact@v4
         with:
-          name: anc-trained-evidence-address-v1
-          path: reports/anc-trained-evidence-address-v1.json
+          name: anc-trained-evidence-address-v2
+          path: reports/anc-trained-evidence-address-v2.json
           if-no-files-found: error
           retention-days: 30

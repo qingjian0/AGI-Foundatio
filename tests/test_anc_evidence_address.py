@@ -40,3 +40,10 @@ def test_model_address_diagnostic_is_parameter_neutral():
     logits, features = model(tokens, return_features=True)
     assert logits.shape == (1, 4, 256)
     assert features.shape == (1, 4, 16)
+
+
+def test_cross_template_augmentation_smoke():
+    report = run_seed(29, steps=2, batch_size=4, augment_templates=True)
+    assert report["training_mode"] == "cross_template_augmentation"
+    assert report["parameter_count"] == PARAMETERS
+    assert report["heldout_template_shift"]["evidence_bank_dual_address_top1"] >= 0
