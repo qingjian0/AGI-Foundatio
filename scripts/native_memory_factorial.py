@@ -1,6 +1,5 @@
 """Factor surface-form transfer from update handling; parser is a fixture oracle."""
 import argparse
-import itertools
 import json
 import random
 import re
@@ -216,11 +215,11 @@ def layout_group(rows, layout_index):
 
 class QuerySeparatedLM(RetrievalLM):
     """Fact access only through byte states or causally computed record-end states."""
-    def __init__(self, record_slots, true_order):
+    def __init__(self, record_slots, retain):
         super().__init__(True)
         self.record_slots = record_slots
         self.entity_keys = True
-        self.true_order = true_order
+        self.retain = retain
         self.recency = torch.nn.Parameter(torch.zeros(()))
 
     def hidden(self, tokens):
@@ -258,13 +257,19 @@ class QuerySeparatedLM(RetrievalLM):
         k = F.normalize(self.k(key_input), dim=-1)
         scores = (q[:, None] * k).sum(-1) * 16
         ordinal = torch.arange(4, device=tokens.device).expand(tokens.size(0), -1)
-        if not self.true_order:
-            # Enumerate all permutations and use a deterministic, label-free
-            # input-bag hash. Twin counterfactuals share the same sham cue.
-            permutations = torch.tensor(list(itertools.permutations(range(4))), device=tokens.device)
-            bag = (tokens[:, :-23].to(torch.int64) ** 2).sum(1)
-            ordinal = permutations[(bag * 2654435761 % 1000003) % 24]
         scores = scores + self.recency * (ordinal - 1.5)
+        if self.retain != "all":
+            # Input-only duplicate entity detection. No question or answer is
+            # consulted: apply the same write rule for every literal entity.
+            names = starts.reshape(tokens.size(0), 4, 3)
+            equal = (names[:, :, None, :] == names[:, None, :, :]).all(-1)
+            index = torch.arange(4, device=tokens.device)
+            if self.retain == "latest":
+                replaced = (equal & (index[None, :] > index[:, None])).any(-1)
+            else:
+                replaced = (equal & (index[None, :] < index[:, None])).any(-1)
+            assert (replaced.sum(1) <= 1).all()  # benchmark: zero or one duplicate write
+            scores = scores.masked_fill(replaced, float("-inf"))
         r = scores.softmax(1)
         retrieved = (r.unsqueeze(-1) * self.v(history)).sum(1)
         final = query + self.gate(query).sigmoid() * retrieved
@@ -279,9 +284,9 @@ def main():
     args = p.parse_args()
     torch.set_num_threads(1)
     for randomized in (True,):
-        for true_order in (False, True):
+        for retain in ('all', 'latest', 'oldest'):
             torch.manual_seed(args.seed)
-            model = QuerySeparatedLM(True, true_order)
+            model = QuerySeparatedLM(True, retain)
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
             rng = random.Random(args.seed + 321)
             layout_rng = random.Random(args.seed + 7333)
@@ -346,7 +351,7 @@ def main():
                 for m in ('aligned', 'off', 'rotated_values')}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
-                                  record_slots=True, balance_roles=True, entity_keys=True, true_order=true_order,
+                                  record_slots=True, balance_roles=True, entity_keys=True, retain=retain,
                                   recency=float(model.recency.detach()),
                                   parameters=sum(p.numel() for p in model.parameters()),
                                   results=result)), flush=True)
