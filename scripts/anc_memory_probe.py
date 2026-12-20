@@ -163,6 +163,40 @@ class SlotAdjoint(torch.autograd.Function):
         return None, gv, gb, g
 
 
+class SlotParallelAdjoint(SlotAdjoint):
+    """Reference forward, segmented parallel analytic backward (FP64 contract)."""
+    @staticmethod
+    @torch.autograd.function.once_differentiable
+    def backward(ctx, grad):
+        ids, values, beta, prev = ctx.saved_tensors
+        if ids.size(1) == 0:
+            return None, torch.zeros_like(values), torch.zeros_like(beta), grad
+        order = ids.argsort(dim=1, stable=True)
+        keys = ids.gather(1, order)
+        b = beta.squeeze(-1).gather(1, order)
+        prod = 1-b
+        step = 1
+        while step < keys.size(1):
+            same = keys[:, :-step] == keys[:, step:]
+            prod = torch.cat((prod[:, :-step]*torch.where(
+                same, prod[:, step:], torch.ones_like(prod[:, step:])),
+                prod[:, -step:]), dim=1)
+            step *= 2
+        same = keys[:, :-1] == keys[:, 1:]
+        suffix = torch.cat((torch.where(same, prod[:, 1:],
+                            torch.ones_like(prod[:, 1:])),
+                            torch.ones_like(prod[:, :1])), dim=1)
+        q = grad.gather(1, keys.unsqueeze(-1).expand_as(values))*suffix.unsqueeze(-1)
+        inverse = order.argsort(dim=1)
+        q = q.gather(1, inverse.unsqueeze(-1).expand_as(values))
+        first = torch.cat((torch.ones_like(keys[:, :1], dtype=torch.bool), ~same), dim=1)
+        retention = torch.zeros_like(grad[:, :, 0]).scatter_add(
+            1, keys, torch.where(first, prod, torch.zeros_like(prod)))
+        touched = torch.zeros_like(retention, dtype=torch.bool).scatter(1, keys, True)
+        retention = torch.where(touched, retention, torch.ones_like(retention))
+        return None, beta*q, (q*(values-prev)).sum(-1, keepdim=True), grad*retention.unsqueeze(-1)
+
+
 def sparse_slot_contract(seed):
     """Exact overwrite, empty, collisions, wide address space and gradient parity."""
     rng = torch.Generator().manual_seed(7300 + seed)
@@ -189,6 +223,11 @@ def sparse_slot_contract(seed):
         analytic = SlotAdjoint.apply(idx, *args)
         torch.testing.assert_close(analytic, y, atol=1e-9, rtol=0)
         analytic_grads = torch.autograd.grad(analytic, args, cotangent)
+        parallel = SlotParallelAdjoint.apply(idx, *args)
+        torch.testing.assert_close(parallel, y, atol=1e-9, rtol=0)
+        for left, right in zip(expected, torch.autograd.grad(parallel, args, cotangent)):
+            torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
+
         for left, right in zip(expected, analytic_grads):
             torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
 
