@@ -1,0 +1,53 @@
+{
+  "schema_version": "anc-100m-full-model-gradient-parity-v2",
+  "evidence_scope": "full_size_random_init_gradient_parity_not_pretraining",
+  "python": "3.12.16",
+  "torch": "2.7.1+cpu",
+  "device": "cpu",
+  "seed": 20261220,
+  "batch_size": 1,
+  "sequence_length": 128,
+  "trainable_parameters": 99807776,
+  "wall_seconds": 18.268936002000032,
+  "process_peak_rss_mib": 1672.81640625,
+  "token_varying_cross_entropy_weights": true,
+  "auxiliary_state_losses": [
+    "recurrent",
+    "fast_memory",
+    "slow_memory"
+  ],
+  "results": [
+    {
+      "backend": "serial_forward_tree_vjp",
+      "newton_converged_layers": null,
+      "max_state_abs_error": 0.0,
+      "max_gradient_abs_error": 4.284083843231201e-08,
+      "global_gradient_relative_l2": 4.440448803803354e-07,
+      "loss_abs_error": 0.0
+    },
+    {
+      "backend": "newton_tree_vjp",
+      "newton_converged_layers": 4,
+      "max_state_abs_error": 1.3113021850585938e-06,
+      "max_gradient_abs_error": 5.21540641784668e-08,
+      "global_gradient_relative_l2": 6.774269595515528e-07,
+      "loss_abs_error": 0.0
+    },
+    {
+      "backend": "serial_forward_serial_vjp",
+      "newton_converged_layers": null,
+      "max_state_abs_error": 0.0,
+      "max_gradient_abs_error": 3.818422555923462e-08,
+      "global_gradient_relative_l2": 4.347407765998718e-07,
+      "loss_abs_error": 0.0
+    },
+    {
+      "backend": "newton_serial_vjp",
+      "newton_converged_layers": 4,
+      "max_state_abs_error": 1.3113021850585938e-06,
+      "max_gradient_abs_error": 5.21540641784668e-08,
+      "global_gradient_relative_l2": 6.764565453006598e-07,
+      "loss_abs_error": 0.0
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""Full-size ANC-100M serial/tree/Newton gradient parity probe.
+"""Full-size ANC-100M recurrent adjoint gradient parity probe.
 
 This is a short random-initialization correctness probe, not pretraining or a
 language-quality benchmark. It stores the serial reference gradients on CPU so
@@ -82,9 +82,16 @@ def run(seed: int = 20261220, sequence_length: int = 8) -> dict[str, Any]:
         parallel = ANCOmegaModel(candidate, activation_checkpoint_chunk_size=None)
         parallel.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
         rows = []
-        for use_newton in (False, True):
+        for use_newton, serial_backward, backend in (
+            (False, False, "serial_forward_tree_vjp"),
+            (True, False, "newton_tree_vjp"),
+            (False, True, "serial_forward_serial_vjp"),
+            (True, True, "newton_serial_vjp"),
+        ):
             parallel.zero_grad(set_to_none=True)
-            parallel.use_tree_adjoint(True, newton=use_newton)
+            parallel.use_tree_adjoint(
+                True, newton=use_newton, serial_backward=serial_backward,
+            )
             accepted: list[bool] = []
             if use_newton:
                 original = anc_omega.newton_states
@@ -132,7 +139,7 @@ def run(seed: int = 20261220, sequence_length: int = 8) -> dict[str, Any]:
                     "full-size Newton forward silently fell back to serial"
                 )
             rows.append({
-                "backend": "newton_tree_vjp" if use_newton else "serial_forward_tree_vjp",
+                "backend": backend,
                 "newton_converged_layers": sum(accepted) if use_newton else None,
                 "max_state_abs_error": max_state_error,
                 "max_gradient_abs_error": max_abs_error,
