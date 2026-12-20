@@ -14,13 +14,18 @@ class LM(nn.Module):
         self.head = nn.Linear(32, 256)
 
     def forward(self, tokens, tree, state=None):
+        if tokens.ndim != 2:
+            raise ValueError("tokens must have shape [time, batch]")
+        if tokens.dtype != torch.long:
+            raise TypeError("tokens must use torch.long byte IDs")
         t, b = tokens.shape
         x = self.embed(tokens).reshape(t, b, 8, 4)
         w = self.w.expand(t, b, -1, -1, -1)
         if state is None:
             state = x.new_zeros(b, 8, 4)
-        elif state.shape != (b, 8, 4):
-            raise ValueError(f"state must have shape {(b, 8, 4)}")
+        elif state.shape != (b, 8, 4) or state.device != x.device or state.dtype != x.dtype:
+            raise ValueError(
+                f"state must have shape {(b, 8, 4)} and match token device and model dtype")
         if t == 0:
             empty_logits = self.head(x.new_empty(0, b, 32))
             return empty_logits, 0, state
@@ -50,6 +55,13 @@ def run(seed):
         torch.empty(0, 8, dtype=torch.long), True, empty_state)
     assert empty_logits.shape == (0, 8, 256)
     assert empty_ok == 0 and carried_state is empty_state
+    try:
+        b(torch.empty(0, 8, dtype=torch.long), True,
+          torch.zeros(7, 8, 4, dtype=torch.float64))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("state batch mismatch was accepted")
     before = loss(a, val, False)[0].item()/math.log(2)
     direct = 0
     peak = dict(loss=0., grad=0., weight=0.)
