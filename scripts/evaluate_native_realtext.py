@@ -26,6 +26,7 @@ def main():
     parser.add_argument("--paired-block-policy", choices=("eager", "block-nonreentrant-v1"))
     parser.add_argument("--score-step-zero", action="store_true")
     parser.add_argument('--profiled-trainer', action='store_true')
+    parser.add_argument('--preregistered-panel', type=Path)
     args = parser.parse_args()
     out = args.training_output
     repo = args.repo.resolve()
@@ -88,13 +89,41 @@ def main():
     if eos < 0:
         raise ValueError("Training boundary ID missing")
 
+    panel = None
+    if args.preregistered_panel:
+        panel = json.loads(args.preregistered_panel.read_text())
+        if not args.score_step_zero or panel["archive_sha256"] != ARCHIVE_SHA256:
+            raise ValueError("Preregistered panel requires step-zero and the pinned archive")
+        if run["seed"] not in panel["seeds"] or run["steps"] != panel["steps"]:
+            raise ValueError("Unexpected preregistered seed/budget")
+    entries = panel["spans"] if panel else [{"path": path, "start_byte": 0} for path in PANEL]
+    if panel and (len({e["path"] for e in entries}) != len(entries) or len(entries) < 3):
+        raise ValueError("Expected distinct preregistered document groups")
+    prior_excerpts = []
     rows = []
     with tarfile.open(args.archive, "r:gz") as arc:
-        for path in PANEL:
+        for entry in entries:
+            path, start = entry["path"], entry["start_byte"]
+            if panel and (path in PANEL or ".." in path or not path.startswith(("Doc/howto/", "Doc/reference/"))):
+                raise ValueError("Panel path overlaps prior diagnostics or training routes")
             raw = arc.extractfile(f"cpython-{REV}/{path}").read()
-            excerpt = b"".join(raw[:MAX_DOCUMENT_BYTES].splitlines(keepends=True)[:-1])
+            if panel:
+                end = entry["end_byte"]
+                if not 0 <= start < end <= len(raw):
+                    raise ValueError("Invalid preregistered absolute byte interval")
+                excerpt = raw[start:end]
+                if norm(raw.decode("utf-8")) in fitting_docs:
+                    raise ValueError("Whole-file duplicate of fitting document")
+            else:
+                excerpt = b"".join(raw[:MAX_DOCUMENT_BYTES].splitlines(keepends=True)[:-1])
+                end = len(excerpt)
             text = excerpt.decode("utf-8")
             n = norm(text)
+            if panel:
+                for old in prior_excerpts:
+                    if n == old or any(n[i:i+128] in old for i in range(0,len(n)-127,32)):
+                        raise ValueError("Duplicate or near-identical sampled span across panel")
+                prior_excerpts.append(n)
             for d in fitting_docs:
                 if n in d:
                     raise ValueError("Evaluation excerpt is contained in training/validation")
@@ -106,7 +135,7 @@ def main():
                 raise ValueError("Potentially lossy evaluation encoding")
             span = {"path": path, "document_sha256": hashlib.sha256(raw).hexdigest(),
                     "excerpt_sha256": hashlib.sha256(excerpt).hexdigest(),
-                    "start_byte": 0, "end_byte": len(excerpt), "bytes": len(excerpt)}
+                    "start_byte": start, "end_byte": end, "bytes": len(excerpt)}
             rows.append((span, ids))
 
     @torch.inference_mode()
