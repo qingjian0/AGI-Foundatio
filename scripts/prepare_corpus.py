@@ -3,7 +3,7 @@
 Input files are named <source_id>.jsonl. Each row contains source_id,
 document_id, text, license, url and optional language. Files are streamed,
 normalized, globally exact-deduplicated through SQLite, quota-limited per
-source, then merged with weighted round-robin blocks. Raw corpora remain
+source, then merged with UTF-8-safe weighted round-robin blocks. Raw corpora remain
 outside Git.
 """
 from __future__ import annotations
@@ -14,6 +14,7 @@ import json
 import sqlite3
 import tempfile
 import unicodedata
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -149,14 +150,35 @@ def _mix_spools(
     output_path: Path,
     block_bytes: int,
 ) -> None:
-    """Interleave bounded blocks by least-served quota ratio."""
-    handles = {source_id: path.open("rb") for source_id, path in spool_paths.items()}
+    """Interleave strict UTF-8 blocks without changing any source's byte quota.
+
+    Finish a code point in the current source before switching to another:
+    a block can exceed the nominal size by at most three bytes. Never read
+    beyond its quota and never publish a partially written or invalid corpus.
+    """
+    if block_bytes < 1:
+        raise ValueError("block_bytes must be positive")
+    if set(spool_paths) != set(quotas) or any(quota < 0 for quota in quotas.values()):
+        raise ValueError("spool paths and non-negative quotas must match")
+    for source_id, path in spool_paths.items():
+        actual = path.stat().st_size
+        if actual != quotas[source_id]:
+            raise RuntimeError(
+                f"spool size mismatch for {source_id}: {actual} != {quotas[source_id]}"
+            )
+
     written = {source_id: 0 for source_id in spool_paths}
-    try:
-        with output_path.open("wb") as output:
+    with tempfile.TemporaryDirectory(prefix=".agi-mix-", dir=output_path.parent) as tmp:
+        staged_output = Path(tmp) / "corpus.bin"
+        with ExitStack() as stack:
+            handles = {
+                source_id: stack.enter_context(path.open("rb"))
+                for source_id, path in spool_paths.items()
+            }
+            output = stack.enter_context(staged_output.open("wb"))
             while True:
                 active = [
-                    source_id for source_id, handle in handles.items()
+                    source_id for source_id in handles
                     if written[source_id] < quotas[source_id]
                 ]
                 if not active:
@@ -165,18 +187,46 @@ def _mix_spools(
                     active,
                     key=lambda key: (written[key] / quotas[key], key),
                 )
-                count = min(block_bytes, quotas[source_id] - written[source_id])
-                chunk = handles[source_id].read(count)
+                remaining = quotas[source_id] - written[source_id]
+                count = min(block_bytes, remaining)
+                handle = handles[source_id]
+                chunk = handle.read(count)
                 if len(chunk) != count:
                     raise RuntimeError(
                         f"spool size mismatch for {source_id}: expected {count}, got {len(chunk)}"
                     )
+                # Decode each complete output block strictly. If it ends inside
+                # a multibyte code point, extend it within the same source.
+                # UTF-8 code points are at most four bytes long.
+                for extra in range(4):
+                    try:
+                        chunk.decode("utf-8", errors="strict")
+                        break
+                    except UnicodeDecodeError as error:
+                        can_extend = (
+                            error.reason == "unexpected end of data"
+                            and error.end == len(chunk)
+                            and len(chunk) < remaining
+                            and extra < 3
+                        )
+                        if not can_extend:
+                            raise ValueError(
+                                f"invalid UTF-8 in spool {source_id} at byte "
+                                f"{written[source_id] + error.start}; cannot mix exact quota"
+                            ) from error
+                        tail = handle.read(1)
+                        if len(tail) != 1:
+                            raise RuntimeError(f"spool size mismatch for {source_id}")
+                        chunk += tail
                 output.write(chunk)
-                written[source_id] += count
-            output.flush()
-    finally:
-        for handle in handles.values():
-            handle.close()
+                written[source_id] += len(chunk)
+            # Each byte has been consumed from exactly one source and every
+            # block decoded strictly in isolation; concatenation is valid UTF-8.
+            if written != quotas:
+                raise RuntimeError("mixed source byte counts differ from exact quotas")
+            if any(handle.read(1) for handle in handles.values()):
+                raise RuntimeError("source spool grew beyond its exact quota during mixing")
+        staged_output.replace(output_path)
 
 
 def prepare_corpus(
