@@ -1,8 +1,10 @@
 """Matched CPU FP64 next-byte training regression on synthetic English."""
 import copy
 import math
+
 import torch
 from torch import nn
+
 try:
     from anc_tree_vjp import Tree, reference
 except ModuleNotFoundError:
@@ -137,7 +139,7 @@ def run(seed, device="cpu"):
         raise AssertionError("state batch mismatch was accepted")
     before = loss(a, val, False)[0].item()/math.log(2)
     direct = 0
-    peak = dict(loss=0., grad=0., weight=0.)
+    peak = {"loss": 0., "grad": 0., "weight": 0.}
 
     def check(key, u, v):
         torch.testing.assert_close(u, v, atol=1e-8, rtol=0)
@@ -196,7 +198,7 @@ def run(seed, device="cpu"):
             stream_grad_error = max(
                 stream_grad_error, (full - chunked).abs().max().item())
     assert direct == 32 and accepted and after < before
-    print(dict(seed=seed, params=sum(p.numel() for p in a.parameters()),
+    print({"seed": seed, "params": sum(p.numel() for p in a.parameters(}),
                direct=direct, initial_bpb=before, final_bpb=after,
                stream_grad_error=stream_grad_error, peak=peak))
 
@@ -248,8 +250,8 @@ def run_integral_candidate(seed, device="cpu"):
             torch.testing.assert_close(full, streamed, atol=1e-8, rtol=0)
             stream_grad_error = max(
                 stream_grad_error, (full - streamed).abs().max().item())
-    print(dict(candidate="ANC-CIM", control="matched affine readout", seed=seed,
-               params=sum(p.numel() for p in model.parameters()),
+    print({"candidate": "ANC-CIM", "control": "matched affine readout", "seed": seed,
+               "params": sum(p.numel() for p in model.parameters(}),
                initial_bpb=before, final_bpb=after,
                control_initial_bpb=control_before,
                control_final_bpb=control_after,
@@ -262,8 +264,9 @@ def run_task_adapter_contract(device="cpu"):
 
     source_root = Path(__file__).resolve().parents[1] / "src"
     sys.path.insert(0, str(source_root))
-    from agi_ai.benchmark import delayed_retrieval
     from train_task_model import evaluate, example_loss
+
+    from agi_ai.benchmark import delayed_retrieval
 
     torch.manual_seed(311)
     if device == "cuda":
@@ -285,7 +288,7 @@ def run_task_adapter_contract(device="cpu"):
         model.zero_grad(set_to_none=True)
         logits, state = model(tokens)
         assert logits.shape == (2, 9, 256)
-        next_logits, next_state = model(tokens[:, :1], state=state)
+        next_logits, _next_state = model(tokens[:, :1], state=state)
         assert next_logits.shape == (2, 1, 256)
         assert torch.isfinite(next_logits).all()
         objective = logits.square().mean()
@@ -324,9 +327,9 @@ def run_task_adapter_contract(device="cpu"):
                 "initial_loss_nats_per_byte": initial_loss,
                 "final_loss_nats_per_byte": final_loss,
             }
-    print(dict(task_adapter="ANC, ANC-CIM, and matched control",
-               parameter_counts=parameter_counts, device=device, stream=True,
-               delayed_retrieval_pilot=pilot_results), flush=True)
+    print({"task_adapter": "ANC, ANC-CIM, and matched control",
+               "parameter_counts": parameter_counts, "device": device, "stream": True,
+               "delayed_retrieval_pilot": pilot_results}, flush=True)
 
 
 if __name__ == '__main__':
