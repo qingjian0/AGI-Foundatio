@@ -315,7 +315,9 @@ def test_repository_document_training_smoke(tmp_path):
     os.environ.get("ANC_FULL_SIZE_SMOKE") != "1",
     reason="opt-in 100M CPU optimizer smoke; requires multi-GB RAM",
 )
-def test_full_size_anc_repository_document_step():
+@pytest.mark.parametrize("warmup", [False, True])
+@pytest.mark.parametrize("windows", [1, 16])
+def test_full_size_anc_repository_document_step(warmup, windows):
     """Actually allocate 100M weights and update them; no formal release claim."""
     torch.set_num_threads(2)
     torch.manual_seed(47)
@@ -323,21 +325,25 @@ def test_full_size_anc_repository_document_step():
     raw = (ROOT / "README.md").read_bytes()
     heldout = (ROOT / "docs/anc-certified-scan.md").read_bytes()
     # Fixed real-document offsets and separate held-out document.
-    source = torch.tensor(list(raw[128:137]), dtype=torch.long)[None]
+    source = torch.tensor([list(raw[i:i+9]) for i in range(128, 128 + 128*windows, 128)])
     evaluation = torch.tensor(list(heldout[128:137]), dtype=torch.long)[None]
-    assert source.shape == evaluation.shape == (1, 9)
+    assert source.shape == (windows, 9) and evaluation.shape == (1, 9)
+    panel = torch.tensor([list(heldout[i:i+9]) for i in range(128, 2176, 128)])
     model = trainer.build_training_model(candidate, activation_checkpoint_chunk_size=4)
     assert model.count_parameters() == 99_807_776
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, foreach=False)
+    # Same optimizer grouping and scheduler as the proposed 4,883-step pilot.
+    lr = trainer.scheduled_learning_rate(0, 4883, 1e-4, 0.02 if warmup else 0.0)
+    optimizer = trainer.optimizer_for(model, lr, 0.1)
 
-    def heldout_bpb():
+    def heldout_bpb(batch=evaluation):
         model.eval()
         with torch.no_grad():
-            logits = model(evaluation[:, :-1])
-            return float(F.cross_entropy(logits.flatten(0, 1), evaluation[:, 1:].flatten())
+            logits = model(batch[:, :-1])
+            return float(F.cross_entropy(logits.flatten(0, 1), batch[:, 1:].flatten())
                          / math.log(2))
 
     before = heldout_bpb()
+    panel_before = heldout_bpb(panel)
     model.train()
     recurrent = model.blocks[0].recurrent_weight
     previous = recurrent.detach().clone()
@@ -357,7 +363,11 @@ def test_full_size_anc_repository_document_step():
     print(json.dumps({
         "evidence_scope": "full_size_100m_cpu_one_step_not_formal_release",
         "parameters": model.count_parameters(),
-        "processed_tokens": 8,
+        "processed_tokens": source[:, 1:].numel(),
+        "warmup": warmup,
+        "first_lr": lr,
+        "panel_initial_bpb": panel_before,
+        "panel_final_bpb": heldout_bpb(panel),
         "train_loss_nats": float(loss.detach()),
         "heldout_initial_bpb": before,
         "heldout_final_bpb": after,
