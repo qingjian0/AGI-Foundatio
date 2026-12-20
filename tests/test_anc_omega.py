@@ -598,3 +598,88 @@ def test_newton_accept_and_replay(dtype):
         replay, ok = newton_states(x, weight, h0, budget)
         assert not ok
         torch.testing.assert_close(replay, grouped_tanh_scan(x, weight, h0)[0], atol=0, rtol=0)
+
+
+@pytest.mark.skipif(
+    os.environ.get("ANC_FULL_SIZE_SMOKE") != "1",
+    reason="opt-in full-size 100M production-trainer smoke; requires multi-GB RAM",
+)
+def test_full_size_anc_production_trainer_checkpoint_smoke(tmp_path, monkeypatch):
+    """Exercise the full trainer and AdamW checkpoint path on synthetic bytes.
+
+    Source approval is deliberately replaced only inside this isolated test.
+    The generated report must keep formal_training_run=false.
+    """
+    torch.set_num_threads(1)
+    torch.manual_seed(20261220)
+    corpus = tmp_path / "synthetic-ci-corpus.bin"
+    corpus.write_bytes(bytes(range(256)) * 128)
+    corpus_hash = hashlib.sha256(corpus.read_bytes()).hexdigest()
+    release = {
+        "status": "synthetic_test_fixture",
+        "sha256": corpus_hash,
+        "actual_bytes": corpus.stat().st_size,
+        "release_manifest_path_label": "synthetic-ci-only.json",
+        "source_approvals": [],
+    }
+    monkeypatch.setattr(trainer, "validate_release_manifest", lambda *_: release)
+
+    output_dir = tmp_path / "anc-full-size-trainer-smoke"
+    monkeypatch.setattr(sys, "argv", [
+        "train_anc_100m",
+        "--device", "cpu",
+        "--threads", "1",
+        "--corpus", str(corpus),
+        "--corpus-manifest", str(tmp_path / "synthetic-release.json"),
+        "--model-manifest", str(MANIFEST),
+        "--output-dir", str(output_dir),
+        "--token-budget", "8",
+        "--batch-size", "1",
+        "--sequence-length", "8",
+        "--gradient-accumulation-steps", "1",
+        "--activation-checkpoint-chunk-size", "4",
+        "--checkpoint-every", "1",
+        "--eval-batches", "1",
+        "--seed", "37",
+    ])
+    args = trainer.parse_args()
+    report = trainer.run_training(args)
+
+    checkpoint_path = output_dir / "seed-37-checkpoint.pt"
+    report_path = output_dir / "seed-37-report.json"
+    assert checkpoint_path.is_file()
+    assert report_path.is_file()
+    assert checkpoint_path.stat().st_size > 99_807_776 * 4
+    persisted_report = json.loads(report_path.read_text(encoding="utf-8"))
+
+    assert report["status"] == "completed"
+    assert report["model"]["family"] == "anc_omega"
+    assert report["model"]["trainable_parameters"] == 99_807_776
+    assert report["corpus"]["source_approvals"] == []
+    assert report["training_release_status"] == "synthetic_test_fixture"
+    assert report["formal_training_run"] is False
+    assert persisted_report["formal_training_run"] is False
+    assert report["training"]["optimizer_steps"] == 1
+    assert report["training"]["tokens_processed"] == 8
+    assert report["training"]["device"] == "cpu"
+    assert math.isfinite(report["training"]["last_training_loss_nats_per_byte"])
+    assert math.isfinite(report["validation"]["bits_per_byte"])
+    assert math.isfinite(report["test"]["bits_per_byte"])
+    assert report["validation"]["tokens_evaluated"] == 8
+    assert report["test"]["tokens_evaluated"] == 8
+    assert report["training"]["peak_rss_bytes"] > 0
+
+    print(json.dumps({
+        "evidence_scope": "full_size_synthetic_corpus_production_trainer_smoke_not_pretraining",
+        "model_family": report["model"]["family"],
+        "parameters": report["model"]["trainable_parameters"],
+        "optimizer_steps": report["training"]["optimizer_steps"],
+        "processed_tokens": report["training"]["tokens_processed"],
+        "training_loss_nats_per_byte": report["training"]["last_training_loss_nats_per_byte"],
+        "validation_bits_per_byte": report["validation"]["bits_per_byte"],
+        "test_bits_per_byte": report["test"]["bits_per_byte"],
+        "elapsed_seconds": report["training"]["elapsed_seconds"],
+        "peak_rss_bytes": report["training"]["peak_rss_bytes"],
+        "checkpoint_bytes": checkpoint_path.stat().st_size,
+        "formal_training_run": report["formal_training_run"],
+    }, sort_keys=True), flush=True)

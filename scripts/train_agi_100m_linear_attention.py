@@ -730,7 +730,8 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         },
         "validation": validation,
         "test": test,
-        "formal_training_run": True,
+        "training_release_status": release.get("status", "missing"),
+        "formal_training_run": release.get("status") == "verified",
         "capability_claim": "none; byte-language-model training run only",
     }
     save_checkpoint(total_steps)
