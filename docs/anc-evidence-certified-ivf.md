@@ -21,13 +21,24 @@ For unit centroid c, unit query q, cluster maximum angular radius theta, and any
     angle(c, x) <= theta
     q dot x <= cos(max(0, angle(q, c) - theta))
 
-The search probes clusters in descending upper-bound order and stops only when the current kth retrieved score is strictly larger than the maximum remaining upper bound. It therefore returns the exact top-k for the packed INT4 codebook while potentially scanning fewer than all clusters. If the bound is inconclusive, it continues. The guarantee concerns packed vectors, not original FP32 addresses or semantic relevance.
+The search probes clusters in descending upper-bound order and stops only when the current kth retrieved score is strictly larger than the maximum remaining upper bound. It therefore returns the exact top-k for the packed INT4 codebook while potentially scanning fewer than all clusters. If the bound is inconclusive, it continues. A small float32 guard inflates the stored angular radius and lowers the query-centroid angle before computing the cap. The guarantee concerns packed vectors, not original FP32 addresses or semantic relevance.
+
+The default bank/index build parameters are 512 centroids, a 32,768-key training sample and a 1,024-row decode block, based on the synthetic 100K/1M scale pilot. Default query routing is fixed four-probe; certified adaptive probing is opt-in because it is a little slower on the measured sample.
 
 ## Validation
 
 The dedicated CPU workflow runs packed-code/full-probe parity, bounded decode blocks, deterministic tie ordering, adaptive certificate parity against exhaustive packed search, compressed bank mutation/rebuild, serialization round-trip, and a complete ANC query-probe/retrieval/replay path. It also runs three seeds at 100K and 1M synthetic clustered addresses, comparing 1/4/16/64 probes and certified adaptive probing.
 
-The first v1 scale run used an unnormalized Gaussian perturbation and returned zero target hits at every size; those target-accuracy values are invalid as a useful comparison and are not promoted. It did show that the certificate was exact but scanned about 99% of 100K/1M records, so it did not provide a speed win. The follow-up benchmark now uses unit-sphere perturbations matching the prior NumPy study, doubles the coarse partition count to 512, doubles the centroid-training sample to 32,768, and adds nprobe=128. Its result will determine whether this index merits promotion. Synthetic vectors still do not establish language retrieval or an ANC long-context capability.
+The corrected matched CPU scale study uses unit-sphere perturbations, seeds 17/29/43, 16 queries per seed, 512 centroids, a 32,768-key training sample and a 1,024-row decode block. Results from CI run https://github.com/qingjian0/AGI-Foundatio/actions/runs/50617090220 and artifact https://github.com/qingjian0/AGI-Foundatio/actions/runs/50617090220/artifacts/17362596708:
+
+| Archive size | Packed index bytes | FP32 key bytes | Compression | Four-probe packed-full-scan agreement | Four-probe target Top-1 | Scan fraction | P50 query latency |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100K × 32 | 2.08 MB | 12.8 MB | 6.17× | 100% (48/48) | 85.4% | 0.80% | 0.69 ms |
+| 1M × 32 | 20.08 MB | 128 MB | 6.38× | 100% (48/48) | 35.4% | 0.84% | 1.92 ms |
+
+The certificate-guided adaptive route also matched the packed exhaustive Top-1 for all 96 queries. It used 5.73 clusters on average at 100K and 6.35 at 1M, scanning 1.13% and 1.33% respectively; its P50 was 0.82 ms and 2.59 ms. On this benchmark it is slightly slower than fixed four-probe, which happened to match the exhaustive packed scan for every sampled query. Keep fixed four-probe as the speed default and certified adaptive search as an optional exactness-oriented mode for harder distributions. One-probe was faster but did not match the packed exhaustive answer in all cases (83.3% aggregate agreement).
+
+The streaming Top-K merge bounds temporary candidate storage to approximately one decode block plus K rather than retaining and repeatedly concatenating all scanned scores. It passed unit and end-to-end tests; CI reports persistent array/tensor storage, not process peak RSS, so no peak-memory claim is made. The benchmark is synthetic clustered-vector retrieval, not natural-language retrieval or an ANC long-context capability result.
 
 ## Research alignment
 

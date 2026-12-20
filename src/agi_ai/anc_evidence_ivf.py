@@ -37,9 +37,9 @@ class ANCEvidenceIVFIndex:
         keys: Tensor,
         *,
         bank: Any = None,
-        clusters: int = 256,
-        train_size: int = 16_384,
-        block_size: int = 256,
+        clusters: int = 512,
+        train_size: int = 32_768,
+        block_size: int = 1_024,
         build_block: int = 4_096,
         kmeans_iterations: int = 10,
         seed: int = 17,
@@ -87,6 +87,9 @@ class ANCEvidenceIVFIndex:
             radii.scatter_reduce_(
                 0, assigned, angles, reduce="amax", include_self=True,
             )
+        # Float32 guard: inflate each computed cap, and slightly lower
+        # query-centroid angles when deriving upper bounds.
+        radii = (radii + 1e-5).clamp(max=torch.pi)
 
         order = torch.argsort(labels, stable=True)
         self.ids = order.to(torch.int32)
@@ -178,7 +181,7 @@ class ANCEvidenceIVFIndex:
         query = F.normalize(query, dim=0)
 
         center_scores = (self.centers[self.valid] @ query).clamp(-1.0, 1.0)
-        center_angles = torch.acos(center_scores)
+        center_angles = (torch.acos(center_scores) - 1e-5).clamp_min(0.0)
         upper_bounds = torch.cos(
             (center_angles - self.radii[self.valid]).clamp_min(0.0),
         )

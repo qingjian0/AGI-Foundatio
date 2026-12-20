@@ -102,9 +102,9 @@ class ANCEvidenceBank:
     def build_ivf_index(
         self,
         *,
-        clusters: int = 256,
-        train_size: int = 16_384,
-        block_size: int = 256,
+        clusters: int = 512,
+        train_size: int = 32_768,
+        block_size: int = 1_024,
         build_block: int = 4_096,
         seed: int = 17,
         compress: bool = True,
