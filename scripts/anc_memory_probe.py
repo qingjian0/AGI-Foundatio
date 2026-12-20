@@ -299,6 +299,12 @@ def sparse_slot_contract(seed):
         analytic = SlotAdjoint.apply(idx, *args)
         torch.testing.assert_close(analytic, y, atol=1e-9, rtol=0)
         analytic_grads = torch.autograd.grad(analytic, args, cotangent)
+        from torch.utils.checkpoint import checkpoint
+        rematerialized = checkpoint(SlotBidirectionalAdjoint.apply, idx, *args,
+                                    use_reentrant=False)
+        torch.testing.assert_close(rematerialized, y, atol=1e-9, rtol=0)
+        for left, right in zip(expected, torch.autograd.grad(rematerialized, args, cotangent)):
+            torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
         bidirectional = SlotBidirectionalAdjoint.apply(idx, *args)
         torch.testing.assert_close(bidirectional, y, atol=1e-9, rtol=0)
         for left, right in zip(expected, torch.autograd.grad(bidirectional, args, cotangent)):
