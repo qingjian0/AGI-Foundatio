@@ -25,9 +25,12 @@ class DenseFP32Search:
     FP32 BLAS, not reduced-precision products; no formal backend certificate.
     """
 
-    def __init__(self, keys, *, tile=8192, batch_threshold=8):
+    def __init__(self, keys, *, tile=8192, batch_threshold=8, max_query_batch=32):
         self.tile = _positive_int(tile, "tile")
         self.batch_threshold = _positive_int(batch_threshold, "batch_threshold")
+        self.max_query_batch = _positive_int(max_query_batch, "max_query_batch")
+        if self.batch_threshold > self.max_query_batch:
+            raise ValueError("batch_threshold cannot exceed max_query_batch")
         keys = np.asarray(keys)
         if keys.ndim != 2 or not all(keys.shape) or keys.dtype != np.float32:
             raise ValueError("keys must be a nonempty [keys,dim] FP32 array")
@@ -51,18 +54,28 @@ class DenseFP32Search:
         return int(scores.argmax())
 
     def search(self, queries):
-        """Read one [dim] query (int result), or ready [batch,dim] (ID array)."""
+        """Return one ID for [dim] or an ID array for caller-ready [batch,dim].
+
+        One score tile holds at most max_query_batch*tile FP32 scores.
+        No waiting for other calls; a short final subbatch uses normal dispatch.
+        """
         q = np.asarray(queries)
         if q.ndim not in (1,2) or q.shape[-1] != self._dims or q.dtype != np.float32:
             raise ValueError("queries must be [dim] or [batch,dim] FP32")
-        if not np.isfinite(q).all():
-            raise ValueError("queries must be finite")
-        q = np.ascontiguousarray(q)
         if q.ndim == 1:
-            return self._matvec(q)
-        if len(q) < self.batch_threshold or not np.isfinite(self._gamma):
-            return np.array([self._matvec(x) for x in q],dtype=np.int64)
-        return self._batch(q)
+            if not np.isfinite(q).all():
+                raise ValueError("queries must be finite")
+            return self._matvec(np.ascontiguousarray(q))
+        out = np.empty(len(q),dtype=np.int64)
+        for i in range(0,len(q),self.max_query_batch):
+            chunk = np.ascontiguousarray(q[i:i+self.max_query_batch])
+            if not np.isfinite(chunk).all():
+                raise ValueError("queries must be finite")
+            if len(chunk) < self.batch_threshold or not np.isfinite(self._gamma):
+                out[i:i+len(chunk)] = [self._matvec(x) for x in chunk]
+            else:
+                out[i:i+len(chunk)] = self._batch(chunk)
+        return out
 
     def _batch(self, q):
         n = len(q)
