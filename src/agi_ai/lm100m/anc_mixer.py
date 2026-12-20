@@ -29,13 +29,13 @@ def chunk_scan(q, k, v, a, b, w, state):
     eye = torch.eye(n, device=q.device, dtype=q.dtype)
     L = eye + torch.einsum("...id,...ijd,...jd->...ij", e, P, k).tril(-1)
     V = w * v
-    E = torch.einsum("...id,...id,...dv->...iv", e, A, state)
+    E = (e * A) @ state
     # L = I + M: V - solve(L, E + M @ V) = solve(L, V - E).
     U = UnitLowerSolve.apply(L, V - E)
-    y = torch.einsum("...id,...id,...dv->...iv", q, A, state)
+    y = (q * A) @ state
     y = y + torch.einsum("...id,...ijd,...jd->...ij", q, P, k).tril() @ U
     end = A[..., -1, :, None] * state
-    end = end + torch.einsum("...jd,...jd,...jv->...dv", P[..., -1, :, :], k, U)
+    end = end + (P[..., -1, :, :] * k).mT @ U
     return y, end
 
 
