@@ -25,7 +25,7 @@ def main():
     p.add_argument("--arm", choices=("zh", "en"), required=True)
     p.add_argument("--seed", type=int, required=True)
     p.add_argument("--steps", type=int, choices=(12, 36), default=12)
-    p.add_argument("--exclude-panel", type=Path)
+    p.add_argument("--exclude-panel", type=Path, action="append")
     p.add_argument("--placement", choices=("distributed", "early", "late"), default="distributed")
     p.add_argument("--dose-slots", type=int, choices=(0, 1, 2, 3),
                    help="Nested replacements in 12 updates: 0, 1, 2 or 3 Chinese windows")
@@ -52,7 +52,8 @@ def main():
     extras = json.loads(a.supplements.read_text(encoding="utf-8"))
     held = json.loads(a.fixture.read_text(encoding="utf-8"))["docs"]
     if a.exclude_panel:
-        excluded = json.loads(a.exclude_panel.read_text(encoding="utf-8"))["docs"]
+        excluded = [row for panel in a.exclude_panel
+                    for row in json.loads(panel.read_text(encoding="utf-8"))["docs"]]
         for row in held:
             n = norm(row["body"])
             for d in train + fit_extra + [e["body"] for e in excluded]:

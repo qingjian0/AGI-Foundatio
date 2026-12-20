@@ -1,0 +1,149 @@
+{
+  "schema": "authored-placement-replication/1",
+  "docs": [
+    {
+      "id": "timing-ice-rink-0",
+      "group": "ice-rink",
+      "category": "zh",
+      "body": "冰面划出两道细痕，管理员等最后一组滑冰者离场才开动修冰车。"
+    },
+    {
+      "id": "timing-ice-rink-1",
+      "group": "ice-rink",
+      "category": "zh",
+      "body": "看台下方很冷，背包里的水瓶摸起来像刚从冰箱拿出来。"
+    },
+    {
+      "id": "timing-ice-rink-2",
+      "group": "ice-rink",
+      "category": "en",
+      "body": "The rink steward lowered a rope across the entrance after the final practice lap."
+    },
+    {
+      "id": "timing-ice-rink-3",
+      "group": "ice-rink",
+      "category": "en",
+      "body": "A shallow ridge in the ice caught the blade near the painted circle."
+    },
+    {
+      "id": "timing-ice-rink-4",
+      "group": "ice-rink",
+      "category": "code",
+      "body": "def laps_left(completed, planned):\n    return max(0, planned - completed)\n"
+    },
+    {
+      "id": "timing-ice-rink-5",
+      "group": "ice-rink",
+      "category": "code",
+      "body": "def warmest_zone(zones):\n    return max(zones, key=lambda z: z['temperature'])\n"
+    },
+    {
+      "id": "timing-door-mosaic-0",
+      "group": "door-mosaic",
+      "category": "zh",
+      "body": "彩砖拼到门楣中央时，工匠才发现图案少了一块菱形。"
+    },
+    {
+      "id": "timing-door-mosaic-1",
+      "group": "door-mosaic",
+      "category": "zh",
+      "body": "墙角的小方砖比其余几块略厚，必须磨平背面才能合缝。"
+    },
+    {
+      "id": "timing-door-mosaic-2",
+      "group": "door-mosaic",
+      "category": "en",
+      "body": "Blue tiles bordered a narrow strip of amber along the doorway."
+    },
+    {
+      "id": "timing-door-mosaic-3",
+      "group": "door-mosaic",
+      "category": "en",
+      "body": "The mosaic worker sorted chips by shade before testing the dry layout."
+    },
+    {
+      "id": "timing-door-mosaic-4",
+      "group": "door-mosaic",
+      "category": "code",
+      "body": "def missing_tiles(required, available):\n    return [key for key in required if key not in available]\n"
+    },
+    {
+      "id": "timing-door-mosaic-5",
+      "group": "door-mosaic",
+      "category": "code",
+      "body": "def zigzag_row(width):\n    return [i % 2 for i in range(width)]\n"
+    },
+    {
+      "id": "timing-floating-balloon-0",
+      "group": "floating-balloon",
+      "category": "zh",
+      "body": "气球离开石墙时先向南飘，越过屋脊后忽然停了一小会。"
+    },
+    {
+      "id": "timing-floating-balloon-1",
+      "group": "floating-balloon",
+      "category": "zh",
+      "body": "系绳上的纸条被风翻到背面，字迹一时看不清楚。"
+    },
+    {
+      "id": "timing-floating-balloon-2",
+      "group": "floating-balloon",
+      "category": "en",
+      "body": "The balloon hovered beneath a stairwell until the draught lifted it above the landing."
+    },
+    {
+      "id": "timing-floating-balloon-3",
+      "group": "floating-balloon",
+      "category": "en",
+      "body": "A ribbon marked the cable and fluttered when the winch began to move."
+    },
+    {
+      "id": "timing-floating-balloon-4",
+      "group": "floating-balloon",
+      "category": "code",
+      "body": "def average_altitude(heights):\n    return sum(heights) / len(heights) if heights else 0\n"
+    },
+    {
+      "id": "timing-floating-balloon-5",
+      "group": "floating-balloon",
+      "category": "code",
+      "body": "def ascent_runs(samples):\n    return sum(b > a for a, b in zip(samples, samples[1:]))\n"
+    },
+    {
+      "id": "timing-shadow-clock-0",
+      "group": "shadow-clock",
+      "category": "zh",
+      "body": "广场地面的铜针把影子投到第三块石板上，围观的人退开两步。"
+    },
+    {
+      "id": "timing-shadow-clock-1",
+      "group": "shadow-clock",
+      "category": "zh",
+      "body": "正午以后影子逐渐拉长，石板边缘上的细线又能看清了。"
+    },
+    {
+      "id": "timing-shadow-clock-2",
+      "group": "shadow-clock",
+      "category": "en",
+      "body": "The dial cast a crooked shadow where a stone had sunk beside its base."
+    },
+    {
+      "id": "timing-shadow-clock-3",
+      "group": "shadow-clock",
+      "category": "en",
+      "body": "Sunlight passed between the pillars and lit only one half of the bronze plate."
+    },
+    {
+      "id": "timing-shadow-clock-4",
+      "group": "shadow-clock",
+      "category": "code",
+      "body": "def dial_bucket(minutes, width):\n    return (minutes % 1440) // width\n"
+    },
+    {
+      "id": "timing-shadow-clock-5",
+      "group": "shadow-clock",
+      "category": "code",
+      "body": "def longest_shadow(lengths):\n    return max(enumerate(lengths), key=lambda pair: pair[1])[0]\n"
+    }
+  ]
+}
