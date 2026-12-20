@@ -273,7 +273,7 @@ class SlotBidirectionalAdjoint(SlotParallelAdjoint):
         return torch.where(touched.unsqueeze(-1),final,initial)
 
 
-def sparse_slot_contract(seed):
+def sparse_slot_contract(seed, device="cpu"):
     """Exact overwrite, empty, collisions, wide address space and gradient parity."""
     rng = torch.Generator().manual_seed(7300 + seed)
     for slots, length, pattern in ((8, 1, "random"), (32, 129, "random"),
@@ -289,11 +289,12 @@ def sparse_slot_contract(seed):
         beta[:, ::7] = 1.
         beta[:, 1::7] = 0.
         initial = torch.randn(2, slots, 4, generator=rng, dtype=torch.double)
-        args = [a.requires_grad_() for a in (value, beta, initial)]
+        idx = idx.to(device)
+        args = [a.to(device).requires_grad_() for a in (value, beta, initial)]
         y = slot_reference(idx, *args)
         z = slot_sparse_scan(idx, *args)
         torch.testing.assert_close(z, y, atol=1e-9, rtol=0)
-        cotangent = torch.randn(y.shape, generator=rng, dtype=torch.double)
+        cotangent = torch.randn(y.shape, generator=rng, dtype=torch.double).to(device)
         expected = torch.autograd.grad(y, args, cotangent)
         actual = torch.autograd.grad(z, args, cotangent)
         analytic = SlotAdjoint.apply(idx, *args)
@@ -411,6 +412,8 @@ def sparse_slot_contract(seed):
                    output_error=(y-z).abs().max().item(),
                    gradient_error=max((l-r).abs().max().item()
                                       for l,r in zip(expected,actual))),flush=True)
+    if torch.device(device).type != "cpu":
+        return
     initial = torch.randn(2, 32, 4, generator=rng, dtype=torch.double, requires_grad=True)
     empty = slot_sparse_scan(torch.empty(2, 0, dtype=torch.long),
                              torch.empty(2, 0, 4), torch.empty(2, 0, 1), initial)
@@ -671,7 +674,12 @@ def run(seed):
 
 
 if __name__ == '__main__':
+    import os
     torch.set_num_threads(1)
+    if os.environ.get("ANC_CUDA_CONTRACT") == "1":
+        assert torch.cuda.is_available(), "CUDA contract requested without CUDA"
+        for seed in (17,29,43):
+            sparse_slot_contract(seed, device="cuda")
     sparse_slot_precision_contract()
     for seed in (17,29,43):
         run(seed)
