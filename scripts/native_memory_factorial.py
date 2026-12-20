@@ -82,6 +82,7 @@ def metric(model, fact_held, query_held, overwrite, mode, pool=KEYS):
     x, y = encode([p for group, _, _ in cases for p in group])
     model.enabled = mode != "off"
     model.erase_off = mode == "erase_off"
+    model.routing_mode = mode
     handle = None
     if mode == "rotated_values":
         handle = model.v.register_forward_hook(lambda _m, _i, out: out.roll(1, 1))
@@ -259,6 +260,7 @@ class QuerySeparatedLM(RetrievalLM):
         self.entity_keys = True
         self.erase_alpha = erase_alpha
         self.erase_off = False
+        self.routing_mode = 'aligned'
         self.erase_transform = torch.nn.Parameter(torch.eye(32))
         self.recency = torch.nn.Parameter(torch.zeros(()))
 
@@ -310,7 +312,24 @@ class QuerySeparatedLM(RetrievalLM):
             strength = torch.sigmoid(self.recency * (i - 1.5))
             state = sequential_write(state, write_keys[:, i], erase_query, values[:, i],
                                      strength, 0. if self.erase_off else self.erase_alpha)
-        retrieved = (q.unsqueeze(1) @ state)[:, 0]
+        if self.routing_mode in ("oracle_key", "oracle_local_value"):
+            assert not self.training
+            # Input-based oracle identifies all matching literal record names
+            # and selects the final occurrence, independent of the answer digit.
+            grams = tokens[:, -23:].unfold(1, 3, 1)
+            matches = (grams[:, :, None] == self.address_names[:, None]).all(-1).any(1)
+            assert matches.any(1).all()
+            idx = (matches * torch.arange(1, 5, device=tokens.device)).argmax(1)
+            rows = torch.arange(tokens.size(0), device=tokens.device)
+            if self.routing_mode == "oracle_key":
+                # Same accumulated recurrent state; swap only read address.
+                q = write_keys[rows, idx]
+                retrieved = (q.unsqueeze(1) @ state)[:, 0]
+            else:
+                # Bypass accumulated state, retain learned selected record value.
+                retrieved = values[rows, idx]
+        else:
+            retrieved = (q.unsqueeze(1) @ state)[:, 0]
         final = query + self.gate(query).sigmoid() * retrieved
         # Only the final prediction is used in this benchmark.
         return (self.norm(final) @ self.emb.weight.T)[:, None, :]
@@ -385,11 +404,11 @@ def main():
                     for i, j in ((0,1),(2,3)):
                         assert torch.equal(model(probe[i:i+1]), model(probe[j:j+1]))
             result = {f"fact_{int(f)}_query_{int(q)}_overwrite_{int(o)}":
-                      {m: metric(model, f, q, o, m) for m in ("aligned", "off", "rotated_values", "erase_off")}
+                      {m: metric(model, f, q, o, m) for m in ("aligned", "off", "rotated_values", "oracle_key", "oracle_local_value")}
                       for f in (False, True) for q in (False, True) for o in (False, True)}
             result['new_names_new_surface'] = {
                 m: metric(model, True, True, True, m, NEW_KEYS)
-                for m in ('aligned', 'off', 'rotated_values', 'erase_off')}
+                for m in ('aligned', 'off', 'rotated_values', 'oracle_key', 'oracle_local_value')}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
                                   record_slots=True, balance_roles=True, entity_keys=True, erase_alpha=.5, alignment_weight=alignment_weight,
