@@ -173,9 +173,13 @@ def main():
     parser.add_argument('--paired-block-policy', choices=('eager','block-nonreentrant-v1'))
     parser.add_argument("--authored-diagnostic", action="store_true")
     parser.add_argument("--profile-optimizer", action="store_true")
+    parser.add_argument("--profile-sequence", type=int)
     parser.add_argument("--profile-warmup-steps", type=int, default=2)
     parser.add_argument("--uninterrupted", action="store_true")
     args = parser.parse_args()
+    if args.profile_sequence is not None and (not args.profile_optimizer or not 2 <= args.profile_sequence <= 2048):
+        parser.error('--profile-sequence requires profiling and a length from 2 to 2048')
+    sequence_length = args.profile_sequence or SEQ
     if args.profile_optimizer and not args.paired_block_policy:
         parser.error("--profile-optimizer requires an explicit --paired-block-policy")
     if args.uninterrupted and not args.profile_optimizer:
@@ -247,7 +251,7 @@ def main():
                                dtype=torch.int32)
 
     def eval_validation(model):
-        loss = evaluate(model, heldout(), BATCH, SEQ, device, EVAL_BATCHES, VALIDATION_SEED)
+        loss = evaluate(model, heldout(), BATCH, sequence_length, device, EVAL_BATCHES, VALIDATION_SEED)
         if not math.isfinite(loss):
             raise ValueError("Non-finite validation loss")
         return loss
@@ -269,7 +273,7 @@ def main():
         "--validation-tokens-format", "raw-int32",
         "--validation-token-manifest", out / "validation.manifest.json",
         "--checkpoint", checkpoint, "--steps", half, "--total-steps", args.steps,
-        "--batch-size", BATCH, "--sequence-length", SEQ, "--eval-interval", 0,
+        "--batch-size", BATCH, "--sequence-length", sequence_length, "--eval-interval", 0,
         "--eval-batches", EVAL_BATCHES, "--device", args.device, "--seed", args.seed,
         "--require-disk-backed-tokens",
     ]
@@ -287,7 +291,7 @@ def main():
     if not args.uninterrupted:
         run(repo, "pretrain_lm100m.py", *base_args, *profile_args("b"), "--resume", log=out / "segment-b.log")
     stored = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    tokens_seen = args.steps * BATCH * (SEQ - 1)
+    tokens_seen = args.steps * BATCH * (sequence_length - 1)
     if profile is not None and stored["flat_resume_contract"]["profile_sha256"] != sha(profile):
         raise RuntimeError("Checkpoint failed to bind the reversible tokenizer profile")
     if (stored["step"], stored["tokens_seen"]) != (args.steps, tokens_seen):
@@ -313,7 +317,7 @@ def main():
         "torch": torch.__version__, "sentencepiece": spm.__version__,
         "python": sys.version.split()[0], "device": str(device),
         "seed": args.seed, "validation_seed": VALIDATION_SEED, "parameters": actual_parameters, "vocabulary": actual_vocab,
-        "batch_size": BATCH, "sequence_length": SEQ, "steps": args.steps, "tokens_seen": tokens_seen,
+        "batch_size": BATCH, "sequence_length": sequence_length, "steps": args.steps, "tokens_seen": tokens_seen,
         "validation_windows": EVAL_BATCHES, "validation_nll_before": baseline,
         "validation_nll_after": end_loss, "test_evaluated": False, "documents": docs,
         "tokenizer_sha256": sha(model_path),
