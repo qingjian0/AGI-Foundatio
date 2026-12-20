@@ -262,7 +262,7 @@ def run_task_adapter_contract(device="cpu"):
     source_root = Path(__file__).resolve().parents[1] / "src"
     sys.path.insert(0, str(source_root))
     from agi_ai.benchmark import delayed_retrieval
-    from train_task_model import example_loss
+    from train_task_model import evaluate, example_loss
 
     torch.manual_seed(311)
     if device == "cuda":
@@ -291,8 +291,27 @@ def run_task_adapter_contract(device="cpu"):
         objective.backward()
         assert all(parameter.grad is not None and torch.isfinite(parameter.grad).all()
                    for parameter in model.parameters())
+
+    train_examples = delayed_retrieval(311, 8, "train")
+    ood_examples = delayed_retrieval(311, 8, "ood")
+    pilot_results = {}
+    for name, affine_control in (("ANC-CIM", False), ("ANC-affine-control", True)):
+        torch.manual_seed(911)
+        if device == "cuda":
+            torch.cuda.manual_seed_all(911)
+        model = ANCTaskAdapter(integral_memory=not affine_control,
+                               affine_control=affine_control).to(device)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=3e-4)
+        for step in range(24):
+            optimizer.zero_grad(set_to_none=True)
+            loss = example_loss(model, train_examples[step % len(train_examples)],
+                                torch.device(device))
+            loss.backward()
+            optimizer.step()
+        pilot_results[name] = evaluate(model, ood_examples, torch.device(device), 8)
     print(dict(task_adapter="ANC, ANC-CIM, and matched control",
-               parameter_counts=parameter_counts, device=device, stream=True), flush=True)
+               parameter_counts=parameter_counts, device=device, stream=True,
+               delayed_retrieval_pilot=pilot_results), flush=True)
 
 
 if __name__ == '__main__':
