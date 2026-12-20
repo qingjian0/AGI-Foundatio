@@ -14,7 +14,7 @@ jobs:
         architecture: [anc, transformer]
         seed: [17, 29, 43]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       OMP_NUM_THREADS: "2"
       PYTHONPATH: src
@@ -34,8 +34,16 @@ jobs:
           arch = "${{ matrix.architecture }}"
           c = LMConfig(architecture=arch, anc_chunk_size=16 if arch=="anc" else 0, ffn_hidden_size=1280 if arch=="anc" else 2048)
           print("expected_parameters", expected_parameter_count(c))
-          torch.save(torch.tensor(list(Path("README.md").read_bytes()),dtype=torch.long),"train.pt")
-          torch.save(torch.tensor(list(Path("docs/training-harness.md").read_bytes()),dtype=torch.long),"valid.pt")
+          valid_path = Path("docs/training-harness.md")
+          valid = valid_path.read_bytes()
+          docs = [p for p in sorted(Path("docs").rglob("*.md")) if p != valid_path]
+          parts = [p.read_bytes() for p in docs]
+          parts = [p for p in parts if p and p != valid and valid not in p]
+          train = b"\n\n".join(parts)
+          assert len(train) > 4096 and len(valid) > 128
+          print("train_documents", len(parts), "train_bytes", len(train), "valid_bytes", len(valid))
+          torch.save(torch.tensor(list(train),dtype=torch.long),"train.pt")
+          torch.save(torch.tensor(list(valid),dtype=torch.long),"valid.pt")
           PY
       - name: Matched training
         run: |
@@ -44,7 +52,7 @@ jobs:
           chunk=0
           if [ "$arch" = anc ]; then ffn=1280; chunk=16; fi
           set -o pipefail
-          python scripts/pretrain_lm100m.py --architecture "$arch" --anc-chunk-size "$chunk" --ffn-hidden-size "$ffn" --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint model.pt --seed ${{ matrix.seed }} --steps 24 --total-steps 24 --batch-size 2 --sequence-length 64 --eval-interval 8 --eval-batches 4 --device cpu 2>&1 | tee training.log
+          python scripts/pretrain_lm100m.py --architecture "$arch" --anc-chunk-size "$chunk" --ffn-hidden-size "$ffn" --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint model.pt --seed ${{ matrix.seed }} --steps 128 --total-steps 128 --batch-size 2 --sequence-length 128 --eval-interval 32 --eval-batches 16 --device cpu 2>&1 | tee training.log
       - uses: actions/upload-artifact@v4
         with:
           name: standard-${{ matrix.architecture }}-${{ matrix.seed }}
