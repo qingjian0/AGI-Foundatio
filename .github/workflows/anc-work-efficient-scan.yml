@@ -1,0 +1,22 @@
+name: ANC work efficient scan
+on:
+  push:
+    branches: [research/work-efficient-scan-validation]
+  pull_request:
+    paths:
+      - scripts/anc_work_efficient_scan.py
+      - .github/workflows/anc-work-efficient-scan.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5
+      - run: OPENBLAS_NUM_THREADS=1 python scripts/anc_work_efficient_scan.py
