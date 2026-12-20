@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 
 import torch
@@ -11,7 +12,7 @@ from scripts import study_anc_omega_cpython_byte as pilot
 
 EVAL = ("Doc/tutorial/datastructures.rst", "73f17adeea72decc1f8167bcd37b842b7e9dc80b")
 CONTEXT = 32
-OFFSETS = tuple(128 + 192 * i for i in range(8))
+SUPPORTED_STEPS = (8, 24)
 SCHEMA = "anc-byte-staging-handoff-v1"
 
 
@@ -23,7 +24,10 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--input", type=Path)
     parser.add_argument("--sha256")
+    parser.add_argument("--steps", choices=SUPPORTED_STEPS, default=8, type=int)
     args = parser.parse_args()
+    split = args.steps // 2
+    offsets = tuple(128 + 192 * i for i in range(args.steps))
     train = pilot.pinned(args.train, pilot.TRAIN)
     heldout = pilot.pinned(args.eval, EVAL)
     starts = [i for i in range(1024, len(heldout)-1024, 1025)
@@ -32,25 +36,32 @@ def main():
         raise ValueError("no nonoverlapping held-out window")
     start = starts[0]
     panel = heldout[start:start+1025]
-    batches = [train[i:i+CONTEXT+1] for i in OFFSETS]
+    batches = [train[i:i+CONTEXT+1] for i in offsets]
     if any(len(x) != CONTEXT+1 for x in batches):
         raise ValueError("incomplete training window")
     ev = pilot.evaluator
     sha = ev.trainer.corpus_sha256
     digest = lambda data: hashlib.sha256(data).hexdigest()
     contract = {"train_sha256": digest(train), "eval_sha256": digest(heldout),
-                "manifest_sha256": sha(ev.MANIFEST), "offsets": list(OFFSETS),
+                "manifest_sha256": sha(ev.MANIFEST), "offsets": list(offsets),
                 "targets": [digest(x[1:]) for x in batches],
                 "context": CONTEXT, "seed": pilot.SEED, "lr": 3e-5}
+    if args.steps != 8:
+        contract["steps"] = args.steps
     checkpoint = None
     if args.phase in ("resume", "evaluate"):
         if args.input is None or ev._digest(args.sha256 or "") != sha(args.input):
             raise ValueError("checkpoint digest differs")
         checkpoint = torch.load(args.input, map_location="cpu", weights_only=True)
-        expected_step = 4 if args.phase == "resume" else 8
+        expected_step = split if args.phase == "resume" else args.steps
         if (checkpoint.get("schema") != SCHEMA or checkpoint.get("contract") != contract
                 or checkpoint.get("step") != expected_step):
             raise ValueError("staging checkpoint contract differs")
+        history = checkpoint.get("losses")
+        if not isinstance(history, list) or len(history) != expected_step or not all(
+            isinstance(x, float) and math.isfinite(x) for x in history
+        ):
+            raise ValueError("staging checkpoint loss cursor differs")
     torch.set_num_threads(2)
     torch.manual_seed(pilot.SEED)
     _, candidate = ev.trainer.load_model_candidate(ev.MANIFEST)
@@ -70,13 +81,27 @@ def main():
         opt = torch.optim.AdamW(model.parameters(), lr=contract["lr"], foreach=False)
         losses = []
         if checkpoint is not None:
-            opt.load_state_dict(checkpoint["optimizer"])
+            saved_optimizer = checkpoint["optimizer"]
+            if saved_optimizer.get("param_groups") != opt.state_dict()["param_groups"]:
+                raise ValueError("staging checkpoint optimizer settings differ")
+            live_parameters = list(model.parameters())
+            if set(saved_optimizer["state"]) != set(range(len(live_parameters))):
+                raise ValueError("staging checkpoint optimizer parameter coverage differs")
+            for i, param in enumerate(live_parameters):
+                record = saved_optimizer["state"][i]
+                if set(record) != {"step", "exp_avg", "exp_avg_sq"} or record["step"].item() != split:
+                    raise ValueError("staging checkpoint optimizer cursor differs")
+                for key in ("exp_avg", "exp_avg_sq"):
+                    value = record[key]
+                    if value.shape != param.shape or value.dtype != param.dtype or not torch.isfinite(value).all():
+                        raise ValueError("staging checkpoint optimizer tensor differs")
+            opt.load_state_dict(saved_optimizer)
             torch.set_rng_state(checkpoint["rng"])
             losses.extend(checkpoint["losses"])
             del checkpoint
         if args.phase in ("initial", "control"):
             data["initial_eval"] = ev._score_bytes(model.eval(), panel, CONTEXT, torch.device("cpu"))
-        end = 4 if args.phase == "initial" else 8
+        end = split if args.phase == "initial" else args.steps
         model.train()
         for batch in batches[len(losses):end]:
             ids = torch.tensor(list(batch), dtype=torch.long).unsqueeze(0)

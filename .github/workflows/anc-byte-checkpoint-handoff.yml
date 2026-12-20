@@ -8,7 +8,7 @@ permissions:
 jobs:
   handoff:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,13 +29,24 @@ jobs:
           for chapter in introduction datastructures; do
             curl -fsS --retry 2 "$base/Doc/tutorial/$chapter.rst" -o "$stage/$chapter.rst"
           done
-          run() { python -m scripts.stage_anc_byte_checkpoint_handoff "$1" "$stage/introduction.rst" "$stage/datastructures.rst" "${@:2}"; }
+          run() { python -m scripts.stage_anc_byte_checkpoint_handoff "$1" "$stage/introduction.rst" "$stage/datastructures.rst" "${@:2}" --steps 24; }
           run initial "$stage/initial.pt" > "$stage/initial.json"
           if run resume "$stage/rejected.pt" --input "$stage/initial.pt" --sha256 "$(printf '%064d' 0)" > "$stage/rejected.log" 2>&1; then exit 1; fi
           grep -q 'checkpoint digest differs' "$stage/rejected.log"
           test ! -e "$stage/rejected.pt"
           run resume "$stage/resumed.pt" --input "$stage/initial.pt" --sha256 "$(sha256sum "$stage/initial.pt" | cut -d' ' -f1)" > "$stage/resume.json"
-          rm "$stage/initial.pt"
+          python - "$stage/initial.pt" "$stage/wrong-cursor.pt" <<'PY'
+          import sys
+          import torch
+
+          checkpoint = torch.load(sys.argv[1], weights_only=True, map_location="cpu")
+          checkpoint["losses"].pop()
+          torch.save(checkpoint, sys.argv[2])
+          PY
+          if run resume "$stage/rejected.pt" --input "$stage/wrong-cursor.pt" --sha256 "$(sha256sum "$stage/wrong-cursor.pt" | cut -d' ' -f1)" > "$stage/rejected-cursor.log" 2>&1; then exit 1; fi
+          grep -q 'staging checkpoint loss cursor differs' "$stage/rejected-cursor.log"
+          test ! -e "$stage/rejected.pt"
+          rm "$stage/initial.pt" "$stage/wrong-cursor.pt"
           run control "$stage/control.pt" > "$stage/control.json"
           run evaluate "$stage/unused" --input "$stage/resumed.pt" --sha256 "$(sha256sum "$stage/resumed.pt" | cut -d' ' -f1)" > "$stage/evaluate.json"
           python - "$stage" <<'PY' | tee "$RUNNER_TEMP/anc-byte-handoff.json"
@@ -58,12 +69,12 @@ jobs:
               if isinstance(x, (tuple, list)):
                   return len(x) == len(y) and all(equal(i,j) for i,j in zip(x,y))
               return x == y
-          assert equal(a, b) and r["losses"] == c["losses"] and r["step"] == c["step"] == 8
+          assert equal(a, b) and r["losses"] == c["losses"] and r["step"] == c["step"] == 24
           assert r["score"] == c["score"] == e["score"] and e["score"]["scored_bytes"] == 1024
           assert e["input_checkpoint_sha256"] == r["output_checkpoint_sha256"]
-          print(json.dumps({"study_only": True, "split": [4,4], "weight_tensors_exact": len(a["weights"]),
+          print(json.dumps({"study_only": True, "split": [12,12], "weight_tensors_exact": len(a["weights"]),
                             "optimizer_states_exact": len(a["optimizer"]["state"]), "rng_exact": True,
-                            "reject_bad_digest": True, "phases": phases}, allow_nan=False))
+                            "reject_bad_digest": True, "reject_bad_cursor_with_valid_digest": True, "phases": phases}, allow_nan=False))
           PY
       - uses: actions/upload-artifact@v4
         with:
