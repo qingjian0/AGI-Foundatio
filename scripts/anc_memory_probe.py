@@ -39,6 +39,7 @@ class Memory(LM):
         prefix = torch.stack((k,v), dim=-1).flatten(1)
         seq = torch.cat((prefix,q[:,None]),1).T
         logits, direct, _, _ = super().forward(seq, True)
+        self.last_chunk_logits_error = 0.0
         if not self.training and seq.size(0) > 11:
             all_direct = []
             for width in (3, 7, 11):
@@ -52,6 +53,8 @@ class Memory(LM):
                     state = y[-1]
                 last = self.head(state.flatten(1))
                 torch.testing.assert_close(last, logits[-1], atol=1e-9, rtol=0)
+                self.last_chunk_logits_error = max(
+                    self.last_chunk_logits_error, (last - logits[-1]).abs().max().item())
                 all_direct.extend(flags)
             logits = last[None]
             direct = int(all(all_direct))
@@ -659,6 +662,7 @@ def run(seed):
             r = torch.Generator().manual_seed(907+n)
             totals = torch.zeros(6,dtype=torch.long)
             accepted = 0
+            chunk_logits_error = 0.0
             for _ in range(8):
                 k,v,q,u = draw(r,32,n)
                 rows = torch.arange(len(q))
@@ -675,13 +679,15 @@ def run(seed):
                 swap = v.clone()
                 swap[rows,first], swap[rows,last] = new, old
                 def predict(vals,query,mode='on'):
-                    nonlocal accepted
+                    nonlocal accepted, chunk_logits_error
                     logits,ok = m(k,vals,query,mode)
                     expected,ok_ref = reference(k,vals,query,mode)
                     assert ok == ok_ref
                     torch.testing.assert_close(logits,expected,atol=1e-9,rtol=0)
                     assert torch.isfinite(logits).all()
                     accepted += ok
+                    chunk_logits_error = max(chunk_logits_error, m.last_chunk_logits_error,
+                                             reference.last_chunk_logits_error)
                     return logits.argmax(-1)
                 # Query a carried state without replaying the original prefix.
                 carried = None
@@ -695,8 +701,10 @@ def run(seed):
                     predict(v,u)==kept,predict(v,q,'off')==new,
                     predict(v,q,'rotate')==new]).sum(1)
             print(dict(seed=seed,shuffled=shuffled,keys=n,maps=256,train_direct=direct,all_chunks_direct=accepted,
+                       chunk_logits_max_abs_error=chunk_logits_error,
                        counts=dict(zip(('new','stale','both_orders','retain','off','rotate'),
                                        totals.tolist()))),flush=True)
+            assert chunk_logits_error <= 1e-9
             assert direct == 80 and accepted == 40
             assert totals[:4].tolist() == [256,0,256,256]
             assert totals[4] <= 25 and totals[5] == 0
