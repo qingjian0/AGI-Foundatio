@@ -195,7 +195,10 @@ def main():
     parser.add_argument("--uninterrupted", action="store_true")
     parser.add_argument("--architecture-window", type=int, choices=(0,64))
     parser.add_argument('--paired-reset', type=int, choices=(0,128))
+    parser.add_argument('--document-contained-pair', action='store_true')
     args = parser.parse_args()
+    if args.document_contained_pair and args.paired_reset is None:
+        parser.error('contained pairing requires explicit --paired-reset')
     if args.paired_reset is not None and (args.architecture_window != 0 or args.profile_optimizer):
         parser.error('Paired reset uses explicit full window, no profiling')
     if args.architecture_window is not None and (
@@ -226,6 +229,8 @@ def main():
         expected_rev = "3995a33d8e20102eb354e12d0e19a0a0690b1832"
     if args.paired_reset is not None:
         expected_rev = "0816ba77cde5a35330d97d253ba99a37c5cc6ebd"
+    if args.document_contained_pair:
+        expected_rev = "cead61c4ab68d7aa294f28d4544b190739c147f6"
     if actual != expected_rev or dirty:
         raise ValueError(f"Expected clean trainer revision {expected_rev}")
     if args.steps < 4 or args.steps % 2:
@@ -318,6 +323,8 @@ def main():
         base_args += ['--attention-window', args.architecture_window]
     if args.paired_reset is not None:
         base_args += ['--paired-attention-reset', args.paired_reset]
+    if args.document_contained_pair:
+        base_args += ['--paired-document-contained']
     def profile_args(segment):
         return (["--profile-optimizer-json", out/f"profile-{segment}.json",
                  "--profile-warmup-steps", args.profile_warmup_steps]
@@ -340,6 +347,8 @@ def main():
     stored_policy = stored.get("rematerialization_policy")
     stored_reset = stored.get("paired_attention_reset")
     stored_windows = stored.get("paired_window_hashes")
+    stored_contained = stored.get("paired_contained_windows")
+    index_hash = stored.get("paired_document_index_sha256")
     del stored
     final = final.to(device)
     end_loss = eval_validation(final)
@@ -386,6 +395,11 @@ def main():
             raise ValueError("Paired reset checkpoint lost policy or window ledger")
         digest['paired_attention_reset'] = stored_reset
         digest['paired_window_hashes'] = stored_windows
+    if args.document_contained_pair:
+        if len(stored_contained) != args.steps or index_hash != manifests['train']['document_index_sha256']:
+            raise ValueError("Contained checkpoint lacks exact document evidence")
+        digest['paired_document_index_sha256'] = index_hash
+        digest['paired_contained_windows'] = stored_contained
     if args.profile_optimizer:
         digest['optimizer_profiles'] = [json.loads((out/f"profile-{part}.json").read_text())
                                         for part in ("a",) if args.uninterrupted] if args.uninterrupted else [
