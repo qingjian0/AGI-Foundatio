@@ -154,3 +154,26 @@ jobs:
                       assert sum(t.numel() for t in states) == 2*c.n_layers*c.n_heads*(c.hidden_size//c.n_heads)**2
                       print("full model stream parity PASS", chunk, size)
           PY
+
+      - name: Recurrent generation parity
+        run: |
+          python - <<'PY'
+          import torch
+          from agi_ai.lm100m.model import AGI100MLM, LMConfig
+          torch.manual_seed(29)
+          m = AGI100MLM(LMConfig(architecture="anc", anc_chunk_size=8, vocab_size=256, n_layers=2, hidden_size=32, n_heads=4, ffn_hidden_size=64)).eval()
+          x = torch.randint(256, (2, 37))
+          with torch.no_grad():
+              full = m.stream(x)
+              last = m.stream(x, last_logits_only=True)
+              torch.testing.assert_close(last["logits"], full["logits"][:, -1:], atol=2e-5, rtol=2e-4)
+              for a,b in zip(full["states"],last["states"]):
+                  torch.testing.assert_close(a,b)
+              ref = x
+              for _ in range(12):
+                  ref = torch.cat((ref,m(ref)["logits"][:, -1:].argmax(-1)),dim=1)
+              for size in (1,7,16,256):
+                  torch.testing.assert_close(m.generate_stream(x,12,prefill_chunk_size=size),ref[:,37:])
+                  print("generation parity PASS",size)
+              assert m.generate_stream(x,0).shape == (2,0)
+          PY
