@@ -158,3 +158,11 @@ def test_prepare_rejects_duplicate_episode_ids(tmp_path: Path) -> None:
 def test_bm25_rejects_empty_documents() -> None:
     with pytest.raises(ValueError, match="at least one"):
         BM25Index([])
+
+
+def test_step_reference_parser_excludes_oversized_ranges_without_aborting() -> None:
+    assert extract_turn_references("Summarize steps 1-1000.") == []
+
+
+def test_step_reference_parser_normalizes_reversed_ranges() -> None:
+    assert extract_turn_references("Summarize steps 4-2.") == [2, 3, 4]

@@ -6,8 +6,8 @@ import json
 import math
 import re
 from collections import Counter
-from pathlib import Path
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 AMA_DATASET_ID = "AMA-bench/AMA-bench"
@@ -50,8 +50,13 @@ def extract_turn_references(question: str, *, max_references: int = 64) -> list[
     for match in STEP_PATTERN.finditer(question):
         start = int(match.group(1))
         end = int(match.group(2)) if match.group(2) else start
-        if end < start or end - start > max_references:
-            raise ValueError("invalid or excessive step-reference range")
+        if end < start:
+            start, end = end, start
+        if end - start > max_references:
+            # A very wide range is not a usable evidence label. Exclude the
+            # whole question from reference supervision instead of aborting
+            # ingestion or silently scoring a partial range.
+            return []
         references.update(range(start, end + 1))
         tail = question[match.end():]
         connector = re.match(r"(?:\s*(?:,|and)\s*(\d+))+", tail, re.IGNORECASE)

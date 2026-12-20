@@ -27,7 +27,7 @@ The official test split remains official_split=test and training_eligible=false.
 
 ## Evidence labels and interpretation
 
-The expert questions sometimes name exact steps (for example, “At step 19…”). The adapter extracts those turn references and checks them against the episode. These are weak, non-exhaustive evidence annotations, not complete gold evidence spans. Questions without explicit step references remain in the task manifest but are excluded from event-retrieval scoring. Missing references are counted and excluded.
+The expert questions sometimes name exact steps (for example, “At step 19…”). The adapter extracts those turn references and checks them against the episode. These are weak, non-exhaustive evidence annotations, not complete gold evidence spans. Questions without explicit step references remain in the task manifest but are excluded from event-retrieval scoring. Missing references are counted and excluded. Reversed ranges are normalized; excessively wide ranges are excluded from reference supervision rather than partially expanded or allowed to abort full-corpus ingestion.
 
 The retrieval benchmark compares:
 1. BM25 over action and observation text.
