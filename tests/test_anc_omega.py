@@ -118,7 +118,6 @@ def test_exact_torch_operator_against_certified_numpy_oracle():
     np.testing.assert_allclose(vjp.dh0, dh0, rtol=0, atol=1.002e-8)
 
 
-@pytest.mark.parametrize("chunk", [1, 3, 8, 16])
 def test_multiscale_memory_scan_exact_streaming_and_gradients():
     torch.manual_seed(71)
     states = torch.randn(2, 11, 3, 4, dtype=torch.double, requires_grad=True)
@@ -150,6 +149,7 @@ def test_multiscale_memory_scan_exact_streaming_and_gradients():
     )
 
 
+@pytest.mark.parametrize("chunk", [1, 3, 8, 16])
 def test_model_causality_and_streaming(tmp_path, chunk):
     _, candidate = tiny_candidate(tmp_path)
     torch.manual_seed(23)

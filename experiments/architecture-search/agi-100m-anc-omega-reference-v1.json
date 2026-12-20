@@ -4,7 +4,7 @@
   "source_candidate": "ANC-OMEGA-GROUPED-TANH-EXACT",
   "family": "anc_omega",
   "target_trainable_parameters": 100000000,
-  "parameter_tolerance_pct": 1,
+  "parameter_tolerance_pct": 1.0,
   "architecture": {
     "recurrent_update": "grouped_tanh_exact",
     "position": "recurrent_order",
