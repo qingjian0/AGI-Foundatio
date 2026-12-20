@@ -9,7 +9,9 @@ import subprocess
 import sys
 import tarfile
 
-from run_native_cpython_pilot import ARCHIVE_SHA256, REV, REVERSIBLE_TRAINER_REV, sha
+from run_native_cpython_pilot import (
+    ARCHIVE_SHA256, REV, REVERSIBLE_TRAINER_REV, sha, state_tensor_sha256,
+)
 from audit_native_holdouts_v2 import norm
 
 PANEL = ("Doc/howto/logging.rst", "Doc/howto/sorting.rst", "Doc/library/decimal.rst")
@@ -22,6 +24,7 @@ def main():
     for k in ("repo", "archive", "training-output", "report"):
         parser.add_argument("--"+k, required=True, type=Path)
     parser.add_argument("--paired-block-policy", choices=("eager", "block-nonreentrant-v1"))
+    parser.add_argument("--score-step-zero", action="store_true")
     parser.add_argument('--profiled-trainer', action='store_true')
     args = parser.parse_args()
     out = args.training_output
@@ -64,17 +67,23 @@ def main():
     # No access to stdlib2.rst or the prior sealed test token stream.
     sp = spm.SentencePieceProcessor(model_file=str(tok))
     config = LMConfig(**json.loads(config_path.read_text()))
+    if args.score_step_zero:
+        torch.manual_seed(run["seed"])
     model = AGI100MLM(config)
+    if args.score_step_zero:
+        observed = {"steps": 0, "training_targets": 0, "seed": run["seed"],
+                    "state_tensor_sha256": state_tensor_sha256(model)}
+        if observed != run.get("pilot_step_zero"):
+            raise ValueError("Step-zero weights do not match the pilot's pretraining validation model")
     if sp.get_piece_size() != config.vocab_size or model.trainable_parameter_count() != 97_632_000:
         raise ValueError("Config/weight contract mismatch")
-    model.load_state_dict(torch.load(export, weights_only=True, map_location="cpu"), strict=True)
     model.eval()
     eos = sp.eos_id()
     if eos < 0:
         raise ValueError("Training boundary ID missing")
 
-    results = []
-    with tarfile.open(args.archive, "r:gz") as arc, torch.inference_mode():
+    rows = []
+    with tarfile.open(args.archive, "r:gz") as arc:
         for path in PANEL:
             raw = arc.extractfile(f"cpython-{REV}/{path}").read()
             excerpt = b"".join(raw[:MAX_DOCUMENT_BYTES].splitlines(keepends=True)[:-1])
@@ -89,6 +98,15 @@ def main():
             ids = sp.encode(escape(text), out_type=int)
             if not ids or unescape(sp.decode(ids)) != text:
                 raise ValueError("Potentially lossy evaluation encoding")
+            span = {"path": path, "document_sha256": hashlib.sha256(raw).hexdigest(),
+                    "excerpt_sha256": hashlib.sha256(excerpt).hexdigest(),
+                    "start_byte": 0, "end_byte": len(excerpt), "bytes": len(excerpt)}
+            rows.append((span, ids))
+
+    @torch.inference_mode()
+    def score():
+        results = []
+        for span, ids in rows:
             losses, counts = [], []
             for i in range(0,len(ids), WINDOW):
                 target = ids[i:i+WINDOW]
@@ -100,11 +118,15 @@ def main():
                 losses.append(loss)
                 counts.append(len(target))
             nats = math.fsum(losses)
-            results.append({"path":path,"document_sha256":hashlib.sha256(raw).hexdigest(),
-                            "excerpt_sha256":hashlib.sha256(excerpt).hexdigest(),
-                            "bytes":len(excerpt),"pieces":len(ids),"windows":counts,
-                            "nats":nats,"bits_per_byte":nats/(math.log(2)*len(excerpt))})
+            results.append({**span, "pieces": len(ids), "windows": counts,
+                            "nats": nats, "bits_per_byte": nats/(math.log(2)*span["bytes"])})
+        return results
 
+    before = score() if args.score_step_zero else None
+    model.load_state_dict(torch.load(export, weights_only=True, map_location="cpu"), strict=True)
+    results = score()
+
+    with torch.inference_mode():
         prompt = "A useful Python function can"
         prompt_ids = sp.encode(escape(prompt), out_type=int)
         generated = []
@@ -154,6 +176,29 @@ def main():
                       "decoded_tokens":used,"policy":"greedy; force one non-EOS, strip incomplete trailing escape; unscored"},
         "scope":"Real English technical text, tiny CPU training budget; not formal corpus, quality or deployment evidence",
     }
+    if before is not None:
+        def ledger(items):
+            return [{key: val for key, val in item.items()
+                     if key not in ("nats", "bits_per_byte")} for item in items]
+
+        if ledger(before) != ledger(results):
+            raise ValueError("Step-zero and final scored different spans")
+        scored_ledger = {"archive_sha256": run["source_archive_sha256"],
+                         "tokenizer_sha256": run["tokenizer_sha256"],
+                         "tokenizer_profile_sha256": run["tokenizer_profile_sha256"],
+                         "window_pieces": WINDOW, "input_only_reset_token_id": eos,
+                         "scored_terminal_eos": False, "spans": ledger(results)}
+        baseline_bpb = math.fsum(row["nats"] for row in before)/(math.log(2)*raw_bytes)
+        report["scored_span_ledger"] = scored_ledger
+        report["scored_span_ledger_sha256"] = hashlib.sha256(
+            json.dumps(scored_ledger, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        report["pilot_step_zero"] = {
+            **run["pilot_step_zero"], "eval_documents": before,
+            "eval_combined_bits_per_byte": baseline_bpb,
+            "trained_minus_step_zero_bits_per_byte": report["eval_combined_bits_per_byte"] - baseline_bpb,
+            "scope": "Same diagnostic excerpts; random-init pilot control, not an architecture challenger",
+        }
     args.report.write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
     print(json.dumps(report,indent=2,ensure_ascii=False))
 

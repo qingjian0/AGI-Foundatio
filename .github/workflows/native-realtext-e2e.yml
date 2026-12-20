@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/native-realtext-e2e.yml"
       - "scripts/evaluate_native_realtext.py"
+      - "scripts/run_native_cpython_pilot.py"
 permissions:
   contents: read
 concurrency:
@@ -25,7 +26,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: trainer-pinned
-          ref: 094ac0ca35f7de3f34455aac6ce00539da8f90af
+          ref: 3683a8760a859428a3a592da89d5c2d1dc4135ec
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -33,27 +34,59 @@ jobs:
       - name: Install CPU dependencies
         run: |
           python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install sentencepiece==0.2.1
+          python -m pip install sentencepiece==0.2.1 numpy==2.2.6
       - name: Train and restore the native 97.632M model
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --location --max-time 60 \
             --output "$RUNNER_TEMP/cpython-pinned.tar.gz" \
             https://codeload.github.com/python/cpython/tar.gz/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7
-          python scripts/run_native_cpython_pilot.py --reversible \
+          python scripts/run_native_cpython_pilot.py --reversible --paired-block-policy eager --record-step-zero \
             --repo trainer-pinned --archive "$RUNNER_TEMP/cpython-pinned.tar.gz" \
             --out "$RUNNER_TEMP/native-reversible-run" --device cpu --steps 24 --seed 17
-      - name: Strict-load the exported weights and score disjoint pinned real text
+      - name: Score the matched step-zero control and trained weights on the same spans
         run: |
-          python scripts/evaluate_native_realtext.py --repo trainer-pinned \
+          python scripts/evaluate_native_realtext.py --repo trainer-pinned --paired-block-policy eager --score-step-zero \
             --archive "$RUNNER_TEMP/cpython-pinned.tar.gz" \
             --training-output "$RUNNER_TEMP/native-reversible-run" \
             --report "$RUNNER_TEMP/native-realtext-eval.json"
-          python scripts/evaluate_native_realtext.py --repo trainer-pinned \
+          python - <<'PY'
+          import hashlib, json, math, os
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])
+          report = json.loads((root/"native-realtext-eval.json").read_text())
+          zero = report["pilot_step_zero"]
+          assert (zero["steps"], zero["training_targets"]) == (0, 0)
+          assert (report["steps"], report["training_targets"]) == (24, 3048)
+          ledger = report["scored_span_ledger"]
+          dig = hashlib.sha256(json.dumps(ledger, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+          assert dig == report["scored_span_ledger_sha256"]
+          for arm in (report, zero):
+              rows = arm["eval_documents"]
+              assert [{k:v for k,v in row.items() if k not in ("nats", "bits_per_byte")} for row in rows] == ledger["spans"]
+              assert sum(row["bytes"] for row in rows) == 4492
+              assert all(row["end_byte"] - row["start_byte"] == row["bytes"] for row in rows)
+              expected = math.fsum(row["nats"] for row in rows) / (math.log(2) * 4492)
+              assert math.isfinite(expected) and arm["eval_combined_bits_per_byte"] == expected
+          assert zero["trained_minus_step_zero_bits_per_byte"] == report["eval_combined_bits_per_byte"] - zero["eval_combined_bits_per_byte"]
+          assert not report["sealed_test_scored"]
+          run_path = root/"native-reversible-run"/"run.json"
+          run = json.loads(run_path.read_text())
+          assert zero["state_tensor_sha256"] == run["pilot_step_zero"]["state_tensor_sha256"]
+          (root/"native-original-run.json").write_bytes(run_path.read_bytes())
+          run["pilot_step_zero"]["state_tensor_sha256"] = "0" * 64
+          run_path.write_text(json.dumps(run))
+          PY
+          if python scripts/evaluate_native_realtext.py --repo trainer-pinned --paired-block-policy eager --score-step-zero \
             --archive "$RUNNER_TEMP/cpython-pinned.tar.gz" \
             --training-output "$RUNNER_TEMP/native-reversible-run" \
-            --report "$RUNNER_TEMP/native-realtext-repeat.json" >/dev/null
-          cmp "$RUNNER_TEMP/native-realtext-eval.json" "$RUNNER_TEMP/native-realtext-repeat.json"
+            --report "$RUNNER_TEMP/native-rejected-eval.json" >"$RUNNER_TEMP/native-step-zero-negative.log" 2>&1; then
+            echo "Invalid step-zero digest was accepted" >&2
+            exit 1
+          fi
+          grep -F "Step-zero weights do not match the pilot" "$RUNNER_TEMP/native-step-zero-negative.log"
+          test ! -e "$RUNNER_TEMP/native-rejected-eval.json"
+          mv "$RUNNER_TEMP/native-original-run.json" "$RUNNER_TEMP/native-reversible-run/run.json"
       - name: Upload metrics and hashes only
         uses: actions/upload-artifact@v4
         with:

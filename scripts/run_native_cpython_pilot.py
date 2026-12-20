@@ -27,6 +27,21 @@ def sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def state_tensor_sha256(model):
+    """Digest canonical names, dtypes, shapes and raw dense state bytes."""
+    tensor_hashes = {}
+    for name, value in sorted(model.state_dict().items()):
+        raw = value.detach().cpu().contiguous()
+        metadata = (str(raw.dtype), list(raw.shape))
+        digest = hashlib.sha256(json.dumps(metadata, separators=(",", ":")).encode())
+        digest.update(bytes(1))
+        digest.update(memoryview(raw.numpy()).cast("B"))
+        tensor_hashes[name] = digest.hexdigest()
+    return hashlib.sha256(
+        json.dumps(tensor_hashes, separators=(",", ":"), sort_keys=True).encode()
+    ).hexdigest()
+
+
 def normalized_hash(text):
     folded = " ".join(unicodedata.normalize("NFKC", text).split())
     return hashlib.sha256(folded.encode()).hexdigest()
@@ -172,6 +187,8 @@ def main():
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument('--paired-block-policy', choices=('eager','block-nonreentrant-v1'))
     parser.add_argument("--authored-diagnostic", action="store_true")
+    parser.add_argument("--record-step-zero", action="store_true",
+                        help="Bind the pilot's randomly initialized validation model")
     parser.add_argument("--profile-optimizer", action="store_true")
     parser.add_argument("--profile-sequence", type=int)
     parser.add_argument("--profile-warmup-steps", type=int, default=2)
@@ -261,6 +278,7 @@ def main():
     actual_parameters = sum(p.numel() for p in initial.parameters() if p.requires_grad)
     if actual_parameters != EXPECTED_PARAMETERS:
         raise ValueError(f"Unexpected parameter count: {actual_parameters}")
+    initial_digest = state_tensor_sha256(initial) if args.record_step_zero else None
     baseline = eval_validation(initial)
     before_diagnostic = score_diagnostic(initial, processor, diagnostics, device) if diagnostics else None
     del initial
@@ -333,6 +351,11 @@ def main():
         if stored_policy != args.paired_block_policy:
             raise ValueError('Actual trainer did not persist requested policy')
         digest['rematerialization_policy'] = stored_policy
+    if args.record_step_zero:
+        digest["pilot_step_zero"] = {
+            "steps": 0, "training_targets": 0, "seed": args.seed,
+            "state_tensor_sha256": initial_digest,
+        }
     if args.profile_optimizer:
         digest['optimizer_profiles'] = [json.loads((out/f"profile-{part}.json").read_text())
                                         for part in ("a",) if args.uninterrupted] if args.uninterrupted else [
