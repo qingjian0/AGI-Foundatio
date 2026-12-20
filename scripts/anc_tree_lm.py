@@ -133,7 +133,7 @@ def run(seed, device="cpu"):
         chunk_logits = []
         state = None
         for chunk in tokens.split(7):
-            logits, _, state = b(chunk, True, state)
+            logits, _, state, _ = b(chunk, True, state)
             chunk_logits.append(logits)
         torch.testing.assert_close(torch.cat(chunk_logits), full_logits,
                                    atol=1e-9, rtol=0)
@@ -145,7 +145,7 @@ def run(seed, device="cpu"):
         chunk_logits = []
         state = None
         for chunk in tokens.split(width):
-            logits, _, state = b(chunk, True, state)
+            logits, _, state, _ = b(chunk, True, state)
             chunk_logits.append(logits)
         chunked_logits = torch.cat(chunk_logits)
         torch.testing.assert_close(chunked_logits, full_logits, atol=1e-9, rtol=0)
