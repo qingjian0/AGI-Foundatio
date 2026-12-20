@@ -1,6 +1,6 @@
 """Evidence-review contract tests; all approvals are synthetic and kept in memory."""
-from copy import deepcopy
 import unittest
+from copy import deepcopy
 
 from scripts.validate_source_review_decisions import (
     APPROVALS,

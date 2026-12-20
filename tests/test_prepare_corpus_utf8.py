@@ -1,7 +1,7 @@
 """Regression for exact-quota, strict UTF-8 corpus interleaving."""
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.prepare_corpus import _mix_spools
 
@@ -26,7 +26,7 @@ class Utf8SpoolMixingTests(unittest.TestCase):
         return result
 
     def test_real_64k_boundary_preserves_multibyte_character_and_exact_bytes(self):
-        a = b"a" * 65535 + "中".encode("utf-8") + b"x" * 65534
+        a = b"a" * 65535 + "中".encode() + b"x" * 65534
         b = b"b" * 131072
         result = self.mix({"a": a, "b": b}, 65536)
         # A's block must extend by exactly two bytes to finish the code point.

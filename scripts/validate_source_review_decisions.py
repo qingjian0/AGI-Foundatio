@@ -37,15 +37,15 @@ def read_json(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
-        raise ValueError("cannot read JSON file {}: {}".format(path, error)) from error
+        raise ValueError(f"cannot read JSON file {path}: {error}") from error
     if not isinstance(data, dict):
-        raise TypeError("{} must contain a JSON object".format(path))
+        raise TypeError(f"{path} must contain a JSON object")
     return data
 
 
 def git_blob_sha1(path: Path) -> str:
     payload = path.read_bytes()
-    header = "blob {}\0".format(len(payload)).encode("ascii")
+    header = f"blob {len(payload)}\0".encode("ascii")
     return hashlib.sha1(header + payload).hexdigest()
 
 
@@ -64,7 +64,7 @@ def is_iso_datetime(value: Any) -> bool:
     if not is_nonempty(value):
         return False
     try:
-        datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        datetime.fromisoformat(value.strip())
     except ValueError:
         return False
     return True
@@ -107,7 +107,7 @@ def validate_packet(
         for allocation in category.get("allocations", []):
             source_id = allocation.get("source_id")
             if source_id in allocations:
-                errors.append("mixture contains duplicate source allocation: {}".format(source_id))
+                errors.append(f"mixture contains duplicate source allocation: {source_id}")
                 continue
             allocations[source_id] = (category.get("category", ""), int(allocation.get("target_bytes", 0)))
 
@@ -140,12 +140,12 @@ def validate_packet(
             continue
         for field in ("dataset_id", "revision", "config", "split", "category", "access_status", "license_status"):
             if row.get(field) != source.get(field):
-                errors.append("excluded source {} has stale {}".format(source_id, field))
+                errors.append(f"excluded source {source_id} has stale {field}")
         if row.get("reason") != source.get("notes"):
-            errors.append("excluded source {} reason differs from source registry".format(source_id))
+            errors.append(f"excluded source {source_id} reason differs from source registry")
         expected_status = "quarantined" if "quarantine" in source_id else "reserve_only"
         if row.get("ingest_status") != expected_status:
-            errors.append("excluded source {} has invalid ingest_status".format(source_id))
+            errors.append(f"excluded source {source_id} has invalid ingest_status")
 
     approval_rows = approvals.get("approved_sources", [])
     approval_map = {

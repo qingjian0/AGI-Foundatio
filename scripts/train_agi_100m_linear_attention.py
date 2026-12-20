@@ -41,18 +41,16 @@ except ModuleNotFoundError:
 
 try:
     from scripts.validate_source_review_decisions import (
-        PACKET as SOURCE_REVIEW_PACKET,
         git_blob_sha1,
-        read_json as read_review_json,
         validate_packet,
     )
+    from scripts.validate_source_review_decisions import read_json as read_review_json
 except ModuleNotFoundError:
     from validate_source_review_decisions import (
-        PACKET as SOURCE_REVIEW_PACKET,
         git_blob_sha1,
-        read_json as read_review_json,
         validate_packet,
     )
+    from validate_source_review_decisions import read_json as read_review_json
 
 from agi_ai.linear_attention_family import LinearAttentionFamilyModel
 

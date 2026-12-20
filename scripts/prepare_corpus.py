@@ -20,20 +20,20 @@ from typing import Any, BinaryIO
 
 try:
     from scripts.validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
+    from scripts.validate_source_review_decisions import PACKET as SOURCE_REVIEW_PACKET
     from scripts.validate_source_review_decisions import (
-        PACKET as SOURCE_REVIEW_PACKET,
         git_blob_sha1,
-        read_json as read_review_json,
         validate_packet,
     )
+    from scripts.validate_source_review_decisions import read_json as read_review_json
 except ModuleNotFoundError:
     from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
+    from validate_source_review_decisions import PACKET as SOURCE_REVIEW_PACKET
     from validate_source_review_decisions import (
-        PACKET as SOURCE_REVIEW_PACKET,
         git_blob_sha1,
-        read_json as read_review_json,
         validate_packet,
     )
+    from validate_source_review_decisions import read_json as read_review_json
 
 
 def canonical_license(value: Any) -> str:
