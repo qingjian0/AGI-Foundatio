@@ -215,9 +215,10 @@ def layout_group(rows, layout_index):
 
 class QuerySeparatedLM(RetrievalLM):
     """Fact access only through byte states or causally computed record-end states."""
-    def __init__(self, record_slots):
+    def __init__(self, record_slots, entity_keys):
         super().__init__(True)
         self.record_slots = record_slots
+        self.entity_keys = entity_keys
 
     def hidden(self, tokens):
         states = self.emb(tokens)
@@ -240,7 +241,18 @@ class QuerySeparatedLM(RetrievalLM):
                 raise ValueError('Expected four input record delimiters')
             history = history[ends].reshape(tokens.size(0), 4, history.size(-1))
         q = F.normalize(self.q(query), dim=-1)
-        k = F.normalize(self.k(history), dim=-1)
+        key_input = history
+        if self.entity_keys:
+            # Fixture exposes every record entity span, independent of query
+            # and gold label; slots are aligned simply by record order.
+            chars = tokens[:, :-23].unfold(1, 4, 1)
+            upper = (chars[:, :, 0] >= ord("A")) & (chars[:, :, 0] <= ord("Z"))
+            lower = ((chars[:, :, 1:3] >= ord("a")) & (chars[:, :, 1:3] <= ord("z"))).all(2)
+            spans = upper & lower & chars[:, :, 3].eq(ord(" "))
+            assert (spans.sum(1) == 4).all()
+            starts = chars[:, :, :3][spans].reshape(tokens.size(0) * 4, 3)
+            key_input = self.hidden(starts)[:, -1].reshape_as(history)
+        k = F.normalize(self.k(key_input), dim=-1)
         r = ((q[:, None] * k).sum(-1) * 16).softmax(1)
         retrieved = (r.unsqueeze(-1) * self.v(history)).sum(1)
         final = query + self.gate(query).sigmoid() * retrieved
@@ -255,9 +267,9 @@ def main():
     args = p.parse_args()
     torch.set_num_threads(1)
     for randomized in (True,):
-        for balance_roles in (False, True):
+        for entity_keys in (False, True):
             torch.manual_seed(args.seed)
-            model = QuerySeparatedLM(True)
+            model = QuerySeparatedLM(True, entity_keys)
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
             rng = random.Random(args.seed + 321)
             layout_rng = random.Random(args.seed + 7333)
@@ -281,7 +293,7 @@ def main():
                 own = pair_logits.gather(-1, pair_ids.unsqueeze(-1)).squeeze(-1)
                 swapped = pair_logits.gather(-1, pair_ids.flip(1).unsqueeze(-1)).squeeze(-1)
                 updated_contrast = F.softplus(1. - (own - swapped)).mean()
-                if balance_roles:
+                if True:
                     unchanged_logits = logits.reshape(-1, 4, logits.size(-1))[:, 2:]
                     unchanged_ids = y.reshape(-1, 4)[:, 2:]
                     assert torch.equal(unchanged_ids[:, 0], unchanged_ids[:, 1])
@@ -322,7 +334,7 @@ def main():
                 for m in ('aligned', 'off', 'rotated_values')}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
-                                  record_slots=True, balance_roles=balance_roles,
+                                  record_slots=True, balance_roles=True, entity_keys=entity_keys,
                                   parameters=sum(p.numel() for p in model.parameters()),
                                   results=result)), flush=True)
 
