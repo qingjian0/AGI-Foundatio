@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 import torch
 
-from agi_ai.anc_omega import ANCOmegaModel
 from scripts import evaluate_native_model_capabilities as evaluator
 from scripts import train_agi_100m_linear_attention as trainer
 
@@ -33,6 +32,8 @@ def _tiny_anc(tmp_path: Path) -> tuple[Path, dict]:
 
 
 def test_anc_model_factory_uses_training_context_not_hard_runtime_limit(tmp_path: Path) -> None:
+    from agi_ai.anc_omega import ANCOmegaModel
+
     path, _ = _tiny_anc(tmp_path)
     model, model_id, hard_limit, training_context = evaluator._build_model(
         "anc_omega", None, evaluator.DEFAULT_FAMILY_MANIFEST, 128, path,
