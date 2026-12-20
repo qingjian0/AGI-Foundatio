@@ -4,7 +4,12 @@ import torch
 
 from agi_ai.benchmark import TaskExample
 from agi_ai.foundation import FoundationModel
-from scripts.train_task_model import ANCTaskAdapter, evaluate, example_loss, generate
+from scripts.train_task_model import (
+    ANCTaskAdapter,
+    evaluate,
+    example_loss,
+    generate,
+)
 
 
 def test_task_loss_scores_completion_and_backpropagates() -> None:
@@ -44,3 +49,16 @@ def test_anc_task_adapter_streams_state_and_backpropagates() -> None:
     loss = logits.square().mean()
     loss.backward()
     assert model.model.decay_logit.grad is not None
+
+
+def test_generation_passes_tuple_state_between_tokens() -> None:
+    class TupleStateModel(torch.nn.Module):
+        def forward(self, tokens, state=None):
+            if state is None:
+                state = (torch.zeros(1), torch.zeros(1))
+            logits = torch.full((1, tokens.shape[1], 256), -1.0)
+            logits[..., 10 if state[0].item() >= 1 else 65] = 1.0
+            return logits, (state[0] + tokens.shape[1], state[1])
+
+    model = TupleStateModel()
+    assert generate(model, "P", torch.device("cpu"), max_new_bytes=3) == "A"
