@@ -9,6 +9,8 @@ def mv(a, v):
 
 def scan(a, b, init):
     # Pair neighboring transforms. Restore even indices from odd prefixes.
+    if len(b) == 0:
+        return b.clone()
     if len(b) == 1:
         return b + mv(a, init)
     right = a[1::2]
@@ -61,6 +63,11 @@ class Tree(torch.autograd.Function):
 
 def test():
     torch.set_num_threads(1)
+    empty_b = torch.empty(0, 2, 3, 4, dtype=torch.float64)
+    empty_a = torch.empty(0, 2, 3, 4, 4, dtype=torch.float64)
+    empty_init = torch.zeros(2, 3, 4, dtype=torch.float64)
+    empty_result = scan(empty_a, empty_b, empty_init)
+    assert empty_result.shape == empty_b.shape
     hits = total = 0
     worst = 0.
     for seed in (17, 29, 43):
