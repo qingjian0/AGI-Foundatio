@@ -108,3 +108,23 @@ def test_empty_chunks_and_variable_partition_preserve_anc_state() -> None:
         assert len(actual) == len(expected)
         for left, right in zip(actual, expected):
             torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
+
+
+def test_paired_retrieval_disjoint_maps():
+    from agi_ai.benchmark import paired_retrieval
+
+    for seed in (17, 29, 43, 311):
+        seen = set()
+        for examples in paired_retrieval(seed):
+            assert len(examples) == 8
+            for a, b in zip(examples[::2], examples[1::2]):
+                prefix = a.prompt.split(" <QUERY>")[0]
+                assert prefix == b.prompt.split(" <QUERY>")[0]
+                assert a.target != b.target
+                facts = dict(pair.split("=") for pair in prefix[8:].split(" ; "))
+                assert len(facts) == len(set(facts.values())) == 9
+                assert seen.isdisjoint(facts) and seen.isdisjoint(facts.values())
+                seen.update(facts)
+                seen.update(facts.values())
+                for item in (a, b):
+                    assert facts[item.prompt.split()[-2]] == item.target
