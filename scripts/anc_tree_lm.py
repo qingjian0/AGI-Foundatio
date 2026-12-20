@@ -33,10 +33,10 @@ class LM(nn.Module):
         return self.head(y.flatten(2)), int(ok), y[-1]
 
 
-def batch(start):
+def batch(start, device="cpu"):
     # Disjoint numeric IDs, shared template. No formal corpus.
     return torch.tensor([list(f"the red bird visits nest {i:04d} at noon.\n".encode())
-                         for i in range(start, start+8)]).T.contiguous()
+                         for i in range(start, start+8)], device=device).T.contiguous()
 
 
 def loss(model, data, tree):
@@ -44,20 +44,22 @@ def loss(model, data, tree):
     return nn.functional.cross_entropy(logits.flatten(0, 1), data[1:].flatten()), ok
 
 
-def run(seed):
+def run(seed, device="cpu"):
     torch.manual_seed(seed)
-    a = LM().double()
+    if device == "cuda":
+        torch.cuda.manual_seed_all(seed)
+    a = LM().to(device).double()
     b = copy.deepcopy(a)
     opts = [torch.optim.AdamW(m.parameters(), lr=.01) for m in (a,b)]
-    val = batch(9000)
-    empty_state = torch.randn(8, 8, 4, dtype=torch.float64)
+    val = batch(9000, device=device)
+    empty_state = torch.randn(8, 8, 4, dtype=torch.float64, device=device)
     empty_logits, empty_ok, carried_state = b(
-        torch.empty(0, 8, dtype=torch.long), True, empty_state)
+        torch.empty(0, 8, dtype=torch.long, device=device), True, empty_state)
     assert empty_logits.shape == (0, 8, 256)
     assert empty_ok == 0 and carried_state is empty_state
     try:
-        b(torch.empty(0, 8, dtype=torch.long), True,
-          torch.zeros(7, 8, 4, dtype=torch.float64))
+        b(torch.empty(0, 8, dtype=torch.long, device=device), True,
+          torch.zeros(7, 8, 4, dtype=torch.float64, device=device))
     except ValueError:
         pass
     else:
@@ -71,7 +73,7 @@ def run(seed):
         peak[key] = max(peak[key], (u-v).detach().abs().max().item())
 
     for step in range(32):
-        data = batch(8*step)
+        data = batch(8*step, device=device)
         for opt in opts:
             opt.zero_grad(set_to_none=True)
         left, _ = loss(a, data, False)
@@ -129,6 +131,12 @@ def run(seed):
 
 
 if __name__ == '__main__':
+    import os
     torch.set_num_threads(1)
-    for seed in (17, 29, 43):
-        run(seed)
+    if os.environ.get("ANC_CUDA_CONTRACT") == "1":
+        assert torch.cuda.is_available(), "CUDA contract requested without CUDA"
+        for seed in (17, 29, 43):
+            run(seed, device="cuda")
+    else:
+        for seed in (17, 29, 43):
+            run(seed)
