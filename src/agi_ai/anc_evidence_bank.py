@@ -318,7 +318,7 @@ class ANCEvidenceBank:
                     ),
                     "priority": entry["priority"],
                 }
-                for entry in self._entries
+                for index, entry in enumerate(self._entries)
             ],
         }
 
