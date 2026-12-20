@@ -58,3 +58,11 @@ jobs:
               assert torch.equal(a["model"][k], b["model"][k]), k
           print("ANC checkpoint resume exact model parity PASS")
           PY
+      - name: Preserve verified checkpoints
+        uses: actions/upload-artifact@v4
+        with:
+          name: anc-smoke-checkpoints
+          path: |
+            anc.pt
+            anc-full.pt
+          if-no-files-found: error
