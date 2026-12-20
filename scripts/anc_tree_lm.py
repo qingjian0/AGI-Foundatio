@@ -256,6 +256,14 @@ def run_integral_candidate(seed, device="cpu"):
 
 
 def run_task_adapter_contract(device="cpu"):
+    import sys
+    from pathlib import Path
+
+    source_root = Path(__file__).resolve().parents[1] / "src"
+    sys.path.insert(0, str(source_root))
+    from agi_ai.benchmark import delayed_retrieval
+    from train_task_model import example_loss
+
     torch.manual_seed(311)
     if device == "cuda":
         torch.cuda.manual_seed_all(311)
@@ -268,7 +276,12 @@ def run_task_adapter_contract(device="cpu"):
     parameter_counts = [sum(parameter.numel() for parameter in model.parameters())
                         for model in models]
     assert parameter_counts[1] == parameter_counts[2]
+    task = delayed_retrieval(311, 1, "train")[0]
     for model in models:
+        task_loss = example_loss(model, task, torch.device(device))
+        assert torch.isfinite(task_loss)
+        task_loss.backward()
+        model.zero_grad(set_to_none=True)
         logits, state = model(tokens)
         assert logits.shape == (2, 9, 256)
         next_logits, next_state = model(tokens[:, :1], state=state)
