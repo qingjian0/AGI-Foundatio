@@ -161,34 +161,35 @@ def main():
     model.load_state_dict(torch.load(export, weights_only=True, map_location="cpu"), strict=True)
     results = score()
 
-    with torch.inference_mode():
-        prompt = "A useful Python function can"
-        prompt_ids = sp.encode(escape(prompt), out_type=int)
-        generated = []
-        for step in range(16):
-            x = torch.tensor([[eos, *prompt_ids, *generated]])
-            logits = model(x)["logits"][0,-1].clone()
-            for bad in (sp.pad_id(),sp.unk_id(),sp.bos_id(), eos if step == 0 else -1):
-                if bad >= 0:
-                    logits[bad] = -torch.inf
-            token = int(logits.argmax())
-            if token == eos:
-                break
-            generated.append(token)
-        # A model may finish mid-escape or mid-byte sequence. Keep the longest
-        # valid decoded prefix, but log all generated IDs.
-        completion = ""
-        used = 0
-        for i in range(len(generated),0,-1):
-            try:
-                merged = unescape(sp.decode(prompt_ids+generated[:i]))
-            except ValueError:
-                continue
-            if merged.startswith(prompt) and "\ufffd" not in merged and len(merged)>len(prompt):
-                completion, used = merged[len(prompt):], i
-                break
-        if not used:
-            raise ValueError("No valid sampled continuation after strict decoding")
+    if not panel:
+        with torch.inference_mode():
+            prompt = "A useful Python function can"
+            prompt_ids = sp.encode(escape(prompt), out_type=int)
+            generated = []
+            for step in range(16):
+                x = torch.tensor([[eos, *prompt_ids, *generated]])
+                logits = model(x)["logits"][0,-1].clone()
+                for bad in (sp.pad_id(),sp.unk_id(),sp.bos_id(), eos if step == 0 else -1):
+                    if bad >= 0:
+                        logits[bad] = -torch.inf
+                token = int(logits.argmax())
+                if token == eos:
+                    break
+                generated.append(token)
+            # A model may finish mid-escape or mid-byte sequence. Keep the longest
+            # valid decoded prefix, but log all generated IDs.
+            completion = ""
+            used = 0
+            for i in range(len(generated),0,-1):
+                try:
+                    merged = unescape(sp.decode(prompt_ids+generated[:i]))
+                except ValueError:
+                    continue
+                if merged.startswith(prompt) and "\ufffd" not in merged and len(merged)>len(prompt):
+                    completion, used = merged[len(prompt):], i
+                    break
+            if not used:
+                raise ValueError("No valid sampled continuation after strict decoding")
 
     raw_bytes = sum(r["bytes"] for r in results)
     report = {
@@ -207,10 +208,13 @@ def main():
         "evaluation_policy":"Each disjoint raw document prefix uses 1536-byte cap, ends on a full line; canonical reversible pieces scored in EOS-reset windows of 128. Checks sampled exact normalized 128-character spans, not semantic decontamination.",
         "eval_documents":results,
         "eval_combined_bits_per_byte":math.fsum(r["nats"] for r in results)/(math.log(2)*raw_bytes),
-        "generation":{"prompt":prompt,"completion":completion,"token_ids":generated,
+        "generation":None if panel else {"prompt":prompt,"completion":completion,"token_ids":generated,
                       "decoded_tokens":used,"policy":"greedy; force one non-EOS, strip incomplete trailing escape; unscored"},
         "scope":"Real English technical text, tiny CPU training budget; not formal corpus, quality or deployment evidence",
     }
+    if panel:
+        report['panel_manifest_sha256'] = sha(args.preregistered_panel)
+        report['evaluation_policy'] = 'Preregistered absolute byte intervals; canonical EOS-reset windows, no generation. Sampled lexical overlap checks are not semantic decontamination.'
     if before is not None:
         def ledger(items):
             return [{key: val for key, val in item.items()
