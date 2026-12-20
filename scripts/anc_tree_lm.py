@@ -263,9 +263,9 @@ def run_task_adapter_contract(device="cpu"):
 
     source_root = Path(__file__).resolve().parents[1] / "src"
     sys.path.insert(0, str(source_root))
-    from train_task_model import evaluate, example_loss
+    from train_task_model import evaluate, example_loss, generate
 
-    from agi_ai.benchmark import delayed_retrieval
+    from agi_ai.benchmark import delayed_retrieval, paired_retrieval
 
     torch.manual_seed(311)
     if device == "cuda":
@@ -295,8 +295,20 @@ def run_task_adapter_contract(device="cpu"):
         assert all(parameter.grad is not None and torch.isfinite(parameter.grad).all()
                    for parameter in model.parameters())
 
-    train_examples = delayed_retrieval(311, 8, "train")
-    ood_examples = delayed_retrieval(311, 8, "ood")
+    train_examples, ood_examples = paired_retrieval(311)
+
+    @torch.no_grad()
+    def mean_loss(net):
+        return torch.stack([example_loss(net, item, torch.device(device))
+                            for item in train_examples]).mean().item()
+
+    @torch.no_grad()
+    def paired_hits(net, examples):
+        net.eval()
+        hits = [generate(net, item.prompt, torch.device(device), 8) == item.target
+                for item in examples]
+        return sum(a and b for a, b in zip(hits[::2], hits[1::2]))
+
     pilot_results = {}
     for pilot_seed in (17, 29, 43):
         pilot_results[str(pilot_seed)] = {}
@@ -307,18 +319,18 @@ def run_task_adapter_contract(device="cpu"):
             model = ANCTaskAdapter(integral_memory=not affine_control,
                                    affine_control=affine_control).to(device)
             optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
-            initial_loss = None
-            final_loss = None
+            initial_loss = mean_loss(model)
             for step in range(200):
                 optimizer.zero_grad(set_to_none=True)
                 loss = example_loss(model, train_examples[step % len(train_examples)],
                                     torch.device(device))
-                if initial_loss is None:
-                    initial_loss = float(loss.detach().cpu())
-                final_loss = float(loss.detach().cpu())
                 loss.backward()
                 optimizer.step()
+            final_loss = mean_loss(model)
             pilot_results[str(pilot_seed)][name] = {
+                "protocol": "paired-retrieval-v2",
+                "ood_pairs_correct": paired_hits(model, ood_examples),
+                "ood_pairs_total": 4,
                 "train": evaluate(model, train_examples, torch.device(device), 8),
                 "ood": evaluate(model, ood_examples, torch.device(device), 8),
                 "updates": 200,
