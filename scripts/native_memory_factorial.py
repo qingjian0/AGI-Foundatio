@@ -221,13 +221,19 @@ def delta_write(state, write_key, erase_query, value, strength, erase_off=False)
     return state + strength * write_key[:, :, None] * delta[:, None, :]
 
 
+def sequential_write(state, write_key, erase_query, value, strength, alpha):
+    erase_prediction = (erase_query.unsqueeze(1) @ state)[:, 0]
+    erased = state - alpha * erase_query[:, :, None] * erase_prediction[:, None, :]
+    return delta_write(erased, write_key, write_key, value, strength)
+
+
 class QuerySeparatedLM(RetrievalLM):
     """Fact access only through byte states or causally computed record-end states."""
-    def __init__(self, record_slots, decouple_erase):
+    def __init__(self, record_slots, erase_alpha):
         super().__init__(True)
         self.record_slots = record_slots
         self.entity_keys = True
-        self.decouple_erase = decouple_erase
+        self.erase_alpha = erase_alpha
         self.erase_off = False
         self.erase_transform = torch.nn.Parameter(torch.eye(32))
         self.recency = torch.nn.Parameter(torch.zeros(()))
@@ -269,14 +275,14 @@ class QuerySeparatedLM(RetrievalLM):
         # Each new record writes a residual and erases the prediction retrieved
         # along its address. Read receives the resulting state only.
         transformed = F.normalize(k @ self.erase_transform, dim=-1)
-        write_keys = k if self.decouple_erase else transformed
+        write_keys = transformed
         values = self.v(history)
         state = values.new_zeros(tokens.size(0), values.size(-1), values.size(-1))
         for i in range(4):
-            erase_query = transformed[:, i]
+            erase_query = k[:, i]
             strength = torch.sigmoid(self.recency * (i - 1.5))
-            state = delta_write(state, write_keys[:, i], erase_query, values[:, i],
-                                strength, self.erase_off)
+            state = sequential_write(state, write_keys[:, i], erase_query, values[:, i],
+                                     strength, 0. if self.erase_off else self.erase_alpha)
         retrieved = (q.unsqueeze(1) @ state)[:, 0]
         final = query + self.gate(query).sigmoid() * retrieved
         # Only the final prediction is used in this benchmark.
@@ -290,9 +296,9 @@ def main():
     args = p.parse_args()
     torch.set_num_threads(1)
     for randomized in (True,):
-        for decouple_erase in (False, True):
+        for erase_alpha in (0., .5):
             torch.manual_seed(args.seed)
-            model = QuerySeparatedLM(True, decouple_erase)
+            model = QuerySeparatedLM(True, erase_alpha)
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
             rng = random.Random(args.seed + 321)
             layout_rng = random.Random(args.seed + 7333)
@@ -357,7 +363,7 @@ def main():
                 for m in ('aligned', 'off', 'rotated_values', 'erase_off')}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
-                                  record_slots=True, balance_roles=True, entity_keys=True, decouple_erase=decouple_erase,
+                                  record_slots=True, balance_roles=True, entity_keys=True, erase_alpha=erase_alpha,
                                   recency=float(model.recency.detach()),
                                   parameters=sum(p.numel() for p in model.parameters()),
                                   results=result)), flush=True)
