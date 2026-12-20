@@ -56,4 +56,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: standard-${{ matrix.architecture }}-${{ matrix.seed }}
-          path: training.log
+          path: |
+            training.log
+            model.pt
+          retention-days: 3
+          compression-level: 0
