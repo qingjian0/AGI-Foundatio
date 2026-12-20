@@ -7,6 +7,7 @@ import torch
 import torch.nn.functional as F
 
 from agi_ai.anc_evidence_bank import ANCEvidenceBank, answer_with_evidence, build_anc_evidence_bank
+from agi_ai.anc_evidence_ivf import ANCEvidenceIVFIndex
 from agi_ai.anc_omega import ANCOmegaModel
 from scripts import train_agi_100m_linear_attention as trainer
 
