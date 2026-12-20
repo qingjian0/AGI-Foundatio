@@ -317,6 +317,20 @@ def sparse_slot_contract(seed):
         print("slot_saved_storage_bytes", idx.shape, full_bytes, remat_bytes)
         import time as _clock
         import statistics as _stats
+        def peak_cuda_bytes(fn):
+            if not idx.is_cuda:
+                return None
+            device = idx.device
+            torch.cuda.synchronize(device)
+            baseline = torch.cuda.memory_allocated(device)
+            torch.cuda.reset_peak_memory_stats(device)
+            torch.autograd.grad(fn(), args, cotangent)
+            torch.cuda.synchronize(device)
+            allocated = torch.cuda.max_memory_allocated(device)
+            reserved = torch.cuda.max_memory_reserved(device)
+            assert allocated >= baseline
+            return dict(baseline=baseline, allocated=allocated,
+                        incremental=allocated-baseline, reserved=reserved)
         def measure(fn):
             def sync():
                 if idx.is_cuda:
@@ -350,6 +364,11 @@ def sparse_slot_contract(seed):
                     idx[:, start:stop], values[:, start:stop],
                     beta[:, start:stop], state, use_reentrant=False)
             return state
+        print("slot_cuda_peak", seed, tuple(idx.shape), "full",
+              peak_cuda_bytes(lambda: SlotBidirectionalAdjoint.apply(idx, *args)))
+        print("slot_cuda_peak", seed, tuple(idx.shape), "remat",
+              peak_cuda_bytes(lambda: checkpoint(
+                  SlotBidirectionalAdjoint.apply, idx, *args, use_reentrant=False)))
         candidates = [("full", full_bytes, full_time),
                       ("remat", remat_bytes, remat_time)]
         if idx.size(1):
@@ -361,6 +380,8 @@ def sparse_slot_contract(seed):
                 size = saved_bytes(lambda: chunked_remat(width))
                 elapsed = measure(lambda: chunked_remat(width))
                 candidates.append((f"chunk_{width}", size, elapsed))
+                print("slot_cuda_peak", seed, tuple(idx.shape), f"chunk_{width}",
+                      peak_cuda_bytes(lambda: chunked_remat(width)))
                 print("slot_chunked_remat", tuple(idx.shape), width, size, elapsed)
         frontier = [p for p in candidates if not any(
             q[1] <= p[1] and q[2] <= p[2] and
