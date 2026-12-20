@@ -211,7 +211,7 @@ class AGI100MLM(nn.Module):
         return result
 
     @torch.no_grad()
-    def stream(self, input_ids, states=None):
+    def stream(self, input_ids, states=None, *, last_logits_only=False):
         """ANC inference with one fixed-size recurrent state per layer."""
         if self.config.architecture != "anc":
             raise ValueError("stream requires ANC architecture")
@@ -231,6 +231,8 @@ class AGI100MLM(nn.Module):
             x = x + y
             x = x + block.ffn(block.ffn_norm(x))
             next_states.append(state)
+        if last_logits_only:
+            x = x[:, -1:, :]
         return {"logits": self.lm_head(self.final_norm(x)), "states": tuple(next_states)}
 
     def trainable_parameter_count(self) -> int:
