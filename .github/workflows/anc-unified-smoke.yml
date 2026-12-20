@@ -129,3 +129,28 @@ jobs:
           name: anc-matched-comparison
           path: anc-comparison.json
           if-no-files-found: error
+
+      - name: Full model streaming parity
+        run: |
+          python - <<'PY'
+          import torch
+          from agi_ai.lm100m.model import AGI100MLM, LMConfig
+          torch.manual_seed(17)
+          for chunk in (0, 8, 16):
+              c = LMConfig(architecture="anc", anc_chunk_size=chunk, vocab_size=256, n_layers=2, hidden_size=32, n_heads=4, ffn_hidden_size=64)
+              m = AGI100MLM(c).eval()
+              x = torch.randint(256, (2, 67))
+              with torch.no_grad():
+                  ref = m(x)["logits"]
+                  for size in (1, 7, 16, 67):
+                      states = None
+                      out = []
+                      for part in x.split(size, dim=1):
+                          result = m.stream(part, states)
+                          states = result["states"]
+                          out.append(result["logits"])
+                      torch.testing.assert_close(torch.cat(out, dim=1), ref, atol=2e-5, rtol=2e-4)
+                      assert len(states) == c.n_layers
+                      assert sum(t.numel() for t in states) == 2*c.n_layers*c.n_heads*(c.hidden_size//c.n_heads)**2
+                      print("full model stream parity PASS", chunk, size)
+          PY
