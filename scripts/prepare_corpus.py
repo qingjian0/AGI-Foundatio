@@ -3,7 +3,7 @@
 Input files are named <source_id>.jsonl. Each row contains source_id,
 document_id, text, license, url and optional language. Files are streamed,
 normalized, globally exact-deduplicated through SQLite, quota-limited per
-source, then merged with weighted round-robin blocks. Raw corpora remain
+source, then merged with UTF-8-safe weighted round-robin blocks. Raw corpora remain
 outside Git.
 """
 from __future__ import annotations
@@ -14,34 +14,73 @@ import json
 import sqlite3
 import tempfile
 import unicodedata
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any, BinaryIO
 
 try:
     from scripts.validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
+    from scripts.validate_source_review_decisions import PACKET as SOURCE_REVIEW_PACKET
+    from scripts.validate_source_review_decisions import (
+        git_blob_sha1,
+        validate_packet,
+    )
+    from scripts.validate_source_review_decisions import read_json as read_review_json
 except ModuleNotFoundError:
     from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
+    from validate_source_review_decisions import PACKET as SOURCE_REVIEW_PACKET
+    from validate_source_review_decisions import (
+        git_blob_sha1,
+        validate_packet,
+    )
+    from validate_source_review_decisions import read_json as read_review_json
 
 
 def canonical_license(value: Any) -> str:
     if not isinstance(value, str):
         return ""
-    normalized = value.strip().lower().replace("_", "-").replace(" ", "-")
-    if normalized.startswith("license:"):
-        normalized = normalized.split(":", 1)[1]
+    raw = value.strip().lower().replace("_", "-")
+    if raw.startswith("license:"):
+        raw = raw.split(":", 1)[1].strip()
+
+    # Prefer explicit versioned URLs over ambiguous human-readable labels.
+    cc_urls = (
+        ("creativecommons.org/licenses/by/4.0", "cc-by-4.0"),
+        ("creativecommons.org/licenses/by-sa/4.0", "cc-by-sa-4.0"),
+        ("creativecommons.org/licenses/by-nc/4.0", "cc-by-nc-4.0"),
+        ("creativecommons.org/licenses/by-nc-sa/4.0", "cc-by-nc-sa-4.0"),
+        ("creativecommons.org/licenses/by-nd/4.0", "cc-by-nd-4.0"),
+        ("creativecommons.org/licenses/by-nc-nd/4.0", "cc-by-nc-nd-4.0"),
+        ("creativecommons.org/publicdomain/zero/1.0", "cc0-1.0"),
+    )
+    for url_fragment, license_id in cc_urls:
+        if url_fragment in raw:
+            return license_id
+
+    normalized = "-".join(raw.split()).strip("- .;,")
     aliases = {
-        "public-domain": "public-domain-us",
         "public-domain-us": "public-domain-us",
         "us-public-domain": "public-domain-us",
+        "public-domain-(us)": "public-domain-us",
+        "public-domain-united-states": "public-domain-us",
         "cc0": "cc0-1.0",
         "cc0-1.0": "cc0-1.0",
-        "cc-by": "cc-by-4.0",
         "cc-by-4.0": "cc-by-4.0",
+        "cc-by-v4.0": "cc-by-4.0",
+        "cc-by-sa-4.0": "cc-by-sa-4.0",
+        "cc-by-nc-4.0": "cc-by-nc-4.0",
+        "cc-by-nc-sa-4.0": "cc-by-nc-sa-4.0",
+        "cc-by-nd-4.0": "cc-by-nd-4.0",
+        "cc-by-nc-nd-4.0": "cc-by-nc-nd-4.0",
         "mit-license": "mit",
         "apache-license-2.0": "apache-2.0",
+        "apache-2.0-license": "apache-2.0",
+        "bsd-2-clause-license": "bsd-2-clause",
+        "bsd-3-clause-license": "bsd-3-clause",
+        "isc-license": "isc",
+        "zlib-license": "zlib",
     }
     return aliases.get(normalized, normalized)
-
 
 def normalize_text(value: str) -> str:
     normalized = unicodedata.normalize("NFC", value)
@@ -111,14 +150,35 @@ def _mix_spools(
     output_path: Path,
     block_bytes: int,
 ) -> None:
-    """Interleave bounded blocks by least-served quota ratio."""
-    handles = {source_id: path.open("rb") for source_id, path in spool_paths.items()}
+    """Interleave strict UTF-8 blocks without changing any source's byte quota.
+
+    Finish a code point in the current source before switching to another:
+    a block can exceed the nominal size by at most three bytes. Never read
+    beyond its quota and never publish a partially written or invalid corpus.
+    """
+    if block_bytes < 1:
+        raise ValueError("block_bytes must be positive")
+    if set(spool_paths) != set(quotas) or any(quota < 0 for quota in quotas.values()):
+        raise ValueError("spool paths and non-negative quotas must match")
+    for source_id, path in spool_paths.items():
+        actual = path.stat().st_size
+        if actual != quotas[source_id]:
+            raise RuntimeError(
+                f"spool size mismatch for {source_id}: {actual} != {quotas[source_id]}"
+            )
+
     written = {source_id: 0 for source_id in spool_paths}
-    try:
-        with output_path.open("wb") as output:
+    with tempfile.TemporaryDirectory(prefix=".agi-mix-", dir=output_path.parent) as tmp:
+        staged_output = Path(tmp) / "corpus.bin"
+        with ExitStack() as stack:
+            handles = {
+                source_id: stack.enter_context(path.open("rb"))
+                for source_id, path in spool_paths.items()
+            }
+            output = stack.enter_context(staged_output.open("wb"))
             while True:
                 active = [
-                    source_id for source_id, handle in handles.items()
+                    source_id for source_id in handles
                     if written[source_id] < quotas[source_id]
                 ]
                 if not active:
@@ -127,18 +187,46 @@ def _mix_spools(
                     active,
                     key=lambda key: (written[key] / quotas[key], key),
                 )
-                count = min(block_bytes, quotas[source_id] - written[source_id])
-                chunk = handles[source_id].read(count)
+                remaining = quotas[source_id] - written[source_id]
+                count = min(block_bytes, remaining)
+                handle = handles[source_id]
+                chunk = handle.read(count)
                 if len(chunk) != count:
                     raise RuntimeError(
                         f"spool size mismatch for {source_id}: expected {count}, got {len(chunk)}"
                     )
+                # Decode each complete output block strictly. If it ends inside
+                # a multibyte code point, extend it within the same source.
+                # UTF-8 code points are at most four bytes long.
+                for extra in range(4):
+                    try:
+                        chunk.decode("utf-8", errors="strict")
+                        break
+                    except UnicodeDecodeError as error:
+                        can_extend = (
+                            error.reason == "unexpected end of data"
+                            and error.end == len(chunk)
+                            and len(chunk) < remaining
+                            and extra < 3
+                        )
+                        if not can_extend:
+                            raise ValueError(
+                                f"invalid UTF-8 in spool {source_id} at byte "
+                                f"{written[source_id] + error.start}; cannot mix exact quota"
+                            ) from error
+                        tail = handle.read(1)
+                        if len(tail) != 1:
+                            raise RuntimeError(f"spool size mismatch for {source_id}")
+                        chunk += tail
                 output.write(chunk)
-                written[source_id] += count
-            output.flush()
-    finally:
-        for handle in handles.values():
-            handle.close()
+                written[source_id] += len(chunk)
+            # Each byte has been consumed from exactly one source and every
+            # block decoded strictly in isolation; concatenation is valid UTF-8.
+            if written != quotas:
+                raise RuntimeError("mixed source byte counts differ from exact quotas")
+            if any(handle.read(1) for handle in handles.values()):
+                raise RuntimeError("source spool grew beyond its exact quota during mixing")
+        staged_output.replace(output_path)
 
 
 def prepare_corpus(
@@ -150,10 +238,36 @@ def prepare_corpus(
     mixture_path: Path = MIXTURE,
     approvals_path: Path = APPROVALS,
     block_bytes: int = 64 * 1024,
+    review_packet_path: Path | None = None,
 ) -> dict[str, Any]:
     registry = load_json(registry_path)
     mixture = load_json(mixture_path)
     approvals = load_json(approvals_path)
+    if (
+        review_packet_path is None
+        and registry_path == REGISTRY
+        and mixture_path == MIXTURE
+        and approvals_path == APPROVALS
+    ):
+        review_packet_path = SOURCE_REVIEW_PACKET
+    review_packet = None
+    review_audit = None
+    if review_packet_path is not None:
+        review_packet = read_review_json(review_packet_path)
+        review_audit = validate_packet(
+            registry,
+            mixture,
+            review_packet,
+            approvals,
+            registry_blob_sha1=git_blob_sha1(registry_path),
+            mixture_blob_sha1=git_blob_sha1(mixture_path),
+            strict_approved=True,
+        )
+        if review_audit["status"] != "all_active_sources_approved":
+            raise ValueError(
+                "source review evidence gate failed: "
+                + "; ".join(review_audit["errors"] or review_audit["pending_source_ids"])
+            )
     audit = validate_plan(registry, mixture, approvals, strict_approved=True)
     if audit["status"] == "failed":
         raise ValueError("invalid source plan: " + "; ".join(audit["errors"]))
@@ -299,6 +413,13 @@ def prepare_corpus(
                     "license_status": source["license_status"],
                     "approval_id": approved[source_id]["approval_id"],
                 }
+                if review_audit is not None:
+                    source_stats[source_id].update({
+                        "approval_evidence_snapshot_sha256": approved[source_id]["evidence_snapshot_sha256"],
+                        "approval_evidence_snapshot_uri": approved[source_id]["evidence_snapshot_uri"],
+                        "source_card_url": approved[source_id]["source_card_url"],
+                        "license_terms_url": approved[source_id]["license_terms_url"],
+                    })
             database.commit()
 
         _mix_spools(spool_paths, {key: value["target_bytes"] for key, value in allocations.items()},
@@ -334,6 +455,12 @@ def prepare_corpus(
         "duplicate_records": duplicate_count,
         "source_stats": source_stats,
     }
+    if review_audit is not None and review_packet_path is not None:
+        manifest["source_review_packet_sha256"] = hashlib.sha256(
+            review_packet_path.read_bytes()
+        ).hexdigest()
+        manifest["source_review_packet_git_blob_sha1"] = git_blob_sha1(review_packet_path)
+        manifest["source_review_audit_schema"] = review_audit["schema_version"]
     manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -345,10 +472,12 @@ def main() -> None:
     parser.add_argument("--inbox", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--review-packet", type=Path, default=SOURCE_REVIEW_PACKET)
     parser.add_argument("--block-bytes", type=int, default=64 * 1024)
     args = parser.parse_args()
     manifest = prepare_corpus(
-        args.inbox, args.output, args.manifest, block_bytes=args.block_bytes
+        args.inbox, args.output, args.manifest, block_bytes=args.block_bytes,
+        review_packet_path=args.review_packet,
     )
     print(json.dumps({
         "status": manifest["status"],
