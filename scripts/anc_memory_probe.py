@@ -171,8 +171,13 @@ class SlotParallelAdjoint(SlotAdjoint):
         ids, values, beta, prev = ctx.saved_tensors
         if ids.size(1) == 0:
             return None, torch.zeros_like(values), torch.zeros_like(beta), grad
-        order = ids.argsort(dim=1, stable=True)
-        keys = ids.gather(1, order)
+        cached = getattr(ctx, "slot_order", None)
+        if cached is None:
+            order = ids.argsort(dim=1, stable=True)
+            keys = ids.gather(1, order)
+            inverse = order.argsort(dim=1)
+        else:
+            order, keys, inverse = cached
         b = beta.squeeze(-1).gather(1, order)
         prod = 1-b
         step = 1
@@ -187,7 +192,6 @@ class SlotParallelAdjoint(SlotAdjoint):
                             torch.ones_like(prod[:, 1:])),
                             torch.ones_like(prod[:, :1])), dim=1)
         q = grad.gather(1, keys.unsqueeze(-1).expand_as(values))*suffix.unsqueeze(-1)
-        inverse = order.argsort(dim=1)
         q = q.gather(1, inverse.unsqueeze(-1).expand_as(values))
         first = torch.cat((torch.ones_like(keys[:, :1], dtype=torch.bool), ~same), dim=1)
         retention = torch.zeros_like(grad[:, :, 0]).scatter_add(
@@ -222,7 +226,10 @@ class SlotBidirectionalAdjoint(SlotParallelAdjoint):
         states = a*start+z
         same = (keys[:, 1:] == keys[:, :-1]).unsqueeze(-1)
         prev = torch.cat((start[:, :1],torch.where(same,states[:, :-1],start[:, 1:])),dim=1)
-        prev = prev.gather(1,order.argsort(dim=1).unsqueeze(-1).expand_as(values))
+        inverse = torch.empty_like(order).scatter(1, order,
+            torch.arange(order.size(1), device=order.device).expand_as(order))
+        prev = prev.gather(1,inverse.unsqueeze(-1).expand_as(values))
+        ctx.slot_order = (order, keys, inverse)
         ctx.save_for_backward(ids,values,beta,prev)
         # Only the final prefix in each segment contributes to its slot.
         last = torch.cat((~same, torch.ones_like(same[:, :1])), dim=1) if keys.size(1)>1 else torch.ones_like(b,dtype=torch.bool)
