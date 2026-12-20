@@ -181,6 +181,8 @@ def validate_packet(
             missing.append("decision")
         elif decision == "pending":
             pending.append(source_id)
+            if source_id in approval_map:
+                missing.append("approvals-v1.json:decision-not-approved")
             # Evidence may be collected before a reviewer makes a decision. Validate
             # any supplied evidence pointers so malformed partial records cannot pass.
             for field in ("source_card_url", "license_terms_url"):
@@ -212,12 +214,15 @@ def validate_packet(
                 else:
                     approval_fields = (
                         "approval_id", "reviewer", "reviewed_at", "license_basis",
-                        "permitted_use", "decision", "source_card_url",
+                        "permitted_use", "source_card_url",
                         "license_terms_url", "decision_rationale",
                         "evidence_snapshot_uri", "evidence_snapshot_sha256",
                     )
                     if source.get("record_license_required"):
                         approval_fields += ("record_license_basis",)
+                    # The review decision belongs to the packet row, not its evidence object.
+                    if manifest_row.get("decision") != decision:
+                        missing.append("approvals-v1.json:decision")
                     for field in approval_fields:
                         if manifest_row.get(field) != review.get(field):
                             missing.append("approvals-v1.json:" + field)
