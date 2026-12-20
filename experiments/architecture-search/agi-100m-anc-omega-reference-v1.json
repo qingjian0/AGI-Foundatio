@@ -15,7 +15,21 @@
     "feed_forward_width": 4064,
     "contraction_bound": 0.95,
     "vocabulary_size": 256,
-    "tied_input_output_embeddings": true
+    "tied_input_output_embeddings": true,
+    "multi_timescale_memory": {
+      "enabled": true,
+      "decay_factors": [
+        0.9,
+        0.99
+      ],
+      "output_gains": [
+        0.25,
+        0.1
+      ],
+      "trainable_parameters": 0,
+      "update": "causal_exponential_trace_of_recurrent_state",
+      "status": "experimental_fixed_timescale_baseline"
+    }
   },
   "parameter_accounting": {
     "formula": "V*d + 2*d + L*(2*d*d + (d/p)*p*p + 2*d*f + f + 5*d)",
@@ -31,9 +45,12 @@
     "relative_error_pct": 0.192224
   },
   "recurrent_state": {
-    "elements_per_sequence": 8128,
-    "bytes_per_sequence_float32": 32512,
-    "note": "Analytical recurrent state only; not a measured training-memory peak."
+    "recurrent_elements_per_sequence": 8128,
+    "fast_memory_elements_per_sequence": 8128,
+    "slow_memory_elements_per_sequence": 8128,
+    "total_runtime_state_elements_per_sequence": 24384,
+    "total_runtime_state_bytes_per_sequence_float32": 97536,
+    "note": "Analytical persistent runtime state including the recurrent state and two fixed-timescale memory traces; not a measured training-memory peak."
   },
   "evidence": {
     "formal_training_runs": 0,

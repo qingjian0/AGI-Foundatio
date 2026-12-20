@@ -2,8 +2,9 @@
 
 ## Canonical implementation
 
-- `src/agi_ai/anc_omega.py`: grouped exact tanh recurrence, streaming state,
-  tied byte embeddings, residual feed-forward blocks, activation checkpointing.
+- `src/agi_ai/anc_omega.py`: grouped exact tanh recurrence, explicit recurrent
+  state, two causal memory traces, tied byte embeddings, residual feed-forward
+  blocks, and activation checkpointing.
 - `scripts/train_agi_100m_linear_attention.py`: manifest-selected production
   trainer for ANC and the original ELU+1 baseline, shared corpus release gate,
   checkpoint/evaluation path, distinct ANC checkpoint contract.
@@ -11,6 +12,17 @@
   recurrent operator. Its floating-point estimates are not directed-rounding
   certificates. The adjoint bound assumes a fixed upstream gradient; it is not
   yet an end-to-end training gradient certificate.
+
+The current ANC memory baseline adds fast (decay 0.90) and slow (decay 0.99)
+exponential traces of each layer's recurrent state. Their fixed output gains
+are 0.25 and 0.10. The traces are explicit in `ANCOmegaState`, survive
+streaming and activation-checkpoint chunk boundaries, and add no trainable
+parameters; persistent runtime state rises from 8,128 to 24,384 FP32 elements
+per sequence. This is a fixed-timescale memory baseline, not associative
+retrieval, selective writing, or evidence of long-context capability. The
+serial recurrence remains the reference; the tree VJP receives the combined
+upstream gradient through ordinary autograd. A dedicated test checks exact EMA
+updates, chunk equivalence, and gradients.
 
 The phase-one ANC candidate has 99,807,776 analytic parameters. A meta-device
 instantiation, exact serial PyTorch recurrence, gradients, causal/streaming

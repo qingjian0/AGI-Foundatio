@@ -20,6 +20,7 @@ from agi_ai.anc_omega import (
     ANCOmegaModel,
     bounded_recurrent_weight,
     grouped_tanh_scan,
+    multiscale_memory_scan,
 )
 from scripts import train_agi_100m_linear_attention as trainer
 
@@ -52,7 +53,14 @@ def test_manifest_formula_and_factory_on_meta():
     assert model.count_parameters() == 99_807_776
     assert model.count_parameters() == manifest["parameter_accounting"]["formula_trainable_parameters"]
     report = model.parameter_manifest()
-    assert report["runtime_state_elements_per_sequence"] == 8_128
+    assert report["runtime_state_elements_per_sequence"] == 24_384
+    assert report["runtime_state_breakdown"] == {
+        "recurrent_elements": 8_128,
+        "fast_memory_elements": 8_128,
+        "slow_memory_elements": 8_128,
+        "total_elements": 24_384,
+    }
+    assert report["multi_timescale_memory"]["trainable_parameters"] == 0
     assert report["certified_parallel_backend_enabled"] is False
     assert report["solution"]["backend"] == "torch_serial"
 
@@ -110,6 +118,37 @@ def test_exact_torch_operator_against_certified_numpy_oracle():
     np.testing.assert_allclose(vjp.dh0, dh0, rtol=0, atol=1.002e-8)
 
 
+def test_multiscale_memory_scan_exact_streaming_and_gradients():
+    torch.manual_seed(71)
+    states = torch.randn(2, 11, 3, 4, dtype=torch.double, requires_grad=True)
+    fast0 = torch.randn(2, 3, 4, dtype=torch.double, requires_grad=True)
+    slow0 = torch.randn(2, 3, 4, dtype=torch.double, requires_grad=True)
+    fast, slow, fast_last, slow_last = multiscale_memory_scan(states, fast0, slow0)
+
+    expected_fast = []
+    expected_slow = []
+    fast_ref, slow_ref = fast0, slow0
+    for token in states.unbind(1):
+        fast_ref = 0.90 * fast_ref + 0.10 * token
+        slow_ref = 0.99 * slow_ref + 0.01 * token
+        expected_fast.append(fast_ref)
+        expected_slow.append(slow_ref)
+    torch.testing.assert_close(fast, torch.stack(expected_fast, dim=1))
+    torch.testing.assert_close(slow, torch.stack(expected_slow, dim=1))
+    torch.testing.assert_close(fast_last, fast_ref)
+    torch.testing.assert_close(slow_last, slow_ref)
+
+    first = multiscale_memory_scan(states[:, :4], fast0, slow0)
+    second = multiscale_memory_scan(states[:, 4:], first[2], first[3])
+    torch.testing.assert_close(torch.cat((first[0], second[0]), dim=1), fast)
+    torch.testing.assert_close(torch.cat((first[1], second[1]), dim=1), slow)
+    torch.testing.assert_close(second[2], fast_last)
+    torch.testing.assert_close(second[3], slow_last)
+    assert torch.autograd.gradcheck(
+        multiscale_memory_scan, (states, fast0, slow0), eps=1e-6, atol=1e-5,
+    )
+
+
 @pytest.mark.parametrize("chunk", [1, 3, 8, 16])
 def test_model_causality_and_streaming(tmp_path, chunk):
     _, candidate = tiny_candidate(tmp_path)
@@ -128,9 +167,17 @@ def test_model_causality_and_streaming(tmp_path, chunk):
         torch.testing.assert_close(torch.cat(outputs, dim=1), ref, rtol=1e-10, atol=1e-10)
         for actual, expected in zip(state.layers, final_state.layers, strict=True):
             torch.testing.assert_close(actual, expected, rtol=1e-10, atol=1e-10)
+        for actual, expected in zip(state.fast_memory, final_state.fast_memory, strict=True):
+            torch.testing.assert_close(actual, expected, rtol=1e-10, atol=1e-10)
+        for actual, expected in zip(state.slow_memory, final_state.slow_memory, strict=True):
+            torch.testing.assert_close(actual, expected, rtol=1e-10, atol=1e-10)
         empty, unchanged = model(x[:, :0], state, return_state=True)
         assert empty.shape == (2, 0, 256)
         for actual, expected in zip(unchanged.layers, state.layers, strict=True):
+            torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+        for actual, expected in zip(unchanged.fast_memory, state.fast_memory, strict=True):
+            torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+        for actual, expected in zip(unchanged.slow_memory, state.slow_memory, strict=True):
             torch.testing.assert_close(actual, expected, rtol=0, atol=0)
 
 
@@ -427,7 +474,9 @@ def test_cloud_entry_notebook_compiles_and_defaults_to_anc():
             code.append(source)
     assert any('MODEL_FAMILY = "anc_omega"' in source for source in code)
     assert any("validate_release_manifest" in source for source in code)
-    assert any("blocked_unsupported_model_family" in source for source in code)
+    assert any('"status": "blocked_external_eval_not_configured"' in source for source in code)
+    assert any('capability_status["status"] = "blocked_external_eval_not_verified"' in source for source in code)
+    assert any('capability_status["status"] = "completed_external_byte_scoring"' in source for source in code)
 
 
 @pytest.mark.parametrize("length", [0, 1, 2, 7, 16, 33])
