@@ -1,0 +1,613 @@
+{
+  "schema_version": "anc-matched-adjoint-training-perf-v1",
+  "evidence_scope": "small complete ANC model on repository prose; no formal corpus release",
+  "environment": {
+    "device": "cpu",
+    "torch": "2.7.1+cpu",
+    "python": "3.12.16",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "threads": 1,
+    "dtype": "float32"
+  },
+  "documents": [
+    {
+      "path": "README.md",
+      "bytes": 5162,
+      "sha256": "5c06fbc65687049c77a5d386538b8d9b4919e699bbf8ad0731655dd82daca9dc"
+    },
+    {
+      "path": "docs/anc-certified-scan.md",
+      "bytes": 3144,
+      "sha256": "905c4ab5493811064c638ceacfd6ab4f30ab7f3b59645f13e7c7675267fbc1ce"
+    }
+  ],
+  "optimizer": {
+    "type": "AdamW",
+    "learning_rate": 0.0001,
+    "weight_decay": 0.1,
+    "grad_norm_clip": 1.0
+  },
+  "heldout_batch_seed": 731,
+  "cases": [
+    {
+      "seed": 17,
+      "sequence_length": 128,
+      "batch_size": 2,
+      "optimizer_steps": 12,
+      "tokens_per_backend": 3072,
+      "activation_checkpoint_chunk_size": 64,
+      "trainable_parameters": 235520,
+      "configuration": {
+        "family": "anc_omega",
+        "parameter_target": 235520,
+        "parameter_tolerance_pct": 0,
+        "factors": {
+          "hidden_width": 128,
+          "group_dim": 16,
+          "feed_forward_width": 256,
+          "depth": 2,
+          "context": 128,
+          "contraction_bound": 0.95,
+          "recurrent_update": "grouped_tanh_exact",
+          "position": "recurrent_order"
+        }
+      },
+      "backends": {
+        "autograd": {
+          "heldout_initial_bits_per_byte": 8.014060463603972,
+          "heldout_final_bits_per_byte": 7.5807758001701036,
+          "training_loss_nats": [
+            5.538593769073486,
+            5.49633264541626,
+            5.469676494598389,
+            5.461808681488037,
+            5.442548751831055,
+            5.40726900100708,
+            5.382482528686523,
+            5.368673801422119,
+            5.349004745483398,
+            5.294294357299805,
+            5.241099834442139,
+            5.284579277038574
+          ],
+          "timed_step_seconds": [
+            0.07637442399993688,
+            0.07565056000009918,
+            0.0822633660000065,
+            0.07420747900005153,
+            0.07401282199998604,
+            0.0793693020000319,
+            0.0801566449999882,
+            0.08242618600002061,
+            0.08281752400000642,
+            0.07955987799994091,
+            0.08904668200000287
+          ],
+          "median_step_seconds": 0.07955987799994091,
+          "median_byte_tokens_per_second": 3217.7022694804805,
+          "aggregate_byte_tokens_per_second": 3215.0344216242033,
+          "median_speedup_vs_autograd": 1.0,
+          "gradient_and_parameter_parity": null,
+          "actual_model_backend": "torch_serial"
+        },
+        "tree": {
+          "heldout_initial_bits_per_byte": 8.014060463603972,
+          "heldout_final_bits_per_byte": 7.5807758001701036,
+          "training_loss_nats": [
+            5.538593769073486,
+            5.496333122253418,
+            5.469676494598389,
+            5.461808681488037,
+            5.442549228668213,
+            5.40726900100708,
+            5.382483005523682,
+            5.368673801422119,
+            5.349004745483398,
+            5.294294357299805,
+            5.241099834442139,
+            5.284579277038574
+          ],
+          "timed_step_seconds": [
+            0.060207717000025696,
+            0.06184741799995663,
+            0.06154498099999728,
+            0.05626303199994709,
+            0.05923343699998895,
+            0.05704262300002938,
+            0.05613255900004788,
+            0.06534863299998506,
+            0.0662717509999311,
+            0.0601304029999028,
+            0.06827685200005362
+          ],
+          "median_step_seconds": 0.060207717000025696,
+          "median_byte_tokens_per_second": 4251.946639994517,
+          "aggregate_byte_tokens_per_second": 4188.609977740429,
+          "median_speedup_vs_autograd": 1.321423265391494,
+          "gradient_and_parameter_parity": {
+            "max_abs_logit": 5.960464477539062e-07,
+            "max_abs_gradient": 2.7939677238464355e-08,
+            "max_abs_parameter": 4.470348358154297e-07
+          },
+          "actual_model_backend": "serial_tree_vjp"
+        },
+        "serial_adjoint": {
+          "heldout_initial_bits_per_byte": 8.014060463603972,
+          "heldout_final_bits_per_byte": 7.580775972152755,
+          "training_loss_nats": [
+            5.538593769073486,
+            5.49633264541626,
+            5.469676494598389,
+            5.461808681488037,
+            5.442549228668213,
+            5.40726900100708,
+            5.382482528686523,
+            5.368673801422119,
+            5.349004745483398,
+            5.294294357299805,
+            5.241099834442139,
+            5.284579277038574
+          ],
+          "timed_step_seconds": [
+            0.05339689899994937,
+            0.05532764000008683,
+            0.054524433999972644,
+            0.052104771000017536,
+            0.059666086999982326,
+            0.054735778000008395,
+            0.05820800399999371,
+            0.06369353400009459,
+            0.06259678499998245,
+            0.05785081599992736,
+            0.06432387500001369
+          ],
+          "median_step_seconds": 0.05785081599992736,
+          "median_byte_tokens_per_second": 4425.17526460338,
+          "aggregate_byte_tokens_per_second": 4424.690999480506,
+          "median_speedup_vs_autograd": 1.3752593913289106,
+          "gradient_and_parameter_parity": {
+            "max_abs_logit": 5.662441253662109e-07,
+            "max_abs_gradient": 2.9802322387695312e-08,
+            "max_abs_parameter": 7.450580596923828e-08
+          },
+          "actual_model_backend": "serial_serial_vjp"
+        }
+      }
+    },
+    {
+      "seed": 17,
+      "sequence_length": 512,
+      "batch_size": 2,
+      "optimizer_steps": 12,
+      "tokens_per_backend": 12288,
+      "activation_checkpoint_chunk_size": 64,
+      "trainable_parameters": 235520,
+      "configuration": {
+        "family": "anc_omega",
+        "parameter_target": 235520,
+        "parameter_tolerance_pct": 0,
+        "factors": {
+          "hidden_width": 128,
+          "group_dim": 16,
+          "feed_forward_width": 256,
+          "depth": 2,
+          "context": 512,
+          "contraction_bound": 0.95,
+          "recurrent_update": "grouped_tanh_exact",
+          "position": "recurrent_order"
+        }
+      },
+      "backends": {
+        "autograd": {
+          "heldout_initial_bits_per_byte": 8.004841505587121,
+          "heldout_final_bits_per_byte": 7.491797652041165,
+          "training_loss_nats": [
+            5.537736892700195,
+            5.5008087158203125,
+            5.480859279632568,
+            5.439741134643555,
+            5.407888889312744,
+            5.3629679679870605,
+            5.323481559753418,
+            5.289728164672852,
+            5.276628017425537,
+            5.230531692504883,
+            5.23647403717041,
+            5.164364814758301
+          ],
+          "timed_step_seconds": [
+            0.35927480899999864,
+            0.3535931389999405,
+            0.3428486430000248,
+            0.4200461110000333,
+            0.6147017609999921,
+            0.3771461379999437,
+            0.39129577999995035,
+            0.36917112100002214,
+            0.5118322990000479,
+            0.3938336070000332,
+            0.3593195180000066
+          ],
+          "median_step_seconds": 0.3771461379999437,
+          "median_byte_tokens_per_second": 2715.127895596144,
+          "aggregate_byte_tokens_per_second": 2506.975794801058,
+          "median_speedup_vs_autograd": 1.0,
+          "gradient_and_parameter_parity": null,
+          "actual_model_backend": "torch_serial"
+        },
+        "tree": {
+          "heldout_initial_bits_per_byte": 8.004841505587121,
+          "heldout_final_bits_per_byte": 7.491797824023816,
+          "training_loss_nats": [
+            5.537736892700195,
+            5.5008087158203125,
+            5.480859279632568,
+            5.439741134643555,
+            5.407888889312744,
+            5.3629679679870605,
+            5.323482036590576,
+            5.289728164672852,
+            5.276628017425537,
+            5.230531692504883,
+            5.23647403717041,
+            5.164364814758301
+          ],
+          "timed_step_seconds": [
+            0.24639547399999628,
+            0.2503775749999022,
+            0.2633547870000257,
+            0.24857120699994084,
+            0.2653679090000196,
+            0.24647518699998727,
+            0.24880999799995607,
+            0.30903098099997806,
+            0.26301445499996134,
+            0.24166163199993207,
+            0.2507086000000527
+          ],
+          "median_step_seconds": 0.2503775749999022,
+          "median_byte_tokens_per_second": 4089.823140113087,
+          "aggregate_byte_tokens_per_second": 3974.919885858815,
+          "median_speedup_vs_autograd": 1.5063095726527864,
+          "gradient_and_parameter_parity": {
+            "max_abs_logit": 7.748603820800781e-07,
+            "max_abs_gradient": 2.9802322387695312e-08,
+            "max_abs_parameter": 1.1920928955078125e-07
+          },
+          "actual_model_backend": "serial_tree_vjp"
+        },
+        "serial_adjoint": {
+          "heldout_initial_bits_per_byte": 8.004841505587121,
+          "heldout_final_bits_per_byte": 7.491797652041165,
+          "training_loss_nats": [
+            5.537736892700195,
+            5.5008087158203125,
+            5.480859279632568,
+            5.439741611480713,
+            5.407889366149902,
+            5.3629679679870605,
+            5.323481559753418,
+            5.28972864151001,
+            5.276628017425537,
+            5.230531215667725,
+            5.23647403717041,
+            5.164364814758301
+          ],
+          "timed_step_seconds": [
+            0.2503813899999159,
+            0.2662155209999355,
+            0.24293611600000986,
+            0.2560621479999554,
+            0.26089303000003383,
+            0.23227507000001424,
+            0.24037909899993792,
+            0.2510058120000167,
+            0.24037611500000367,
+            0.2225187989999995,
+            0.243478309000011
+          ],
+          "median_step_seconds": 0.243478309000011,
+          "median_byte_tokens_per_second": 4205.713454334668,
+          "aggregate_byte_tokens_per_second": 4161.799704426684,
+          "median_speedup_vs_autograd": 1.548992760582737,
+          "gradient_and_parameter_parity": {
+            "max_abs_logit": 7.152557373046875e-07,
+            "max_abs_gradient": 2.9802322387695312e-08,
+            "max_abs_parameter": 1.1920928955078125e-07
+          },
+          "actual_model_backend": "serial_serial_vjp"
+        }
+      }
+    },
+    {
+      "seed": 29,
+      "sequence_length": 128,
+      "batch_size": 2,
+      "optimizer_steps": 12,
+      "tokens_per_backend": 3072,
+      "activation_checkpoint_chunk_size": 64,
+      "trainable_parameters": 235520,
+      "configuration": {
+        "family": "anc_omega",
+        "parameter_target": 235520,
+        "parameter_tolerance_pct": 0,
+        "factors": {
+          "hidden_width": 128,
+          "group_dim": 16,
+          "feed_forward_width": 256,
+          "depth": 2,
+          "context": 128,
+          "contraction_bound": 0.95,
+          "recurrent_update": "grouped_tanh_exact",
+          "position": "recurrent_order"
+        }
+      },
+      "backends": {
+        "autograd": {
+          "heldout_initial_bits_per_byte": 8.014559385274124,
+          "heldout_final_bits_per_byte": 7.592546120812504,
+          "training_loss_nats": [
+            5.544581890106201,
+            5.5229105949401855,
+            5.478187561035156,
+            5.486311912536621,
+            5.441725254058838,
+            5.419721603393555,
+            5.423986911773682,
+            5.323221683502197,
+            5.374678611755371,
+            5.304117679595947,
+            5.280951976776123,
+            5.243527889251709
+          ],
+          "timed_step_seconds": [
+            0.12124241599997276,
+            0.07691454799999065,
+            0.07884672799991677,
+            0.08297192600002745,
+            0.0791013230000317,
+            0.07910778299992671,
+            0.07418300000006184,
+            0.08844244700003401,
+            0.08031314000004386,
+            0.07857410399992659,
+            0.07893272000001161
+          ],
+          "median_step_seconds": 0.0791013230000317,
+          "median_byte_tokens_per_second": 3236.3554778963357,
+          "aggregate_byte_tokens_per_second": 3065.4339463838423,
+          "median_speedup_vs_autograd": 1.0,
+          "gradient_and_parameter_parity": null,
+          "actual_model_backend": "torch_serial"
+        },
+        "tree": {
+          "heldout_initial_bits_per_byte": 8.014559385274124,
+          "heldout_final_bits_per_byte": 7.592546120812504,
+          "training_loss_nats": [
+            5.544581890106201,
+            5.5229105949401855,
+            5.478187561035156,
+            5.486311912536621,
+            5.441725254058838,
+            5.419721603393555,
+            5.423986911773682,
+            5.323221683502197,
+            5.374678611755371,
+            5.304117679595947,
+            5.280951976776123,
+            5.243527889251709
+          ],
+          "timed_step_seconds": [
+            0.06742518199996539,
+            0.06003862099998969,
+            0.05664081600002646,
+            0.05856178400006229,
+            0.05775589300003503,
+            0.05601024699990376,
+            0.05705552400002034,
+            0.06195366700001159,
+            0.056272149000051286,
+            0.055752971000060825,
+            0.05629699600001459
+          ],
+          "median_step_seconds": 0.05705552400002034,
+          "median_byte_tokens_per_second": 4486.85739876666,
+          "aggregate_byte_tokens_per_second": 4374.274821426183,
+          "median_speedup_vs_autograd": 1.3863920170114203,
+          "gradient_and_parameter_parity": {
+            "max_abs_logit": 6.556510925292969e-07,
+            "max_abs_gradient": 2.9802322387695312e-08,
+            "max_abs_parameter": 2.0116567611694336e-07
+          },
+          "actual_model_backend": "serial_tree_vjp"
+        },
+        "serial_adjoint": {
+          "heldout_initial_bits_per_byte": 8.014559385274124,
+          "heldout_final_bits_per_byte": 7.592546120812504,
+          "training_loss_nats": [
+            5.544581890106201,
+            5.5229105949401855,
+            5.478187561035156,
+            5.486311435699463,
+            5.441725254058838,
+            5.419721603393555,
+            5.423986911773682,
+            5.323221683502197,
+            5.374678611755371,
+            5.304117679595947,
+            5.280951976776123,
+            5.243527889251709
+          ],
+          "timed_step_seconds": [
+            0.06253048500002478,
+            0.05943898900000022,
+            0.056061147000036726,
+            0.055032261000064864,
+            0.060428300000012314,
+            0.06178244000000177,
+            0.053750729999933355,
+            0.056813099999999395,
+            0.07245432899992466,
+            0.05376004799995826,
+            0.054827133000003414
+          ],
+          "median_step_seconds": 0.056813099999999395,
+          "median_byte_tokens_per_second": 4506.00301690988,
+          "aggregate_byte_tokens_per_second": 4353.210052300596,
+          "median_speedup_vs_autograd": 1.3923078128113506,
+          "gradient_and_parameter_parity": {
+            "max_abs_logit": 5.960464477539062e-07,
+            "max_abs_gradient": 2.9802322387695312e-08,
+            "max_abs_parameter": 2.086162567138672e-07
+          },
+          "actual_model_backend": "serial_serial_vjp"
+        }
+      }
+    },
+    {
+      "seed": 29,
+      "sequence_length": 512,
+      "batch_size": 2,
+      "optimizer_steps": 12,
+      "tokens_per_backend": 12288,
+      "activation_checkpoint_chunk_size": 64,
+      "trainable_parameters": 235520,
+      "configuration": {
+        "family": "anc_omega",
+        "parameter_target": 235520,
+        "parameter_tolerance_pct": 0,
+        "factors": {
+          "hidden_width": 128,
+          "group_dim": 16,
+          "feed_forward_width": 256,
+          "depth": 2,
+          "context": 512,
+          "contraction_bound": 0.95,
+          "recurrent_update": "grouped_tanh_exact",
+          "position": "recurrent_order"
+        }
+      },
+      "backends": {
+        "autograd": {
+          "heldout_initial_bits_per_byte": 8.009756081818177,
+          "heldout_final_bits_per_byte": 7.527314133236145,
+          "training_loss_nats": [
+            5.561922550201416,
+            5.505186557769775,
+            5.483880519866943,
+            5.453765392303467,
+            5.412204265594482,
+            5.40344762802124,
+            5.3591132164001465,
+            5.330338478088379,
+            5.28685998916626,
+            5.283716201782227,
+            5.257472515106201,
+            5.229564189910889
+          ],
+          "timed_step_seconds": [
+            0.3567382080000243,
+            0.35363774100005685,
+            0.38152207000007365,
+            0.5120031110000127,
+            0.3604666439999846,
+            0.414882796000029,
+            0.36634201599997596,
+            0.5816945870000154,
+            0.3353392960000292,
+            0.39559021900004154,
+            0.34218590000000404
+          ],
+          "median_step_seconds": 0.36634201599997596,
+          "median_byte_tokens_per_second": 2795.2021752265164,
+          "aggregate_byte_tokens_per_second": 2559.765788411396,
+          "median_speedup_vs_autograd": 1.0,
+          "gradient_and_parameter_parity": null,
+          "actual_model_backend": "torch_serial"
+        },
+        "tree": {
+          "heldout_initial_bits_per_byte": 8.009756081818177,
+          "heldout_final_bits_per_byte": 7.527314133236145,
+          "training_loss_nats": [
+            5.561922550201416,
+            5.505186557769775,
+            5.483880519866943,
+            5.453765392303467,
+            5.412204265594482,
+            5.40344762802124,
+            5.3591132164001465,
+            5.330338478088379,
+            5.28685998916626,
+            5.283716201782227,
+            5.257472515106201,
+            5.229564189910889
+          ],
+          "timed_step_seconds": [
+            0.24240326400001777,
+            0.24637718799999675,
+            0.2712612990000025,
+            0.2343473499998936,
+            0.24401686200008044,
+            0.2584993390000818,
+            0.23774830999991536,
+            0.2539517010000054,
+            0.2778089409999893,
+            0.27468666400000075,
+            0.2961520159999509
+          ],
+          "median_step_seconds": 0.2539517010000054,
+          "median_byte_tokens_per_second": 4032.2628120532972,
+          "aggregate_byte_tokens_per_second": 3970.0373079252086,
+          "median_speedup_vs_autograd": 1.4425657105559933,
+          "gradient_and_parameter_parity": {
+            "max_abs_logit": 5.960464477539062e-07,
+            "max_abs_gradient": 2.2351741790771484e-08,
+            "max_abs_parameter": 2.3096799850463867e-07
+          },
+          "actual_model_backend": "serial_tree_vjp"
+        },
+        "serial_adjoint": {
+          "heldout_initial_bits_per_byte": 8.009756081818177,
+          "heldout_final_bits_per_byte": 7.527314133236145,
+          "training_loss_nats": [
+            5.561922550201416,
+            5.505186557769775,
+            5.483880519866943,
+            5.453765392303467,
+            5.412203788757324,
+            5.40344762802124,
+            5.3591132164001465,
+            5.330338478088379,
+            5.28685998916626,
+            5.283716201782227,
+            5.257472515106201,
+            5.229564189910889
+          ],
+          "timed_step_seconds": [
+            0.23535225399996307,
+            0.2517521789999364,
+            0.23804912500008868,
+            0.22817366399999628,
+            0.23850804300002437,
+            0.2564591120000159,
+            0.23529577399995105,
+            0.2731501030000345,
+            0.23699327799999992,
+            0.24608386499994594,
+            0.23736006499996165
+          ],
+          "median_step_seconds": 0.23804912500008868,
+          "median_byte_tokens_per_second": 4301.63311879268,
+          "aggregate_byte_tokens_per_second": 4207.41626578072,
+          "median_speedup_vs_autograd": 1.538934520342553,
+          "gradient_and_parameter_parity": {
+            "max_abs_logit": 7.748603820800781e-07,
+            "max_abs_gradient": 2.421438694000244e-08,
+            "max_abs_parameter": 5.960464477539063e-08
+          },
+          "actual_model_backend": "serial_serial_vjp"
+        }
+      }
+    }
+  ]
+}
