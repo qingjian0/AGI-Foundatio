@@ -40,17 +40,11 @@ except ModuleNotFoundError:
     )
 
 try:
-    from scripts.validate_source_review_decisions import (
-        git_blob_sha1,
-        validate_packet,
-    )
-    from scripts.validate_source_review_decisions import read_json as read_review_json
+    from scripts.corpus_provenance import read_json_document
+    from scripts.validate_source_review_decisions import validate_packet
 except ModuleNotFoundError:
-    from validate_source_review_decisions import (
-        git_blob_sha1,
-        validate_packet,
-    )
-    from validate_source_review_decisions import read_json as read_review_json
+    from corpus_provenance import read_json_document
+    from validate_source_review_decisions import validate_packet
 
 try:
     from scripts.checkpoint_runtime_contract import validate_resume_runtime
@@ -170,29 +164,39 @@ def validate_release_manifest(
     review_packet_path: Path = DEFAULT_SOURCE_REVIEW_PACKET,
 ) -> dict[str, Any]:
     """Validate corpus, source evidence, pins, quotas, and release hashes."""
-    release = json.loads(release_manifest_path.read_text(encoding="utf-8"))
-    registry = json.loads(registry_path.read_text(encoding="utf-8"))
-    mixture = json.loads(mixture_path.read_text(encoding="utf-8"))
-    approval_manifest = json.loads(approvals_path.read_text(encoding="utf-8"))
-    review_packet = read_review_json(review_packet_path)
+    release, release_digest = read_json_document(release_manifest_path)
+    registry, registry_digest = read_json_document(registry_path)
+    mixture, mixture_digest = read_json_document(mixture_path)
+    approval_manifest, approvals_digest = read_json_document(approvals_path)
+    review_packet, review_digest = read_json_document(review_packet_path)
+    provenance = {
+        "release_manifest_sha256": release_digest["sha256"],
+        "source_registry_sha256": registry_digest["sha256"],
+        "mixture_sha256": mixture_digest["sha256"],
+        "source_approvals_sha256": approvals_digest["sha256"],
+        "source_review_packet_sha256": review_digest["sha256"],
+    }
     review_audit = validate_packet(
         registry,
         mixture,
         review_packet,
         approval_manifest,
-        registry_blob_sha1=git_blob_sha1(registry_path),
-        mixture_blob_sha1=git_blob_sha1(mixture_path),
+        registry_blob_sha1=registry_digest["git_blob_sha1"],
+        mixture_blob_sha1=mixture_digest["git_blob_sha1"],
         strict_approved=True,
     )
     if review_audit["status"] != "all_active_sources_approved":
         details = review_audit["errors"] or review_audit["pending_source_ids"]
         raise ValueError("source review evidence gate failed: " + "; ".join(details))
-    packet_sha256 = hashlib.sha256(review_packet_path.read_bytes()).hexdigest()
-    packet_git_blob_sha1 = git_blob_sha1(review_packet_path)
+    packet_sha256 = review_digest["sha256"]
+    packet_git_blob_sha1 = review_digest["git_blob_sha1"]
     if release.get("source_review_packet_sha256") != packet_sha256:
         raise ValueError("release source-review packet SHA-256 does not match current packet")
     if release.get("source_review_packet_git_blob_sha1") != packet_git_blob_sha1:
         raise ValueError("release source-review packet Git blob SHA-1 does not match current packet")
+    for field in ("source_registry_sha256", "mixture_sha256", "source_approvals_sha256"):
+        if release.get(field) != provenance[field]:
+            raise ValueError(f"release {field} does not match the validated metadata")
     if release.get("source_review_audit_schema") != review_audit["schema_version"]:
         raise ValueError("release source-review audit schema does not match current validator")
     if release.get("status") != "prepared":
@@ -317,6 +321,7 @@ def validate_release_manifest(
         "source_approvals": approvals,
         "active_source_ids": sorted(allocations),
         "release_manifest_path_label": release_manifest_path.name,
+        "provenance": provenance,
     }
 
 
@@ -531,6 +536,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
     checkpoint_schema = f"{schema_prefix}-checkpoint-v1"
     checkpoint_contract = {
         "corpus_sha256": release["sha256"],
+        "corpus_provenance": release.get("provenance"),
         "model_manifest_sha256": manifest_sha256,
         "seed": args.seed,
         "token_budget": args.token_budget,
@@ -742,6 +748,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
             "bytes": release["actual_bytes"],
             "sha256": release["sha256"],
             "release_manifest": release["release_manifest_path_label"],
+            "provenance": release.get("provenance"),
             "source_approvals": release["source_approvals"],
             "tokenizer": "identity_utf8_byte_v1",
             "split_policy": {"train": 0.90, "validation": 0.05, "test": 0.05},

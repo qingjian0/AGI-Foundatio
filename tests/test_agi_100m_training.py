@@ -133,6 +133,9 @@ def _write_release_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path, Path
             "mixture_version": "mixture-v1",
             "source_approvals": approvals,
             "source_stats": source_stats,
+            "source_registry_sha256": hashlib.sha256(registry_path.read_bytes()).hexdigest(),
+            "mixture_sha256": hashlib.sha256(mixture_path.read_bytes()).hexdigest(),
+            "source_approvals_sha256": hashlib.sha256(approval_path.read_bytes()).hexdigest(),
             "source_review_packet_sha256": hashlib.sha256(review_path.read_bytes()).hexdigest(),
             "source_review_packet_git_blob_sha1": git_blob_sha1(review_path),
             "source_review_audit_schema": "agi-corpus-source-review-audit-v1",
@@ -180,6 +183,16 @@ def test_100m_training_release_gate_checks_all_pins_quotas_and_hash(
     assert checked["sha256"] == hashlib.sha256(payload).hexdigest()
     assert len(checked["source_approvals"]) == 14
     assert len(checked["active_source_ids"]) == 14
+    assert checked["provenance"] == {
+        field: hashlib.sha256(path.read_bytes()).hexdigest()
+        for field, path in (
+            ("release_manifest_sha256", release_path),
+            ("source_registry_sha256", registry_path),
+            ("mixture_sha256", mixture_path),
+            ("source_approvals_sha256", approval_path),
+            ("source_review_packet_sha256", review_path),
+        )
+    }
 
 
 def test_100m_training_release_gate_rejects_missing_source_approvals(
@@ -253,6 +266,9 @@ def test_100m_training_release_gate_rejects_unapproved_review_decision(
         ("source_review_packet_sha256", "0" * 64, "packet SHA-256"),
         ("source_review_packet_git_blob_sha1", "0" * 40, "packet Git blob SHA-1"),
         ("source_review_audit_schema", "stale-audit", "audit schema"),
+        ("source_registry_sha256", "0" * 64, "source_registry_sha256"),
+        ("mixture_sha256", "0" * 64, "mixture_sha256"),
+        ("source_approvals_sha256", "0" * 64, "source_approvals_sha256"),
     ],
 )
 def test_100m_training_release_gate_rejects_review_fingerprint_drift(
@@ -393,6 +409,7 @@ def _tiny_training_args(tmp_path, monkeypatch, native):
         "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
         "actual_bytes": corpus.stat().st_size,
         "release_manifest_path_label": "synthetic", "source_approvals": [],
+        "provenance": {"fixture": "synthetic-recovery-test-only"},
     })
     monkeypatch.setattr(sys, "argv", [
         "train", "--device", "cpu", "--threads", "1", "--corpus", str(corpus),
@@ -483,6 +500,8 @@ def test_interrupted_cpu_training_matches_continuous_run(
     actual = torch.load(args.output_dir / filename, weights_only=False)
     assert actual["completed_steps"] == 4
     assert actual["processed_tokens"] == 128
+    assert actual["contract"]["corpus_provenance"] == expected["contract"]["corpus_provenance"]
+    assert resumed["corpus"]["provenance"] == expected["contract"]["corpus_provenance"]
     assert actual["runtime_contract"] == expected["runtime_contract"]
     assert actual["runtime_contract"]["device_type"] == "cpu"
     assert actual["train_rng_state"] == expected["train_rng_state"]
@@ -509,5 +528,14 @@ def test_interrupted_cpu_training_matches_continuous_run(
     args.resume_from = bad_runtime_checkpoint
     args.output_dir = tmp_path / "runtime-drift"
     with pytest.raises(ValueError, match="runtime contract"):
+        trainer.run_training(args)
+    assert not updates
+
+
+    # Byte-identical data is insufficient when its release/approval evidence changed.
+    actual["runtime_contract"] = expected["runtime_contract"]
+    actual["contract"]["corpus_provenance"] = {"fixture": "tampered"}
+    torch.save(actual, bad_runtime_checkpoint)
+    with pytest.raises(ValueError, match="corpus or training configuration"):
         trainer.run_training(args)
     assert not updates
