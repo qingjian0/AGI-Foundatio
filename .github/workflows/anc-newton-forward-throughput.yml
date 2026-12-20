@@ -1,0 +1,54 @@
+name: ANC grouped recurrent Newton throughput
+
+on:
+  pull_request:
+    paths:
+      - "src/agi_ai/anc_omega.py"
+      - "scripts/benchmark_anc_newton_forward.py"
+      - "tests/test_benchmark_anc_newton_forward.py"
+      - ".github/workflows/anc-newton-forward-throughput.yml"
+  push:
+    branches: [main, research/anc-newton-forward-throughput-v1]
+    paths:
+      - "src/agi_ai/anc_omega.py"
+      - "scripts/benchmark_anc_newton_forward.py"
+      - "tests/test_benchmark_anc_newton_forward.py"
+      - ".github/workflows/anc-newton-forward-throughput.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install "torch==2.7.1" --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ".[dev]"
+      - name: Lint and run benchmark contract tests
+        run: |
+          python -m ruff check scripts/benchmark_anc_newton_forward.py tests/test_benchmark_anc_newton_forward.py
+          python -m pytest -v tests/test_benchmark_anc_newton_forward.py
+      - name: Benchmark ANC recurrent forward at longer horizons
+        run: |
+          python scripts/benchmark_anc_newton_forward.py \
+            --device cpu --threads 1 --seed 20261220 \
+            --sequence-lengths 128,512,2048 --warmup 1 --repeats 3 \
+            --newton-budget 5 --output reports/anc-newton-forward-throughput-v1.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anc-newton-forward-throughput-v1
+          path: reports/anc-newton-forward-throughput-v1.json
+          if-no-files-found: error
+          retention-days: 30
