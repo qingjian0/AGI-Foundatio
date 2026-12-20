@@ -18,7 +18,11 @@ from torch.nn import functional as F
 
 from agi_ai import anc_omega
 from agi_ai.anc_omega import ANCOmegaModel
-from scripts import train_agi_100m_linear_attention as trainer
+
+try:
+    from scripts import train_agi_100m_linear_attention as trainer
+except ModuleNotFoundError:
+    import train_agi_100m_linear_attention as trainer
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "experiments/architecture-search/agi-100m-anc-omega-reference-v1.json"
