@@ -45,7 +45,7 @@ jobs:
               torch.testing.assert_close(a["loss"],cross_entropy(a["logits"][0,:-1][keep],y[0,1:][keep]),atol=1e-6,rtol=1e-6)
           print("Three-layer exact cross-block isolation; exactly 508 supervised labels")
           PY
-      - name: Same 512 token windows and targets, full history versus 128-block reset
+      - name: Same 512 windows and targets with EOS-aware donor null control
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/cpython-pinned.tar.gz"
