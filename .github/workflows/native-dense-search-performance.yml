@@ -1,0 +1,92 @@
+name: Native guarded dense API performance
+on:
+  push:
+    branches: [research/native-packed-100k-cpu-smoke-v1]
+    paths: ['.github/workflows/native-dense-search-performance.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      PYTHONPATH: scripts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5
+      - name: Time caller-ready batches through the guarded API
+        run: |
+          python - <<'PY'
+          import json
+          from time import perf_counter_ns
+          from unittest.mock import patch
+          import numpy as np
+          from native_dense_search import DenseFP32Search
+
+          N, D, Q, REPEATS = 100_000, 64, 64, 5
+          SEEDS = (157, 163, 167)
+          MODES = ("baseline", 1, 8, 32)
+          def unit(x):
+              return x/np.linalg.norm(x,axis=1,keepdims=True)
+          for seed in SEEDS:
+              rng = np.random.default_rng(seed)
+              keys = unit(rng.standard_normal((N,D),dtype=np.float32))
+              q = unit(rng.standard_normal((Q,D),dtype=np.float32))
+              top = np.argpartition(-(q@keys.T),1,axis=1)[:,:2]
+              delta = unit(keys[top[:,0]]-keys[top[:,1]])
+              ties = unit(q-(q*delta).sum(1,keepdims=True)*delta+1e-7*delta)
+              search = DenseFP32Search(keys)
+              del keys
+              for near_count in (0,16,64):
+                  queries = q.copy()
+                  queries[:near_count] = ties[:near_count]
+                  order = np.random.default_rng(seed+near_count+1000).permutation(Q)
+                  queries = queries[order]
+                  expected = np.array([search.search(x) for x in queries])
+                  def lookup(chunk,mode):
+                      return search.search(chunk[0]) if mode == "baseline" else search.search(chunk)
+                  fallback = {}
+                  for mode in MODES:
+                      size = 1 if mode == "baseline" else mode
+                      with patch.object(search, "_matvec", wraps=search._matvec) as mat:
+                          result = [np.atleast_1d(lookup(queries[i:i+size],mode)) for i in range(0,Q,size)]
+                      np.testing.assert_array_equal(np.concatenate(result),expected)
+                      fallback[mode] = mat.call_count
+                  timings = {mode:[] for mode in MODES}
+                  for repeat in range(REPEATS):
+                      shift = (seed+repeat)%len(MODES)
+                      for mode in MODES[shift:]+MODES[:shift]:
+                          size = 1 if mode == "baseline" else mode
+                          result = []
+                          for i in range(0,Q,size):
+                              chunk=queries[i:i+size]
+                              before=perf_counter_ns()
+                              answer=lookup(chunk,mode)
+                              times=(perf_counter_ns()-before)/1000
+                              timings[mode].append(times)
+                              result.append(np.atleast_1d(answer))
+                          np.testing.assert_array_equal(np.concatenate(result),expected)
+                  for mode in MODES:
+                      z=np.asarray(timings[mode])
+                      batch=1 if mode == "baseline" else mode
+                      gemm=batch>=search.batch_threshold
+                      print(json.dumps(dict(seed=seed,near_fixture_count=near_count,queries=Q,
+                          mode=str(mode),batch=batch,repeat_count=REPEATS,agree=Q,
+                          matvec_rows=fallback[mode],fallback_rows=fallback[mode] if gemm else None,
+                          samples=len(z),ready_unit_p95_us=float(np.percentile(z,95)),
+                          mean_us_per_query=float(z.sum()/(REPEATS*Q)),
+                          throughput_qps=float(1e6*(REPEATS*Q)/z.sum()),
+                          paired_throughput_ratio=float(sum(timings["baseline"])/z.sum()),
+                          key_array_bytes=N*D*4,
+                          explicit_score_tile_bytes=search.tile*batch*4 if gemm else N*4,
+                          score_finite_mask_bytes=search.tile*batch if gemm else N,
+                          max_reference_replay_score_bytes=N*4 if gemm else None,
+                          no_queue=True,rss_or_blas_workspace_measured=False)),flush=True)
+          PY
