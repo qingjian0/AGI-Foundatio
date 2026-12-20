@@ -202,8 +202,9 @@ def newton_states(x, w, h0, budget=5):
 
 class _TreeAdjoint(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, x, w, h0, newton):
+    def forward(ctx, x, w, h0, newton, serial_backward):
         h, _ = newton_states(x, w, h0) if newton else grouped_tanh_scan(x, w, h0)
+        ctx.serial_backward = serial_backward
         ctx.save_for_backward(h, w, h0)
         return h
 
@@ -213,21 +214,32 @@ class _TreeAdjoint(torch.autograd.Function):
         h, w, h0 = ctx.saved_tensors
         with torch.autocast(device_type=h.device.type, enabled=False):
             # dx[t] = D[t] (grad[t] + W.T dx[t+1]); shared W across B,T.
-            d = (1 - h.square()).transpose(0, 1).flip(0).unsqueeze(-1)
             wt = w.to(h.dtype).transpose(-1, -2)
-            b = d * grad.transpose(0, 1).flip(0).unsqueeze(-1)
-            dx = _prefix(d * wt, b).squeeze(-1).flip(0).transpose(0, 1)
-            prev = torch.cat((h0[:, None], h[:, :-1]), dim=1)
+            if ctx.serial_backward:
+                derivatives = (1 - h.square()).unbind(dim=1)
+                carry = torch.zeros_like(h[:, 0])
+                reverse_dx = []
+                for derivative, upstream in zip(
+                    reversed(derivatives), reversed(grad.unbind(dim=1)), strict=True,
+                ):
+                    carry = derivative * (upstream + torch.einsum("gij,bgj->bgi", wt, carry))
+                    reverse_dx.append(carry)
+                dx = torch.stack(reverse_dx[::-1], dim=1)
+            else:
+                d = (1 - h.square()).transpose(0, 1).flip(0).unsqueeze(-1)
+                b = d * grad.transpose(0, 1).flip(0).unsqueeze(-1)
+                dx = _prefix(d * wt, b).squeeze(-1).flip(0).transpose(0, 1)
+            prev = torch.cat((h0.to(h.dtype)[:, None], h[:, :-1]), dim=1)
             dw = torch.einsum("btgi,btgj->gij", dx, prev)
             dh0 = torch.einsum("gij,bgj->bgi", wt, dx[:, 0])
-            return dx, dw, dh0, None
+            return dx, dw, dh0, None, None
 
 
-def tree_adjoint_scan(x, w, h0, *, newton=False):
-    """Serial or bounded Newton forward, first-order tree VJP. Use bounded chunks for storage."""
+def tree_adjoint_scan(x, w, h0, *, newton=False, serial_backward=False):
+    """Serial or bounded Newton forward with a first-order recurrent VJP."""
     if x.size(1) == 0:
         return grouped_tanh_scan(x, w, h0)
-    h = _TreeAdjoint.apply(x, w, h0, newton)
+    h = _TreeAdjoint.apply(x, w, h0, newton, serial_backward)
     return h, h[:, -1]
 
 
@@ -250,6 +262,7 @@ class _ANCOmegaBlock(nn.Module):
         self.config = config
         self.tree_adjoint = False
         self.newton = False
+        self.serial_backward = False
         d, f, p = config.hidden_width, config.feed_forward_width, config.group_dim
         self.recurrent_norm = _RMSNorm(d)
         self.input_projection = nn.Linear(d, d)
@@ -275,7 +288,9 @@ class _ANCOmegaBlock(nn.Module):
         )
         w = bounded_recurrent_weight(self.recurrent_weight, self.config.contraction_bound)
         if self.tree_adjoint:
-            h, state = tree_adjoint_scan(x, w, state, newton=self.newton)
+            h, state = tree_adjoint_scan(
+                x, w, state, newton=self.newton, serial_backward=self.serial_backward,
+            )
         else:
             h, state = grouped_tanh_scan(x, w, state)
         fast_trace, slow_trace, fast_memory, slow_memory = multiscale_memory_scan(
@@ -312,11 +327,12 @@ class ANCOmegaModel(nn.Module):
         if self.count_parameters() != anc_omega_parameter_count(self.config):
             raise RuntimeError("ANC-Omega instantiated parameters disagree with the formula")
 
-    def use_tree_adjoint(self, enabled=True, *, newton=False):
+    def use_tree_adjoint(self, enabled=True, *, newton=False, serial_backward=False):
         """Select the experimental first-order VJP before forward."""
         for block in self.blocks:
             block.tree_adjoint = enabled
             block.newton = enabled and newton
+            block.serial_backward = enabled and serial_backward
         return self
 
     def count_parameters(self) -> int:
@@ -361,6 +377,12 @@ class ANCOmegaModel(nn.Module):
         recurrent_elements = c.layer_count * c.hidden_width
         elements = 3 * recurrent_elements
         chunk = self.activation_checkpoint_chunk_size
+        block = self.blocks[0]
+        backend = "torch_serial"
+        if block.tree_adjoint:
+            forward = "newton" if block.newton else "serial"
+            backward = "serial" if block.serial_backward else "tree"
+            backend = f"{forward}_{backward}_vjp"
         return {
             "architecture": ARCHITECTURE,
             "target_parameters": c.target_parameters,
@@ -369,7 +391,7 @@ class ANCOmegaModel(nn.Module):
             / c.target_parameters,
             "solution": {
                 **asdict(c), "groups": c.groups, "recurrent_update": "grouped_tanh_exact",
-                "backend": ("newton_tree_vjp" if self.blocks[0].newton else "serial_tree_vjp" if self.blocks[0].tree_adjoint else "torch_serial"), "vocabulary_size": VOCAB_SIZE,
+                "backend": backend, "vocabulary_size": VOCAB_SIZE,
                 "position": "recurrent_order", "tied_input_output_embeddings": True,
             },
             "runtime_state_elements_per_sequence": elements,
