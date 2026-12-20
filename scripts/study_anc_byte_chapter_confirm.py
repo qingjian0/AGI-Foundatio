@@ -33,7 +33,7 @@ RUST_ENUMS = ("src/ch06-01-defining-an-enum.md", "74e460d1e464693be3c7b9246b38d6
 RUST_SOURCE = "rust-lang/book@c976903459e37407cfa6964530ea3469957b3549"
 SPAN = (512, 769)
 EXTERNAL_SPAN = (2304, 3329)
-SPANS = {"dev": SPAN, "holdout": SPAN, "julia_arrays": EXTERNAL_SPAN,
+SPANS = {"dev": SPAN, "holdout": SPAN, "julia_arrays": (3328, 4353),
          "rust_enums": EXTERNAL_SPAN}
 
 
@@ -60,7 +60,7 @@ def main():
         assert all(
             data[i:i+context] not in document
             for document in training.values() for i in range(len(data)-context+1)
-        )
+        ), f"{name}: shared exact {context}-byte substring with training"
     manifest, candidate = pilot.evaluator.trainer.load_model_candidate(pilot.evaluator.MANIFEST)
     assert candidate["family"] == "anc_omega"
     torch.set_num_threads(2)
