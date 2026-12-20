@@ -3,6 +3,7 @@ Not a parallel Newton solver. Compare against autograd before integration.
 """
 import torch
 
+
 class Recurrence(torch.autograd.Function):
     @staticmethod
     def forward(ctx, x, w, h0):
