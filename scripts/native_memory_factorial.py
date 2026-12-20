@@ -62,9 +62,9 @@ def paired(rng, fact_held, query_held, overwrite, pool=KEYS):
 
 
 @torch.inference_mode()
-def metric(model, fact_held, query_held, overwrite, mode):
+def metric(model, fact_held, query_held, overwrite, mode, pool=KEYS):
     rng = random.Random(97_333)
-    cases = [paired(rng, fact_held, query_held, overwrite) for _ in range(96)]
+    cases = [paired(rng, fact_held, query_held, overwrite, pool) for _ in range(96)]
     x, y = encode([p for group, _, _ in cases for p in group])
     model.enabled = mode != "off"
     handle = None
@@ -292,6 +292,9 @@ def main():
             result = {f"fact_{int(f)}_query_{int(q)}_overwrite_{int(o)}":
                       {m: metric(model, f, q, o, m) for m in ("aligned", "off", "rotated_values")}
                       for f in (False, True) for q in (False, True) for o in (False, True)}
+            result['new_names_new_surface'] = {
+                m: metric(model, True, True, True, m, NEW_KEYS)
+                for m in ('aligned', 'off', 'rotated_values')}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
                                   contextual_bypass=bypass,
