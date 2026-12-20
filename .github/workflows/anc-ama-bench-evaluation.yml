@@ -1,0 +1,71 @@
+name: ANC AMA-Bench held-out memory evaluation
+
+on:
+  pull_request:
+    paths:
+      - "src/agi_ai/ama_bench.py"
+      - "scripts/prepare_ama_bench.py"
+      - "scripts/evaluate_ama_bench_retrieval.py"
+      - "tests/test_ama_bench.py"
+      - ".github/workflows/anc-ama-bench-evaluation.yml"
+  push:
+    branches: ["research/anc-ama-bench-integration-v1"]
+    paths:
+      - "src/agi_ai/ama_bench.py"
+      - "scripts/prepare_ama_bench.py"
+      - "scripts/evaluate_ama_bench_retrieval.py"
+      - "tests/test_ama_bench.py"
+      - ".github/workflows/anc-ama-bench-evaluation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m ruff check src/agi_ai/ama_bench.py scripts/prepare_ama_bench.py scripts/evaluate_ama_bench_retrieval.py tests/test_ama_bench.py
+      - run: python -m pytest tests/test_ama_bench.py -v
+
+  real-dataset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -e ".[dev]"
+      - name: Download pinned official AMA-Bench test split
+        run: |
+          mkdir -p /tmp/ama-bench
+          curl --fail --location --retry 3 \
+            "https://huggingface.co/datasets/AMA-bench/AMA-bench/resolve/a5777378066f53229a94557a7b192435cd027909/test/open_end_qa_set.jsonl" \
+            --output /tmp/ama-bench/open_end_qa_set.jsonl
+      - name: Build provenance-pinned episode and QA manifests
+        run: |
+          python scripts/prepare_ama_bench.py \
+            --input /tmp/ama-bench/open_end_qa_set.jsonl \
+            --output-dir artifacts/ama-bench
+      - name: Evaluate explicit evidence-event retrieval baselines
+        run: |
+          python scripts/evaluate_ama_bench_retrieval.py \
+            --manifest-dir artifacts/ama-bench \
+            --top-k 1,5,10 \
+            --output artifacts/ama-bench/retrieval-baselines.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anc-ama-bench-heldout-evaluation
+          path: artifacts/ama-bench/
+          if-no-files-found: error
+          retention-days: 30
