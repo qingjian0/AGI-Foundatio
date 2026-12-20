@@ -56,6 +56,13 @@ class ANCMixer(nn.Module):
             z.reshape(batch, length, self.heads, self.dim).float()
             for z in self.qkvabw(x).chunk(6, dim=-1)
         ]
+        with torch.autocast(device_type=x.device.type, enabled=False):
+            y, state = self._scan(q, k, v, a, b, w, state, chunk_size)
+        return self.proj(y.to(x.dtype)), state
+
+    def _scan(self, q, k, v, a, b, w, state, chunk_size):
+        batch, length = q.shape[:2]
+        width = self.heads * self.dim
         q, k = F.normalize(q, dim=-1), F.normalize(k, dim=-1)
         a, b, w = a.sigmoid(), b.sigmoid(), w.sigmoid()
         if state is None:
@@ -67,7 +74,7 @@ class ANCMixer(nn.Module):
                 y, state = chunk_scan(*chunk, state)
                 outputs.append(y.transpose(1, 2))
             y = torch.cat(outputs, dim=1).reshape(batch, length, width)
-            return self.proj(y.to(x.dtype)), state
+            return y, state
         outputs = []
         for t in range(length):
             kt = k[:, t]
@@ -77,7 +84,7 @@ class ANCMixer(nn.Module):
                 (w[:, t] * v[:, t]).unsqueeze(-2) - erase)
             outputs.append((q[:, t].unsqueeze(-2) @ state).squeeze(-2))
         y = torch.stack(outputs, dim=1).reshape(batch, length, width)
-        return self.proj(y.to(x.dtype)), state
+        return y, state
 
     def forward(self, x):
         return self.stream(x, chunk_size=self.chunk_size)[0]
