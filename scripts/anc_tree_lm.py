@@ -86,9 +86,17 @@ class AffineControlLM(LM):
 class ANCTaskAdapter(nn.Module):
     """Adapt ANC time-major recurrence to the shared batch-major task API."""
 
-    def __init__(self, integral_memory=False):
+    def __init__(self, integral_memory=False, affine_control=False):
         super().__init__()
-        self.model = (IntegralCIMLM() if integral_memory else LM()).double()
+        if integral_memory and affine_control:
+            raise ValueError("integral memory and affine control are exclusive")
+        if integral_memory:
+            model = IntegralCIMLM()
+        elif affine_control:
+            model = AffineControlLM()
+        else:
+            model = LM()
+        self.model = model.double()
 
     def forward(self, input_ids, state=None):
         logits, _, next_state, _ = self.model(input_ids.transpose(0, 1), True, state)
@@ -252,8 +260,15 @@ def run_task_adapter_contract(device="cpu"):
     if device == "cuda":
         torch.cuda.manual_seed_all(311)
     tokens = torch.randint(0, 256, (2, 9), dtype=torch.long, device=device)
-    for integral_memory in (False, True):
-        model = ANCTaskAdapter(integral_memory).to(device)
+    models = [
+        ANCTaskAdapter().to(device),
+        ANCTaskAdapter(integral_memory=True).to(device),
+        ANCTaskAdapter(affine_control=True).to(device),
+    ]
+    parameter_counts = [sum(parameter.numel() for parameter in model.parameters())
+                        for model in models]
+    assert parameter_counts[1] == parameter_counts[2]
+    for model in models:
         logits, state = model(tokens)
         assert logits.shape == (2, 9, 256)
         next_logits, next_state = model(tokens[:, :1], state=state)
@@ -263,7 +278,8 @@ def run_task_adapter_contract(device="cpu"):
         objective.backward()
         assert all(parameter.grad is not None and torch.isfinite(parameter.grad).all()
                    for parameter in model.parameters())
-    print(dict(task_adapter="ANC and ANC-CIM", device=device, stream=True), flush=True)
+    print(dict(task_adapter="ANC, ANC-CIM, and matched control",
+               parameter_counts=parameter_counts, device=device, stream=True), flush=True)
 
 
 if __name__ == '__main__':

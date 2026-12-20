@@ -88,7 +88,9 @@ def evaluate(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", choices=("a", "b", "anc", "anc-cim"), required=True)
+    parser.add_argument(
+        "--candidate", choices=("a", "b", "anc", "anc-cim", "anc-control"), required=True
+    )
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--examples-per-task", type=int, default=128)
@@ -115,7 +117,10 @@ def main() -> None:
     elif args.candidate == "b":
         model = FoundationMemoryModel()
     else:
-        model = ANCTaskAdapter(integral_memory=args.candidate == "anc-cim")
+        model = ANCTaskAdapter(
+            integral_memory=args.candidate == "anc-cim",
+            affine_control=args.candidate == "anc-control",
+        )
     model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     started = time.perf_counter()
