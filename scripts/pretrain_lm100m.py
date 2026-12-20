@@ -201,6 +201,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--flat-resume-profile", type=Path, help="Opt in to strict flat resume using a JSON tokenizer profile")
     parser.add_argument("--flat-resume-tokenizer", type=Path, help="Tokenizer model bytes required by the strict flat profile")
     parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--rematerialize-blocks", action="store_true",
+                        help="Recompute Transformer blocks in backward (non-reentrant)")
     parser.add_argument("--steps", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--sequence-length", type=int, default=128)
@@ -514,7 +516,8 @@ def main() -> None:
         existing_domain_observations = _read_domain_validation_observations(
             args.validation_metrics_output, domain_validation_context_sha256
         )
-    model = AGI100MLM(config).to(device)
+    remat_policy = 'block-nonreentrant-v1' if args.rematerialize_blocks else 'eager'
+    model = AGI100MLM(config, rematerialize_blocks=args.rematerialize_blocks).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate,
                                   betas=(0.9, 0.95), weight_decay=0.1)
     warmup_steps = int(args.total_steps * args.warmup_ratio)
@@ -533,6 +536,8 @@ def main() -> None:
     if args.resume:
         state = torch.load(args.checkpoint, map_location=device, weights_only=False)
         resume_state = state
+        if state.get('rematerialization_policy', 'eager') != remat_policy:
+            raise ValueError('checkpoint rematerialization policy must match when resuming')
         require_matching_flat_resume_contract(state.get("flat_resume_contract"), flat_resume_contract)
         saved_metrics_enabled = state.get("domain_validation_metrics_enabled", False)
         if not isinstance(saved_metrics_enabled, bool):
@@ -768,6 +773,7 @@ def main() -> None:
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
     state = {
         "flat_resume_contract": flat_resume_contract,
+        "rematerialization_policy": remat_policy,
         "model": model.state_dict(),
         "optimizer": optimizer.state_dict(),
         "step": start_step + args.steps,
