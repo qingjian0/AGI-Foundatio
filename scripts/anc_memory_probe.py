@@ -342,6 +342,23 @@ def sparse_slot_contract(seed):
         torch.testing.assert_close(rematerialized, y, atol=1e-9, rtol=0)
         for left, right in zip(expected, torch.autograd.grad(rematerialized, args, cotangent)):
             torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
+        def chunked_remat(width):
+            values, beta, state = args
+            for start in range(0, idx.size(1), width):
+                stop = start + width
+                state = checkpoint(SlotBidirectionalAdjoint.apply,
+                    idx[:, start:stop], values[:, start:stop],
+                    beta[:, start:stop], state, use_reentrant=False)
+            return state
+        if idx.size(1):
+            for width in (1, 3, 7, 32):
+                chunked = chunked_remat(width)
+                torch.testing.assert_close(chunked, y, atol=1e-9, rtol=0)
+                for left, right in zip(expected, torch.autograd.grad(chunked, args, cotangent)):
+                    torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
+                print("slot_chunked_remat", tuple(idx.shape), width,
+                      saved_bytes(lambda: chunked_remat(width)),
+                      measure(lambda: chunked_remat(width)))
         bidirectional = SlotBidirectionalAdjoint.apply(idx, *args)
         torch.testing.assert_close(bidirectional, y, atol=1e-9, rtol=0)
         for left, right in zip(expected, torch.autograd.grad(bidirectional, args, cotangent)):
