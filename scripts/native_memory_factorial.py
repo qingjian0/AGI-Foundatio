@@ -229,8 +229,10 @@ class QuerySeparatedLM(RetrievalLM):
         # Every authored question template in this diagnostic is 23 bytes.
         # The split is a fixture boundary, not a learned parser.
         assert tokens.size(1) > 23
-        prefix = self.hidden(tokens) 
         query = self.hidden(tokens[:, -23:])[:, -1]
+        if not self.enabled and not self.contextual_bypass:
+            return (self.norm(query) @ self.emb.weight.T)[:, None, :]
+        prefix = self.hidden(tokens)
         history = prefix[:, :-23]
         q = F.normalize(self.q(query), dim=-1)
         k = F.normalize(self.k(history), dim=-1)
@@ -288,7 +290,12 @@ def main():
                 model.enabled = False
                 with torch.no_grad():
                     out = model(probe)
-                    assert torch.equal(out[0], out[1]) and torch.equal(out[2], out[3])
+                    assert torch.equal(probe[0, -23:], probe[1, -23:])
+                    assert torch.equal(probe[2, -23:], probe[3, -23:])
+                    torch.testing.assert_close(out[0], out[1], atol=1e-5, rtol=1e-5)
+                    torch.testing.assert_close(out[2], out[3], atol=1e-5, rtol=1e-5)
+                    for i, j in ((0,1),(2,3)):
+                        assert torch.equal(model(probe[i:i+1]), model(probe[j:j+1]))
             result = {f"fact_{int(f)}_query_{int(q)}_overwrite_{int(o)}":
                       {m: metric(model, f, q, o, m) for m in ("aligned", "off", "rotated_values")}
                       for f in (False, True) for q in (False, True) for o in (False, True)}
