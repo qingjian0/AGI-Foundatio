@@ -44,6 +44,7 @@ def chunk_scan(q, k, v, a, b, w, state):
 class ANCMixer(nn.Module):
     def __init__(self, config):
         super().__init__()
+        self.chunk_size = config.anc_chunk_size
         self.heads = config.n_heads
         self.dim = config.hidden_size // self.heads
         self.qkvabw = nn.Linear(config.hidden_size, 6 * config.hidden_size,
@@ -81,4 +82,4 @@ class ANCMixer(nn.Module):
         return self.proj(y.to(x.dtype)), state
 
     def forward(self, x):
-        return self.stream(x)[0]
+        return self.stream(x, chunk_size=self.chunk_size)[0]
