@@ -9,7 +9,7 @@ import sys
 import tarfile
 
 from audit_native_holdouts_v2 import norm
-from run_native_cpython_pilot import REV, sha
+from run_native_cpython_pilot import REV, sha, state_tensor_sha256
 
 
 def main():
@@ -19,6 +19,7 @@ def main():
     p.add_argument("--window", type=int, choices=(0,64), required=True)
     p.add_argument('--eval-reset', type=int, choices=(0,128), default=0)
     p.add_argument('--external-text', type=Path)
+    p.add_argument('--learning-curve-score', action='store_true')
     a = p.parse_args()
     m = json.loads(a.panel.read_text())
     external = m.get("external")
@@ -29,7 +30,7 @@ def main():
     dirty = subprocess.check_output(["git","-C",str(a.repo),"status","--porcelain","--untracked-files=no"],text=True)
     assert not dirty and rev == m["trainer_pin"] == r["trainer_sha"]
     assert sha(a.archive) == m["archive_sha256"] == r["source_archive_sha256"]
-    assert r["seed"] in m.get("seeds", [m["seed"]]) and r["steps"] == m["steps"] and r["sequence_length"] == m["train_context"]
+    assert r["seed"] in m.get("seeds", [m["seed"]]) and r["steps"] in m.get("checkpoint_steps",[m["steps"]]) and r["sequence_length"] == m["train_context"]
     assert r["rematerialization_policy"] == "eager" and r["attention_window"] == a.window
     assert not r["test_evaluated"] and r["reversible_tokenizer"]
     if a.eval_reset:
@@ -50,6 +51,12 @@ def main():
     assert model.trainable_parameter_count() == 97_632_000
     model.load_state_dict(torch.load(weights,map_location="cpu",weights_only=True),strict=True)
     model.eval()
+    zero = None
+    if a.learning_curve_score:
+        assert r["planned_total_steps"] == m["planned_total_steps"] == 48
+        torch.manual_seed(r["seed"])
+        zero = AGI100MLM(model.config,attention_window=a.window,attention_reset=a.eval_reset).eval()
+        assert state_tensor_sha256(zero) == r["trainer_initial_state_sha256"] == r["pilot_step_zero"]["state_tensor_sha256"]
     info = [norm(json.loads(line)["text"]) for split in ("train","validation")
             for line in (a.run/(split+".jsonl")).read_text().splitlines()]
     sp = spm.SentencePieceProcessor(model_file=str(tok))
@@ -108,7 +115,9 @@ def main():
                 logits=model(x)["logits"][0,-n:].double()
                 score=float(cross_entropy(logits,targets))/math.log(2)
                 assert math.isfinite(score)
-                output.append({**ledger[i], "true_ids_sha256":id_hash(true_ids),
+                out_zero = {} if zero is None else {
+                    "zero_bits_per_token": float(cross_entropy(zero(x)["logits"][0,-n:].double(),targets))/math.log(2)}
+                output.append({**out_zero,**ledger[i], "true_ids_sha256":id_hash(true_ids),
                                "target_ids_sha256":id_hash(true_ids[-n:]),
                                "scored_targets":n,"true_bits_per_token":score})
                 continue
@@ -127,7 +136,9 @@ def main():
                 scores.append(score)
             if a.eval_reset:
                 assert scores[0] == scores[1], 'distant substitution leaked across block boundaries'
-            output.append({**ledger[i],"donor_path":ledger[donor]["path"],
+            out_zero = {} if zero is None else {"zero_bits_per_token": float(cross_entropy(
+                zero(torch.tensor([[sp.eos_id(),*true_ids[:-1]]]))["logits"][0,-n:].double(),targets))/math.log(2)}
+            output.append({**out_zero,**ledger[i],"donor_path":ledger[donor]["path"],
                            "true_ids_sha256":id_hash(true_ids),
                            "substituted_ids_sha256":id_hash(contrary),
                            "unaltered_recent_and_target_ids_sha256":id_hash(true_ids[change:]),
@@ -142,6 +153,9 @@ def main():
                 trainer_sha=rev, fitting_splits=r["splits"], sealed_test_scored=False,
                 scope=f"Same absolute 512 input positions and 64 scored suffix pieces; donor replaces first {change} canonical pieces (EOS at input index zero). Bits/token not BPB. Context sensitivity, not a cross-domain effect.",
                 documents=output)
+    if a.learning_curve_score:
+        report["planned_total_steps"] = r["planned_total_steps"]
+        report["trainer_initial_state_sha256"] = r["trainer_initial_state_sha256"]
     if external:
         report["scope"] = "Pinned external one-chapter score only; 3 disjoint 512-piece windows with 64 exact targets; no fit/training, no publication of source text"
         report["external_source"] = {k: external[k] for k in ("repo","commit","path","git_blob_sha1","license","notice")}
