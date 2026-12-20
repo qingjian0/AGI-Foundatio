@@ -412,11 +412,13 @@ def sparse_slot_contract(seed, device="cpu"):
                    output_error=(y-z).abs().max().item(),
                    gradient_error=max((l-r).abs().max().item()
                                       for l,r in zip(expected,actual))),flush=True)
-    if torch.device(device).type != "cpu":
-        return
-    initial = torch.randn(2, 32, 4, generator=rng, dtype=torch.double, requires_grad=True)
-    empty = slot_sparse_scan(torch.empty(2, 0, dtype=torch.long),
-                             torch.empty(2, 0, 4), torch.empty(2, 0, 1), initial)
+    target_device = torch.device(device)
+    initial = torch.randn(2, 32, 4, generator=rng, dtype=torch.double,
+                           device=target_device, requires_grad=True)
+    empty = slot_sparse_scan(
+        torch.empty(2, 0, dtype=torch.long, device=target_device),
+        torch.empty(2, 0, 4, device=target_device),
+        torch.empty(2, 0, 1, device=target_device), initial)
     assert empty is initial
     # Compare dense/sparse forward on a wider workload, avoiding slow
     # sequential reference here. Earlier probes establish both paths' parity.
@@ -424,10 +426,14 @@ def sparse_slot_contract(seed, device="cpu"):
     from statistics import median
     with torch.no_grad():
         for slots, length in ((32, 1024), (1024, 2048), (4096, 2048)):
-            idx = torch.randint(0, slots, (2, length), generator=rng)
-            args = (torch.randn(2, length, 4, generator=rng,dtype=torch.double),
-                    torch.rand(2, length, 1, generator=rng,dtype=torch.double),
-                    torch.zeros(2, slots, 4,dtype=torch.double))
+            idx = torch.randint(0, slots, (2, length), generator=rng,
+                                device=target_device)
+            args = (torch.randn(2, length, 4, generator=rng, dtype=torch.double,
+                                device=target_device),
+                    torch.rand(2, length, 1, generator=rng, dtype=torch.double,
+                               device=target_device),
+                    torch.zeros(2, slots, 4, dtype=torch.double,
+                                device=target_device))
             y, z = slot_scan(idx, *args), slot_sparse_scan(idx, *args)
             torch.testing.assert_close(z,y,atol=1e-9,rtol=0)
             times = {}
