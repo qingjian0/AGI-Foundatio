@@ -18,8 +18,12 @@ def main():
         p.add_argument("--"+k, required=True, type=Path)
     p.add_argument("--window", type=int, choices=(0,64), required=True)
     p.add_argument('--eval-reset', type=int, choices=(0,128), default=0)
+    p.add_argument('--external-text', type=Path)
     a = p.parse_args()
     m = json.loads(a.panel.read_text())
+    external = m.get("external")
+    if bool(external) != bool(a.external_text):
+        raise ValueError("External manifest and local pinned text must be provided together")
     r = json.loads((a.run/"run.json").read_text())
     rev = subprocess.check_output(["git","-C",str(a.repo),"rev-parse","HEAD"],text=True).strip()
     dirty = subprocess.check_output(["git","-C",str(a.repo),"status","--porcelain","--untracked-files=no"],text=True)
@@ -55,30 +59,59 @@ def main():
     if a.eval_reset:
         assert change + 1 <= ctx - a.eval_reset, 'EOS shifts canonical pieces by one model position'
     encoded, ledger, probes = [], [], []
-    with tarfile.open(a.archive,"r:gz") as arc:
-        for e in m["spans"]:
-            path,start,end = e["path"], e["start_byte"], e["end_byte"]
-            assert path.startswith(("Doc/howto/","Doc/reference/")) and ".." not in path
-            raw = arc.extractfile(f"cpython-{REV}/{path}").read()
-            assert 0 <= start < end <= len(raw)
-            fragment = raw[start:end]
-            text = fragment.decode("utf-8")
-            canon = norm(text)
-            for fit in info + probes:
-                if canon in fit or any(canon[i:i+128] in fit for i in range(0,len(canon)-127,32)):
-                    raise ValueError("Sampled substantial overlap")
-            probes.append(canon)
-            ids = sp.encode(escape(text),out_type=int)
-            assert unescape(sp.decode(ids)) == text and len(ids) >= ctx
-            encoded.append(ids[:ctx])
-            ledger.append({**e, "excerpt_sha256":hashlib.sha256(fragment).hexdigest(),
-                           "document_sha256":hashlib.sha256(raw).hexdigest()})
-    assert len(encoded) == 3 and len({e["path"] for e in ledger}) == len(ledger)
+    if external:
+        raw = a.external_text.read_bytes()
+        blob = hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()
+        assert blob == external["git_blob_sha1"]
+        text = raw.decode("utf-8")
+        canon = norm(text)
+        for fit in info:
+            if canon in fit or any(canon[i:i+128] in fit for i in range(0,len(canon)-127,32)):
+                raise ValueError("Sampled substantial overlap with fitting documents")
+        ids = sp.encode(escape(text),out_type=int)
+        assert unescape(sp.decode(ids)) == text
+        starts = external["piece_starts"]
+        assert starts == sorted(set(starts)) and all(t-s>=ctx for s,t in zip(starts, starts[1:]))
+        for start in starts:
+            assert 0 <= start and start+ctx <= len(ids)
+            encoded.append(ids[start:start+ctx])
+            ledger.append(dict(path=external["path"], piece_start=start, piece_end=start+ctx,
+                               source_git_blob=blob, document_sha256=hashlib.sha256(raw).hexdigest()))
+    else:
+        with tarfile.open(a.archive,"r:gz") as arc:
+            for e in m["spans"]:
+                path,start,end = e["path"], e["start_byte"], e["end_byte"]
+                assert path.startswith(("Doc/howto/","Doc/reference/")) and ".." not in path
+                raw = arc.extractfile(f"cpython-{REV}/{path}").read()
+                assert 0 <= start < end <= len(raw)
+                fragment = raw[start:end]
+                text = fragment.decode("utf-8")
+                canon = norm(text)
+                for fit in info + probes:
+                    if canon in fit or any(canon[i:i+128] in fit for i in range(0,len(canon)-127,32)):
+                        raise ValueError("Sampled substantial overlap")
+                probes.append(canon)
+                ids = sp.encode(escape(text),out_type=int)
+                assert unescape(sp.decode(ids)) == text and len(ids) >= ctx
+                encoded.append(ids[:ctx])
+                ledger.append({**e, "excerpt_sha256":hashlib.sha256(fragment).hexdigest(),
+                               "document_sha256":hashlib.sha256(raw).hexdigest()})
+        assert len(encoded) == 3 and len({e["path"] for e in ledger}) == len(ledger)
     def id_hash(ids):
         return hashlib.sha256(json.dumps(ids,separators=(",",":")).encode()).hexdigest()
     output=[]
     with torch.inference_mode():
         for i, true_ids in enumerate(encoded):
+            if external:
+                targets=torch.tensor(true_ids[-n:])
+                x=torch.tensor([[sp.eos_id(),*true_ids[:-1]]])
+                logits=model(x)["logits"][0,-n:].double()
+                score=float(cross_entropy(logits,targets))/math.log(2)
+                assert math.isfinite(score)
+                output.append({**ledger[i], "true_ids_sha256":id_hash(true_ids),
+                               "target_ids_sha256":id_hash(true_ids[-n:]),
+                               "scored_targets":n,"true_bits_per_token":score})
+                continue
             donor=(i+1)%len(encoded)
             contrary=encoded[donor][:change]+true_ids[change:]
             assert len(contrary)==len(true_ids) and contrary[change:]==true_ids[change:] and contrary!=true_ids
@@ -109,6 +142,9 @@ def main():
                 trainer_sha=rev, fitting_splits=r["splits"], sealed_test_scored=False,
                 scope=f"Same absolute 512 input positions and 64 scored suffix pieces; donor replaces first {change} canonical pieces (EOS at input index zero). Bits/token not BPB. Context sensitivity, not a cross-domain effect.",
                 documents=output)
+    if external:
+        report["scope"] = "Pinned external one-chapter score only; 3 disjoint 512-piece windows with 64 exact targets; no fit/training, no publication of source text"
+        report["external_source"] = {k: external[k] for k in ("repo","commit","path","git_blob_sha1","license","notice")}
     a.report.write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps(report,indent=2))
 
