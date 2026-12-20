@@ -295,32 +295,34 @@ def run_task_adapter_contract(device="cpu"):
     train_examples = delayed_retrieval(311, 8, "train")
     ood_examples = delayed_retrieval(311, 8, "ood")
     pilot_results = {}
-    for name, affine_control in (("ANC-CIM", False), ("ANC-affine-control", True)):
-        torch.manual_seed(911)
-        if device == "cuda":
-            torch.cuda.manual_seed_all(911)
-        model = ANCTaskAdapter(integral_memory=not affine_control,
-                               affine_control=affine_control).to(device)
-        optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
-        initial_loss = None
-        final_loss = None
-        for step in range(200):
-            optimizer.zero_grad(set_to_none=True)
-            loss = example_loss(model, train_examples[step % len(train_examples)],
-                                torch.device(device))
-            if initial_loss is None:
-                initial_loss = float(loss.detach().cpu())
-            final_loss = float(loss.detach().cpu())
-            loss.backward()
-            optimizer.step()
-        pilot_results[name] = {
-            "train": evaluate(model, train_examples, torch.device(device), 8),
-            "ood": evaluate(model, ood_examples, torch.device(device), 8),
-            "updates": 200,
-            "training_examples": len(train_examples),
-            "initial_loss_nats_per_byte": initial_loss,
-            "final_loss_nats_per_byte": final_loss,
-        }
+    for pilot_seed in (17, 29, 43):
+        pilot_results[str(pilot_seed)] = {}
+        for name, affine_control in (("ANC-CIM", False), ("ANC-affine-control", True)):
+            torch.manual_seed(pilot_seed)
+            if device == "cuda":
+                torch.cuda.manual_seed_all(pilot_seed)
+            model = ANCTaskAdapter(integral_memory=not affine_control,
+                                   affine_control=affine_control).to(device)
+            optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+            initial_loss = None
+            final_loss = None
+            for step in range(200):
+                optimizer.zero_grad(set_to_none=True)
+                loss = example_loss(model, train_examples[step % len(train_examples)],
+                                    torch.device(device))
+                if initial_loss is None:
+                    initial_loss = float(loss.detach().cpu())
+                final_loss = float(loss.detach().cpu())
+                loss.backward()
+                optimizer.step()
+            pilot_results[str(pilot_seed)][name] = {
+                "train": evaluate(model, train_examples, torch.device(device), 8),
+                "ood": evaluate(model, ood_examples, torch.device(device), 8),
+                "updates": 200,
+                "training_examples": len(train_examples),
+                "initial_loss_nats_per_byte": initial_loss,
+                "final_loss_nats_per_byte": final_loss,
+            }
     print(dict(task_adapter="ANC, ANC-CIM, and matched control",
                parameter_counts=parameter_counts, device=device, stream=True,
                delayed_retrieval_pilot=pilot_results), flush=True)
