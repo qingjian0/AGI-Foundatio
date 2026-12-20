@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 import torch
 
+from agi_ai.anc_omega import ANCOmegaModel
 from scripts import evaluate_native_model_capabilities as evaluator
 from scripts import train_agi_100m_linear_attention as trainer
-from agi_ai.anc_omega import ANCOmegaModel
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,7 +39,7 @@ def test_anc_model_factory_uses_training_context_not_hard_runtime_limit(tmp_path
     )
     assert isinstance(model, ANCOmegaModel)
     assert model.count_parameters() == 7_552
-    assert model_id == "anc_omega"
+    assert model_id == "ANC-OMEGA-GROUPED-TANH-EXACT"
     assert hard_limit is None
     assert training_context == 32
 

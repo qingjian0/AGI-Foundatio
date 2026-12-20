@@ -141,7 +141,7 @@ def _build_model(
             training_context = int(factor_context)
             if model_name == "transformer":
                 max_context = training_context
-    if max_context is None:
+    if max_context is None and model_name != "anc_omega":
         value = getattr(model, "context_length", None)
         if value is not None:
             max_context = int(value)
