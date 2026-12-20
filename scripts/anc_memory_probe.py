@@ -14,6 +14,18 @@ class Memory(LM):
         self.gate = nn.Linear(32, 1)
         self.scale = nn.Parameter(torch.tensor(1.))
 
+    def write_slots(self, k, v, slots=None):
+        beta = self.gate(self.embed(k)).sigmoid()
+        if slots is None:
+            slots = self.w.new_zeros(len(k),32,32)
+        keys = one_hot(k-65,32).double()
+        values = one_hot(v-128,32).double()
+        for t in range(k.size(1)):
+            key = keys[:,t,:,None]
+            old = (key*slots).sum(1)
+            slots = slots + key*(beta[:,t]*(values[:,t]-old))[:,None,:]
+        return slots
+
     def forward(self, k, v, q, mode='on'):
         prefix = torch.stack((k,v), dim=-1).flatten(1)
         seq = torch.cat((prefix,q[:,None]),1).T
@@ -38,14 +50,13 @@ class Memory(LM):
             return logits[-1], direct
         if mode == 'rotate':
             v = v.roll(1,1)
-        beta = self.gate(self.embed(k)).sigmoid()
-        slots = logits.new_zeros(len(k),32,32)
-        keys = one_hot(k-65,32).double()
-        values = one_hot(v-128,32).double()
-        for t in range(k.size(1)):
-            key = keys[:,t,:,None]
-            old = (key*slots).sum(1)
-            slots = slots + key*(beta[:,t]*(values[:,t]-old))[:,None,:]
+        slots = self.write_slots(k,v)
+        if not self.training:
+            for width in (1,3,7):
+                carried = None
+                for kc, vc in zip(k.split(width,1),v.split(width,1)):
+                    carried = self.write_slots(kc,vc,carried)
+                torch.testing.assert_close(carried,slots,atol=1e-9,rtol=0)
         read = slots[torch.arange(len(k)),q-65]
         bonus = nn.functional.pad(read,(128,96))
         return logits[-1]+self.scale.exp()*bonus, direct
