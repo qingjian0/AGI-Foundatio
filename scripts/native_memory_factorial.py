@@ -62,6 +62,21 @@ def paired(rng, fact_held, query_held, overwrite, pool=KEYS):
 
 
 @torch.inference_mode()
+def identity_diagnostic(model, batch):
+    # Targets derived from raw fixture text; used only as train supervision
+    # or evaluation instrumentation, never as an input or address mask.
+    query_grams = batch[:, -23:].unfold(1, 3, 1)
+    pos = (query_grams[:, :, None] == model.address_names[:, None]).all(-1).any(1)
+    assert pos.any(1).all() and (~pos).any(1).all()
+    scores = model.address_scores
+    match = scores.masked_fill(~pos,float("-inf"))
+    wrong = scores.masked_fill(pos,float("-inf"))
+    loss = (scores.logsumexp(1) - match.logsumexp(1)).mean()
+    margin = match.max(1).values - wrong.max(1).values
+    return loss, pos.gather(1, scores.argmax(1, keepdim=True)).sum(), margin.sum()
+
+
+@torch.inference_mode()
 def metric(model, fact_held, query_held, overwrite, mode, pool=KEYS):
     rng = random.Random(97_333)
     cases = [paired(rng, fact_held, query_held, overwrite, pool) for _ in range(96)]
@@ -71,8 +86,16 @@ def metric(model, fact_held, query_held, overwrite, mode, pool=KEYS):
     handle = None
     if mode == "rotated_values":
         handle = model.v.register_forward_hook(lambda _m, _i, out: out.roll(1, 1))
+    route_hits, route_margin = 0, 0.
     try:
-        logits = torch.cat([model(z)[:, -1] for z in x.split(16)])
+        pieces = []
+        for z in x.split(16):
+            pieces.append(model(z)[:, -1])
+            if model.address_scores is not None:
+                _, hits_at_address, margin = identity_diagnostic(model, z)
+                route_hits += int(hits_at_address)
+                route_margin += float(margin)
+        logits = torch.cat(pieces)
     finally:
         if handle is not None:
             handle.remove()
@@ -82,7 +105,9 @@ def metric(model, fact_held, query_held, overwrite, mode, pool=KEYS):
     hits = pred.eq(y.reshape(-1, 4))
     swapped = torch.tensor([[ord(a), ord(b)] for _, (a, b), _ in cases])
     opposite = int(pred[:, :2].eq(swapped).sum())
-    return dict(maps=len(cases), target_both=int(hits[:, :2].all(1).sum()),
+    return dict(maps=len(cases), address_hits=route_hits if mode != 'off' else None,
+                address_margin_total=route_margin if mode != 'off' else None,
+                target_both=int(hits[:, :2].all(1).sum()),
                 untouched_both=int(hits[:, 2:].all(1).sum()), joint_all=int(hits.all(1).sum()),
                 stale=opposite if overwrite else None,
                 restricted_target_both=int(restricted_target[:, :2].all(1).sum()),
@@ -250,6 +275,7 @@ class QuerySeparatedLM(RetrievalLM):
         assert tokens.size(1) > 23
         query = self.hidden(tokens[:, -23:])[:, -1]
         if not self.enabled:
+            self.address_scores = None
             return (self.norm(query) @ self.emb.weight.T)[:, None, :]
         prefix = self.hidden(tokens)
         history = prefix[:, :-23]
@@ -276,6 +302,8 @@ class QuerySeparatedLM(RetrievalLM):
         # along its address. Read receives the resulting state only.
         transformed = F.normalize(k @ self.erase_transform, dim=-1)
         write_keys = transformed
+        self.address_scores = (q[:, None] * write_keys).sum(-1) * 16
+        self.address_names = starts.reshape(tokens.size(0), 4, 3)
         values = self.v(history)
         state = values.new_zeros(tokens.size(0), values.size(-1), values.size(-1))
         for i in range(4):
@@ -296,9 +324,9 @@ def main():
     args = p.parse_args()
     torch.set_num_threads(1)
     for randomized in (True,):
-        for erase_alpha in (0., .5):
+        for alignment_weight in (0., .25):
             torch.manual_seed(args.seed)
-            model = QuerySeparatedLM(True, erase_alpha)
+            model = QuerySeparatedLM(True, .5)
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
             rng = random.Random(args.seed + 321)
             layout_rng = random.Random(args.seed + 7333)
@@ -315,7 +343,7 @@ def main():
                 x, y = encode([styled(*entry, (step + i // 4) % 4)
                                for i, entry in enumerate(rows)])
                 logits = model(x)[:, -1]
-                loss = F.cross_entropy(logits, y)
+                loss = F.cross_entropy(logits, y) + alignment_weight * identity_diagnostic(model, x)[0]
                 pair_logits = logits.reshape(-1, 4, logits.size(-1))[:, :2]
                 pair_ids = y.reshape(-1, 4)[:, :2]
                 assert (pair_ids[:, 0] != pair_ids[:, 1]).all()
@@ -363,7 +391,7 @@ def main():
                 for m in ('aligned', 'off', 'rotated_values', 'erase_off')}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
-                                  record_slots=True, balance_roles=True, entity_keys=True, erase_alpha=erase_alpha,
+                                  record_slots=True, balance_roles=True, entity_keys=True, erase_alpha=.5, alignment_weight=alignment_weight,
                                   recency=float(model.recency.detach()),
                                   parameters=sum(p.numel() for p in model.parameters()),
                                   results=result)), flush=True)
