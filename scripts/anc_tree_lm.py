@@ -1,0 +1,345 @@
+"""Matched CPU FP64 next-byte training regression on synthetic English."""
+import copy
+import math
+import torch
+from torch import nn
+try:
+    from anc_tree_vjp import Tree, reference
+except ModuleNotFoundError:
+    from scripts.anc_tree_vjp import Tree, reference
+
+
+class LM(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.embed = nn.Embedding(256, 32)
+        self.w = nn.Parameter(torch.randn(8, 4, 4) * .08)
+        self.head = nn.Linear(32, 256)
+
+    def forward(self, tokens, tree, state=None):
+        if tokens.ndim != 2:
+            raise ValueError("tokens must have shape [time, batch]")
+        if tokens.dtype != torch.long:
+            raise TypeError("tokens must use torch.long byte IDs")
+        t, b = tokens.shape
+        x = self.embed(tokens).reshape(t, b, 8, 4)
+        w = self.w.expand(t, b, -1, -1, -1)
+        if state is None:
+            state = x.new_zeros(b, 8, 4)
+        elif state.shape != (b, 8, 4) or state.device != x.device or state.dtype != x.dtype:
+            raise ValueError(
+                f"state must have shape {(b, 8, 4)} and match token device and model dtype")
+        if t == 0:
+            empty_logits = self.head(x.flatten(2))
+            return empty_logits, 0, state, x
+        y, ok = Tree.apply(x, w, state, 9) if tree else (reference(x, w, state), 0)
+        return self.head(y.flatten(2)), int(ok), y[-1], y
+
+
+class IntegralCIMLM(LM):
+    """ANC fast recurrence with a learned slow integral readout state."""
+
+    def __init__(self):
+        super().__init__()
+        self.decay_logit = nn.Parameter(torch.full((32,), 2.0))
+        self.read_mix_logit = nn.Parameter(torch.full((32,), 2.1972246))
+
+    def forward(self, tokens, tree, state=None):
+        fast_state = None if state is None else state[0]
+        slow_state = None if state is None else state[1]
+        _, accepted, next_fast, hidden = super().forward(tokens, tree, fast_state)
+        hidden = hidden.flatten(2)
+        batch_size = tokens.shape[1]
+        if slow_state is None:
+            slow_state = hidden.new_zeros(batch_size, 32)
+        elif (slow_state.shape != (batch_size, 32)
+              or slow_state.device != hidden.device or slow_state.dtype != hidden.dtype):
+            raise ValueError("slow state must match the batch, device, and model dtype")
+        if tokens.shape[0] == 0:
+            return self.head(hidden), accepted, (next_fast, slow_state), hidden
+
+        decay = self.decay_logit.sigmoid()
+        read_mix = self.read_mix_logit.sigmoid()
+        reads = []
+        for hidden_t in hidden.unbind(0):
+            slow_state = decay * slow_state + (1 - decay) * hidden_t
+            reads.append(read_mix * hidden_t + (1 - read_mix) * slow_state)
+        return (self.head(torch.stack(reads)), accepted,
+                (next_fast, slow_state), hidden)
+
+
+class AffineControlLM(LM):
+    """Parameter-matched readout control without an integral state."""
+
+    def __init__(self):
+        super().__init__()
+        self.read_scale = nn.Parameter(torch.ones(32))
+        self.read_bias = nn.Parameter(torch.zeros(32))
+
+    def forward(self, tokens, tree, state=None):
+        _, accepted, next_state, hidden = super().forward(tokens, tree, state)
+        hidden = hidden.flatten(2)
+        logits = self.head(hidden * self.read_scale + self.read_bias)
+        return logits, accepted, next_state, hidden
+
+
+class ANCTaskAdapter(nn.Module):
+    """Adapt ANC time-major recurrence to the shared batch-major task API."""
+
+    def __init__(self, integral_memory=False, affine_control=False):
+        super().__init__()
+        if integral_memory and affine_control:
+            raise ValueError("integral memory and affine control are exclusive")
+        if integral_memory:
+            model = IntegralCIMLM()
+        elif affine_control:
+            model = AffineControlLM()
+        else:
+            model = LM()
+        self.model = model.double()
+
+    def forward(self, input_ids, state=None):
+        logits, _, next_state, _ = self.model(input_ids.transpose(0, 1), True, state)
+        return logits.transpose(0, 1), next_state
+
+
+def batch(start, device="cpu"):
+    # Disjoint numeric IDs, shared template. No formal corpus.
+    return torch.tensor([list(f"the red bird visits nest {i:04d} at noon.\n".encode())
+                         for i in range(start, start+8)], device=device).T.contiguous()
+
+
+def loss(model, data, tree):
+    logits, ok, _, _ = model(data[:-1], tree)
+    return nn.functional.cross_entropy(logits.flatten(0, 1), data[1:].flatten()), ok
+
+
+def run(seed, device="cpu"):
+    torch.manual_seed(seed)
+    if device == "cuda":
+        torch.cuda.manual_seed_all(seed)
+    a = LM().to(device).double()
+    b = copy.deepcopy(a)
+    opts = [torch.optim.AdamW(m.parameters(), lr=.01) for m in (a,b)]
+    val = batch(9000, device=device)
+    empty_state = torch.randn(8, 8, 4, dtype=torch.float64, device=device)
+    empty_logits, empty_ok, carried_state, empty_hidden = b(
+        torch.empty(0, 8, dtype=torch.long, device=device), True, empty_state)
+    assert empty_logits.shape == (0, 8, 256)
+    assert empty_hidden.shape == (0, 8, 8, 4)
+    assert empty_ok == 0 and carried_state is empty_state
+    try:
+        b(torch.empty(0, 8, dtype=torch.long, device=device), True,
+          torch.zeros(7, 8, 4, dtype=torch.float64, device=device))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("state batch mismatch was accepted")
+    before = loss(a, val, False)[0].item()/math.log(2)
+    direct = 0
+    peak = dict(loss=0., grad=0., weight=0.)
+
+    def check(key, u, v):
+        torch.testing.assert_close(u, v, atol=1e-8, rtol=0)
+        peak[key] = max(peak[key], (u-v).detach().abs().max().item())
+
+    for step in range(32):
+        data = batch(8*step, device=device)
+        for opt in opts:
+            opt.zero_grad(set_to_none=True)
+        left, _ = loss(a, data, False)
+        right, ok = loss(b, data, True)
+        direct += ok
+        check('loss', left, right)
+        left.backward()
+        right.backward()
+        for p,q in zip(a.parameters(), b.parameters()):
+            check('grad', p.grad, q.grad)
+        for opt in opts:
+            opt.step()
+        for p,q in zip(a.parameters(), b.parameters()):
+            check('weight', p, q)
+    with torch.no_grad():
+        ref, _ = loss(a, val, False)
+        result, accepted = loss(b, val, True)
+        check('loss', ref, result)
+        after = result.item()/math.log(2)
+        altered = val.clone()
+        altered[16:] = (altered[16:]+1)%256
+        check_prefix = b(val, True)[0][:16]
+        torch.testing.assert_close(check_prefix, b(altered, True)[0][:16], atol=1e-9, rtol=0)
+        tokens = val[:-1]
+        full_logits, _, _, _ = b(tokens, True)
+        chunk_logits = []
+        state = None
+        for chunk in tokens.split(7):
+            logits, _, state, _ = b(chunk, True, state)
+            chunk_logits.append(logits)
+        torch.testing.assert_close(torch.cat(chunk_logits), full_logits,
+                                   atol=1e-9, rtol=0)
+    full_logits, _, _, _ = b(tokens, True)
+    probe = torch.randn_like(full_logits)
+    full_grads = torch.autograd.grad((full_logits * probe).sum(), tuple(b.parameters()))
+    stream_grad_error = 0.
+    for width in (1, 7, 13, 64):
+        chunk_logits = []
+        state = None
+        for chunk in tokens.split(width):
+            logits, _, state, _ = b(chunk, True, state)
+            chunk_logits.append(logits)
+        chunked_logits = torch.cat(chunk_logits)
+        torch.testing.assert_close(chunked_logits, full_logits, atol=1e-9, rtol=0)
+        chunked_grads = torch.autograd.grad(
+            (chunked_logits * probe).sum(), tuple(b.parameters()))
+        for full, chunked in zip(full_grads, chunked_grads):
+            torch.testing.assert_close(full, chunked, atol=1e-8, rtol=0)
+            stream_grad_error = max(
+                stream_grad_error, (full - chunked).abs().max().item())
+    assert direct == 32 and accepted and after < before
+    print(dict(seed=seed, params=sum(p.numel() for p in a.parameters()),
+               direct=direct, initial_bpb=before, final_bpb=after,
+               stream_grad_error=stream_grad_error, peak=peak))
+
+
+def run_integral_candidate(seed, device="cpu"):
+    torch.manual_seed(seed + 1000)
+    if device == "cuda":
+        torch.cuda.manual_seed_all(seed + 1000)
+    model = IntegralCIMLM().to(device).double()
+    torch.manual_seed(seed + 1000)
+    if device == "cuda":
+        torch.cuda.manual_seed_all(seed + 1000)
+    control = AffineControlLM().to(device).double()
+    assert sum(p.numel() for p in model.parameters()) == sum(
+        p.numel() for p in control.parameters())
+    optimizers = [torch.optim.AdamW(candidate.parameters(), lr=.01)
+                  for candidate in (model, control)]
+    validation = batch(9000, device=device)
+    before = loss(model, validation, True)[0].item() / math.log(2)
+    control_before = loss(control, validation, True)[0].item() / math.log(2)
+    for step in range(12):
+        data = batch(step * 8, device=device)
+        for optimizer, candidate in zip(optimizers, (model, control)):
+            optimizer.zero_grad(set_to_none=True)
+            objective, _ = loss(candidate, data, True)
+            objective.backward()
+            assert all(p.grad is not None and torch.isfinite(p.grad).all()
+                       for p in candidate.parameters())
+            optimizer.step()
+    after = loss(model, validation, True)[0].item() / math.log(2)
+    control_after = loss(control, validation, True)[0].item() / math.log(2)
+
+    tokens = validation[:-1]
+    full_logits, _, _, _ = model(tokens, True)
+    probe = torch.randn_like(full_logits)
+    full_grads = torch.autograd.grad((full_logits * probe).sum(), tuple(model.parameters()))
+    stream_grad_error = 0.
+    for width in (1, 7, 13, 64):
+        state = None
+        chunks = []
+        for token_chunk in tokens.split(width):
+            logits, _, state, _ = model(token_chunk, True, state)
+            chunks.append(logits)
+        streamed_logits = torch.cat(chunks)
+        torch.testing.assert_close(streamed_logits, full_logits, atol=1e-9, rtol=0)
+        streamed_grads = torch.autograd.grad(
+            (streamed_logits * probe).sum(), tuple(model.parameters()))
+        for full, streamed in zip(full_grads, streamed_grads):
+            torch.testing.assert_close(full, streamed, atol=1e-8, rtol=0)
+            stream_grad_error = max(
+                stream_grad_error, (full - streamed).abs().max().item())
+    print(dict(candidate="ANC-CIM", control="matched affine readout", seed=seed,
+               params=sum(p.numel() for p in model.parameters()),
+               initial_bpb=before, final_bpb=after,
+               control_initial_bpb=control_before,
+               control_final_bpb=control_after,
+               stream_grad_error=stream_grad_error), flush=True)
+
+
+def run_task_adapter_contract(device="cpu"):
+    import sys
+    from pathlib import Path
+
+    source_root = Path(__file__).resolve().parents[1] / "src"
+    sys.path.insert(0, str(source_root))
+    from agi_ai.benchmark import delayed_retrieval
+    from train_task_model import evaluate, example_loss
+
+    torch.manual_seed(311)
+    if device == "cuda":
+        torch.cuda.manual_seed_all(311)
+    tokens = torch.randint(0, 256, (2, 9), dtype=torch.long, device=device)
+    models = [
+        ANCTaskAdapter().to(device),
+        ANCTaskAdapter(integral_memory=True).to(device),
+        ANCTaskAdapter(affine_control=True).to(device),
+    ]
+    parameter_counts = [sum(parameter.numel() for parameter in model.parameters())
+                        for model in models]
+    assert parameter_counts[1] == parameter_counts[2]
+    task = delayed_retrieval(311, 1, "train")[0]
+    for model in models:
+        task_loss = example_loss(model, task, torch.device(device))
+        assert torch.isfinite(task_loss)
+        task_loss.backward()
+        model.zero_grad(set_to_none=True)
+        logits, state = model(tokens)
+        assert logits.shape == (2, 9, 256)
+        next_logits, next_state = model(tokens[:, :1], state=state)
+        assert next_logits.shape == (2, 1, 256)
+        assert torch.isfinite(next_logits).all()
+        objective = logits.square().mean()
+        objective.backward()
+        assert all(parameter.grad is not None and torch.isfinite(parameter.grad).all()
+                   for parameter in model.parameters())
+
+    train_examples = delayed_retrieval(311, 8, "train")
+    ood_examples = delayed_retrieval(311, 8, "ood")
+    pilot_results = {}
+    for pilot_seed in (17, 29, 43):
+        pilot_results[str(pilot_seed)] = {}
+        for name, affine_control in (("ANC-CIM", False), ("ANC-affine-control", True)):
+            torch.manual_seed(pilot_seed)
+            if device == "cuda":
+                torch.cuda.manual_seed_all(pilot_seed)
+            model = ANCTaskAdapter(integral_memory=not affine_control,
+                                   affine_control=affine_control).to(device)
+            optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+            initial_loss = None
+            final_loss = None
+            for step in range(200):
+                optimizer.zero_grad(set_to_none=True)
+                loss = example_loss(model, train_examples[step % len(train_examples)],
+                                    torch.device(device))
+                if initial_loss is None:
+                    initial_loss = float(loss.detach().cpu())
+                final_loss = float(loss.detach().cpu())
+                loss.backward()
+                optimizer.step()
+            pilot_results[str(pilot_seed)][name] = {
+                "train": evaluate(model, train_examples, torch.device(device), 8),
+                "ood": evaluate(model, ood_examples, torch.device(device), 8),
+                "updates": 200,
+                "training_examples": len(train_examples),
+                "initial_loss_nats_per_byte": initial_loss,
+                "final_loss_nats_per_byte": final_loss,
+            }
+    print(dict(task_adapter="ANC, ANC-CIM, and matched control",
+               parameter_counts=parameter_counts, device=device, stream=True,
+               delayed_retrieval_pilot=pilot_results), flush=True)
+
+
+if __name__ == '__main__':
+    import os
+    torch.set_num_threads(1)
+    if os.environ.get("ANC_CUDA_CONTRACT") == "1":
+        assert torch.cuda.is_available(), "CUDA contract requested without CUDA"
+        for seed in (17, 29, 43):
+            run(seed, device="cuda")
+            run_integral_candidate(seed, device="cuda")
+        run_task_adapter_contract(device="cuda")
+    else:
+        for seed in (17, 29, 43):
+            run(seed)
+            run_integral_candidate(seed)
+        run_task_adapter_contract()
