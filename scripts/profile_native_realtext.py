@@ -15,6 +15,7 @@ def main():
         p.add_argument("--" + key, type=Path, required=True)
     p.add_argument("--device", choices=("cpu", "cuda"), required=True)
     p.add_argument("--steps", type=int, default=24)
+    p.add_argument("--sequence", type=int, default=128, choices=range(2,2049), metavar="2..2048")
     p.add_argument("--warmup", type=int, default=2)
     args = p.parse_args()
     if args.device == "cuda" and not torch.cuda.is_available():
@@ -39,7 +40,7 @@ def main():
                         *base, "--out", str(run), "--device", args.device,
                         "--seed", "17", "--steps", str(args.steps), "--reversible",
                         "--paired-block-policy", policy, "--profile-optimizer",
-                        "--profile-warmup-steps", str(args.warmup), *extra], check=True)
+                        "--profile-warmup-steps", str(args.warmup), "--profile-sequence", str(args.sequence), *extra], check=True)
         subprocess.run([sys.executable, str(scripts/"evaluate_native_realtext.py"),
                         *base, "--training-output", str(run),
                         "--report", str(run/"eval.json"), "--profiled-trainer",
@@ -52,7 +53,9 @@ def main():
         provenance = {k: info[k] for k in (
             "trainer_sha", "source_archive_sha256", "splits", "tokenizer_sha256",
             "tokenizer_profile_sha256", "seed", "steps", "tokens_seen", "validation_nll_before")}
-        assert info["device"] == args.device and not info["test_evaluated"]
+        assert (info["device"], info["sequence_length"], info["tokens_seen"]) == (
+            args.device, args.sequence, args.steps*(args.sequence-1))
+        assert not info["test_evaluated"]
         assert info["rematerialization_policy"] == policy and info["uninterrupted"] == uninterrupted
         assert not score["sealed_test_scored"]
         immutable_eval = [{"path": d["path"], "excerpt_sha256": d["excerpt_sha256"],
@@ -63,7 +66,7 @@ def main():
         for i, data in enumerate(profiles):
             span = args.steps if uninterrupted else args.steps//2
             assert len(data["rows"]) == span-args.warmup and data["targets_per_second"] > 0
-            assert data["device"] == args.device and data["policy"] == policy
+            assert data["device"] == args.device and data["policy"] == policy and data["sequence"] == args.sequence
             assert data["segment_start"] == i*span and data["resume"] == (i != 0)
             for row in data["rows"]:
                 if args.device == "cpu":
