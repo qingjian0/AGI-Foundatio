@@ -193,7 +193,11 @@ def main():
     parser.add_argument("--profile-sequence", type=int)
     parser.add_argument("--profile-warmup-steps", type=int, default=2)
     parser.add_argument("--uninterrupted", action="store_true")
+    parser.add_argument("--architecture-window", type=int, choices=(0,64))
     args = parser.parse_args()
+    if args.architecture_window is not None and (
+            args.paired_block_policy != "eager" or args.profile_optimizer):
+        parser.error("Window comparison requires eager paired policy without profiler")
     if args.profile_sequence is not None and (not args.profile_optimizer or not 2 <= args.profile_sequence <= 2048):
         parser.error('--profile-sequence requires profiling and a length from 2 to 2048')
     sequence_length = args.profile_sequence or SEQ
@@ -215,6 +219,8 @@ def main():
         expected_rev = '3683a8760a859428a3a592da89d5c2d1dc4135ec'
     if args.profile_optimizer:
         expected_rev = "14ae9e1258052db41c671d7d932f589cf7f2690f"
+    if args.architecture_window is not None:
+        expected_rev = "3995a33d8e20102eb354e12d0e19a0a0690b1832"
     if actual != expected_rev or dirty:
         raise ValueError(f"Expected clean trainer revision {expected_rev}")
     if args.steps < 4 or args.steps % 2:
@@ -274,7 +280,9 @@ def main():
         return loss
 
     torch.manual_seed(args.seed)
-    initial = AGI100MLM(LMConfig()).to(device)
+    arch_kwargs = ({"attention_window": args.architecture_window}
+                   if args.architecture_window is not None else {})
+    initial = AGI100MLM(LMConfig(), **arch_kwargs).to(device)
     actual_parameters = sum(p.numel() for p in initial.parameters() if p.requires_grad)
     if actual_parameters != EXPECTED_PARAMETERS:
         raise ValueError(f"Unexpected parameter count: {actual_parameters}")
@@ -299,6 +307,8 @@ def main():
         base_args += ["--flat-resume-profile", profile, "--flat-resume-tokenizer", model_path]
     if args.paired_block_policy == 'block-nonreentrant-v1':
         base_args += ['--rematerialize-blocks']
+    if args.architecture_window is not None:
+        base_args += ['--attention-window', args.architecture_window]
     def profile_args(segment):
         return (["--profile-optimizer-json", out/f"profile-{segment}.json",
                  "--profile-warmup-steps", args.profile_warmup_steps]
@@ -314,7 +324,9 @@ def main():
         raise RuntimeError("Checkpoint failed to bind the reversible tokenizer profile")
     if (stored["step"], stored["tokens_seen"]) != (args.steps, tokens_seen):
         raise RuntimeError("Incorrect resumed checkpoint state")
-    final = AGI100MLM(LMConfig(**stored["config"]))
+    if args.architecture_window is not None and stored.get("attention_window") != args.architecture_window:
+        raise ValueError("Actual trainer window differs")
+    final = AGI100MLM(LMConfig(**stored["config"]), **arch_kwargs)
     final.load_state_dict(stored["model"])
     stored_policy = stored.get("rematerialization_policy")
     del stored
@@ -356,6 +368,8 @@ def main():
             "steps": 0, "training_targets": 0, "seed": args.seed,
             "state_tensor_sha256": initial_digest,
         }
+    if args.architecture_window is not None:
+        digest['attention_window'] = args.architecture_window
     if args.profile_optimizer:
         digest['optimizer_profiles'] = [json.loads((out/f"profile-{part}.json").read_text())
                                         for part in ("a",) if args.uninterrupted] if args.uninterrupted else [
