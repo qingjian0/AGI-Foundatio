@@ -26,6 +26,9 @@ class Memory(LM):
             slots = slots + key*(beta[:,t]*(values[:,t]-old))[:,None,:]
         return slots
 
+    def read_slots(self, slots, q):
+        return slots[torch.arange(q.numel(), device=q.device), q-65]
+
     def forward(self, k, v, q, mode='on'):
         prefix = torch.stack((k,v), dim=-1).flatten(1)
         seq = torch.cat((prefix,q[:,None]),1).T
@@ -57,7 +60,7 @@ class Memory(LM):
                 for kc, vc in zip(k.split(width,1),v.split(width,1)):
                     carried = self.write_slots(kc,vc,carried)
                 torch.testing.assert_close(carried,slots,atol=1e-9,rtol=0)
-        read = slots[torch.arange(len(k)),q-65]
+        read = self.read_slots(slots,q)
         bonus = nn.functional.pad(read,(128,96))
         return logits[-1]+self.scale.exp()*bonus, direct
 
@@ -113,6 +116,12 @@ def run(seed):
                     assert torch.isfinite(logits).all()
                     accepted += ok
                     return logits.argmax(-1)
+                # Query a carried state without replaying the original prefix.
+                carried = None
+                for kc, vc in zip(k.split(3,1),v.split(3,1)):
+                    carried = m.write_slots(kc,vc,carried)
+                assert (m.read_slots(carried,q).argmax(-1)+128 == new).all()
+                assert (m.read_slots(carried,u).argmax(-1)+128 == kept).all()
                 p = predict(v,q)
                 hit = p==new
                 totals += torch.stack([hit,p==old,hit & (predict(swap,q)==old),
