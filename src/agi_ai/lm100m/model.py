@@ -210,5 +210,28 @@ class AGI100MLM(nn.Module):
             )
         return result
 
+    @torch.no_grad()
+    def stream(self, input_ids, states=None):
+        """ANC inference with one fixed-size recurrent state per layer."""
+        if self.config.architecture != "anc":
+            raise ValueError("stream requires ANC architecture")
+        if self.training:
+            raise ValueError("stream requires eval mode")
+        if input_ids.ndim != 2 or input_ids.shape[1] == 0:
+            raise ValueError("expected nonempty [batch, sequence] input")
+        if states is None:
+            states = [None] * len(self.blocks)
+        if len(states) != len(self.blocks):
+            raise ValueError("one state required per block")
+        x = self.token_embedding(input_ids)
+        next_states = []
+        for block, state in zip(self.blocks, states):
+            y, state = block.attn.stream(block.attn_norm(x), state,
+                                         chunk_size=self.config.anc_chunk_size if x.shape[1] > 1 else 0)
+            x = x + y
+            x = x + block.ffn(block.ffn_norm(x))
+            next_states.append(state)
+        return {"logits": self.lm_head(self.final_norm(x)), "states": tuple(next_states)}
+
     def trainable_parameter_count(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
