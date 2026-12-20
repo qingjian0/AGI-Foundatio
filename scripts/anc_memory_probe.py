@@ -38,7 +38,7 @@ class Memory(LM):
     def forward(self, k, v, q, mode='on'):
         prefix = torch.stack((k,v), dim=-1).flatten(1)
         seq = torch.cat((prefix,q[:,None]),1).T
-        logits, direct, _ = super().forward(seq, True)
+        logits, direct, _, _ = super().forward(seq, True)
         if not self.training and seq.size(0) > 11:
             all_direct = []
             for width in (3, 7, 11):
