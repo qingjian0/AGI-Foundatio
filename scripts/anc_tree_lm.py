@@ -38,7 +38,7 @@ class IntegralCIMLM(LM):
 
     def __init__(self):
         super().__init__()
-        self.decay_logit = nn.Parameter(torch.tensor(2.0))
+        self.decay_logit = nn.Parameter(torch.full((32,), 2.0))
         self.read_mix_logit = nn.Parameter(torch.full((32,), 2.1972246))
 
     def forward(self, tokens, tree, state=None):
@@ -70,7 +70,7 @@ class AffineControlLM(LM):
 
     def __init__(self):
         super().__init__()
-        self.read_scale = nn.Parameter(torch.ones(()))
+        self.read_scale = nn.Parameter(torch.ones(32))
         self.read_bias = nn.Parameter(torch.zeros(32))
 
     def forward(self, tokens, tree, state=None):
