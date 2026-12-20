@@ -1,12 +1,11 @@
 """Synthetic explicit byte slots, tied copy readout, learned delta gate."""
-import torch
 from copy import deepcopy
-from torch import nn
-from torch.nn.functional import one_hot, cross_entropy
+
+import torch
 from anc_tree_lm import LM
-
-
 from anc_tree_vjp import Tree
+from torch import nn
+from torch.nn.functional import cross_entropy, one_hot
 
 
 class Memory(LM):
@@ -323,8 +322,9 @@ def sparse_slot_contract(seed, device="cpu"):
         remat_bytes = saved_bytes(lambda idx=idx, args=args: checkpoint(
             SlotBidirectionalAdjoint.apply, idx, *args, use_reentrant=False))
         print("slot_saved_storage_bytes", idx.shape, full_bytes, remat_bytes)
-        import time as _clock
         import statistics as _stats
+        import time as _clock
+
         def peak_cuda_bytes(fn, idx=idx, args=args, cotangent=cotangent):
             if not idx.is_cuda:
                 return None
@@ -338,11 +338,11 @@ def sparse_slot_contract(seed, device="cpu"):
             allocated = torch.cuda.max_memory_allocated(device)
             reserved = torch.cuda.max_memory_reserved(device)
             assert allocated >= baseline
-            return dict(baseline=baseline, allocated=allocated,
-                        incremental=allocated-baseline,
-                        reserved_baseline=reserved_baseline,
-                        reserved=reserved,
-                        reserved_incremental=max(0, reserved-reserved_baseline))
+            return {"baseline": baseline, "allocated": allocated,
+                        "incremental": allocated-baseline,
+                        "reserved_baseline": reserved_baseline,
+                        "reserved": reserved,
+                        "reserved_incremental": max(0, reserved-reserved_baseline)}
         def measure(fn, idx=idx, args=args, cotangent=cotangent):
             def sync():
                 if idx.is_cuda:
@@ -419,10 +419,10 @@ def sparse_slot_contract(seed, device="cpu"):
 
         for left, right in zip(expected, actual):
             torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
-        print(dict(seed=seed, sparse_slots=slots, length=length, pattern=pattern,
-                   output_error=(y-z).abs().max().item(),
-                   gradient_error=max((l-r).abs().max().item()
-                                      for l,r in zip(expected,actual))),flush=True)
+        print({"seed": seed, "sparse_slots": slots, "length": length, "pattern": pattern,
+                   "output_error": (y-z).abs().max().item(),
+                   "gradient_error": max((l-r).abs().max().item()
+                                      for l,r in zip(expected,actual))},flush=True)
     target_device = torch.device(device)
     # rng is a CPU generator. Draw on CPU before moving to the target
     # device; passing it directly to CUDA torch.randn is invalid.
@@ -445,12 +445,13 @@ def sparse_slot_contract(seed, device="cpu"):
         assert gv.shape == empty_values.shape and gv.numel() == 0
         assert gb.shape == empty_beta.shape and gb.numel() == 0
         torch.testing.assert_close(gi, cotangent, atol=0, rtol=0)
-    print(dict(seed=seed, device=str(target_device), empty_vjp_backends=3,
-               initial_cotangent_exact=True), flush=True)
+    print({"seed": seed, "device": str(target_device), "empty_vjp_backends": 3,
+               "initial_cotangent_exact": True}, flush=True)
     # Compare dense/sparse forward on a wider workload, avoiding slow
     # sequential reference here. Earlier probes establish both paths' parity.
-    from time import perf_counter
     from statistics import median
+    from time import perf_counter
+
     with torch.no_grad():
         device_rng = torch.Generator(device=target_device).manual_seed(8300 + seed)
         for slots, length in ((32, 1024), (1024, 2048), (4096, 2048)):
@@ -478,10 +479,10 @@ def sparse_slot_contract(seed, device="cpu"):
                         torch.cuda.synchronize(target_device)
                     samples.append((perf_counter()-start)*1000)
                 times[name] = median(samples)
-            print(dict(seed=seed,sparse_bench_slots=slots,length=length,
-                       milliseconds=times,speedup=times["dense"]/times["sparse"],
-                       dense_factor_elements=2*slots*length,
-                       sparse_factor_elements=2*length),flush=True)
+            print({"seed": seed,"sparse_bench_slots": slots,"length": length,
+                       "milliseconds": times,"speedup": times["dense"]/times["sparse"],
+                       "dense_factor_elements": 2*slots*length,
+                       "sparse_factor_elements": 2*length},flush=True)
 
 
 def slot_reference(indices, values, beta, initial):
@@ -496,8 +497,9 @@ def slot_reference(indices, values, beta, initial):
 
 def slot_scan_contract(seed):
     """Compare forward and all continuous input gradients; time only writes."""
-    from time import perf_counter
     from statistics import median
+    from time import perf_counter
+
     rng = torch.Generator().manual_seed(3000+seed)
     # Empty streams must preserve the initial slot state without allocating
     # address-dependent intermediates. This is required for chunk boundaries.
@@ -526,10 +528,10 @@ def slot_scan_contract(seed):
         actual = torch.autograd.grad(z,args,cotangent)
         for left,right in zip(expected,actual):
             torch.testing.assert_close(left,right,atol=1e-9,rtol=0)
-        print(dict(seed=seed,slot_scan_length=length,
-                   output_error=(y-z).abs().max().item(),
-                   gradient_error=max((l-r).abs().max().item()
-                                      for l,r in zip(expected,actual))),flush=True)
+        print({"seed": seed,"slot_scan_length": length,
+                   "output_error": (y-z).abs().max().item(),
+                   "gradient_error": max((l-r).abs().max().item()
+                                      for l,r in zip(expected,actual))},flush=True)
     with torch.no_grad():
         for length in (17,128,1024):
             index = torch.randint(0,32,(32,length),generator=rng)
@@ -545,8 +547,8 @@ def slot_scan_contract(seed):
                     fn(index,*args)
                     samples.append((perf_counter()-start)*1000)
                 times[name] = median(samples)
-            print(dict(seed=seed,slot_benchmark_length=length,ms=times,
-                       speedup=times["reference"]/times["scan"]),flush=True)
+            print({"seed": seed,"slot_benchmark_length": length,"ms": times,
+                       "speedup": times["reference"]/times["scan"]},flush=True)
 
 
 
@@ -589,10 +591,10 @@ def sparse_slot_precision_contract():
         for got,want in zip(gy,gr):
             torch.testing.assert_close(got.double(),want,atol=eps,rtol=eps)
         torch.testing.assert_close(y.double(),ref,atol=eps,rtol=eps)
-        print(dict(slot_precision=str(dtype), length=length,
-                   expected=expected, actual=actual.item(), error=error,
-                   max_gradient_error=max((a.double()-b).abs().max().item()
-                                          for a,b in zip(gy,gr))),flush=True)
+        print({"slot_precision": str(dtype), "length": length,
+                   "expected": expected, "actual": actual.item(), "error": error,
+                   "max_gradient_error": max((a.double()-b).abs().max().item()
+                                          for a,b in zip(gy,gr))},flush=True)
 
 
 def draw(r,b,n):
@@ -614,7 +616,7 @@ def run(seed):
     opt = torch.optim.AdamW(m.parameters(),lr=.03)
     rng = torch.Generator().manual_seed(seed)
     direct = 0
-    peaks = dict(logits=0.,grad=0.,weight=0.,loss=0.)
+    peaks = {"logits": 0.,"grad": 0.,"weight": 0.,"loss": 0.}
     for i in range(80):
         k,v,q,u = draw(rng,32,4)
         keep = torch.rand(32,generator=rng)<.5
@@ -646,7 +648,7 @@ def run(seed):
         for left,right in zip(reference.parameters(),m.parameters()):
             torch.testing.assert_close(left,right,atol=1e-9,rtol=0)
             peaks["weight"] = max(peaks["weight"],(left-right).abs().max().item())
-    print(dict(seed=seed,slot_paired_steps=80,peak_errors=peaks),flush=True)
+    print({"seed": seed,"slot_paired_steps": 80,"peak_errors": peaks},flush=True)
     reference.eval()
     m.eval()
     with torch.no_grad():
@@ -661,7 +663,7 @@ def run(seed):
         base = (hist @ query.unsqueeze(-1)).square().sum((1,2)) + .1*query.square().sum(-1)
         cost = (hist @ u.unsqueeze(-1)).square().sum((1,2)) + .1*u.square().sum(-1)
         assert (cost <= base+1e-9).all()
-        print(dict(seed=seed,geometry_cases=32,baseline_cost=base.mean().item(),preconditioned_cost=cost.mean().item()),flush=True)
+        print({"seed": seed,"geometry_cases": 32,"baseline_cost": base.mean().item(),"preconditioned_cost": cost.mean().item()},flush=True)
         # Independent pointer chains: values encode the next key index.
         chain_rng = torch.Generator().manual_seed(seed+1000)
         for hops in (2,4,8,16):
@@ -677,7 +679,7 @@ def run(seed):
                 for h in range(hops):
                     q = m.read_slots(slots,q).argmax(-1)+65
                     assert (q == path[:,h+1]+65).all()
-            print(dict(seed=seed,hops=hops,chains=256,all_steps_correct=True),flush=True)
+            print({"seed": seed,"hops": hops,"chains": 256,"all_steps_correct": True},flush=True)
         for n, shuffled in ((4,False),(16,False),(4,True),(16,True)):
             r = torch.Generator().manual_seed(907+n)
             totals = torch.zeros(6,dtype=torch.long)
@@ -739,13 +741,13 @@ def run(seed):
                 totals += torch.stack([hit,p==old,hit & (predict(swap,q)==old),
                     predict(v,u)==kept,predict(v,q,'off')==new,
                     predict(v,q,'rotate')==new]).sum(1)
-            print(dict(seed=seed,shuffled=shuffled,keys=n,maps=256,train_direct=direct,
-                       train_direct_denominator=80,all_chunks_direct=accepted,
-                       all_chunks_direct_denominator=40,
-                       full_direct=full_direct,full_direct_denominator=40,
-                       peak_chunk_logit_error=peak_chunk_logit_error,
-                       counts=dict(zip(('new','stale','both_orders','retain','off','rotate'),
-                                       totals.tolist()))),flush=True)
+            print({"seed": seed,"shuffled": shuffled,"keys": n,"maps": 256,"train_direct": direct,
+                       "train_direct_denominator": 80,"all_chunks_direct": accepted,
+                       "all_chunks_direct_denominator": 40,
+                       "full_direct": full_direct,"full_direct_denominator": 40,
+                       "peak_chunk_logit_error": peak_chunk_logit_error,
+                       "counts": dict(zip(('new','stale','both_orders','retain','off','rotate'),
+                                       totals.tolist()))},flush=True)
             assert direct == 80 and accepted == 40
             assert peak_chunk_logit_error <= 1e-9
             assert totals[:4].tolist() == [256,0,256,256]
