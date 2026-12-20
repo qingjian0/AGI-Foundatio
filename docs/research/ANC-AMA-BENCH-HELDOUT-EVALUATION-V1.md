@@ -18,8 +18,8 @@ Related evidence changes the design:
 
 ## Data and provenance contract
 
-The adapter accepts the official Open-Ended QA JSONL and pins the dataset repository revision. It writes:
-- episodes.jsonl: each episode, action/observation events, stable event IDs, observation hashes, temporal edges and repeated-state links.
+The adapter accepts the official Open-Ended QA JSONL and pins the dataset repository revision. Structured tool actions and observations are preserved as parsed JSON and separately canonicalized for lexical indexing; the adapter does not assume every event payload is a plain string. It writes:
+- episodes.jsonl: each episode, raw structured action/observation events plus canonical searchable text, stable event IDs, observation hashes, temporal edges and repeated-state links.
 - tasks.jsonl: each expert QA item, type, question UUID, gold answer and explicit step references extracted from the question.
 - summary.json: source SHA-256, output hashes, dataset revision/license/split, counts and evidence-annotation coverage.
 

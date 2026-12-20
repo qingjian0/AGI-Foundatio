@@ -34,6 +34,14 @@ def stable_json_line(value: dict[str, Any]) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
+def _event_text(value: Any) -> str:
+    if isinstance(value, str):
+        return value
+    if value is None:
+        return ""
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
 def extract_turn_references(question: str, *, max_references: int = 64) -> list[int]:
     """Extract explicit step/turn references, including compact 'steps 4 and 5' forms."""
     if not isinstance(question, str):
@@ -77,17 +85,21 @@ def _validate_episode(record: object, line_number: int) -> dict[str, Any]:
         turn_idx = raw_event.get("turn_idx")
         action = raw_event.get("action")
         observation = raw_event.get("observation")
-        if type(turn_idx) is not int or turn_idx <= previous_turn:
-            raise TypeError(f"line {line_number}: turn_idx must be an increasing integer")
-        if not isinstance(action, str) or not isinstance(observation, str):
-            raise TypeError(f"line {line_number}: action and observation must be text")
-        observation_hash = hashlib.sha256(observation.encode("utf-8")).hexdigest()
+        if type(turn_idx) is not int:
+            raise TypeError(f"line {line_number}: turn_idx must be an integer")
+        if turn_idx <= previous_turn:
+            raise ValueError(f"line {line_number}: turn_idx must be strictly increasing")
+        action_text = _event_text(action)
+        observation_text = _event_text(observation)
+        observation_hash = hashlib.sha256(observation_text.encode("utf-8")).hexdigest()
         event_id = f"{episode_id}:{turn_idx}"
         event = {
             "event_id": event_id,
             "turn_idx": turn_idx,
             "action": action,
             "observation": observation,
+            "action_text": action_text,
+            "observation_text": observation_text,
             "observation_sha256": observation_hash,
             "repeated_observation_of": previous_observation_hash.get(observation_hash),
         }
@@ -317,7 +329,11 @@ def retrieve_event_indices(
         random.Random(seed).shuffle(order)
         return order
 
-    documents = [event["action"] + " " + event["observation"] for event in events]
+    documents = [
+        event.get("action_text", _event_text(event.get("action", ""))) + " "
+        + event.get("observation_text", _event_text(event.get("observation", "")))
+        for event in events
+    ]
     scores = BM25Index(documents).score(question)
     ranked = sorted(range(len(events)), key=lambda pos: (-scores[pos], events[pos]["turn_idx"]))
     if method == "bm25":

@@ -80,6 +80,18 @@ def test_prepare_manifest_preserves_test_split_and_builds_event_graph(tmp_path: 
     assert tasks[1]["evidence_supervision"] is False
 
 
+def test_structured_action_and_observation_payloads_are_preserved() -> None:
+    row = _episode()
+    row["trajectory"][1]["action"] = {"tool": "click", "args": {"x": 1}}
+    row["trajectory"][1]["observation"] = {"url": "https://example.test", "text": "red door opens"}
+    parsed = __import__("agi_ai.ama_bench", fromlist=["_validate_episode"])._validate_episode(row, 1)
+    event = parsed["trajectory"][1]
+    assert event["action"] == {"tool": "click", "args": {"x": 1}}
+    assert '"tool":"click"' in event["action_text"]
+    assert event["observation"]["text"] == "red door opens"
+    assert "red door opens" in event["observation_text"]
+
+
 def test_bm25_retrieval_does_not_depend_on_gold_answer() -> None:
     events = _episode()["trajectory"]
     first = retrieve_event_indices(
