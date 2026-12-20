@@ -39,6 +39,7 @@ class Memory(LM):
         prefix = torch.stack((k,v), dim=-1).flatten(1)
         seq = torch.cat((prefix,q[:,None]),1).T
         logits, direct, _, _ = super().forward(seq, True)
+        self.last_full_direct = int(direct)
         self.last_chunk_error = 0.0
         if not self.training:
             all_direct = []
@@ -57,7 +58,10 @@ class Memory(LM):
                     self.last_chunk_error, (last - logits[-1]).abs().max().item())
                 all_direct.extend(flags)
             logits = last[None]
-            direct = int(bool(direct) and all(all_direct))
+            # The full scan may use its certified exact fallback. This is
+            # diagnostic, not a failed chunk: the contract requires *all
+            # chunks* to be direct, while retaining the full scan as oracle.
+            direct = int(all(all_direct))
         if mode == 'off':
             return logits[-1], direct
         if mode == 'rotate':
@@ -678,6 +682,7 @@ def run(seed):
             r = torch.Generator().manual_seed(907+n)
             totals = torch.zeros(6,dtype=torch.long)
             accepted = 0
+            full_direct = 0
             peak_chunk_logit_error = 0.0
             for _ in range(8):
                 k,v,q,u = draw(r,32,n)
@@ -695,12 +700,14 @@ def run(seed):
                 swap = v.clone()
                 swap[rows,first], swap[rows,last] = new, old
                 def predict(vals,query,mode='on'):
-                    nonlocal accepted, peak_chunk_logit_error
+                    nonlocal accepted, full_direct, peak_chunk_logit_error
                     logits,ok = m(k,vals,query,mode)
                     expected,ok_ref = reference(k,vals,query,mode)
                     peak_chunk_logit_error = max(peak_chunk_logit_error,
                         m.last_chunk_error, reference.last_chunk_error)
                     assert ok == ok_ref
+                    assert m.last_full_direct == reference.last_full_direct
+                    full_direct += m.last_full_direct
                     torch.testing.assert_close(logits,expected,atol=1e-9,rtol=0)
                     assert torch.isfinite(logits).all()
                     accepted += ok
@@ -735,6 +742,7 @@ def run(seed):
             print(dict(seed=seed,shuffled=shuffled,keys=n,maps=256,train_direct=direct,
                        train_direct_denominator=80,all_chunks_direct=accepted,
                        all_chunks_direct_denominator=40,
+                       full_direct=full_direct,full_direct_denominator=40,
                        peak_chunk_logit_error=peak_chunk_logit_error,
                        counts=dict(zip(('new','stale','both_orders','retain','off','rotate'),
                                        totals.tolist()))),flush=True)
@@ -754,3 +762,4 @@ if __name__ == '__main__':
     sparse_slot_precision_contract()
     for seed in (17,29,43):
         run(seed)
+
