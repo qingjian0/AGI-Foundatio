@@ -6,10 +6,14 @@ the two full-size model instances need not coexist.
 """
 from __future__ import annotations
 
+import argparse
 import gc
 import json
 import platform
+import resource
+import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +50,9 @@ def _state_tensors(state):
 
 
 def run(seed: int = 20261220, sequence_length: int = 8) -> dict[str, Any]:
+    if seed < 0 or sequence_length < 1:
+        raise ValueError("seed must be nonnegative and sequence_length positive")
+    started = time.perf_counter()
     torch.set_num_threads(1)
     torch.manual_seed(seed)
     manifest, candidate = trainer.load_model_candidate(MANIFEST)
@@ -135,8 +142,12 @@ def run(seed: int = 20261220, sequence_length: int = 8) -> dict[str, Any]:
             del logits, state, loss
             gc.collect()
 
+    peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    peak_rss_mib = (
+        peak_rss / (1024 * 1024) if sys.platform == "darwin" else peak_rss / 1024
+    )
     return {
-        "schema_version": "anc-100m-full-model-gradient-parity-v1",
+        "schema_version": "anc-100m-full-model-gradient-parity-v2",
         "evidence_scope": "full_size_random_init_gradient_parity_not_pretraining",
         "python": platform.python_version(),
         "torch": torch.__version__,
@@ -145,6 +156,8 @@ def run(seed: int = 20261220, sequence_length: int = 8) -> dict[str, Any]:
         "batch_size": 1,
         "sequence_length": sequence_length,
         "trainable_parameters": parameter_count,
+        "wall_seconds": time.perf_counter() - started,
+        "process_peak_rss_mib": peak_rss_mib,
         "token_varying_cross_entropy_weights": True,
         "auxiliary_state_losses": ["recurrent", "fast_memory", "slow_memory"],
         "results": rows,
@@ -152,5 +165,9 @@ def run(seed: int = 20261220, sequence_length: int = 8) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    result = run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seed", type=int, default=20261220)
+    parser.add_argument("--sequence-length", type=int, default=8)
+    args = parser.parse_args()
+    result = run(seed=args.seed, sequence_length=args.sequence_length)
     print(json.dumps(result, indent=2))
