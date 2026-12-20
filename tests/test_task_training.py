@@ -4,7 +4,7 @@ import torch
 
 from agi_ai.benchmark import TaskExample
 from agi_ai.foundation import FoundationModel
-from scripts.train_task_model import evaluate, example_loss, generate
+from scripts.train_task_model import ANCTaskAdapter, evaluate, example_loss, generate
 
 
 def test_task_loss_scores_completion_and_backpropagates() -> None:
@@ -31,3 +31,16 @@ def test_evaluation_reports_task_and_global_accuracy() -> None:
     result = evaluate(model, examples, torch.device("cpu"), max_new_bytes=1)
     assert result["total"] == 2
     assert set(result["per_task"]) == {"one", "two"}
+
+
+def test_anc_task_adapter_streams_state_and_backpropagates() -> None:
+    model = ANCTaskAdapter(integral_memory=True)
+    tokens = torch.randint(0, 256, (1, 9), dtype=torch.long)
+    logits, state = model(tokens)
+    assert logits.shape == (1, 9, 256)
+    next_logits, next_state = model(tokens[:, :1], state=state)
+    assert next_logits.shape == (1, 1, 256)
+    assert isinstance(next_state, tuple)
+    loss = logits.square().mean()
+    loss.backward()
+    assert model.model.decay_logit.grad is not None

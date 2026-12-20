@@ -18,6 +18,11 @@ from agi_ai.benchmark import TaskExample, build_suite
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
 
+try:
+    from anc_tree_lm import ANCTaskAdapter
+except ModuleNotFoundError:
+    from scripts.anc_tree_lm import ANCTaskAdapter
+
 
 def _encode(text: str, device: torch.device) -> Tensor:
     return torch.tensor(list(text.encode("utf-8")), dtype=torch.long, device=device)
@@ -83,7 +88,7 @@ def evaluate(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", choices=("a", "b"), required=True)
+    parser.add_argument("--candidate", choices=("a", "b", "anc", "anc-cim"), required=True)
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--examples-per-task", type=int, default=128)
@@ -104,7 +109,13 @@ def main() -> None:
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
     train_examples, ood_examples = build_suite(args.seed, args.examples_per_task)
-    model: nn.Module = FoundationModel() if args.candidate == "a" else FoundationMemoryModel()
+    model: nn.Module
+    if args.candidate == "a":
+        model = FoundationModel()
+    elif args.candidate == "b":
+        model = FoundationMemoryModel()
+    else:
+        model = ANCTaskAdapter(integral_memory=args.candidate == "anc-cim")
     model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     started = time.perf_counter()

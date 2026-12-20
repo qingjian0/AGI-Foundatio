@@ -3,7 +3,10 @@ import copy
 import math
 import torch
 from torch import nn
-from anc_tree_vjp import Tree, reference
+try:
+    from anc_tree_vjp import Tree, reference
+except ModuleNotFoundError:
+    from scripts.anc_tree_vjp import Tree, reference
 
 
 class LM(nn.Module):
@@ -78,6 +81,18 @@ class AffineControlLM(LM):
         hidden = hidden.flatten(2)
         logits = self.head(hidden * self.read_scale + self.read_bias)
         return logits, accepted, next_state, hidden
+
+
+class ANCTaskAdapter(nn.Module):
+    """Adapt ANC time-major recurrence to the shared batch-major task API."""
+
+    def __init__(self, integral_memory=False):
+        super().__init__()
+        self.model = (IntegralCIMLM() if integral_memory else LM()).double()
+
+    def forward(self, input_ids, state=None):
+        logits, _, next_state, _ = self.model(input_ids.transpose(0, 1), True, state)
+        return logits.transpose(0, 1), next_state
 
 
 def batch(start, device="cpu"):
@@ -232,6 +247,25 @@ def run_integral_candidate(seed, device="cpu"):
                stream_grad_error=stream_grad_error), flush=True)
 
 
+def run_task_adapter_contract(device="cpu"):
+    torch.manual_seed(311)
+    if device == "cuda":
+        torch.cuda.manual_seed_all(311)
+    tokens = torch.randint(0, 256, (2, 9), dtype=torch.long, device=device)
+    for integral_memory in (False, True):
+        model = ANCTaskAdapter(integral_memory).to(device)
+        logits, state = model(tokens)
+        assert logits.shape == (2, 9, 256)
+        next_logits, next_state = model(tokens[:, :1], state=state)
+        assert next_logits.shape == (2, 1, 256)
+        assert torch.isfinite(next_logits).all()
+        objective = logits.square().mean()
+        objective.backward()
+        assert all(parameter.grad is not None and torch.isfinite(parameter.grad).all()
+                   for parameter in model.parameters())
+    print(dict(task_adapter="ANC and ANC-CIM", device=device, stream=True), flush=True)
+
+
 if __name__ == '__main__':
     import os
     torch.set_num_threads(1)
@@ -240,7 +274,9 @@ if __name__ == '__main__':
         for seed in (17, 29, 43):
             run(seed, device="cuda")
             run_integral_candidate(seed, device="cuda")
+        run_task_adapter_contract(device="cuda")
     else:
         for seed in (17, 29, 43):
             run(seed)
             run_integral_candidate(seed)
+        run_task_adapter_contract()
