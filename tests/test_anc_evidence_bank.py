@@ -31,6 +31,15 @@ def tiny_candidate(tmp_path):
     return trainer.load_model_candidate(path)[1]
 
 
+def test_evidence_bank_defaults_to_semantic_address_and_allows_dynamic_ablation():
+    bank = ANCEvidenceBank()
+    assert bank.semantic_weight == 1.0
+    assert bank.dynamic_weight == 0.0
+    mixed = ANCEvidenceBank(semantic_weight=0.95, dynamic_weight=0.05)
+    assert mixed.semantic_weight == pytest.approx(0.95)
+    assert mixed.dynamic_weight == pytest.approx(0.05)
+
+
 def test_feature_return_preserves_logits_and_parameter_count(tmp_path):
     model = ANCOmegaModel(tiny_candidate(tmp_path), activation_checkpoint_chunk_size=4).eval()
     tokens = torch.randint(0, 256, (1, 13))

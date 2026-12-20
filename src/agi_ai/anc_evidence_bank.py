@@ -37,9 +37,9 @@ class ANCEvidenceBank:
     """Bounded archive of raw notes addressed by native ANC state features.
 
     Write priority combines recurrent novelty (fast minus slow memory) with
-    semantic diversity. Retrieval combines semantic and dynamic-address
-    similarity. The archive stores CPU tensors to keep persistent notes off
-    the accelerator between reads.
+    semantic diversity. Retrieval defaults to semantic-first addressing with
+    an optional dynamic-residual contribution. The archive stores CPU tensors
+    to keep persistent notes off the accelerator between reads.
     """
 
     def __init__(
@@ -47,8 +47,8 @@ class ANCEvidenceBank:
         *,
         capacity: int = 128,
         max_note_tokens: int = 128,
-        semantic_weight: float = 0.75,
-        dynamic_weight: float = 0.25,
+        semantic_weight: float = 1.0,
+        dynamic_weight: float = 0.0,
     ) -> None:
         if capacity < 1 or max_note_tokens < 1:
             raise ValueError("capacity and max_note_tokens must be positive")
