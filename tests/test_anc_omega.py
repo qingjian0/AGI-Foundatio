@@ -316,11 +316,11 @@ def test_repository_document_training_smoke(tmp_path):
     reason="opt-in 100M CPU optimizer smoke; requires multi-GB RAM",
 )
 @pytest.mark.parametrize("warmup", [False, True])
-@pytest.mark.parametrize("windows", [1, 16])
-def test_full_size_anc_repository_document_step(warmup, windows):
+@pytest.mark.parametrize("windows,seed", [(1, 47), (16, 47), (16, 17), (16, 29)])
+def test_full_size_anc_repository_document_step(warmup, windows, seed):
     """Actually allocate 100M weights and update them; no formal release claim."""
     torch.set_num_threads(2)
-    torch.manual_seed(47)
+    torch.manual_seed(seed)
     _, candidate = trainer.load_model_candidate(MANIFEST)
     raw = (ROOT / "README.md").read_bytes()
     heldout = (ROOT / "docs/anc-certified-scan.md").read_bytes()
@@ -359,6 +359,31 @@ def test_full_size_anc_repository_document_step(warmup, windows):
     assert not torch.equal(previous, recurrent)
     assert all(torch.isfinite(p).all() for p in model.parameters())
     after = heldout_bpb()
+    trajectory = [panel_before, heldout_bpb(panel)]
+    # Interleave adjacent disjoint 9-byte windows within each 128-byte stripe.
+    # Same 16 stripes and same update order for every initialization and arm.
+    steps = 8 if windows == 16 else 1
+    for step in range(1, steps):
+        offsets = range(128 + 9*step, 2176 + 9*step, 128)
+        batch = torch.tensor([list(raw[i:i+9]) for i in offsets])
+        assert batch.shape == (16, 9)
+        model.train()
+        optimizer.zero_grad(set_to_none=True)
+        for group in optimizer.param_groups:
+            group["lr"] = trainer.scheduled_learning_rate(
+                step, 4883, 1e-4, 0.02 if warmup else 0.0,
+            )
+        step_loss = F.cross_entropy(model(batch[:, :-1]).flatten(0, 1), batch[:, 1:].flatten())
+        assert torch.isfinite(step_loss)
+        step_loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+        optimizer.step()
+        trajectory.append(heldout_bpb(panel))
+    assert all(math.isfinite(v) for v in trajectory)
+    print("ANC_TRAJECTORY", json.dumps(dict(
+        seed=seed, windows=windows, warmup=warmup, panel_bpb=trajectory,
+        total_bytes=steps * windows * 8,
+    )), flush=True)
     assert math.isfinite(before) and math.isfinite(after)
     print(json.dumps({
         "evidence_scope": "full_size_100m_cpu_one_step_not_formal_release",
@@ -367,7 +392,7 @@ def test_full_size_anc_repository_document_step(warmup, windows):
         "warmup": warmup,
         "first_lr": lr,
         "panel_initial_bpb": panel_before,
-        "panel_final_bpb": heldout_bpb(panel),
+        "panel_final_bpb": trajectory[1],
         "train_loss_nats": float(loss.detach()),
         "heldout_initial_bpb": before,
         "heldout_final_bpb": after,
