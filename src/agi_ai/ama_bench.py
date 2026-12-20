@@ -7,7 +7,8 @@ import math
 import re
 from collections import Counter
 from pathlib import Path
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 AMA_DATASET_ID = "AMA-bench/AMA-bench"
 AMA_DATASET_REVISION = "a5777378066f53229a94557a7b192435cd027909"
