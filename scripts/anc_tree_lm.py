@@ -198,7 +198,7 @@ def run(seed, device="cpu"):
             stream_grad_error = max(
                 stream_grad_error, (full - chunked).abs().max().item())
     assert direct == 32 and accepted and after < before
-    print({"seed": seed, "params": sum(p.numel() for p in a.parameters(}),
+    print({"seed": seed, "params": sum(p.numel() for p in a.parameters()),
                direct=direct, initial_bpb=before, final_bpb=after,
                stream_grad_error=stream_grad_error, peak=peak))
 
