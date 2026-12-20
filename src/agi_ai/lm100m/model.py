@@ -74,6 +74,7 @@ class CausalSelfAttention(nn.Module):
     def __init__(self, config: LMConfig) -> None:
         super().__init__()
         self.attention_window = 0
+        self.attention_reset = 0
         self.n_heads = config.n_heads
         self.head_dim = config.hidden_size // config.n_heads
         self.dropout = config.dropout
@@ -112,6 +113,11 @@ class CausalSelfAttention(nn.Module):
             ids = torch.arange(seq_len, device=x.device)
             distance = ids[:, None] - ids[None, :]
             mask = (distance >= 0) & (distance < self.attention_window)
+        if self.attention_reset and seq_len > self.attention_reset:
+            ids = torch.arange(seq_len, device=x.device)
+            block = ids // self.attention_reset
+            within = (block[:, None] == block[None, :]) & (ids[:, None] >= ids[None, :])
+            mask = within if mask is None else mask & within
         attended = F.scaled_dot_product_attention(
             q,
             k,
@@ -158,7 +164,7 @@ class TransformerBlock(nn.Module):
 class AGI100MLM(nn.Module):
     """A from-scratch causal LM; no pretrained checkpoint is loaded."""
 
-    def __init__(self, config: LMConfig | None = None, *, rematerialize_blocks: bool = False, attention_window: int = 0) -> None:
+    def __init__(self, config: LMConfig | None = None, *, rematerialize_blocks: bool = False, attention_window: int = 0, attention_reset: int = 0) -> None:
         super().__init__()
         self.config = config or LMConfig()
         self.rematerialize_blocks = rematerialize_blocks
@@ -172,6 +178,7 @@ class AGI100MLM(nn.Module):
             raise ValueError('attention window outside model context')
         for block in self.blocks:
             block.attn.attention_window = attention_window
+            block.attn.attention_reset = attention_reset
         self.final_norm = RMSNorm(
             self.config.hidden_size, self.config.rms_norm_eps
         )
