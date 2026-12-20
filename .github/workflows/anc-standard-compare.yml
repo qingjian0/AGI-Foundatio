@@ -1,0 +1,49 @@
+name: ANC matched standard-size comparison
+on:
+  push:
+    branches: [feat/anc-omega-unified-mixer]
+    paths: ['.github/workflows/anc-standard-compare.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [anc, transformer]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: "2"
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install numpy==2.2.6
+      - name: Prepare disjoint repository text
+        run: |
+          python - <<'PY'
+          import torch
+          from pathlib import Path
+          from agi_ai.lm100m.model import LMConfig, expected_parameter_count
+          c = LMConfig(architecture="anc", anc_chunk_size=16, ffn_hidden_size=1280)
+          print("expected_parameters", expected_parameter_count(c))
+          torch.save(torch.tensor(list(Path("README.md").read_bytes()),dtype=torch.long),"train.pt")
+          torch.save(torch.tensor(list(Path("docs/training-harness.md").read_bytes()),dtype=torch.long),"valid.pt")
+          PY
+      - name: Matched training
+        run: |
+          arch=${{ matrix.architecture }}
+          ffn=2048
+          chunk=0
+          if [ "$arch" = anc ]; then ffn=1280; chunk=16; fi
+          set -o pipefail
+          python scripts/pretrain_lm100m.py --architecture "$arch" --anc-chunk-size "$chunk" --ffn-hidden-size "$ffn" --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint model.pt --steps 24 --total-steps 24 --batch-size 2 --sequence-length 64 --eval-interval 8 --eval-batches 4 --device cpu 2>&1 | tee training.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standard-${{ matrix.architecture }}
+          path: training.log
