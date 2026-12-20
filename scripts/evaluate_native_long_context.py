@@ -51,7 +51,9 @@ def main():
     sp = spm.SentencePieceProcessor(model_file=str(tok))
     assert sp.eos_id() >= 0
     ctx, n, change = [m[k] for k in ("eval_context","scored_suffix_pieces","replace_prefix_pieces")]
-    assert ctx == 512 and n == 64 and change == 384
+    assert ctx == 512 and n == 64 and change in (383,384)
+    if a.eval_reset:
+        assert change + 1 <= ctx - a.eval_reset, 'EOS shifts canonical pieces by one model position'
     encoded, ledger, probes = [], [], []
     with tarfile.open(a.archive,"r:gz") as arc:
         for e in m["spans"]:
@@ -81,6 +83,8 @@ def main():
             contrary=encoded[donor][:change]+true_ids[change:]
             assert len(contrary)==len(true_ids) and contrary[change:]==true_ids[change:] and contrary!=true_ids
             targets=torch.tensor(true_ids[-n:])
+            if a.eval_reset:
+                assert [sp.eos_id(),*true_ids[:-1]][-a.eval_reset:] == [sp.eos_id(),*contrary[:-1]][-a.eval_reset:]
             scores=[]
             for ids in (true_ids,contrary):
                 x=torch.tensor([[sp.eos_id(),*ids[:-1]]])
@@ -101,7 +105,7 @@ def main():
                 train_targets=r["tokens_seen"], train_context=r["sequence_length"], eval_context=ctx,
                 tokenizer_sha256=r["tokenizer_sha256"], tokenizer_profile_sha256=r["tokenizer_profile_sha256"],
                 trainer_sha=rev, fitting_splits=r["splits"], sealed_test_scored=False,
-                scope="Same absolute 512 token positions, same last 64 prefix pieces and 64 scored suffix pieces; real unrelated donor replaces first 384 pieces. Bits/token not BPB. Context sensitivity, not a trained 512 context or cross-domain effect.",
+                scope=f"Same absolute 512 input positions and 64 scored suffix pieces; donor replaces first {change} canonical pieces (EOS at input index zero). Bits/token not BPB. Context sensitivity, not a cross-domain effect.",
                 documents=output)
     a.report.write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps(report,indent=2))
