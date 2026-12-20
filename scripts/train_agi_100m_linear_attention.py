@@ -39,6 +39,8 @@ except ModuleNotFoundError:
         scheduled_learning_rate,
     )
 
+from agi_ai.anc_omega import ARCHITECTURE as ANC_ARCHITECTURE
+from agi_ai.anc_omega import ANCOmegaModel
 from agi_ai.linear_attention_family import LinearAttentionFamilyModel
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,20 +59,59 @@ def load_model_candidate(path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     """Translate the immutable 100M JSON architecture manifest into a candidate."""
     manifest = json.loads(path.read_text(encoding="utf-8"))
     architecture = manifest["architecture"]
+    family = manifest["family"]
+    factors = {
+        "recurrent_update": architecture["recurrent_update"],
+        "position": architecture["position"],
+        "depth": int(architecture["layer_count"]),
+        "context": int(architecture["context_length"]),
+    }
+    if family == "linear_attention":
+        factors.update(
+            kernel_map=architecture["kernel_map"],
+            feature_dim=int(architecture["feature_dim"]),
+        )
+    elif family == "anc_omega":
+        if architecture["vocabulary_size"] != 256 or not architecture["tied_input_output_embeddings"]:
+            raise ValueError("ANC-Omega requires tied 256-byte embeddings")
+        factors.update(
+            hidden_width=int(architecture["hidden_width"]),
+            group_dim=int(architecture["group_dim"]),
+            feed_forward_width=int(architecture["feed_forward_width"]),
+            contraction_bound=float(architecture["contraction_bound"]),
+        )
+    else:
+        raise ValueError(f"unsupported 100M training family: {family!r}")
     candidate = {
-        "family": manifest["family"],
+        "family": family,
         "parameter_target": int(manifest["target_trainable_parameters"]),
         "parameter_tolerance_pct": float(manifest["parameter_tolerance_pct"]),
-        "factors": {
-            "kernel_map": architecture["kernel_map"],
-            "feature_dim": int(architecture["feature_dim"]),
-            "recurrent_update": architecture["recurrent_update"],
-            "position": architecture["position"],
-            "depth": int(architecture["layer_count"]),
-            "context": int(architecture["context_length"]),
-        },
+        "factors": factors,
     }
     return manifest, candidate
+
+
+def build_training_model(
+    candidate: dict[str, Any], *, activation_checkpoint_chunk_size: int,
+) -> torch.nn.Module:
+    """Keep the existing baseline and select ANC only via an explicit manifest."""
+    model_type = {
+        "linear_attention": LinearAttentionFamilyModel,
+        "anc_omega": ANCOmegaModel,
+    }.get(candidate["family"])
+    if model_type is None:
+        raise ValueError(f"unsupported 100M training family: {candidate['family']!r}")
+    return model_type(
+        candidate, activation_checkpoint_chunk_size=activation_checkpoint_chunk_size,
+    )
+
+
+def training_schema_prefix(candidate: dict[str, Any]) -> str:
+    if candidate["family"] == "linear_attention":
+        return "agi-100m-linear-attention"
+    if candidate["family"] == "anc_omega":
+        return "agi-100m-anc-omega"
+    raise ValueError(f"unsupported 100M training family: {candidate['family']!r}")
 
 
 def steps_for_budget(
@@ -245,8 +286,10 @@ def validate_checkpoint_contract(
     checkpoint: dict[str, Any],
     expected_contract: dict[str, Any],
     total_steps: int,
+    *,
+    expected_schema: str = "agi-100m-linear-attention-checkpoint-v1",
 ) -> int:
-    if checkpoint.get("schema_version") != "agi-100m-linear-attention-checkpoint-v1":
+    if checkpoint.get("schema_version") != expected_schema:
         raise ValueError("unsupported checkpoint schema")
     if checkpoint.get("contract") != expected_contract:
         raise ValueError("checkpoint contract differs from corpus or training configuration")
@@ -292,7 +335,7 @@ def dry_run(args: argparse.Namespace) -> dict[str, Any]:
         args.gradient_accumulation_steps,
     )
     with torch.device("meta"):
-        model = LinearAttentionFamilyModel(
+        model = build_training_model(
             candidate,
             activation_checkpoint_chunk_size=args.activation_checkpoint_chunk_size,
         )
@@ -367,7 +410,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError("bfloat16/float16 autocast is supported only on CUDA in this trainer")
 
     torch.backends.cuda.matmul.allow_tf32 = device.type == "cuda"
-    model = LinearAttentionFamilyModel(
+    model = build_training_model(
         candidate,
         activation_checkpoint_chunk_size=args.activation_checkpoint_chunk_size,
     ).to(device)
@@ -388,6 +431,8 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
     train_rng = random.Random(args.seed)
     checkpoint_path = args.output_dir / f"seed-{args.seed}-checkpoint.pt"
     manifest_sha256 = hashlib.sha256(args.model_manifest.read_bytes()).hexdigest()
+    schema_prefix = training_schema_prefix(candidate)
+    checkpoint_schema = f"{schema_prefix}-checkpoint-v1"
     checkpoint_contract = {
         "corpus_sha256": release["sha256"],
         "model_manifest_sha256": manifest_sha256,
@@ -405,6 +450,12 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         "eval_batches": args.eval_batches,
     }
 
+    if candidate["family"] == "anc_omega":
+        checkpoint_contract.update({
+            "model_family": "anc_omega",
+            "model_implementation": ANC_ARCHITECTURE,
+        })
+
     start_step = 0
     processed_tokens = 0
     elapsed_before_resume = 0.0
@@ -414,7 +465,9 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         # Stage on CPU so RNG byte tensors stay on the host and checkpoint
         # weights do not create a second full model allocation on CUDA.
         saved = torch.load(args.resume_from, map_location="cpu", weights_only=False)
-        start_step = validate_checkpoint_contract(saved, checkpoint_contract, total_steps)
+        start_step = validate_checkpoint_contract(
+            saved, checkpoint_contract, total_steps, expected_schema=checkpoint_schema,
+        )
         model.load_state_dict(saved["model_state_dict"])
         optimizer.load_state_dict(saved["optimizer_state_dict"])
         scaler.load_state_dict(saved.get("scaler_state_dict", {}))
@@ -440,7 +493,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
     def save_checkpoint(completed_steps: int) -> None:
         elapsed = elapsed_before_resume + time.perf_counter() - started
         state = {
-            "schema_version": "agi-100m-linear-attention-checkpoint-v1",
+            "schema_version": checkpoint_schema,
             "contract": checkpoint_contract,
             "model_state_dict": model.state_dict(),
             "optimizer_state_dict": optimizer.state_dict(),
@@ -567,7 +620,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
     report_path = output_dir / f"seed-{args.seed}-report.json"
     runtime_manifest = model.parameter_manifest()
     report = {
-        "schema_version": "agi-100m-linear-attention-training-run-v1",
+        "schema_version": f"{schema_prefix}-training-run-v1",
         "status": "completed",
         "model": {
             "source_candidate": manifest["source_candidate"],
@@ -677,3 +730,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

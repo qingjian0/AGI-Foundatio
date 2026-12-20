@@ -1,0 +1,44 @@
+{
+  "schema_version": "agi-100m-anc-omega-reference-v1",
+  "status": "candidate_pending_runtime_and_training_validation",
+  "source_candidate": "ANC-OMEGA-GROUPED-TANH-EXACT",
+  "family": "anc_omega",
+  "target_trainable_parameters": 100000000,
+  "parameter_tolerance_pct": 1.0,
+  "architecture": {
+    "recurrent_update": "grouped_tanh_exact",
+    "position": "recurrent_order",
+    "layer_count": 4,
+    "context_length": 2048,
+    "hidden_width": 2032,
+    "group_dim": 16,
+    "feed_forward_width": 4064,
+    "contraction_bound": 0.95,
+    "vocabulary_size": 256,
+    "tied_input_output_embeddings": true
+  },
+  "parameter_accounting": {
+    "formula": "V*d + 2*d + L*(2*d*d + (d/p)*p*p + 2*d*f + f + 5*d)",
+    "variables": {
+      "V": 256,
+      "d": 2032,
+      "p": 16,
+      "L": 4,
+      "f": 4064
+    },
+    "formula_trainable_parameters": 99807776,
+    "absolute_error": 192224,
+    "relative_error_pct": 0.192224
+  },
+  "recurrent_state": {
+    "elements_per_sequence": 8128,
+    "bytes_per_sequence_float32": 32512,
+    "note": "Analytical recurrent state only; not a measured training-memory peak."
+  },
+  "evidence": {
+    "formal_training_runs": 0,
+    "gpu_profile_measured": false,
+    "certified_parallel_training_backend": false,
+    "promotion_status": "not_promoted"
+  }
+}

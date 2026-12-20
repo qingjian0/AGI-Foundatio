@@ -1,0 +1,275 @@
+"""ANC-Omega model/trainer contract tests; synthetic fixtures are not pretraining."""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import math
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+torch = pytest.importorskip("torch")
+from torch.nn import functional as F
+
+from agi_ai.anc_omega import (
+    ANCOmegaModel,
+    bounded_recurrent_weight,
+    grouped_tanh_scan,
+)
+from scripts import train_agi_100m_linear_attention as trainer
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "experiments/architecture-search/agi-100m-anc-omega-reference-v1.json"
+
+
+def tiny_manifest():
+    manifest, _ = trainer.load_model_candidate(MANIFEST)
+    manifest["architecture"].update(
+        hidden_width=16, group_dim=4, feed_forward_width=32,
+        layer_count=2, context_length=32,
+    )
+    manifest["target_trainable_parameters"] = 7_552
+    manifest["parameter_accounting"]["formula_trainable_parameters"] = 7_552
+    return manifest
+
+
+def tiny_candidate(tmp_path):
+    path = tmp_path / "anc-tiny.json"
+    path.write_text(json.dumps(tiny_manifest()), encoding="utf-8")
+    return path, trainer.load_model_candidate(path)[1]
+
+
+def test_manifest_formula_and_factory_on_meta():
+    manifest, candidate = trainer.load_model_candidate(MANIFEST)
+    with torch.device("meta"):
+        model = trainer.build_training_model(candidate, activation_checkpoint_chunk_size=64)
+    assert isinstance(model, ANCOmegaModel)
+    assert model.count_parameters() == 99_807_776
+    assert model.count_parameters() == manifest["parameter_accounting"]["formula_trainable_parameters"]
+    report = model.parameter_manifest()
+    assert report["runtime_state_elements_per_sequence"] == 8_128
+    assert report["certified_parallel_backend_enabled"] is False
+    assert report["solution"]["backend"] == "torch_serial"
+
+
+def test_scan_contraction_and_autograd():
+    torch.manual_seed(17)
+    x = torch.randn(1, 5, 2, 3, dtype=torch.float64, requires_grad=True)
+    w = torch.randn(2, 3, 3, dtype=torch.float64, requires_grad=True)
+    h0 = torch.randn(1, 2, 3, dtype=torch.float64, requires_grad=True)
+    capped = bounded_recurrent_weight(w, 0.95)
+    assert float(capped.detach().abs().sum(-1).max()) <= 0.95 + 1e-12
+    h, state = grouped_tanh_scan(x, capped, h0)
+    previous = h0
+    reference = []
+    for t in range(x.size(1)):
+        previous = torch.tanh(x[:, t] + (capped @ previous.unsqueeze(-1)).squeeze(-1))
+        reference.append(previous)
+    torch.testing.assert_close(h, torch.stack(reference, dim=1))
+    torch.testing.assert_close(state, previous)
+    assert not bool((h.detach().abs() > 1).any())
+    assert torch.autograd.gradcheck(grouped_tanh_scan, (x, w, h0))
+
+
+@pytest.mark.parametrize("chunk", [1, 3, 8, 16])
+def test_model_causality_and_streaming(tmp_path, chunk):
+    _, candidate = tiny_candidate(tmp_path)
+    torch.manual_seed(23)
+    model = ANCOmegaModel(candidate, activation_checkpoint_chunk_size=5).eval().double()
+    x = torch.randint(0, 256, (2, 17))
+    with torch.no_grad():
+        ref, final_state = model(x, return_state=True)
+        prefix = model(x[:, :7])
+        torch.testing.assert_close(ref[:, :7], prefix, rtol=1e-10, atol=1e-10)
+        state = None
+        outputs = []
+        for tokens in x.split(chunk, dim=1):
+            logits, state = model(tokens, state, return_state=True)
+            outputs.append(logits)
+        torch.testing.assert_close(torch.cat(outputs, dim=1), ref, rtol=1e-10, atol=1e-10)
+        for actual, expected in zip(state.layers, final_state.layers, strict=True):
+            torch.testing.assert_close(actual, expected, rtol=1e-10, atol=1e-10)
+        empty, unchanged = model(x[:, :0], state, return_state=True)
+        assert empty.shape == (2, 0, 256)
+        for actual, expected in zip(unchanged.layers, state.layers, strict=True):
+            torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+
+def test_checkpointed_chunk_gradients_and_optimizer(tmp_path):
+    _, candidate = tiny_candidate(tmp_path)
+    torch.manual_seed(29)
+    full = ANCOmegaModel(candidate, activation_checkpoint_chunk_size=None).double()
+    streamed = copy.deepcopy(full)
+    streamed.activation_checkpoint_chunk_size = 3
+    x = torch.randint(0, 256, (2, 14))
+    target = torch.randint(0, 256, (2, 14))
+    logits = full(x)
+    loss = F.cross_entropy(logits.flatten(0, 1), target.flatten())
+    loss.backward()
+    state = None
+    parts = []
+    for tokens in x.split(5, dim=1):
+        y, state = streamed(tokens, state, return_state=True)
+        parts.append(y)
+    joined = torch.cat(parts, dim=1)
+    torch.testing.assert_close(joined, logits, rtol=1e-9, atol=1e-9)
+    loss2 = F.cross_entropy(joined.flatten(0, 1), target.flatten())
+    loss2.backward()
+    for (name, expected), (other, actual) in zip(
+        full.named_parameters(), streamed.named_parameters(), strict=True,
+    ):
+        assert name == other
+        assert expected.grad is not None and actual.grad is not None
+        assert torch.isfinite(actual.grad).all()
+        torch.testing.assert_close(actual.grad, expected.grad, rtol=1e-8, atol=1e-9)
+    recurrent = streamed.blocks[0].recurrent_weight
+    original = recurrent.detach().clone()
+    assert recurrent.grad.abs().sum() > 0
+    torch.optim.AdamW(streamed.parameters(), lr=1e-3).step()
+    assert not torch.equal(recurrent.detach(), original)
+    assert all(torch.isfinite(p).all() for p in streamed.parameters())
+
+
+def test_production_trainer_resume_anc_fixture(tmp_path, monkeypatch):
+    """The actual trainer path; only corpus approval validation is mocked in this test."""
+    torch.set_num_threads(1)
+    corpus = tmp_path / "synthetic.bin"
+    corpus.write_bytes(bytes(range(256)) * 32)
+    manifest_path, _ = tiny_candidate(tmp_path)
+    monkeypatch.setattr(trainer, "validate_release_manifest", lambda *_: {
+        "sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
+        "actual_bytes": corpus.stat().st_size,
+        "release_manifest_path_label": "synthetic-test-only",
+        "source_approvals": [],
+    })
+    monkeypatch.setattr(sys, "argv", [
+        "train", "--device", "cpu", "--threads", "1", "--corpus", str(corpus),
+        "--corpus-manifest", "synthetic", "--model-manifest", str(manifest_path),
+        "--activation-checkpoint-chunk-size", "3",
+        "--sequence-length", "8", "--gradient-accumulation-steps", "2",
+        "--token-budget", "64", "--checkpoint-every", "2", "--eval-batches", "1",
+    ])
+    args = trainer.parse_args()
+    args.output_dir = tmp_path / "continuous"
+    expected_report = trainer.run_training(args)
+    filename = f"seed-{args.seed}-checkpoint.pt"
+    expected = torch.load(args.output_dir / filename, weights_only=False)
+    assert expected["schema_version"] == "agi-100m-anc-omega-checkpoint-v1"
+    assert expected["contract"]["model_family"] == "anc_omega"
+    assert expected["completed_steps"] == 4
+    with pytest.raises(ValueError, match="unsupported checkpoint schema"):
+        trainer.validate_checkpoint_contract(expected, expected["contract"], 4)
+    args.output_dir = tmp_path / "interrupted"
+    save = trainer._atomic_torch_save
+
+    class Interrupted(Exception):
+        pass
+
+    def stop_after_save(path, state):
+        save(path, state)
+        assert state["completed_steps"] == 2
+        raise Interrupted
+
+    with monkeypatch.context() as patch:
+        patch.setattr(trainer, "_atomic_torch_save", stop_after_save)
+        with pytest.raises(Interrupted):
+            trainer.run_training(args)
+
+    args.resume_from = args.output_dir / filename
+    args.output_dir = tmp_path / "resumed"
+    actual_report = trainer.run_training(args)
+    actual = torch.load(args.output_dir / filename, weights_only=False)
+    assert actual["completed_steps"] == 4
+    assert actual["processed_tokens"] == expected["processed_tokens"] == 64
+    assert actual["train_rng_state"] == expected["train_rng_state"]
+    for key in ("model_state_dict", "optimizer_state_dict", "torch_rng_state"):
+        torch.testing.assert_close(actual[key], expected[key], rtol=0, atol=0)
+    assert actual_report["schema_version"] == "agi-100m-anc-omega-training-run-v1"
+    for key in ("validation", "test"):
+        assert actual_report[key]["bits_per_byte"] == expected_report[key]["bits_per_byte"]
+
+
+def test_repository_document_training_smoke(tmp_path):
+    """Real repository prose, separate held-out document, not the formal release."""
+    torch.set_num_threads(1)
+    train_bytes = (ROOT / "README.md").read_bytes()
+    test_bytes = (ROOT / "docs/anc-certified-scan.md").read_bytes()
+    assert len(train_bytes) >= 512 and len(test_bytes) >= 512
+    assert train_bytes != test_bytes
+    sequence = 32
+    batch_size = 2
+    updates = 12
+
+    def batches(raw, seed, count):
+        data = torch.tensor(list(raw), dtype=torch.long)
+        generator = torch.Generator().manual_seed(seed)
+        starts = torch.randint(len(data) - sequence, (count, batch_size), generator=generator)
+        indices = starts[..., None] + torch.arange(sequence + 1)
+        z = data[indices]
+        return list(zip(z[..., :-1].unbind(), z[..., 1:].unbind(), strict=True))
+
+    train = batches(train_bytes, 17, updates)
+    heldout = batches(test_bytes, 29, 8)
+    _, anc = tiny_candidate(tmp_path)
+    baseline = {
+        "family": "linear_attention",
+        "parameter_target": 7_560,
+        "parameter_tolerance_pct": 0.0,
+        "factors": {
+            "kernel_map": "elu_plus_one",
+            "recurrent_update": "additive_accumulator",
+            "position": "none",
+            "feature_dim": 2,
+            "depth": 2,
+            "context": sequence,
+        },
+    }
+
+    def bpb(model):
+        model.eval()
+        with torch.no_grad():
+            loss = sum(float(F.cross_entropy(
+                model(x).reshape(-1, 256), y.reshape(-1),
+            )) for x, y in heldout)
+        return loss / len(heldout) / math.log(2)
+
+    report = {
+        "evidence_scope": "repository_document_smoke_not_formal_release",
+        "train_document": "README.md",
+        "heldout_document": "docs/anc-certified-scan.md",
+        "train_sha256": hashlib.sha256(train_bytes).hexdigest(),
+        "heldout_sha256": hashlib.sha256(test_bytes).hexdigest(),
+        "train_bytes": len(train_bytes),
+        "heldout_bytes": len(test_bytes),
+        "seed": 43,
+        "tokens_per_arm": updates * sequence * batch_size,
+        "arms": {},
+    }
+    for candidate in (baseline, anc):
+        torch.manual_seed(43)
+        model = trainer.build_training_model(candidate, activation_checkpoint_chunk_size=8)
+        initial_bpb = bpb(model)
+        model.train()
+        optimizer = trainer.optimizer_for(model, 3e-3, 0.1)
+        t0 = time.perf_counter()
+        for x, y in train:
+            optimizer.zero_grad(set_to_none=True)
+            loss = F.cross_entropy(model(x).reshape(-1, 256), y.reshape(-1))
+            assert torch.isfinite(loss)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+            optimizer.step()
+        elapsed = time.perf_counter() - t0
+        final_bpb = bpb(model)
+        assert math.isfinite(initial_bpb) and math.isfinite(final_bpb)
+        report["arms"][candidate["family"]] = {
+            "parameters": model.count_parameters(),
+            "initial_heldout_bpb": initial_bpb,
+            "final_heldout_bpb": final_bpb,
+            "elapsed_seconds": elapsed,
+            "tokens_per_second": updates * sequence * batch_size / elapsed,
+        }
+    print(json.dumps(report, sort_keys=True), flush=True)
