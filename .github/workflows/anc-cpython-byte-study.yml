@@ -27,7 +27,7 @@ jobs:
           curl -fsS --retry 2 "$base/LICENSE" -o PSF-LICENSE
           curl -fsS --retry 2 "$base/Doc/tutorial/introduction.rst" -o anc-train.rst
           curl -fsS --retry 2 "$base/Doc/tutorial/classes.rst" -o anc-eval.rst
-      - name: Train 2 real CPU updates and score restored checkpoint
+      - name: Verify real CPU optimizer resume and score restored checkpoint
         run: |
-          /usr/bin/time -v python -m scripts.study_anc_omega_cpython_byte \
+          /usr/bin/time -v python -m scripts.study_anc_omega_cpython_byte --verify-resume \
             "$RUNNER_TEMP/anc-train.rst" "$RUNNER_TEMP/anc-eval.rst" | tee -a "$GITHUB_STEP_SUMMARY"
