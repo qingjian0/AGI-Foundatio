@@ -1,5 +1,6 @@
 """Factor surface-form transfer from update handling; parser is a fixture oracle."""
 import argparse
+import itertools
 import json
 import random
 import re
@@ -215,10 +216,12 @@ def layout_group(rows, layout_index):
 
 class QuerySeparatedLM(RetrievalLM):
     """Fact access only through byte states or causally computed record-end states."""
-    def __init__(self, record_slots, entity_keys):
+    def __init__(self, record_slots, true_order):
         super().__init__(True)
         self.record_slots = record_slots
-        self.entity_keys = entity_keys
+        self.entity_keys = True
+        self.true_order = true_order
+        self.recency = torch.nn.Parameter(torch.zeros(()))
 
     def hidden(self, tokens):
         states = self.emb(tokens)
@@ -253,7 +256,16 @@ class QuerySeparatedLM(RetrievalLM):
             starts = chars[:, :, :3][spans].reshape(tokens.size(0) * 4, 3)
             key_input = self.hidden(starts)[:, -1].reshape_as(history)
         k = F.normalize(self.k(key_input), dim=-1)
-        r = ((q[:, None] * k).sum(-1) * 16).softmax(1)
+        scores = (q[:, None] * k).sum(-1) * 16
+        ordinal = torch.arange(4, device=tokens.device).expand(tokens.size(0), -1)
+        if not self.true_order:
+            # Enumerate all permutations and use a deterministic, label-free
+            # input-bag hash. Twin counterfactuals share the same sham cue.
+            permutations = torch.tensor(list(itertools.permutations(range(4))), device=tokens.device)
+            bag = (tokens[:, :-23].to(torch.int64) ** 2).sum(1)
+            ordinal = permutations[(bag * 2654435761 % 1000003) % 24]
+        scores = scores + self.recency * (ordinal - 1.5)
+        r = scores.softmax(1)
         retrieved = (r.unsqueeze(-1) * self.v(history)).sum(1)
         final = query + self.gate(query).sigmoid() * retrieved
         # Only the final prediction is used in this benchmark.
@@ -267,9 +279,9 @@ def main():
     args = p.parse_args()
     torch.set_num_threads(1)
     for randomized in (True,):
-        for entity_keys in (False, True):
+        for true_order in (False, True):
             torch.manual_seed(args.seed)
-            model = QuerySeparatedLM(True, entity_keys)
+            model = QuerySeparatedLM(True, true_order)
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
             rng = random.Random(args.seed + 321)
             layout_rng = random.Random(args.seed + 7333)
@@ -334,7 +346,8 @@ def main():
                 for m in ('aligned', 'off', 'rotated_values')}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
-                                  record_slots=True, balance_roles=True, entity_keys=entity_keys,
+                                  record_slots=True, balance_roles=True, entity_keys=True, true_order=true_order,
+                                  recency=float(model.recency.detach()),
                                   parameters=sum(p.numel() for p in model.parameters()),
                                   results=result)), flush=True)
 
