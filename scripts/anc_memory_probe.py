@@ -179,14 +179,10 @@ class SlotParallelAdjoint(SlotAdjoint):
         else:
             order, keys, inverse = cached
         b = beta.squeeze(-1).gather(1, order)
-        prod = 1-b
-        step = 1
-        while step < keys.size(1):
-            same = keys[:, :-step] == keys[:, step:]
-            prod = torch.cat((prod[:, :-step]*torch.where(
-                same, prod[:, step:], torch.ones_like(prod[:, step:])),
-                prod[:, -step:]), dim=1)
-            step *= 2
+        # Reverse the segmented affine tree with zero additive term.
+        rev = (1-b).flip(1).unsqueeze(-1)
+        prod, _ = affine_tree_prefix(keys.flip(1), rev, torch.zeros_like(rev))
+        prod = prod.squeeze(-1).flip(1)
         same = keys[:, :-1] == keys[:, 1:]
         suffix = torch.cat((torch.where(same, prod[:, 1:],
                             torch.ones_like(prod[:, 1:])),
