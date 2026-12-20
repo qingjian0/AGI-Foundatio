@@ -207,6 +207,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--profile-optimizer-json", type=Path,
                         help="Record synchronized warmed optimizer-step timing and CUDA allocator peaks")
     parser.add_argument("--profile-warmup-steps", type=int, default=2)
+    parser.add_argument("--paired-attention-reset", type=int, choices=(0,128),
+                        help="512-token matcher: mask boundary targets in both full(0) and reset(128) arms")
     parser.add_argument("--attention-window", type=int, default=0,
                         help="0 is default full causal attention; positive is local causal history")
     parser.add_argument("--steps", type=int, default=10)
@@ -312,6 +314,11 @@ def main() -> None:
     if args.profile_optimizer_json and not 0 <= args.profile_warmup_steps < args.steps:
         raise ValueError("profile warmup must leave at least one measured segment step")
     profile_rows = []
+    paired_reset = args.paired_attention_reset
+    if paired_reset is not None and (args.sequence_length != 512 or args.attention_window != 0):
+        raise ValueError("Paired reset requires exactly 512 tokens and no window mask")
+    paired_window_hashes = []
+    step_targets = args.batch_size * (args.sequence_length - 1 - (3 if paired_reset is not None else 0))
     strict_flat = args.flat_resume_profile is not None or args.flat_resume_tokenizer is not None
     if strict_flat:
         if args.flat_resume_profile is None or args.flat_resume_tokenizer is None:
@@ -527,7 +534,7 @@ def main() -> None:
         )
     remat_policy = 'block-nonreentrant-v1' if args.rematerialize_blocks else 'eager'
     model = AGI100MLM(config, rematerialize_blocks=args.rematerialize_blocks,
-                       attention_window=args.attention_window).to(device)
+                       attention_window=args.attention_window, attention_reset=paired_reset or 0).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate,
                                   betas=(0.9, 0.95), weight_decay=0.1)
     warmup_steps = int(args.total_steps * args.warmup_ratio)
@@ -546,6 +553,11 @@ def main() -> None:
     if args.resume:
         state = torch.load(args.checkpoint, map_location=device, weights_only=False)
         resume_state = state
+        if state.get('paired_attention_reset') != paired_reset:
+            raise ValueError('checkpoint paired reset policy must match when resuming')
+        if paired_reset is not None:
+            paired_window_hashes = list(state['paired_window_hashes'])
+            assert len(paired_window_hashes) == state['step']
         if state.get('attention_window',0) != args.attention_window:
             raise ValueError('checkpoint attention window must match when resuming')
         if state.get('rematerialization_policy', 'eager') != remat_policy:
@@ -737,12 +749,18 @@ def main() -> None:
                 before_allocated = torch.cuda.memory_allocated(device)
                 torch.cuda.reset_peak_memory_stats(device)
             step_timer = time.perf_counter()
+        labels = batch
+        if paired_reset is not None:
+            labels = batch.clone()
+            labels[:, 128::128] = -100
+            assert int(labels[:, 1:].ne(-100).sum()) == step_targets
+            paired_window_hashes.append(hashlib.sha256(json.dumps(batch.tolist(),separators=(',',':')).encode()).hexdigest())
         optimizer.zero_grad(set_to_none=True)
         use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
         with torch.autocast(device_type=device.type, dtype=torch.bfloat16,
                             enabled=use_bf16):
             # AGI100MLM.forward aligns logits[:-1] with labels[1:] internally.
-            output = model(batch, labels=batch)
+            output = model(batch, labels=labels)
             loss = output["loss"]
         if not torch.isfinite(loss):
             raise FloatingPointError(f"non-finite loss at step {step}")
@@ -758,12 +776,12 @@ def main() -> None:
             elapsed = time.perf_counter() - step_timer
             profile_rows.append({
                 "step": step+1, "seconds": elapsed,
-                "targets": args.batch_size * (args.sequence_length-1),
+                "targets": step_targets,
                 "allocated_before_bytes": before_allocated,
                 "peak_allocated_bytes": torch.cuda.max_memory_allocated(device) if device.type == "cuda" else None,
                 "peak_reserved_bytes": torch.cuda.max_memory_reserved(device) if device.type == "cuda" else None,
             })
-        tokens_seen += args.batch_size * (args.sequence_length - 1)
+        tokens_seen += step_targets
         if mixture_schedule is not None:
             mixture_schedule_index, applied = apply_due_switches(
                 mixture_schedule, mixture_schedule_index, tokens_seen, mixture_sampler
@@ -820,6 +838,8 @@ def main() -> None:
         "flat_resume_contract": flat_resume_contract,
         "rematerialization_policy": remat_policy,
         "attention_window": args.attention_window,
+        "paired_attention_reset": paired_reset,
+        "paired_window_hashes": paired_window_hashes if paired_reset is not None else None,
         "model": model.state_dict(),
         "optimizer": optimizer.state_dict(),
         "step": start_step + args.steps,
