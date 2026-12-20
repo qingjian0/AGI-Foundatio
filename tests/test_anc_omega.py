@@ -446,7 +446,8 @@ def test_tree_vjp(length):
     torch.testing.assert_close(*results, atol=1e-12, rtol=1e-12)
 
 
-def test_tree_document_training(tmp_path):
+@pytest.mark.parametrize("newton", [False, True])
+def test_tree_document_training(tmp_path, newton):
     torch.set_num_threads(1)
     torch.manual_seed(79)
     _, candidate = tiny_candidate(tmp_path)
@@ -455,7 +456,7 @@ def test_tree_document_training(tmp_path):
     tokens = torch.tensor(list(raw[:1028])).reshape(4, 257)
     references = []
     for tree in (False, True):
-        model = copy.deepcopy(original).use_tree_adjoint(tree)
+        model = copy.deepcopy(original).use_tree_adjoint(tree, newton=newton)
         opt = trainer.optimizer_for(model, 1e-4, 0.1)
         elapsed = []
         for step, row in enumerate(tokens):
@@ -472,7 +473,7 @@ def test_tree_document_training(tmp_path):
                 torch.testing.assert_close(result, references[step], atol=1e-9, rtol=1e-8)
             else:
                 references.append(result)
-        print("TREE_TIMING", tree, elapsed, float(loss.detach()))
+        print("TREE_TIMING", newton, tree, elapsed, float(loss.detach()))
 
 
 @pytest.mark.skipif(os.environ.get("ANC_FULL_SIZE_SMOKE") != "1", reason="full-size CPU")
@@ -511,3 +512,21 @@ def test_full_anc_paired_backend_training():
     for left, right in zip(models[0].parameters(), models[1].parameters(), strict=True):
         torch.testing.assert_close(left.grad, right.grad, rtol=1e-3, atol=1e-5)
         torch.testing.assert_close(left, right, rtol=1e-4, atol=1e-5)
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_newton_accept_and_replay(dtype):
+    from agi_ai.anc_omega import newton_states
+
+    torch.manual_seed(37)
+    x = torch.randn(2, 33, 3, 4, dtype=dtype)
+    h0 = torch.randn_like(x[:, 0])
+    w = bounded_recurrent_weight(torch.randn(3, 4, 4, dtype=dtype), 0.65)
+    exact = grouped_tanh_scan(x, w, h0)[0]
+    approx, ok = newton_states(x, w, h0)
+    assert ok
+    torch.testing.assert_close(approx, exact, atol=1e-5 if dtype == torch.float32 else 1e-11, rtol=0)
+    for weight, budget in ((w, 0), (w * 3, 2)):
+        replay, ok = newton_states(x, weight, h0, budget)
+        assert not ok
+        torch.testing.assert_close(replay, grouped_tanh_scan(x, weight, h0)[0], atol=0, rtol=0)

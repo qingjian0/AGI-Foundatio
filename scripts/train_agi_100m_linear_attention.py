@@ -106,7 +106,7 @@ def load_model_candidate(path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 def build_training_model(
-    candidate: dict[str, Any], *, activation_checkpoint_chunk_size: int, tree_adjoint: bool = False,
+    candidate: dict[str, Any], *, activation_checkpoint_chunk_size: int, tree_adjoint: bool = False, newton: bool = False,
 ) -> torch.nn.Module:
     """Keep the existing baseline and select ANC only via an explicit manifest."""
     model_type = {
@@ -115,12 +115,13 @@ def build_training_model(
     }.get(candidate["family"])
     if model_type is None:
         raise ValueError(f"unsupported 100M training family: {candidate['family']!r}")
+    tree_adjoint = tree_adjoint or newton
     if tree_adjoint and candidate["family"] != "anc_omega":
         raise ValueError("tree adjoint requires anc_omega")
     model = model_type(
         candidate, activation_checkpoint_chunk_size=activation_checkpoint_chunk_size,
     )
-    return model.use_tree_adjoint() if tree_adjoint else model
+    return model.use_tree_adjoint(newton=newton) if tree_adjoint else model
 
 
 def training_schema_prefix(candidate: dict[str, Any]) -> str:
@@ -389,6 +390,7 @@ def dry_run(args: argparse.Namespace) -> dict[str, Any]:
             candidate,
             activation_checkpoint_chunk_size=args.activation_checkpoint_chunk_size,
             tree_adjoint=getattr(args, "anc_tree_adjoint", False),
+            newton=getattr(args, "anc_newton", False),
         )
     actual = model.count_parameters()
     expected = int(manifest["parameter_accounting"]["formula_trainable_parameters"])
@@ -465,6 +467,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         candidate,
         activation_checkpoint_chunk_size=args.activation_checkpoint_chunk_size,
         tree_adjoint=getattr(args, "anc_tree_adjoint", False),
+        newton=getattr(args, "anc_newton", False),
     ).to(device)
     parameter_count = model.count_parameters()
     expected_count = int(manifest["parameter_accounting"]["formula_trainable_parameters"])
@@ -508,7 +511,9 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
             "model_implementation": ANC_ARCHITECTURE,
         })
 
-        if getattr(args, "anc_tree_adjoint", False):
+        if getattr(args, "anc_newton", False):
+            checkpoint_contract["adjoint"] = "newton_tree_v1"
+        elif getattr(args, "anc_tree_adjoint", False):
             checkpoint_contract["adjoint"] = "tree_v1"
 
     start_step = 0
@@ -770,6 +775,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--precision", choices=("float32", "bfloat16", "float16"), default="float32")
     parser.add_argument("--threads", type=int, default=3)
+    parser.add_argument("--anc-newton", action="store_true",
+                        help="Experimental ANC Newton forward with serial fallback and tree VJP")
     parser.add_argument("--anc-tree-adjoint", action="store_true",
                         help="ANC only: first-order tree backward within each checkpoint chunk")
     parser.add_argument("--dry-run", action="store_true")

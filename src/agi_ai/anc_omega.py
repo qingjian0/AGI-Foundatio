@@ -133,10 +133,38 @@ def _prefix(a, b):
     return torch.cat((zipped, even[n:]))
 
 
+@torch.no_grad()
+def newton_states(x, w, h0, budget=5):
+    """Bound state error by residual/(1-rho) in real arithmetic only.
+
+    Per-chunk first-order training approximation. Dense Jacobians require
+    bounded chunks. Each acceptance check synchronizes accelerator execution.
+    """
+    if not x.size(1) or budget <= 0:
+        return grouped_tanh_scan(x, w, h0)[0], False
+    with torch.autocast(device_type=x.device.type, enabled=False):
+        dtype = _state_dtype(h0.dtype)
+        x, w = x.to(dtype), w.to(dtype)
+        rho = w.abs().sum(-1).amax()
+        tolerance = 1e-11 if dtype == torch.float64 else 1e-5
+        h = torch.tanh(x)
+        for iteration in range(budget + 1):
+            prev = torch.cat((h0[:, None], h[:, :-1]), 1)
+            f = torch.tanh(x + torch.einsum("gij,btgj->btgi", w, prev))
+            residual = f - h
+            if bool((rho < 1) & (residual.abs().amax() <= tolerance * (1 - rho))):
+                return h, True
+            if iteration < budget:
+                jac = (1 - f.square()).unsqueeze(-1) * w
+                delta = _prefix(jac.transpose(0, 1), residual.transpose(0, 1).unsqueeze(-1))
+                h = (h + delta.squeeze(-1).transpose(0, 1)).clamp(-1, 1)
+        return grouped_tanh_scan(x, w, h0)[0], False
+
+
 class _TreeAdjoint(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, x, w, h0):
-        h, _ = grouped_tanh_scan(x, w, h0)
+    def forward(ctx, x, w, h0, newton):
+        h, _ = newton_states(x, w, h0) if newton else grouped_tanh_scan(x, w, h0)
         ctx.save_for_backward(h, w, h0)
         return h
 
@@ -153,14 +181,14 @@ class _TreeAdjoint(torch.autograd.Function):
             prev = torch.cat((h0[:, None], h[:, :-1]), dim=1)
             dw = torch.einsum("btgi,btgj->gij", dx, prev)
             dh0 = torch.einsum("gij,bgj->bgi", wt, dx[:, 0])
-            return dx, dw, dh0
+            return dx, dw, dh0, None
 
 
-def tree_adjoint_scan(x, w, h0):
-    """Serial forward, first-order tree VJP. Use bounded chunks for storage."""
+def tree_adjoint_scan(x, w, h0, *, newton=False):
+    """Serial or bounded Newton forward, first-order tree VJP. Use bounded chunks for storage."""
     if x.size(1) == 0:
         return grouped_tanh_scan(x, w, h0)
-    h = _TreeAdjoint.apply(x, w, h0)
+    h = _TreeAdjoint.apply(x, w, h0, newton)
     return h, h[:, -1]
 
 
@@ -182,6 +210,7 @@ class _ANCOmegaBlock(nn.Module):
         super().__init__()
         self.config = config
         self.tree_adjoint = False
+        self.newton = False
         d, f, p = config.hidden_width, config.feed_forward_width, config.group_dim
         self.recurrent_norm = _RMSNorm(d)
         self.input_projection = nn.Linear(d, d)
@@ -204,8 +233,10 @@ class _ANCOmegaBlock(nn.Module):
             b, t, self.config.groups, self.config.group_dim,
         )
         w = bounded_recurrent_weight(self.recurrent_weight, self.config.contraction_bound)
-        scan = tree_adjoint_scan if self.tree_adjoint else grouped_tanh_scan
-        h, state = scan(x, w, state)
+        if self.tree_adjoint:
+            h, state = tree_adjoint_scan(x, w, state, newton=self.newton)
+        else:
+            h, state = grouped_tanh_scan(x, w, state)
         hidden = hidden + self.output_projection(h.reshape(b, t, d).to(hidden.dtype))
         hidden = hidden + self.ffn_down(F.silu(self.ffn_up(self.ffn_norm(hidden))))
         return hidden, state
@@ -232,10 +263,11 @@ class ANCOmegaModel(nn.Module):
         if self.count_parameters() != anc_omega_parameter_count(self.config):
             raise RuntimeError("ANC-Omega instantiated parameters disagree with the formula")
 
-    def use_tree_adjoint(self, enabled=True):
+    def use_tree_adjoint(self, enabled=True, *, newton=False):
         """Select the experimental first-order VJP before forward."""
         for block in self.blocks:
             block.tree_adjoint = enabled
+            block.newton = enabled and newton
         return self
 
     def count_parameters(self) -> int:
@@ -273,7 +305,7 @@ class ANCOmegaModel(nn.Module):
             / c.target_parameters,
             "solution": {
                 **asdict(c), "groups": c.groups, "recurrent_update": "grouped_tanh_exact",
-                "backend": ("serial_tree_vjp" if self.blocks[0].tree_adjoint else "torch_serial"), "vocabulary_size": VOCAB_SIZE,
+                "backend": ("newton_tree_vjp" if self.blocks[0].newton else "serial_tree_vjp" if self.blocks[0].tree_adjoint else "torch_serial"), "vocabulary_size": VOCAB_SIZE,
                 "position": "recurrent_order", "tied_input_output_embeddings": True,
             },
             "runtime_state_elements_per_sequence": elements,
