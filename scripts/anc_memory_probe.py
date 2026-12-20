@@ -1,5 +1,6 @@
 """Synthetic explicit byte slots, tied copy readout, learned delta gate."""
 import torch
+from copy import deepcopy
 from torch import nn
 from torch.nn.functional import one_hot, cross_entropy
 from anc_tree_lm import LM
@@ -13,13 +14,16 @@ class Memory(LM):
         super().__init__()
         self.gate = nn.Linear(32, 1)
         self.scale = nn.Parameter(torch.tensor(1.))
+        self.parallel_slots = False
 
     def write_slots(self, k, v, slots=None):
         beta = self.gate(self.embed(k)).sigmoid()
         if slots is None:
             slots = self.w.new_zeros(len(k),32,32)
-        keys = one_hot(k-65,32).double()
         values = one_hot(v-128,32).double()
+        if self.parallel_slots:
+            return slot_scan(k-65,values,beta,slots)
+        keys = one_hot(k-65,32).double()
         for t in range(k.size(1)):
             key = keys[:,t,:,None]
             old = (key*slots).sum(1)
@@ -144,20 +148,47 @@ def draw(r,b,n):
 def run(seed):
     slot_scan_contract(seed)
     torch.manual_seed(seed)
-    m = Memory().double()
+    reference = Memory().double()
+    m = deepcopy(reference)
+    m.parallel_slots = True
+    opt_ref = torch.optim.AdamW(reference.parameters(),lr=.03)
     opt = torch.optim.AdamW(m.parameters(),lr=.03)
     rng = torch.Generator().manual_seed(seed)
     direct = 0
+    peaks = dict(logits=0.,grad=0.,weight=0.,loss=0.)
     for i in range(80):
         k,v,q,u = draw(rng,32,4)
         keep = torch.rand(32,generator=rng)<.5
-        pred,ok = m(k,v,torch.where(keep,u,q))
+        query = torch.where(keep,u,q)
+        target = torch.where(keep,v[:,1],v[:,-3])
+        pred_ref,ok_ref = reference(k,v,query)
+        pred,ok = m(k,v,query)
+        assert ok == ok_ref
         direct += ok
-        loss = cross_entropy(pred,torch.where(keep,v[:,1],v[:,-3]))
+        torch.testing.assert_close(pred,pred_ref,atol=1e-9,rtol=0)
+        peaks["logits"] = max(peaks["logits"],(pred-pred_ref).abs().max().item())
+        loss_ref = cross_entropy(pred_ref,target)
+        loss = cross_entropy(pred,target)
+        torch.testing.assert_close(loss,loss_ref,atol=1e-9,rtol=0)
+        peaks["loss"] = max(peaks["loss"],abs(loss.item()-loss_ref.item()))
+        opt_ref.zero_grad()
         opt.zero_grad()
+        loss_ref.backward()
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(m.parameters(),1.,error_if_nonfinite=True)
+        for left,right in zip(reference.parameters(),m.parameters()):
+            assert (left.grad is None) == (right.grad is None)
+            if left.grad is not None:
+                torch.testing.assert_close(left.grad,right.grad,atol=1e-9,rtol=0)
+                peaks["grad"] = max(peaks["grad"],(left.grad-right.grad).abs().max().item())
+        for model in (reference,m):
+            torch.nn.utils.clip_grad_norm_(model.parameters(),1.,error_if_nonfinite=True)
+        opt_ref.step()
         opt.step()
+        for left,right in zip(reference.parameters(),m.parameters()):
+            torch.testing.assert_close(left,right,atol=1e-9,rtol=0)
+            peaks["weight"] = max(peaks["weight"],(left-right).abs().max().item())
+    print(dict(seed=seed,slot_paired_steps=80,peak_errors=peaks),flush=True)
+    reference.eval()
     m.eval()
     with torch.no_grad():
         # Nonorthogonal write geometry: matched correction, minimum historical interference.
@@ -210,6 +241,9 @@ def run(seed):
                 def predict(vals,query,mode='on'):
                     nonlocal accepted
                     logits,ok = m(k,vals,query,mode)
+                    expected,ok_ref = reference(k,vals,query,mode)
+                    assert ok == ok_ref
+                    torch.testing.assert_close(logits,expected,atol=1e-9,rtol=0)
                     assert torch.isfinite(logits).all()
                     accepted += ok
                     return logits.argmax(-1)
