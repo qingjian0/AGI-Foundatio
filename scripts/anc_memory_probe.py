@@ -425,12 +425,13 @@ def sparse_slot_contract(seed, device="cpu"):
     from time import perf_counter
     from statistics import median
     with torch.no_grad():
+        device_rng = torch.Generator(device=target_device).manual_seed(8300 + seed)
         for slots, length in ((32, 1024), (1024, 2048), (4096, 2048)):
-            idx = torch.randint(0, slots, (2, length), generator=rng,
+            idx = torch.randint(0, slots, (2, length), generator=device_rng,
                                 device=target_device)
-            args = (torch.randn(2, length, 4, generator=rng, dtype=torch.double,
+            args = (torch.randn(2, length, 4, generator=device_rng, dtype=torch.double,
                                 device=target_device),
-                    torch.rand(2, length, 1, generator=rng, dtype=torch.double,
+                    torch.rand(2, length, 1, generator=device_rng, dtype=torch.double,
                                device=target_device),
                     torch.zeros(2, slots, 4, dtype=torch.double,
                                 device=target_device))
