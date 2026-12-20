@@ -1,0 +1,44 @@
+name: ANC unified real-text smoke
+on:
+  push:
+    branches: [feat/anc-omega-unified-mixer]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: "2"
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Verify model and train on disjoint repository text
+        run: |
+          python - <<'PY'
+          import torch
+          from pathlib import Path
+          from agi_ai.lm100m.model import AGI100MLM, LMConfig, expected_parameter_count
+          for architecture in ("anc", "transformer"):
+              c = LMConfig(architecture=architecture, vocab_size=256, n_layers=2, hidden_size=32, n_heads=4, ffn_hidden_size=64)
+              m = AGI100MLM(c)
+              assert m.trainable_parameter_count() == expected_parameter_count(c)
+              x = torch.randint(256, (2, 32))
+              loss = m(x, x)["loss"]
+              loss.backward()
+              assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in m.parameters())
+              print(architecture, m.trainable_parameter_count(), loss.item())
+          Path("train.bin").write_bytes(torch.tensor(list(Path("README.md").read_bytes()), dtype=torch.int32).numpy().tobytes())
+          Path("valid.bin").write_bytes(torch.tensor(list(Path("docs/training-harness.md").read_bytes()), dtype=torch.int32).numpy().tobytes())
+          PY
+      - name: Train ANC
+        run: |
+          python scripts/pretrain_lm100m.py --architecture anc --small-model --tokens train.bin --tokens-format raw-int32 --validation-tokens valid.bin --validation-tokens-format raw-int32 --checkpoint anc.pt --steps 4 --total-steps 8 --batch-size 2 --sequence-length 32 --eval-interval 4 --device cpu
+      - name: Resume ANC
+        run: |
+          python scripts/pretrain_lm100m.py --architecture anc --small-model --tokens train.bin --tokens-format raw-int32 --validation-tokens valid.bin --validation-tokens-format raw-int32 --checkpoint anc.pt --steps 8 --total-steps 8 --batch-size 2 --sequence-length 32 --eval-interval 4 --device cpu --resume
