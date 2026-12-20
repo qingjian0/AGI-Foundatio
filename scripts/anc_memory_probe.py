@@ -224,7 +224,13 @@ class SlotBidirectionalAdjoint(SlotParallelAdjoint):
         prev = torch.cat((start[:, :1],torch.where(same,states[:, :-1],start[:, 1:])),dim=1)
         prev = prev.gather(1,order.argsort(dim=1).unsqueeze(-1).expand_as(values))
         ctx.save_for_backward(ids,values,beta,prev)
-        return slot_sparse_scan(ids,values,beta,initial)
+        # Only the final prefix in each segment contributes to its slot.
+        last = torch.cat((~same, torch.ones_like(same[:, :1])), dim=1) if keys.size(1)>1 else torch.ones_like(b,dtype=torch.bool)
+        final = torch.zeros_like(initial).scatter_add(
+            1, keys.unsqueeze(-1).expand_as(values),
+            torch.where(last, states, torch.zeros_like(states)))
+        touched = torch.zeros_like(initial[:, :, 0],dtype=torch.bool).scatter(1,keys,True)
+        return torch.where(touched.unsqueeze(-1),final,initial)
 
 
 def sparse_slot_contract(seed):
