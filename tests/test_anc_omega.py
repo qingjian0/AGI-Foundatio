@@ -474,7 +474,9 @@ def test_cloud_entry_notebook_compiles_and_defaults_to_anc():
             code.append(source)
     assert any('MODEL_FAMILY = "anc_omega"' in source for source in code)
     assert any("validate_release_manifest" in source for source in code)
-    assert any("blocked_unsupported_model_family" in source for source in code)
+    assert any('"status": "blocked_external_eval_not_configured"' in source for source in code)
+    assert any('"status": "blocked_external_eval_not_verified"' in source for source in code)
+    assert any('"status": "completed_external_byte_scoring"' in source for source in code)
 
 
 @pytest.mark.parametrize("length", [0, 1, 2, 7, 16, 33])
