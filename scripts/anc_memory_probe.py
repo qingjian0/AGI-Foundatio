@@ -466,6 +466,19 @@ def slot_scan_contract(seed):
     from time import perf_counter
     from statistics import median
     rng = torch.Generator().manual_seed(3000+seed)
+    # Empty streams must preserve the initial slot state without allocating
+    # address-dependent intermediates. This is required for chunk boundaries.
+    empty_index = torch.empty(8, 0, dtype=torch.long)
+    empty_values = torch.empty(8, 0, 16, dtype=torch.double)
+    empty_beta = torch.empty(8, 0, 1, dtype=torch.double)
+    empty_initial = torch.randn(8, 32, 16, generator=rng, dtype=torch.double)
+    for scan in (slot_scan, slot_sparse_scan):
+        result = scan(empty_index, empty_values, empty_beta, empty_initial)
+        assert result is empty_initial
+        torch.testing.assert_close(result, empty_initial)
+    torch.testing.assert_close(
+        slot_reference(empty_index, empty_values, empty_beta, empty_initial),
+        empty_initial)
     for length in (1,17,128):
         index = torch.randint(0,32,(8,length),generator=rng)
         args = [torch.randn(8,length,16,generator=rng,dtype=torch.double),
