@@ -11,6 +11,7 @@ import gc
 import hashlib
 import json
 import math
+import re
 import time
 from itertools import product
 from pathlib import Path
@@ -100,6 +101,60 @@ def score_prefix(model, probes):
     return result
 
 
+
+@torch.no_grad()
+def score_dependency(model, cases):
+    """Score stable symbol binding under a matched swap; not natural-language accuracy."""
+    model.eval()
+    records = []
+    for label, pair, prompts in cases:
+        matrix = []
+        for prompt in prompts:
+            row = []
+            for answer in pair:
+                seq = torch.tensor(list(prompt + answer[:-1]), dtype=torch.long)[None]
+                target = torch.tensor(list(answer), dtype=torch.long)
+                logits = model(seq)[0, -len(answer):]
+                if logits.shape != (len(answer), 256) or not torch.isfinite(logits).all():
+                    raise ValueError("invalid dependency probe logits")
+                row.append(float(F.cross_entropy(logits, target, reduction="sum")))
+            matrix.append(row)
+        margin_a = matrix[0][1] - matrix[0][0]
+        margin_b = matrix[1][0] - matrix[1][1]
+        records.append({"case": label, "nll": matrix, "matched_margins": [margin_a, margin_b],
+                        "strict_swap": margin_a > 0 and margin_b > 0,
+                        "target_start": len(prompts[0]), "target_bytes": len(pair[0]),
+                        "common_nearest_sha256": hashlib.sha256(prompts[0][-32:]).hexdigest(),
+                        "interaction": (margin_a + margin_b) / 2})
+    return records
+
+
+def dependency_cases(doc):
+    # Choices fixed before looking at model output; admit only documented spellings.
+    sources = [(b"Int32", b"Int64"), (b"Float32", b"Float64"),
+               (b"UInt32", b"UInt64"), (b"Int16", b"Int32")]
+    cases = []
+    for a, b in sources:
+        if not all(re.search(rb"(?<![a-zA-Z0-9_])" + v + rb"(?![a-zA-Z0-9_])", doc)
+                   for v in (a, b)):
+            continue
+        assert len(a) == len(b)
+        for query in (b"Selected type: ", b"Selected type = "):
+            for key in (b"alpha", b"omega"):
+                tail = b"\nThe selection is fixed by the mapping above. Label: " + key + b".\n" + query
+                left = b"Types:\nalpha = " + a + b"\nomega = " + b + b"\n"
+                right = b"Types:\nalpha = " + b + b"\nomega = " + a + b"\n"
+                prompts = (left + tail, right + tail)
+                assert len(prompts[0]) == len(prompts[1]) and len(tail) >= 32
+                assert prompts[0][-32:] == prompts[1][-32:] and prompts[0] != prompts[1]
+                answers = (a, b) if key == b"alpha" else (b, a)
+                cases.append((f"{a.decode()}/{b.decode()}:{key.decode()}:{query.decode()}",
+                              answers, prompts))
+    if len(cases) < 4:
+        raise ValueError("no preregistered identifier pair in pinned Julia documentation")
+    return cases
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for label in ("train", "dev", "holdout", "julia_arrays", "rust_enums", "modules", "errors"):
@@ -119,6 +174,8 @@ def main():
         name: prefix_windows(pilot.pinned(file, identity), training.values())
         for (name, identity), file in zip(PREFIX_SOURCES.items(), args.prefix_probes or ())
     }
+    cases = (dependency_cases(pilot.pinned(args.prefix_probes[0], PREFIX_SOURCES["julia_types"]))
+             if args.prefix_probes else [])
     panels = {
         name: pilot.pinned(getattr(args, name), identity)[slice(*SPANS[name])]
         for name, identity in (("dev", DEV), ("holdout", HOLDOUT),
@@ -236,6 +293,7 @@ def main():
         results.append({
             "arm": arm, "parameters": expected, "lr": lr, "initial_bpb": initial,
             "prefix_probe": score_prefix(model, probes),
+            "dependency_probe": score_dependency(model, cases),
             "trajectory": trajectory, "time_crossing": crossing,
             "crossing_target_bytes": None if crossing is None else crossing["step"] * context,
             "train_context": train_context,
