@@ -216,8 +216,8 @@ def test_checkpointed_chunk_gradients_and_optimizer(tmp_path):
     assert all(torch.isfinite(p).all() for p in streamed.parameters())
 
 
-@pytest.mark.parametrize("tree", [False, True])
-def test_production_trainer_resume_anc_fixture(tmp_path, monkeypatch, tree):
+@pytest.mark.parametrize("adjoint", ["autograd", "tree", "serial"])
+def test_production_trainer_resume_anc_fixture(tmp_path, monkeypatch, adjoint):
     """The actual trainer path; only corpus approval validation is mocked in this test."""
     torch.set_num_threads(1)
     corpus = tmp_path / "synthetic.bin"
@@ -236,8 +236,8 @@ def test_production_trainer_resume_anc_fixture(tmp_path, monkeypatch, tree):
         "--sequence-length", "8", "--gradient-accumulation-steps", "2",
         "--token-budget", "64", "--checkpoint-every", "2", "--eval-batches", "1",
     ])
-    if tree:
-        sys.argv.append("--anc-tree-adjoint")
+    if adjoint != "autograd":
+        sys.argv.append(f"--anc-{adjoint}-adjoint")
     args = trainer.parse_args()
     args.output_dir = tmp_path / "continuous"
     expected_report = trainer.run_training(args)
@@ -245,7 +245,9 @@ def test_production_trainer_resume_anc_fixture(tmp_path, monkeypatch, tree):
     expected = torch.load(args.output_dir / filename, weights_only=False)
     assert expected["schema_version"] == "agi-100m-anc-omega-checkpoint-v1"
     assert expected["contract"]["model_family"] == "anc_omega"
-    assert ("adjoint" in expected["contract"]) == tree
+    assert expected["contract"].get("adjoint") == (
+        None if adjoint == "autograd" else f"{adjoint}_v1"
+    )
     assert expected["completed_steps"] == 4
     with pytest.raises(ValueError, match="unsupported checkpoint schema"):
         trainer.validate_checkpoint_contract(expected, expected["contract"], 4)
@@ -267,10 +269,10 @@ def test_production_trainer_resume_anc_fixture(tmp_path, monkeypatch, tree):
 
     args.resume_from = args.output_dir / filename
     args.output_dir = tmp_path / "resumed"
-    args.anc_tree_adjoint = not tree
+    args.anc_serial_adjoint = adjoint != "serial"
     with pytest.raises(ValueError, match="contract"):
         trainer.run_training(args)
-    args.anc_tree_adjoint = tree
+    args.anc_serial_adjoint = adjoint == "serial"
     actual_report = trainer.run_training(args)
     actual = torch.load(args.output_dir / filename, weights_only=False)
     assert actual["completed_steps"] == 4
