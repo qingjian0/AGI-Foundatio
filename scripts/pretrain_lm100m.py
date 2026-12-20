@@ -215,6 +215,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--eval-interval", type=int, default=0)
     parser.add_argument("--eval-batches", type=int, default=8)
     parser.add_argument("--validation-metrics-output", type=Path)
+    parser.add_argument("--anc-chunk-size", type=int, default=0)
     parser.add_argument("--architecture", choices=("transformer", "anc"), default="transformer")
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
@@ -454,11 +455,11 @@ def main() -> None:
         if strict_flat else None
     )
     if args.small_model:
-        config = LMConfig(architecture=args.architecture, vocab_size=256, max_seq_len=max(args.sequence_length, 8),
+        config = LMConfig(architecture=args.architecture, anc_chunk_size=args.anc_chunk_size, vocab_size=256, max_seq_len=max(args.sequence_length, 8),
                           n_layers=2, hidden_size=32, n_heads=4,
                           ffn_hidden_size=64, dropout=0.0)
     else:
-        config = LMConfig(architecture=args.architecture, max_seq_len=max(args.sequence_length, 2048))
+        config = LMConfig(architecture=args.architecture, anc_chunk_size=args.anc_chunk_size, max_seq_len=max(args.sequence_length, 2048))
     if args.sequence_length > config.max_seq_len:
         raise ValueError("sequence-length exceeds model max_seq_len")
     if mixture_sampler is None and tokens.numel() < args.sequence_length:
