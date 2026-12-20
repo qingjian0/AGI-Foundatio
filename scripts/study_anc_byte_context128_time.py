@@ -50,17 +50,74 @@ SPANS = {"dev": SPAN, "holdout": SPAN, "julia_arrays": (3328, 4353),
          "rust_enums": EXTERNAL_SPAN}
 
 
+PREFIX_SOURCES = {
+    "julia_types": ("doc/src/manual/types.md", "e436aecbb240fd4c0e1aa44ccdc2929eb8a84ec2"),
+    "rust_traits": ("src/ch10-02-traits.md", "1698cda0d3eeba1fb6197887316d0fa62cab445e"),
+}
+
+
+def prefix_windows(document, training):
+    """Select eight windows by source metadata and exact overlap only."""
+    output = []
+    for offset in range(1024, len(document) - 159, 192):
+        span = document[offset:offset + 160]
+        if any(span[i:i + 32] in text for text in training for i in range(129)):
+            continue
+        control_offset = offset - 512
+        control = document[control_offset:control_offset + 96]
+        if control == span[:96] or any(
+            control[i:i + 32] in text for text in training for i in range(65)
+        ):
+            continue
+        output.append((offset, span, control_offset, control))
+        if len(output) == 8:
+            return output
+    raise ValueError("not enough exact-overlap-free heldout windows")
+
+
+@torch.no_grad()
+def score_prefix(model, probes):
+    model.eval()
+    result = {}
+    for name, windows in probes.items():
+        terms = {key: [] for key in ("true", "nonlocal", "short")}
+        for _, span, _, control in windows:
+            clean = span[:96]
+            local = span[96:128]
+            labels = span[128:160]
+            variants = {"true": clean + local, "nonlocal": control + local,
+                        "short": local}
+            target = torch.tensor(list(labels), dtype=torch.long)
+            for key, history in variants.items():
+                assert history[-32:] == local
+                ids = torch.tensor(list(history + labels[:-1]), dtype=torch.long).unsqueeze(0)
+                logits = model(ids)[0, -32:]
+                assert logits.shape == (32, 256)
+                terms[key].append(float(F.cross_entropy(logits, target, reduction="sum"))
+                                  / (math.log(2) * 32))
+        result[name] = {key: {"bpb": math.fsum(values) / len(values), "by_window": values}
+                        for key, values in terms.items()}
+    return result
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for label in ("train", "dev", "holdout", "julia_arrays", "rust_enums", "modules", "errors"):
         p.add_argument(label, type=Path)
     p.add_argument("--seed", required=True, choices=SEEDS, type=int)
     p.add_argument("--matched-labels", action="store_true")
+    p.add_argument("--prefix-probes", nargs=2, type=Path)
     args = p.parse_args()
+    if args.prefix_probes and not args.matched_labels:
+        p.error("--prefix-probes requires --matched-labels")
     train = pilot.pinned(args.train, pilot.TRAIN)
     training = {"train": train} | {
         name: pilot.pinned(getattr(args, name), identity)
         for name, identity in TRAIN_EXPANSION.items()
+    }
+    probes = {
+        name: prefix_windows(pilot.pinned(file, identity), training.values())
+        for (name, identity), file in zip(PREFIX_SOURCES.items(), args.prefix_probes or ())
     }
     panels = {
         name: pilot.pinned(getattr(args, name), identity)[slice(*SPANS[name])]
@@ -178,6 +235,7 @@ def main():
             assert crossing is not None, f"{arm}: cap not crossed in {len(trajectory)} updates"
         results.append({
             "arm": arm, "parameters": expected, "lr": lr, "initial_bpb": initial,
+            "prefix_probe": score_prefix(model, probes),
             "trajectory": trajectory, "time_crossing": crossing,
             "crossing_target_bytes": None if crossing is None else crossing["step"] * context,
             "train_context": train_context,
@@ -197,6 +255,16 @@ def main():
         "update_budget_seconds": None if args.matched_labels else UPDATE_BUDGET_SECONDS,
         "target_count_per_update": target_count,
         "target_ledger": target_ledger,
+        "prefix_probe_contract": {
+            "sources": PREFIX_SOURCES,
+            "source_revisions": (HOLDOUT_SOURCE, RUST_SOURCE),
+            "far_bytes": 96, "local_bytes": 32, "targets_per_window": 32,
+            "windows": {name: [
+                [offset, hashlib.sha256(span).hexdigest(), hashlib.sha256(span[-32:]).hexdigest(),
+                 control_offset, hashlib.sha256(control).hexdigest()]
+                for offset, span, control_offset, control in windows
+            ] for name, windows in probes.items()},
+        },
         "timing_scope": "CPU forward/backward/grad norm/AdamW only; no scoring or startup",
         "max_target_bytes_per_arm": target_count * (MATCHED_STEPS if args.matched_labels else len(STEPS)),
         "panel_offsets": SPANS,

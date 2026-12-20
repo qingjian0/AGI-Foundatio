@@ -1,4 +1,4 @@
-name: ANC Byte matched target context ablation CPU
+name: ANC Byte causal prefix diagnostic CPU
 on:
   push:
     branches: [integration/anc-omega-byte-eval-v1]
@@ -39,6 +39,8 @@ jobs:
           rust=https://raw.githubusercontent.com/rust-lang/book/c976903459e37407cfa6964530ea3469957b3549
           curl -fsS --retry 2 "$rust/COPYRIGHT" -o RUST-COPYRIGHT
           curl -fsS --retry 2 "$rust/src/ch06-01-defining-an-enum.md" -o enums.md
+          curl -fsS --retry 2 "$julia/doc/src/manual/types.md" -o types.md
+          curl -fsS --retry 2 "$rust/src/ch10-02-traits.md" -o traits.md
       - name: Train and score equal-label context pairs
         shell: bash
         run: |
@@ -48,11 +50,12 @@ jobs:
           python -m scripts.study_anc_byte_context128_time \
             "$RUNNER_TEMP/introduction.rst" "$RUNNER_TEMP/controlflow.rst" \
             "$RUNNER_TEMP/variables.md" "$RUNNER_TEMP/arrays.md" "$RUNNER_TEMP/enums.md" \
-            "$RUNNER_TEMP/modules.rst" "$RUNNER_TEMP/errors.rst" --matched-labels --seed ${{ matrix.seed }} | tee "$RUNNER_TEMP/anc-matched-target-context.json"
+            "$RUNNER_TEMP/modules.rst" "$RUNNER_TEMP/errors.rst" --matched-labels --prefix-probes "$RUNNER_TEMP/types.md" "$RUNNER_TEMP/traits.md" --seed ${{ matrix.seed }} | tee "$RUNNER_TEMP/anc-matched-target-context.json"
           python -c 'import json,sys; r=json.load(open(sys.argv[1])); a=r["arms"]; assert r["matched_labels"] and r["seed"] == int(sys.argv[2]) and len(r["target_ledger"]) == 48 and len(a) == 4 and {(x["arm"],x["train_context"]) for x in a} == {(m,c) for m in ("anc_omega","transformer") for c in (32,128)} and len({x["target_ledger_sha256"] for x in a}) == 1 and all(x["target_ledger_sha256"] and x["trained_target_bytes"] == 1536 and x["training_input_bytes"] == 48*x["train_context"] and len(x["trajectory"]) == 48 and set(x["trajectory"][-1]["bpb"]) == {"32","128"} for x in a)' "$RUNNER_TEMP/anc-matched-target-context.json" ${{ matrix.seed }}
           cat "$RUNNER_TEMP/anc-matched-target-context.json" >> "$GITHUB_STEP_SUMMARY"
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); c=r["prefix_probe_contract"]; keys={"julia_types","rust_traits"}; assert set(c["windows"]) == keys and all(len(v)==8 for v in c["windows"].values()); assert all(set(a["prefix_probe"]) == keys and all(set(p)=={"true","nonlocal","short"} and all(len(t["by_window"])==8 for t in p.values()) for p in a["prefix_probe"].values()) for a in r["arms"])' "$RUNNER_TEMP/anc-matched-target-context.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: anc-matched-target-context-metrics-${{ matrix.seed }}
+          name: anc-causal-prefix-metrics-${{ matrix.seed }}
           path: ${{ runner.temp }}/anc-matched-target-context.json
           if-no-files-found: error
