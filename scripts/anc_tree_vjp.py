@@ -61,11 +61,11 @@ class Tree(torch.autograd.Function):
         return dx, dx.unsqueeze(-1)*prev.unsqueeze(-2), mv(wt[0], dx[0]), None
 
 
-def test():
+def test(device="cpu"):
     torch.set_num_threads(1)
-    empty_b = torch.empty(0, 2, 3, 4, dtype=torch.float64)
-    empty_a = torch.empty(0, 2, 3, 4, 4, dtype=torch.float64)
-    empty_init = torch.zeros(2, 3, 4, dtype=torch.float64)
+    empty_b = torch.empty(0, 2, 3, 4, dtype=torch.float64, device=device)
+    empty_a = torch.empty(0, 2, 3, 4, 4, dtype=torch.float64, device=device)
+    empty_init = torch.zeros(2, 3, 4, dtype=torch.float64, device=device)
     empty_result = scan(empty_a, empty_b, empty_init)
     assert empty_result.shape == empty_b.shape
     hits = total = 0
@@ -75,7 +75,7 @@ def test():
         for n in (1, 17, 128, 513):
             for budget in (0, 9):
                 def rand(*shape):
-                    return torch.randn(*shape, dtype=torch.float64)
+                    return torch.randn(*shape, dtype=torch.float64, device=device)
                 args = (rand(n, 2, 3, 4), rand(n, 2, 3, 4, 4)*.2, rand(2, 3, 4))
                 x, w, h = [v.requires_grad_() for v in args]
                 ref = reference(*args)
@@ -101,4 +101,9 @@ def test():
 
 
 if __name__ == '__main__':
-    test()
+    import os
+    if os.environ.get("ANC_CUDA_CONTRACT") == "1":
+        assert torch.cuda.is_available(), "CUDA contract requested without CUDA"
+        test(device="cuda")
+    else:
+        test()
