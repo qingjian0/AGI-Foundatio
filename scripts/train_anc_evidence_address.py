@@ -293,7 +293,7 @@ def main() -> None:
     reports = [
         run_seed(seed, steps=args.steps, batch_size=args.batch_size)
         for seed in args.seeds
-    )
+    ]
 
     def average(path: tuple[str, ...]) -> float:
         values = []
