@@ -4,6 +4,43 @@ from torch import nn
 from torch.nn import functional as F
 
 
+class UnitLowerSolve(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, L, R):
+        Z = torch.linalg.solve_triangular(L, R, upper=False, unitriangular=True)
+        ctx.save_for_backward(L, Z)
+        return Z
+
+    @staticmethod
+    def backward(ctx, grad):
+        L, Z = ctx.saved_tensors
+        W = torch.linalg.solve_triangular(L.mT, grad, upper=True, unitriangular=True)
+        return -(W @ Z.mT).tril(-1), W
+
+
+def chunk_scan(q, k, v, a, b, w, state):
+    # Inputs: [batch, heads, time, width].
+    n = q.shape[-2]
+    p = []
+    for j in range(n):
+        p.append(torch.cat((torch.zeros_like(a[..., :j, :]),
+                            torch.ones_like(a[..., j:j+1, :]),
+                            a[..., j+1:, :].cumprod(-2)), -2))
+    P = torch.stack(p, -2)
+    A = a.cumprod(-2)
+    e = b * k
+    eye = torch.eye(n, device=q.device, dtype=q.dtype)
+    L = eye + torch.einsum("...id,...ijd,...jd->...ij", e, P, k).tril(-1)
+    V = w * v
+    R = torch.einsum("...id,...id,...dv->...iv", e, A, state) + (L-eye) @ V
+    U = V - UnitLowerSolve.apply(L, R)
+    y = torch.einsum("...id,...id,...dv->...iv", q, A, state)
+    y = y + torch.einsum("...id,...ijd,...jd->...ij", q, P, k) @ U
+    end = A[..., -1, :, None] * state
+    end = end + torch.einsum("...jd,...jd,...jv->...dv", P[..., -1, :, :], k, U)
+    return y, end
+
+
 class ANCMixer(nn.Module):
     def __init__(self, config):
         super().__init__()
@@ -14,7 +51,7 @@ class ANCMixer(nn.Module):
         self.proj = nn.Linear(config.hidden_size, config.hidden_size,
                               bias=config.linear_bias)
 
-    def stream(self, x, state=None):
+    def stream(self, x, state=None, *, chunk_size=0):
         batch, length, width = x.shape
         q, k, v, a, b, w = [
             z.reshape(batch, length, self.heads, self.dim).float()
@@ -24,6 +61,14 @@ class ANCMixer(nn.Module):
         a, b, w = a.sigmoid(), b.sigmoid(), w.sigmoid()
         if state is None:
             state = q.new_zeros(batch, self.heads, self.dim, self.dim)
+        if chunk_size > 0:
+            outputs = []
+            for chunk in zip(*(z.transpose(1, 2).split(chunk_size, dim=-2)
+                               for z in (q, k, v, a, b, w))):
+                y, state = chunk_scan(*chunk, state)
+                outputs.append(y.transpose(1, 2))
+            y = torch.cat(outputs, dim=1).reshape(batch, length, width)
+            return self.proj(y.to(x.dtype)), state
         outputs = []
         for t in range(length):
             kt = k[:, t]
