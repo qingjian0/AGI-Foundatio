@@ -45,6 +45,7 @@ class IntegralCIMLM(LM):
         fast_state = None if state is None else state[0]
         slow_state = None if state is None else state[1]
         _, accepted, next_fast, hidden = super().forward(tokens, tree, fast_state)
+        hidden = hidden.flatten(2)
         batch_size = tokens.shape[1]
         if slow_state is None:
             slow_state = hidden.new_zeros(batch_size, 32)
