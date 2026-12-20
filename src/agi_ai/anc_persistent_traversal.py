@@ -69,7 +69,7 @@ class ANCPersistentTraversal:
             raise ValueError("index must contain at least one occupied cluster")
 
         self.index = index
-        self.degree = min(degree, max(1, index.occupied_clusters - 1))
+        self.degree = min(degree, max(0, index.occupied_clusters - 1))
         self.local_probe_count = min(local_probe_count, index.occupied_clusters)
         self.global_probes = min(global_probes, index.occupied_clusters)
         self.min_query_similarity = float(min_query_similarity)
