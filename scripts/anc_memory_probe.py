@@ -91,6 +91,22 @@ def run(seed):
         opt.step()
     m.eval()
     with torch.no_grad():
+        # Independent pointer chains: values encode the next key index.
+        chain_rng = torch.Generator().manual_seed(seed+1000)
+        for hops in (2,4,8,16):
+            for _ in range(8):
+                path = torch.rand(32,32,generator=chain_rng).argsort(1)[:,:hops+1]
+                k, v = path[:,:-1]+65, path[:,1:]+128
+                order = torch.rand(k.shape,generator=chain_rng).argsort(1)
+                k, v = k.gather(1,order), v.gather(1,order)
+                slots = None
+                for kc,vc in zip(k.split(3,1),v.split(3,1)):
+                    slots = m.write_slots(kc,vc,slots)
+                q = path[:,0]+65
+                for h in range(hops):
+                    q = m.read_slots(slots,q).argmax(-1)+65
+                    assert (q == path[:,h+1]+65).all()
+            print(dict(seed=seed,hops=hops,chains=256,all_steps_correct=True),flush=True)
         for n, shuffled in ((4,False),(16,False),(4,True),(16,True)):
             r = torch.Generator().manual_seed(907+n)
             totals = torch.zeros(6,dtype=torch.long)
