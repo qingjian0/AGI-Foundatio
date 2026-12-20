@@ -17,11 +17,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install numpy==2.2.6
       - name: Verify model and train on disjoint repository text
         run: |
           python - <<'PY'
           import torch
+          import struct
           from pathlib import Path
           from agi_ai.lm100m.model import AGI100MLM, LMConfig, expected_parameter_count
           for architecture in ("anc", "transformer"):
@@ -33,8 +35,8 @@ jobs:
               loss.backward()
               assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in m.parameters())
               print(architecture, m.trainable_parameter_count(), loss.item())
-          Path("train.bin").write_bytes(torch.tensor(list(Path("README.md").read_bytes()), dtype=torch.int32).numpy().tobytes())
-          Path("valid.bin").write_bytes(torch.tensor(list(Path("docs/training-harness.md").read_bytes()), dtype=torch.int32).numpy().tobytes())
+          Path("train.bin").write_bytes(b"".join(struct.pack("<i", b) for b in Path("README.md").read_bytes()))
+          Path("valid.bin").write_bytes(b"".join(struct.pack("<i", b) for b in Path("docs/training-harness.md").read_bytes()))
           PY
       - name: Train ANC
         run: |
