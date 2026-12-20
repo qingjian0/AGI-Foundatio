@@ -214,10 +214,10 @@ def layout_group(rows, layout_index):
 
 
 class QuerySeparatedLM(RetrievalLM):
-    """Only the slot read carries facts when the contextual bypass is off."""
-    def __init__(self, contextual_bypass):
+    """Fact access only through byte states or causally computed record-end states."""
+    def __init__(self, record_slots):
         super().__init__(True)
-        self.contextual_bypass = contextual_bypass
+        self.record_slots = record_slots
 
     def hidden(self, tokens):
         states = self.emb(tokens)
@@ -230,16 +230,20 @@ class QuerySeparatedLM(RetrievalLM):
         # The split is a fixture boundary, not a learned parser.
         assert tokens.size(1) > 23
         query = self.hidden(tokens[:, -23:])[:, -1]
-        if not self.enabled and not self.contextual_bypass:
+        if not self.enabled:
             return (self.norm(query) @ self.emb.weight.T)[:, None, :]
         prefix = self.hidden(tokens)
         history = prefix[:, :-23]
+        if self.record_slots:
+            ends = tokens[:, :-23].eq(ord('.'))
+            if not torch.all(ends.sum(1) == 4):
+                raise ValueError('Expected four input record delimiters')
+            history = history[ends].reshape(tokens.size(0), 4, history.size(-1))
         q = F.normalize(self.q(query), dim=-1)
         k = F.normalize(self.k(history), dim=-1)
         r = ((q[:, None] * k).sum(-1) * 16).softmax(1)
         retrieved = (r.unsqueeze(-1) * self.v(history)).sum(1)
-        residual = prefix[:, -1] if self.contextual_bypass else query
-        final = residual + float(self.enabled) * self.gate(query).sigmoid() * retrieved
+        final = query + self.gate(query).sigmoid() * retrieved
         # Only the final prediction is used in this benchmark.
         return (self.norm(final) @ self.emb.weight.T)[:, None, :]
 
@@ -251,9 +255,9 @@ def main():
     args = p.parse_args()
     torch.set_num_threads(1)
     for randomized in (True,):
-        for bypass in (False, True):
+        for record_slots in (False, True):
             torch.manual_seed(args.seed)
-            model = QuerySeparatedLM(bypass)
+            model = QuerySeparatedLM(record_slots)
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
             rng = random.Random(args.seed + 321)
             layout_rng = random.Random(args.seed + 7333)
@@ -286,7 +290,7 @@ def main():
             # Read-disabled bottleneck must be bitwise invariant to the facts.
             fixture = [p for p in example(random.Random(7))[0]]
             probe, _ = encode(fixture)
-            if not bypass:
+            if True:
                 model.enabled = False
                 with torch.no_grad():
                     out = model(probe)
@@ -304,7 +308,7 @@ def main():
                 for m in ('aligned', 'off', 'rotated_values')}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
-                                  contextual_bypass=bypass,
+                                  record_slots=record_slots,
                                   parameters=sum(p.numel() for p in model.parameters()),
                                   results=result)), flush=True)
 
