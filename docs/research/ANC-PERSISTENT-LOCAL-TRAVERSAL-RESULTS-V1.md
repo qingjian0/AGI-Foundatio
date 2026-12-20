@@ -3,7 +3,7 @@
 Date: 2026-12-20  
 Branch: research/anc-persistent-local-traversal-v1  
 CI: https://github.com/qingjian0/AGI-Foundatio/actions/runs/50618614035  
-Artifact: https://github.com/github.com/qingjian0/AGI-Foundatio/actions/runs/50618614035/artifacts/17362871980
+Artifact: https://github.com/qingjian0/AGI-Foundatio/actions/runs/50618614035/artifacts/17362871980
 
 ## Scope
 
@@ -69,7 +69,7 @@ Run 50618614035 passed:
 - Three-seed correlated-stream benchmark and three-seed abrupt-shift benchmark.
 - CI artifact upload.
 
-The subsequent bank-attached evidence mapping and stale-index guard were added after this run and require the latest branch-head CI run before PR promotion.
+The bank-attached evidence mapping, original-span replay adapter and stale-index guard were added in commit adcd3535b19245166076fc56f79f8235d91ac736. Latest branch-head CI run https://github.com/qingjian0/AGI-Foundatio/actions/runs/50618808718 passed Ruff, the traversal plus IVF test suites, both stream benchmarks, and artifact upload.
 
 ## Promotion decision
 
