@@ -1,4 +1,4 @@
-"""Run matched multi-seed task experiments for Foundation candidates A and B.
+"""Run matched multi-seed task experiments across Foundation and ANC candidates.
 
 Each run uses the same deterministic task suite, optimizer budget, and seed.
 This orchestrator reports per-seed results and Student-t confidence intervals;
@@ -67,7 +67,11 @@ def aggregate(reports: list[dict[str, Any]], split: str) -> dict[str, Any]:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidates", nargs="+", choices=("a", "b"), default=["a", "b"])
+    parser.add_argument(
+        "--candidates", nargs="+",
+        choices=("a", "b", "anc", "anc-cim", "anc-control"),
+        default=["a", "b"],
+    )
     parser.add_argument("--seeds", nargs="+", type=int, default=[17, 29, 43, 71, 101])
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=8)
