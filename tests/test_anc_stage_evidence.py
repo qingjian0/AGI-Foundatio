@@ -9,17 +9,19 @@ SEEDS = (17, 29, 43)
 def fixture():
     lines = [f"git fetch origin +{SHA}:refs/remotes/origin/test",
              "PASS 9 forward/VJP/chunk cases",
-             repr(dict(cases=24, max_error=1e-13))]
+             repr({"cases": 24, "max_error": 1e-13})]
     for seed in SEEDS:
-        lines.append(repr(dict(seed=seed, direct=32, peak=dict(loss=0, grad=0, weight=0))))
+        lines.append(repr({"seed": seed, "direct": 32, "peak": {"loss": 0, "grad": 0, "weight": 0}}))
         for keys in (4, 16):
             for shuffled in (False, True):
-                lines.append(repr(dict(seed=seed, keys=keys, shuffled=shuffled, maps=256,
-                                       train_direct=80, all_chunks_direct=40,
-                                       counts=dict(new=256, both_orders=256, retain=256,
-                                                   stale=0, rotate=0, off=25))))
+                lines.append(repr({
+                    "seed": seed, "keys": keys, "shuffled": shuffled, "maps": 256,
+                    "train_direct": 80, "all_chunks_direct": 40,
+                    "counts": {"new": 256, "both_orders": 256, "retain": 256,
+                               "stale": 0, "rotate": 0, "off": 25},
+                }))
         for hops in (2, 4, 8, 16):
-            lines.append(repr(dict(seed=seed, hops=hops, chains=256, all_steps_correct=True)))
+            lines.append(repr({"seed": seed, "hops": hops, "chains": 256, "all_steps_correct": True}))
     return "\n".join(lines)
 
 
