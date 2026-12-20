@@ -169,7 +169,8 @@ def test_checkpointed_chunk_gradients_and_optimizer(tmp_path):
     assert all(torch.isfinite(p).all() for p in streamed.parameters())
 
 
-def test_production_trainer_resume_anc_fixture(tmp_path, monkeypatch):
+@pytest.mark.parametrize("tree", [False, True])
+def test_production_trainer_resume_anc_fixture(tmp_path, monkeypatch, tree):
     """The actual trainer path; only corpus approval validation is mocked in this test."""
     torch.set_num_threads(1)
     corpus = tmp_path / "synthetic.bin"
@@ -188,6 +189,8 @@ def test_production_trainer_resume_anc_fixture(tmp_path, monkeypatch):
         "--sequence-length", "8", "--gradient-accumulation-steps", "2",
         "--token-budget", "64", "--checkpoint-every", "2", "--eval-batches", "1",
     ])
+    if tree:
+        sys.argv.append("--anc-tree-adjoint")
     args = trainer.parse_args()
     args.output_dir = tmp_path / "continuous"
     expected_report = trainer.run_training(args)
@@ -195,6 +198,7 @@ def test_production_trainer_resume_anc_fixture(tmp_path, monkeypatch):
     expected = torch.load(args.output_dir / filename, weights_only=False)
     assert expected["schema_version"] == "agi-100m-anc-omega-checkpoint-v1"
     assert expected["contract"]["model_family"] == "anc_omega"
+    assert ("adjoint" in expected["contract"]) == tree
     assert expected["completed_steps"] == 4
     with pytest.raises(ValueError, match="unsupported checkpoint schema"):
         trainer.validate_checkpoint_contract(expected, expected["contract"], 4)
@@ -216,6 +220,10 @@ def test_production_trainer_resume_anc_fixture(tmp_path, monkeypatch):
 
     args.resume_from = args.output_dir / filename
     args.output_dir = tmp_path / "resumed"
+    args.anc_tree_adjoint = not tree
+    with pytest.raises(ValueError, match="contract"):
+        trainer.run_training(args)
+    args.anc_tree_adjoint = tree
     actual_report = trainer.run_training(args)
     actual = torch.load(args.output_dir / filename, weights_only=False)
     assert actual["completed_steps"] == 4
@@ -465,3 +473,41 @@ def test_tree_document_training(tmp_path):
             else:
                 references.append(result)
         print("TREE_TIMING", tree, elapsed, float(loss.detach()))
+
+
+@pytest.mark.skipif(os.environ.get("ANC_FULL_SIZE_SMOKE") != "1", reason="full-size CPU")
+def test_full_anc_paired_backend_training():
+    """Alternate execution order; exclude checks and first-step allocation from timing."""
+    torch.set_num_threads(2)
+    _, candidate = trainer.load_model_candidate(MANIFEST)
+    raw = (ROOT / "README.md").read_bytes()
+    batches = torch.tensor(list(raw[:645])).reshape(5, 129)
+    models, optimizers = [], []
+    for tree in (False, True):
+        torch.manual_seed(47)
+        model = trainer.build_training_model(
+            candidate, activation_checkpoint_chunk_size=64, tree_adjoint=tree,
+        )
+        models.append(model)
+        optimizers.append(trainer.optimizer_for(model, 1e-6, 0.1))
+    seconds = [[], []]
+    for step, row in enumerate(batches):
+        outputs = {}
+        for i in ((0, 1) if step % 2 == 0 else (1, 0)):
+            model, opt = models[i], optimizers[i]
+            start = time.perf_counter()
+            opt.zero_grad(set_to_none=True)
+            logits = model(row[None, :-1])
+            loss = F.cross_entropy(logits[0], row[1:])
+            loss.backward()
+            norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+            opt.step()
+            if step:
+                seconds[i].append(time.perf_counter() - start)
+            outputs[i] = (loss.detach(), norm.detach(), logits.detach())
+        delta = float((outputs[0][2] - outputs[1][2]).abs().max())
+        print("ANC_PAIR", step, [float(outputs[i][0]) for i in range(2)], delta, seconds)
+        torch.testing.assert_close(outputs[0], outputs[1], rtol=1e-3, atol=1e-3)
+    for left, right in zip(models[0].parameters(), models[1].parameters(), strict=True):
+        torch.testing.assert_close(left.grad, right.grad, rtol=1e-3, atol=1e-5)
+        torch.testing.assert_close(left, right, rtol=1e-4, atol=1e-5)

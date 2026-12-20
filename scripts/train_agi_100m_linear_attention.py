@@ -106,7 +106,7 @@ def load_model_candidate(path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 def build_training_model(
-    candidate: dict[str, Any], *, activation_checkpoint_chunk_size: int,
+    candidate: dict[str, Any], *, activation_checkpoint_chunk_size: int, tree_adjoint: bool = False,
 ) -> torch.nn.Module:
     """Keep the existing baseline and select ANC only via an explicit manifest."""
     model_type = {
@@ -115,9 +115,12 @@ def build_training_model(
     }.get(candidate["family"])
     if model_type is None:
         raise ValueError(f"unsupported 100M training family: {candidate['family']!r}")
-    return model_type(
+    if tree_adjoint and candidate["family"] != "anc_omega":
+        raise ValueError("tree adjoint requires anc_omega")
+    model = model_type(
         candidate, activation_checkpoint_chunk_size=activation_checkpoint_chunk_size,
     )
+    return model.use_tree_adjoint() if tree_adjoint else model
 
 
 def training_schema_prefix(candidate: dict[str, Any]) -> str:
@@ -385,6 +388,7 @@ def dry_run(args: argparse.Namespace) -> dict[str, Any]:
         model = build_training_model(
             candidate,
             activation_checkpoint_chunk_size=args.activation_checkpoint_chunk_size,
+            tree_adjoint=getattr(args, "anc_tree_adjoint", False),
         )
     actual = model.count_parameters()
     expected = int(manifest["parameter_accounting"]["formula_trainable_parameters"])
@@ -460,6 +464,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
     model = build_training_model(
         candidate,
         activation_checkpoint_chunk_size=args.activation_checkpoint_chunk_size,
+        tree_adjoint=getattr(args, "anc_tree_adjoint", False),
     ).to(device)
     parameter_count = model.count_parameters()
     expected_count = int(manifest["parameter_accounting"]["formula_trainable_parameters"])
@@ -502,6 +507,9 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
             "model_family": "anc_omega",
             "model_implementation": ANC_ARCHITECTURE,
         })
+
+        if getattr(args, "anc_tree_adjoint", False):
+            checkpoint_contract["adjoint"] = "tree_v1"
 
     start_step = 0
     processed_tokens = 0
@@ -762,6 +770,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--precision", choices=("float32", "bfloat16", "float16"), default="float32")
     parser.add_argument("--threads", type=int, default=3)
+    parser.add_argument("--anc-tree-adjoint", action="store_true",
+                        help="ANC only: first-order tree backward within each checkpoint chunk")
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args()
 
