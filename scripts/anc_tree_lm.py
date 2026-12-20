@@ -65,6 +65,20 @@ class IntegralCIMLM(LM):
                 (next_fast, slow_state), hidden)
 
 
+class AffineControlLM(LM):
+    """Parameter-matched readout control without an integral state."""
+
+    def __init__(self):
+        super().__init__()
+        self.read_scale = nn.Parameter(torch.ones(()))
+        self.read_bias = nn.Parameter(torch.zeros(32))
+
+    def forward(self, tokens, tree, state=None):
+        _, accepted, next_state, hidden = super().forward(tokens, tree, state)
+        logits = self.head(hidden * self.read_scale + self.read_bias)
+        return logits, accepted, next_state, hidden
+
+
 def batch(start, device="cpu"):
     # Disjoint numeric IDs, shared template. No formal corpus.
     return torch.tensor([list(f"the red bird visits nest {i:04d} at noon.\n".encode())
@@ -167,17 +181,28 @@ def run_integral_candidate(seed, device="cpu"):
     if device == "cuda":
         torch.cuda.manual_seed_all(seed + 1000)
     model = IntegralCIMLM().to(device).double()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=.01)
+    torch.manual_seed(seed + 1000)
+    if device == "cuda":
+        torch.cuda.manual_seed_all(seed + 1000)
+    control = AffineControlLM().to(device).double()
+    assert sum(p.numel() for p in model.parameters()) == sum(
+        p.numel() for p in control.parameters())
+    optimizers = [torch.optim.AdamW(candidate.parameters(), lr=.01)
+                  for candidate in (model, control)]
     validation = batch(9000, device=device)
     before = loss(model, validation, True)[0].item() / math.log(2)
+    control_before = loss(control, validation, True)[0].item() / math.log(2)
     for step in range(12):
-        optimizer.zero_grad(set_to_none=True)
-        objective, _ = loss(model, batch(step * 8, device=device), True)
-        objective.backward()
-        assert all(p.grad is not None and torch.isfinite(p.grad).all()
-                   for p in model.parameters())
-        optimizer.step()
+        data = batch(step * 8, device=device)
+        for optimizer, candidate in zip(optimizers, (model, control)):
+            optimizer.zero_grad(set_to_none=True)
+            objective, _ = loss(candidate, data, True)
+            objective.backward()
+            assert all(p.grad is not None and torch.isfinite(p.grad).all()
+                       for p in candidate.parameters())
+            optimizer.step()
     after = loss(model, validation, True)[0].item() / math.log(2)
+    control_after = loss(control, validation, True)[0].item() / math.log(2)
 
     tokens = validation[:-1]
     full_logits, _, _, _ = model(tokens, True)
@@ -198,9 +223,11 @@ def run_integral_candidate(seed, device="cpu"):
             torch.testing.assert_close(full, streamed, atol=1e-8, rtol=0)
             stream_grad_error = max(
                 stream_grad_error, (full - streamed).abs().max().item())
-    print(dict(candidate="ANC-CIM", seed=seed,
+    print(dict(candidate="ANC-CIM", control="matched affine readout", seed=seed,
                params=sum(p.numel() for p in model.parameters()),
                initial_bpb=before, final_bpb=after,
+               control_initial_bpb=control_before,
+               control_final_bpb=control_after,
                stream_grad_error=stream_grad_error), flush=True)
 
 
