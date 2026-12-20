@@ -128,7 +128,7 @@ def intervene(model, fact_held, query_held, pool):
     for group, (old, new), _ in cases:
         record_masks = []
         for txt, _ in group:
-            records = list(re.finditer(r"[^.]+\\. ", txt))
+            records = list(re.finditer(r"[^.]+[.] ", txt))
             if len(records) != 4 or any(len(re.findall(r"[1-8]", m[0])) != 1 for m in records):
                 missed += 1
                 continue
