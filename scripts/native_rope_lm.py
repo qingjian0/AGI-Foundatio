@@ -1,8 +1,10 @@
 """Rotary local attention candidate with unchanged recurrent memory."""
 import torch
-from native_lm_bounded import BoundedLM, BoundedBlock
+from native_lm_bounded import BoundedBlock, BoundedLM
+from native_rope import rope
+from native_rope import smoke as rope_smoke
 from native_window_attention import local
-from native_rope import rope, smoke as rope_smoke
+
 
 class RotaryBlock(BoundedBlock):
     def forward(self,x):

@@ -1,5 +1,6 @@
 """Streaming sign fingerprint directory. Count collisions as explicit lookup failures."""
 import json
+
 import torch
 from torch.nn.functional import normalize, one_hot
 
@@ -26,19 +27,19 @@ def run(n, seed):
 
         def write(x, bank, y):
             k = x.unsqueeze(-1)
-            u = inv[rows,bank] @ k
+            u = inv[rows,bank] @ k  # noqa: B023
             z = k.mT @ u
             assert (z>0).all()
-            inv[rows,bank] -= (u @ u.mT)/(1+z)
-            s = state[rows,bank]
-            state[rows,bank] = s + (u/z) @ (one_hot(y,32)[:,None] - k.mT @ s)
+            inv[rows,bank] -= (u @ u.mT)/(1+z)  # noqa: B023
+            s = state[rows,bank]  # noqa: B023
+            state[rows,bank] = s + (u/z) @ (one_hot(y,32)[:,None] - k.mT @ s)  # noqa: B023
 
         def lookup(x):
-            if mode == "sign":
+            if mode == "sign":  # noqa: B023
                 return fp(x).long() % banks
-            matches = codes == fp(x)[:,None]
+            matches = codes == fp(x)[:,None]  # noqa: B023
             assert (matches.sum(1)==1).all(), "ambiguous fingerprint"
-            return dest[rows,matches.int().argmax(1)].long()
+            return dest[rows,matches.int().argmax(1)].long()  # noqa: B023
 
         for j in range(n):
             x = keys[:,j]
@@ -64,9 +65,9 @@ def run(n, seed):
                             for x in keys.transpose(0,1)],1)
         assert torch.isfinite(state).all()
         ok = pred==target
-        print(json.dumps(dict(seed=seed,n=n,mode=mode,hot=int(ok[:,:n//2].sum()),
-              cold=int(ok[:,n//2:].sum()),perfect=int(ok.all(1).sum()),
-              max_load=int(load.max()),index_bytes=0 if mode=="sign" else 5*n+4*banks)),flush=True)
+        print(json.dumps({"seed": seed,"n": n,"mode": mode,"hot": int(ok[:,:n//2].sum()),
+              "cold": int(ok[:,n//2:].sum()),"perfect": int(ok.all(1).sum()),
+              "max_load": int(load.max()),"index_bytes": 0 if mode=="sign" else 5*n+4*banks}),flush=True)
 
 
 if __name__=="__main__":

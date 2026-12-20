@@ -1,5 +1,7 @@
 import torch
 from torch import nn
+
+
 class PatchLM(nn.Module):
     def __init__(self,d=32,max_patch=8,threshold=5.):
         super().__init__()
@@ -11,7 +13,7 @@ class PatchLM(nn.Module):
         self.max_patch=max_patch
         self.threshold=threshold
     def forward(self,x,state=None):
-        b,t=x.shape
+        b,_t=x.shape
         h,g,p,n=state if state is not None else (self.emb.weight.new_zeros(b,self.emb.embedding_dim),self.emb.weight.new_zeros(b,self.emb.embedding_dim),self.emb.weight.new_zeros(b,self.emb.embedding_dim),x.new_zeros(b))
         ys=[]; aux=[]; count=0
         for token in x.unbind(1):
@@ -37,13 +39,13 @@ def smoke():
         m=PatchLM(threshold=threshold)
         x=torch.randint(256,(2,33))
         y,a,s,c=m(x)
-        z,b,u,k=m(x[:,:11])
-        w,e,v,l=m(x[:,11:],u)
+        z,_b,u,k=m(x[:,:11])
+        w,_e,v,l=m(x[:,11:],u)
         torch.testing.assert_close(y,torch.cat((z,w),1))
         for q,r in zip(s,v):torch.testing.assert_close(q,r)
         assert c==k+l
         loss=nn.functional.cross_entropy(y[:,:-1].flatten(0,1),x[:,1:].flatten())+.1*nn.functional.cross_entropy(a[:,:-1].flatten(0,1),x[:,1:].flatten())
         loss.backward()
         assert all(p.grad is not None and p.grad.isfinite().all() for p in m.parameters())
-        print(dict(threshold=threshold,global_updates=c,bytes=x.numel()),flush=True)
+        print({'threshold': threshold,'global_updates': c,'bytes': x.numel()},flush=True)
 if __name__=='__main__':smoke()

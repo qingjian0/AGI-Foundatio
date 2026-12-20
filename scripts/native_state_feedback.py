@@ -1,7 +1,8 @@
 """Independent state-feedback pilot inspired by arXiv:2611.26637; not a reproduction."""
 import torch
-from torch import nn
 from native_headwise_memory import HeadwiseMemory
+from torch import nn
+
 
 class FeedbackMemory(nn.Module):
     def __init__(self,d=128,heads=4,chunk=16):

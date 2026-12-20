@@ -1,7 +1,9 @@
 import torch
+from native_ttt_mlp import FastMLP
 from torch import nn
 from torch.nn.functional import normalize
-from native_ttt_mlp import FastMLP
+
+
 class HybridMemory(nn.Module):
     def __init__(self,d=16):
         super().__init__()
@@ -10,7 +12,7 @@ class HybridMemory(nn.Module):
         self.router=nn.Linear(d,3)
         self.fast=FastMLP(d,2*d)
     def forward(self,x,state=None):
-        b,t,d=x.shape
+        b,_t,d=x.shape
         if state is None:
             s=x.new_zeros(b,d,d)
             r=s.clone()

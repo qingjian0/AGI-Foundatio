@@ -1,6 +1,8 @@
 import torch
 from torch import nn
-from torch.nn.functional import normalize,cross_entropy
+from torch.nn.functional import cross_entropy, normalize
+
+
 class Binder(nn.Module):
     def __init__(self,d=32,w=4,dynamic=True):
         super().__init__()
@@ -53,5 +55,5 @@ def main():
                 for n in (4,8,16,32):
                     x,y=batch(torch.Generator().manual_seed(999),128,n)
                     z=m(x)[:,-4:]
-                    print(dict(seed=seed,dynamic=dynamic,n=n,accuracy=float((z.argmax(-1)==y).float().mean())),flush=True)
+                    print({'seed': seed,'dynamic': dynamic,'n': n,'accuracy': float((z.argmax(-1)==y).float().mean())},flush=True)
 if __name__=='__main__':main()

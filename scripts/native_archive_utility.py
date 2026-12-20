@@ -1,6 +1,8 @@
 import torch
 from torch import nn
 from torch.nn.functional import normalize
+
+
 def episode(g,n,d,shift=False):
     k=normalize(torch.randn(n,d,generator=g),dim=-1)
     v=normalize(torch.randn(n,d,generator=g),dim=-1)
@@ -39,5 +41,5 @@ def main():
                             for i,score in enumerate((f[:,3],f[:,2],m(f).flatten(),p*e)):
                                 ids=score.topk(cap).indices
                                 totals[i]+=(p*e).sum()-(p*e)[ids].sum()
-                        print(dict(seed=seed,n=n,shift=shift,cap=cap,weighted_error=(totals/16).tolist()),flush=True)
+                        print({'seed': seed,'n': n,'shift': shift,'cap': cap,'weighted_error': (totals/16).tolist()},flush=True)
 if __name__=='__main__':main()

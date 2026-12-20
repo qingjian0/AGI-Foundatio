@@ -2,6 +2,7 @@
 import torch
 from native_window_attention import local
 
+
 def rope(x,offset=0,base=10000.):
     d=x.size(-1)
     assert d%2==0

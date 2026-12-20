@@ -1,6 +1,15 @@
-import torch,time,json,statistics
-from torch.utils.checkpoint import checkpoint,create_selective_checkpoint_contexts,CheckpointPolicy
+import json
+import statistics
+import time
+
+import torch
 from native_gated_block_scan import parallel
+from torch.utils.checkpoint import (
+    CheckpointPolicy,
+    checkpoint,
+    create_selective_checkpoint_contexts,
+)
+
 
 def execute(args,c,blocks,mode):
     q,k,v,b,a,s=args
@@ -42,5 +51,5 @@ def main():
                     if ref is None:ref=out
                     else:
                         for x,z in zip(ref,out):torch.testing.assert_close(x,z,atol=1e-8,rtol=1e-8)
-                    print(json.dumps(dict(seed=seed,dim=d,length=t,mode=mode,seconds=statistics.median(times[1:]))),flush=True)
+                    print(json.dumps({"seed": seed,"dim": d,"length": t,"mode": mode,"seconds": statistics.median(times[1:])}),flush=True)
 if __name__=="__main__":main()

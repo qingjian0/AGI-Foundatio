@@ -1,7 +1,9 @@
 import torch
-from torch import nn
 from native_scale_compete import ScaledLM
 from native_text_pointer import batch
+from torch import nn
+
+
 class RetrievalLM(ScaledLM):
     def __init__(self,enabled):
         super().__init__(32,2,True)
@@ -47,5 +49,5 @@ def main():
             for n in (4,8,16):
                 for depth in (1,2,4):
                     z=batch(torch.Generator().manual_seed(999),64,n,depth,"permutation")
-                    print(dict(seed=seed,enabled=enabled,n=n,depth=depth,free_exact=evaluate(m,z)),flush=True)
+                    print({"seed": seed,"enabled": enabled,"n": n,"depth": depth,"free_exact": evaluate(m,z)},flush=True)
 if __name__=="__main__":main()

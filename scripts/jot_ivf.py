@@ -1,8 +1,9 @@
 """CPU shortlist benchmark; learned spherical IVF, no generator labels in index."""
 import json
 from time import perf_counter
+
 import numpy as np
-from jot_compressed import unit, encode, decode
+from jot_compressed import decode, encode, unit
 
 
 def nonempty_probes(scores, counts, p):
@@ -79,9 +80,9 @@ def run(n, seed):
             times[p].append(us)
     for p in modes:
         pred,_,count = refs[p]
-        print(json.dumps(dict(seed=seed,n=n,p=p,build_s=build,scanned=count,
-              us=float(np.median(times[p])),correct=int((pred==truth).sum()),
-              agree=int((pred==refs[0][0]).sum()))),flush=True)
+        print(json.dumps({"seed": seed,"n": n,"p": p,"build_s": build,"scanned": count,
+              "us": float(np.median(times[p])),"correct": int((pred==truth).sum()),
+              "agree": int((pred==refs[0][0]).sum())}),flush=True)
 
 
 if __name__ == "__main__":

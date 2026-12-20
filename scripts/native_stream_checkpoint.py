@@ -1,8 +1,12 @@
-import copy,time,torch
-from torch.utils.checkpoint import checkpoint
-from torch.nn.functional import cross_entropy
+import time
+
+import torch
 from native_uncertainty_lm import LM
 from native_uncertainty_stream import stream
+from torch.nn.functional import cross_entropy
+from torch.utils.checkpoint import checkpoint
+
+
 def forward(m,x,chunk,recompute):
     state=None;parts=[]
     for z in x.split(chunk,1):
@@ -38,5 +42,5 @@ def main():
                 yy,gg,ss,tt=measure(m,x,chunk,True)
                 torch.testing.assert_close(y,yy,atol=1e-5,rtol=1e-5)
                 torch.testing.assert_close(g,gg,atol=1e-4,rtol=1e-3)
-                print(dict(seed=seed,adaptive=adaptive,chunk=chunk,saved_bytes=s,checkpoint_bytes=ss,seconds=t,checkpoint_seconds=tt,gradient_error=float((g-gg).norm()/g.norm().clamp_min(1e-12))),flush=True)
+                print({'seed': seed,'adaptive': adaptive,'chunk': chunk,'saved_bytes': s,'checkpoint_bytes': ss,'seconds': t,'checkpoint_seconds': tt,'gradient_error': float((g-gg).norm()/g.norm().clamp_min(1e-12))},flush=True)
 if __name__=='__main__':main()

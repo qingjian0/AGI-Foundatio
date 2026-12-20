@@ -3,6 +3,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+
 class HeadwiseMemory(nn.Module):
     def __init__(self,d=128,heads=4):
         super().__init__()
@@ -39,6 +40,6 @@ def smoke():
         torch.testing.assert_close(s,z,atol=2e-5,rtol=2e-5)
         y.square().mean().backward()
         assert all(p.grad.isfinite().all() for p in m.parameters())
-        print(dict(heads=h,state_elements=s.numel()//2,params=sum(p.numel() for p in m.parameters())),flush=True)
+        print({"heads": h,"state_elements": s.numel()//2,"params": sum(p.numel() for p in m.parameters())},flush=True)
 if __name__=="__main__":
     smoke()

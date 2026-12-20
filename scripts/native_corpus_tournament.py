@@ -1,9 +1,14 @@
-import hashlib,json,math,time
+import hashlib
+import json
+import math
+import time
 from pathlib import Path
+
 import torch
-from torch.nn import functional as F
 from native_mqar_compete import Attention
 from native_scale_compete import ScaledLM
+from torch.nn import functional as F
+
 
 def main():
     torch.set_num_threads(1)
@@ -16,7 +21,7 @@ def main():
     train=b"\n".join(v for _,v in docs[cut:])
     test=b"\n".join(v for _,v in docs[:cut])
     assert min(len(train),len(test))>128
-    print(json.dumps(dict(train_bytes=len(train),test_bytes=len(test),train_sha=hashlib.sha256(train).hexdigest(),test_sha=hashlib.sha256(test).hexdigest(),test_paths=[p for p,_ in docs[:cut]])),flush=True)
+    print(json.dumps({"train_bytes": len(train),"test_bytes": len(test),"train_sha": hashlib.sha256(train).hexdigest(),"test_sha": hashlib.sha256(test).hexdigest(),"test_paths": [p for p,_ in docs[:cut]]}),flush=True)
     tr=torch.tensor(list(train));te=torch.tensor(list(test))
     def batch(data,g,n=8,t=32):
         idx=torch.randint(len(data)-t,(n,),generator=g)[:,None]+torch.arange(t+1)
@@ -44,5 +49,5 @@ def main():
                         for _ in range(16):
                             x,y=batch(te,eg)
                             losses.append(float(F.cross_entropy(logits(m,x).reshape(-1,256),y.flatten())))
-                    print(json.dumps(dict(seed=seed,mode=mode,step=step,params=sum(p.numel() for p in m.parameters()),heldout_bpb=sum(losses)/len(losses)/math.log(2),train_bytes_seen=step*256,seconds=time.perf_counter()-start)),flush=True)
+                    print(json.dumps({"seed": seed,"mode": mode,"step": step,"params": sum(p.numel() for p in m.parameters()),"heldout_bpb": sum(losses)/len(losses)/math.log(2),"train_bytes_seen": step*256,"seconds": time.perf_counter()-start}),flush=True)
 if __name__=="__main__":main()

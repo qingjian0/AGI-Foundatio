@@ -1,6 +1,7 @@
 """Block QR square-root information memory reference."""
 import torch
 
+
 def update(r,z,k,v):
     q,rnew=torch.linalg.qr(torch.cat((r,k),0),mode="reduced")
     return rnew,q.T@torch.cat((z,v),0)
@@ -22,5 +23,5 @@ def smoke():
                     r,z=update(r,z,a,b)
                 s=torch.linalg.solve_triangular(r,z,upper=True)
                 torch.testing.assert_close(s,ref,atol=1e-6,rtol=1e-6)
-                print(dict(seed=seed,d=d,block=block,error=float((s-ref).abs().max())),flush=True)
+                print({"seed": seed,"d": d,"block": block,"error": float((s-ref).abs().max())},flush=True)
 if __name__=="__main__": smoke()

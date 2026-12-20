@@ -1,5 +1,7 @@
 import torch
 from torch.nn.functional import normalize
+
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -31,5 +33,5 @@ def main():
             pred=k[:,:r]@s
             for i,y in cache.items():pred[i]=y
             ok=(normalize(pred,dim=-1)@target.T).argmax(-1)==torch.arange(n)
-            print(dict(seed=seed,rank=r,cap=cap,accuracy=float(ok.double().mean()),budget=r*r+r*d+cap*(2*d+2)),flush=True)
+            print({'seed': seed,'rank': r,'cap': cap,'accuracy': float(ok.double().mean()),'budget': r*r+r*d+cap*(2*d+2)},flush=True)
 if __name__=='__main__':main()

@@ -2,6 +2,7 @@ import torch
 from native_decoupled_head import Memory
 from torch.nn.functional import normalize
 
+
 def scan(m,x,state=None):
     b,t,d=x.shape
     q,k,v,a,e,w=m.proj(x).float().reshape(b,t,6,m.h,m.p).unbind(2)
@@ -40,5 +41,5 @@ def main():
                     g=torch.autograd.grad(y.square().mean()+z.square().mean(),args)
                     h=torch.autograd.grad(a.square().mean()+b.square().mean(),args)
                     for i,j in zip(g,h):torch.testing.assert_close(i,j,atol=5e-5,rtol=5e-5)
-                    print(dict(seed=seed,heads=heads,independent=independent,length=t),flush=True)
+                    print({"seed": seed,"heads": heads,"independent": independent,"length": t},flush=True)
 if __name__=="__main__":main()

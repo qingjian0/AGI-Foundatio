@@ -1,9 +1,11 @@
 """Learn recency from supervised duplicate writes, without stale-slot masking."""
 import json
+
 import torch
+from native_query_switch import OFFSETS, batch
 from torch import nn
 from torch.nn import functional as F
-from native_query_switch import batch, OFFSETS
+
 
 class Memory(nn.Module):
     def __init__(self):
@@ -54,8 +56,8 @@ def run(seed):
         for n in (4,8,16):
             x,y = examples(torch.Generator().manual_seed(90001+n),n,256,True)
             hit = m(x).argmax(-1).eq(y).reshape(3,256)
-            result[n] = dict(paired=int((hit[0]&hit[1]).sum()),latest=int(hit[:2].sum()),control=int(hit[2].sum()))
-    return dict(seed=seed,recency=float(m.recency.detach()),results=result)
+            result[n] = {"paired": int((hit[0]&hit[1]).sum()),"latest": int(hit[:2].sum()),"control": int(hit[2].sum())}
+    return {"seed": seed,"recency": float(m.recency.detach()),"results": result}
 
 if __name__ == "__main__":
     torch.set_num_threads(1)

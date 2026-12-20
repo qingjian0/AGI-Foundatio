@@ -1,5 +1,6 @@
 import torch
 
+
 def compose(A,Z,g,s):
     for j in range(A.shape[1]):
         w=g[:,j,None,None]
@@ -27,5 +28,5 @@ def main():
             torch.testing.assert_close(compose(A,Z,g,s),compose(A[:,n//2:],Z[:,n//2:],g[:,n//2:],compose(A[:,:n//2],Z[:,:n//2],g[:,:n//2],s)))
             grad=torch.autograd.grad(out.square().mean(),q)[0]
             assert torch.isfinite(grad).all()
-            print(dict(seed=seed,chunks=n,gradient_norm=float(grad.norm())),flush=True)
+            print({"seed": seed,"chunks": n,"gradient_norm": float(grad.norm())},flush=True)
 if __name__=="__main__":main()

@@ -1,5 +1,6 @@
 """Online normalized inverse-covariance writes. Only the evaluator holds a key table."""
 import json
+
 import torch
 from torch.nn.functional import normalize, one_hot
 
@@ -42,9 +43,9 @@ def run(seed, n, dtype):
             for m, s in state.items():
                 assert torch.isfinite(s).all()
                 ok = (keys @ s).argmax(-1) == target
-                print(json.dumps(dict(seed=seed, n=n, dtype=str(dtype), mode=m, t=t,
-                    hot=int(ok[:, :n//2].sum()), cold=int(ok[:, n//2:].sum()),
-                    perfect=int(ok.all(1).sum()), error=worst[m])), flush=True)
+                print(json.dumps({"seed": seed, "n": n, "dtype": str(dtype), "mode": m, "t": t,
+                    "hot": int(ok[:, :n//2].sum()), "cold": int(ok[:, n//2:].sum()),
+                    "perfect": int(ok.all(1).sum()), "error": worst[m]}), flush=True)
 
 
 if __name__ == "__main__":

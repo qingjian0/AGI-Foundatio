@@ -1,8 +1,9 @@
 import torch
-from torch import nn
-from torch.nn.functional import normalize,cross_entropy
+from native_packed_retrieval import pack, unpack
 from native_retrieval_margin import sample
-from native_packed_retrieval import pack,unpack
+from torch import nn
+from torch.nn.functional import cross_entropy, normalize
+
 
 def quant(k):
     s=k.detach().abs().amax(-1,keepdim=True).clamp_min(1e-12)/7
@@ -34,5 +35,5 @@ def main():
                     h=unpack(c,s).reshape_as(k)
                     z=torch.einsum("bd,bnd->bn",q,k)
                     a=torch.einsum("bd,bnd->bn",q,h)
-                    print(dict(seed=seed,aware=aware,n=n,exact=float((z.argmax(-1)==0).float().mean()),quant=float((a.argmax(-1)==0).float().mean()),agreement=float((a.argmax(-1)==z.argmax(-1)).float().mean()),residual=float((k-h).norm(dim=-1).mean())),flush=True)
+                    print({"seed": seed,"aware": aware,"n": n,"exact": float((z.argmax(-1)==0).float().mean()),"quant": float((a.argmax(-1)==0).float().mean()),"agreement": float((a.argmax(-1)==z.argmax(-1)).float().mean()),"residual": float((k-h).norm(dim=-1).mean())},flush=True)
 if __name__=="__main__":main()

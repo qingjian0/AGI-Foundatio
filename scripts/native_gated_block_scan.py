@@ -1,5 +1,9 @@
-import torch,json,time
+import json
+import time
+
+import torch
 from native_gated_pipeline import pipeline
+
 
 def scan(A,Z):
     n=A.shape[1]
@@ -51,10 +55,10 @@ def main():
                 args=[x.requires_grad_() for x in (q,k,v,b,a,s)]
                 def run(fn):
                     start=time.perf_counter()
-                    y,h=fn(*args,c)
-                    g=torch.autograd.grad(y.square().mean()+h.square().mean(),args)
+                    y,h=fn(*args,c)  # noqa: B023
+                    g=torch.autograd.grad(y.square().mean()+h.square().mean(),args)  # noqa: B023
                     return (y,h,*g),time.perf_counter()-start
                 ref,rt=run(pipeline);out,pt=run(parallel)
                 for x,z in zip(ref,out):torch.testing.assert_close(x,z,atol=1e-8,rtol=1e-8)
-                print(json.dumps(dict(seed=seed,length=t,chunk=c,speedup=rt/pt)),flush=True)
+                print(json.dumps({"seed": seed,"length": t,"chunk": c,"speedup": rt/pt}),flush=True)
 if __name__=="__main__":main()

@@ -1,6 +1,7 @@
 """Calibrate one scalar split per stream on initial keys only, freeze before replay."""
-import time
 import json
+import time
+
 import torch
 from torch.nn.functional import normalize, one_hot
 
@@ -73,10 +74,10 @@ def run(seed, n, dtype):
                 assert torch.isfinite(state).all() and torch.isfinite(inv).all()
                 logits += (x @ state) * (route == bank).unsqueeze(-1)
             ok = logits.argmax(-1) == target
-            print(json.dumps(dict(seed=seed,n=n,mode=mode,eps=eps,
-                  us=1e6*elapsed/len(events)/batch, flips=int((route != original).sum()),
-                  hits=int(ok.sum()), perfect=int(ok.all(1).sum()),
-                  overloaded=int((load > width).sum()))), flush=True)
+            print(json.dumps({"seed": seed,"n": n,"mode": mode,"eps": eps,
+                  "us": 1e6*elapsed/len(events)/batch, "flips": int((route != original).sum()),
+                  "hits": int(ok.sum()), "perfect": int(ok.all(1).sum()),
+                  "overloaded": int((load > width).sum())}), flush=True)
 
     for mode in ("sign","median","margin","condition"):
         trial(mode)

@@ -1,8 +1,13 @@
-import math,time,torch
-from torch import nn
+import math
+import time
+
+import torch
 from native_rope_lm import RotaryLM
-from native_uncertainty_lm import Block
 from native_stream_loss import objective
+from native_uncertainty_lm import Block
+from torch import nn
+
+
 class ScaledLM(RotaryLM):
     def __init__(self,d,layers,adaptive):
         super().__init__(d=d,layers=layers,vocab=256,window=16)
@@ -32,5 +37,5 @@ def main():
                             y=m(z[:,:-1])[0]
                             nll=nn.functional.cross_entropy(y.flatten(0,1),z[:,1:].reshape(-1))
                             acc=(y[:,5:8].argmax(-1)==z[:,6:9]).all(-1).float().mean()
-                        print(dict(seed=seed,d=d,layers=layers,adaptive=adaptive,step=step,parameters=sum(p.numel() for p in m.parameters()),bpb=float(nll)/math.log(2),answer_accuracy=float(acc),seconds=time.perf_counter()-start),flush=True)
+                        print({"seed": seed,"d": d,"layers": layers,"adaptive": adaptive,"step": step,"parameters": sum(p.numel() for p in m.parameters()),"bpb": float(nll)/math.log(2),"answer_accuracy": float(acc),"seconds": time.perf_counter()-start},flush=True)
 if __name__=='__main__':main()

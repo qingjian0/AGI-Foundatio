@@ -1,8 +1,9 @@
 """Small unified language model reference, trained from scratch."""
 import torch
+from native_sparse_mom import SparseMoM
 from torch import nn
 from torch.nn import functional as F
-from native_sparse_mom import SparseMoM
+
 
 class Block(nn.Module):
     def __init__(self,d,window):

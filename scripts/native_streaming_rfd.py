@@ -1,4 +1,6 @@
 import torch
+
+
 def update(b,delta,z,k,v,lam):
     _,s,h=torch.linalg.svd(torch.cat((lam**.5*b,k[None])),full_matrices=False)
     loss=s[-1].square()
@@ -27,5 +29,5 @@ def main():
                         alpha=.1+theta*delta
                         s=(z-b.T@torch.linalg.solve(alpha*torch.eye(m,dtype=k.dtype)+b@b.T,b@z))/alpha
                         torch.testing.assert_close(s,torch.linalg.solve(b.T@b+alpha*eye,z),atol=1e-8,rtol=1e-8)
-                        print(dict(seed=seed,d=d,m=m,lam=lam,theta=theta,error=float((s-ref).norm()/ref.norm())),flush=True)
+                        print({"seed": seed,"d": d,"m": m,"lam": lam,"theta": theta,"error": float((s-ref).norm()/ref.norm())},flush=True)
 if __name__=="__main__": main()

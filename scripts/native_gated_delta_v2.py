@@ -1,9 +1,11 @@
 """Research ablation inspired by Gated DeltaNet and Titans, not faithful reproductions."""
 import json
+
 import torch
+from native_learned_recency import examples
 from torch import nn
 from torch.nn import functional as F
-from native_learned_recency import examples
+
 
 class Memory(nn.Module):
     def __init__(self,mode):
@@ -53,8 +55,8 @@ def run(seed,mode):
         for n in (4,8,16):
             x,y=examples(torch.Generator().manual_seed(90001+n),n,256,True)
             hit=model(x).argmax(-1).eq(y).reshape(3,256)
-            results[n]=dict(paired=int((hit[0]&hit[1]).sum()),latest=int(hit[:2].sum()),control=int(hit[2].sum()))
-    return dict(seed=seed,mode=mode,results=results)
+            results[n]={"paired": int((hit[0]&hit[1]).sum()),"latest": int(hit[:2].sum()),"control": int(hit[2].sum())}
+    return {"seed": seed,"mode": mode,"results": results}
 
 if __name__=="__main__":
     torch.set_num_threads(1)

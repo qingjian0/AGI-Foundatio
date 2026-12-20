@@ -1,5 +1,6 @@
 """Frozen 4096-key index. Fit thresholds on independent sibling negatives."""
 import json
+
 import numpy as np
 
 
@@ -63,12 +64,12 @@ def run(seed):
         hits = (ids[6144:].reshape(3,-1)==true)
         if bits == 32:
             assert hits[0].all()
-        print(json.dumps(dict(seed=seed,bits=bits,bytes=code.nbytes,
-            margin_false=int(margin[2048:4096].sum()), margin_random=int(margin[4096:6144].sum()),
-            margin_hits=(hits & margin[6144:].reshape(3,-1)).sum(1).tolist(),
-            threshold=float(threshold), sibling=int(accept[2048:4096].sum()),
-            random=int(accept[4096:6144].sum()), top=hits.sum(1).tolist(),
-            correct=(hits & accept[6144:].reshape(3,-1)).sum(1).tolist())),flush=True)
+        print(json.dumps({'seed': seed,'bits': bits,'bytes': code.nbytes,
+            'margin_false': int(margin[2048:4096].sum()), 'margin_random': int(margin[4096:6144].sum()),
+            'margin_hits': (hits & margin[6144:].reshape(3,-1)).sum(1).tolist(),
+            'threshold': float(threshold), 'sibling': int(accept[2048:4096].sum()),
+            'random': int(accept[4096:6144].sum()), 'top': hits.sum(1).tolist(),
+            'correct': (hits & accept[6144:].reshape(3,-1)).sum(1).tolist()}),flush=True)
 
 
 if __name__ == "__main__":

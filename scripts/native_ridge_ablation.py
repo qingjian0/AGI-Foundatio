@@ -1,6 +1,7 @@
 import torch
 from torch.nn.functional import normalize
 
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -27,5 +28,5 @@ def main():
                     assert torch.linalg.eigvalsh(E).max()<=delta+1e-8
                     for correction in (0.,.5,1.):
                         W=torch.linalg.solve(B.T@B+(.1+correction*delta)*I,F)
-                        print(dict(seed=seed,latent=latent,rank=rank,mode=mode,correction=correction,heldout_mse=float((q@(W-truth)).square().mean()),reference_mse=float((q@(exact-truth)).square().mean()),approximation_mse=float((q@(W-exact)).square().mean())),flush=True)
+                        print({"seed": seed,"latent": latent,"rank": rank,"mode": mode,"correction": correction,"heldout_mse": float((q@(W-truth)).square().mean()),"reference_mse": float((q@(exact-truth)).square().mean()),"approximation_mse": float((q@(W-exact)).square().mean())},flush=True)
 if __name__=="__main__":main()

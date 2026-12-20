@@ -1,6 +1,8 @@
 import torch
-from torch import nn
 from native_recursive_reason import batch
+from torch import nn
+
+
 class Pointer(nn.Module):
     def __init__(self,d=32):
         super().__init__()
@@ -35,5 +37,5 @@ def main():
                 for d in (1,4,8,16,32,64):
                     e,s,t=batch(torch.Generator().manual_seed(999),512,d)
                     p=m(e,s,d,hard).argmax(-1)
-                    print(dict(seed=seed,hard=hard,depth=d,final=float((p[:,-1]==t[:,-1]).float().mean()),path=float((p==t).all(-1).float().mean())),flush=True)
+                    print({'seed': seed,'hard': hard,'depth': d,'final': float((p[:,-1]==t[:,-1]).float().mean()),'path': float((p==t).all(-1).float().mean())},flush=True)
 if __name__=='__main__':main()

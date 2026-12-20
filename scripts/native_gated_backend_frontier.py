@@ -1,7 +1,12 @@
-import torch,time,json,statistics
+import json
+import statistics
+import time
+
+import torch
+from native_gated_block_scan import parallel
 from native_gated_fcp import chunk
 from native_gated_pipeline import pipeline
-from native_gated_block_scan import parallel
+
 
 def main():
     torch.set_num_threads(1)
@@ -28,5 +33,5 @@ def main():
                         if ref is None:ref=out
                         else:
                             for x,z in zip(ref,out):torch.testing.assert_close(x,z,atol=1e-8,rtol=1e-8)
-                        print(json.dumps(dict(seed=seed,dim=d,length=t,chunk=c,mode=name,seconds=statistics.median(times[1:]))),flush=True)
+                        print(json.dumps({"seed": seed,"dim": d,"length": t,"chunk": c,"mode": name,"seconds": statistics.median(times[1:])}),flush=True)
 if __name__=="__main__":main()

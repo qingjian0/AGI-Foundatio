@@ -5,6 +5,7 @@ roundoff is not enclosed by directed interval arithmetic. Not a GPU kernel.
 Shapes: x [T,B,G,D], w [T,B,G,D,D], h0 [B,G,D].
 """
 from dataclasses import dataclass
+
 import numpy as np
 
 

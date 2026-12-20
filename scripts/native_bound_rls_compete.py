@@ -1,15 +1,16 @@
 import torch
-from torch import nn
-from torch.nn.functional import normalize,cross_entropy
-from native_rls_lm import RLSLM
-from native_learned_rls import LearnedRLS
 from native_binding_probe import batch
+from native_learned_rls import LearnedRLS
+from native_rls_lm import RLSLM
+from torch.nn.functional import cross_entropy, normalize
+
+
 class BoundRLS(LearnedRLS):
     def __init__(self,d,r,shift):
         super().__init__(d,r)
         self.shift=shift
     def forward(self,x,state=None):
-        b,t,d=x.shape
+        b,_t,d=x.shape
         r=self.key.out_features
         s,p,prev=state if state is not None else (x.new_zeros(b,r,d),torch.eye(r,device=x.device,dtype=x.dtype).expand(b,-1,-1)*10,x.new_zeros(b,d))
         out=[]
@@ -61,5 +62,5 @@ def main():
                 for n in (4,8,16,32):
                     x,y=batch(torch.Generator().manual_seed(999),128,n)
                     z=m(x)[0][:,-8::2]
-                    print(dict(seed=seed,shift=shift,n=n,params=sum(p.numel() for p in m.parameters()),accuracy=float((z.argmax(-1)==y).float().mean()),nll=float(cross_entropy(z.flatten(0,1),y.flatten()))),flush=True)
+                    print({'seed': seed,'shift': shift,'n': n,'params': sum(p.numel() for p in m.parameters()),'accuracy': float((z.argmax(-1)==y).float().mean()),'nll': float(cross_entropy(z.flatten(0,1),y.flatten()))},flush=True)
 if __name__=='__main__':main()

@@ -1,9 +1,11 @@
 """Synthetic recurrent memory pilot; fixed key/value boundaries."""
 import json
+
 import torch
+from native_learned_recency import examples
 from torch import nn
 from torch.nn import functional as F
-from native_learned_recency import examples
+
 
 class DeltaMemory(nn.Module):
     def __init__(self):
@@ -41,8 +43,8 @@ def run(seed):
         for n in (4,8,16):
             x,y = examples(torch.Generator().manual_seed(90001+n),n,256,True)
             hit = model(x).argmax(-1).eq(y).reshape(3,256)
-            results[n] = dict(paired=int((hit[0]&hit[1]).sum()),latest=int(hit[:2].sum()),control=int(hit[2].sum()))
-    return dict(seed=seed,parameters=sum(p.numel() for p in model.parameters()),results=results)
+            results[n] = {"paired": int((hit[0]&hit[1]).sum()),"latest": int(hit[:2].sum()),"control": int(hit[2].sum())}
+    return {"seed": seed,"parameters": sum(p.numel() for p in model.parameters()),"results": results}
 
 if __name__ == "__main__":
     torch.set_num_threads(1)

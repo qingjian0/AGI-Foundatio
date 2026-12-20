@@ -1,5 +1,8 @@
-import torch,time
+import time
+
+import torch
 from torch.nn import functional as F
+
 
 def local(q,k,v,w,block=128):
     t=q.shape[-2]
@@ -31,5 +34,5 @@ def main():
                     elapsed=time.perf_counter()-start
                     torch.testing.assert_close(y,ref,atol=1e-9,rtol=1e-9)
                     for x,z in zip(grad,rg):torch.testing.assert_close(x,z,atol=1e-9,rtol=1e-9)
-                    print(dict(seed=seed,length=t,window=w,block=b,seconds=elapsed,max_mask_elements=min(t,b)*min(t,b+w-1)),flush=True)
+                    print({"seed": seed,"length": t,"window": w,"block": b,"seconds": elapsed,"max_mask_elements": min(t,b)*min(t,b+w-1)},flush=True)
 if __name__=="__main__":main()

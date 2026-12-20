@@ -1,5 +1,7 @@
-import torch
 import time
+
+import torch
+
 
 def recurrent(q,k,v,b,a,s):
     ys=[]
@@ -41,11 +43,11 @@ def main():
                 args=[x.requires_grad_() for x in (q,k,v,b,a,s)]
                 def run(fn):
                     start=time.perf_counter()
-                    y,h=fn(*args)
-                    g=torch.autograd.grad(y.square().mean()+h.square().mean(),args)
+                    y,h=fn(*args)  # noqa: B023
+                    g=torch.autograd.grad(y.square().mean()+h.square().mean(),args)  # noqa: B023
                     return (y,h,*g),time.perf_counter()-start
                 ref,rt=run(recurrent)
-                out,ct=run(lambda *x:chunk(*x,c=c))
+                out,ct=run(lambda *x:chunk(*x,c=c))  # noqa: B023
                 for x,z in zip(out,ref):torch.testing.assert_close(x,z,atol=1e-8,rtol=1e-8)
-                print(dict(seed=seed,length=t,chunk=c,speedup=rt/ct),flush=True)
+                print({"seed": seed,"length": t,"chunk": c,"speedup": rt/ct},flush=True)
 if __name__=="__main__":main()

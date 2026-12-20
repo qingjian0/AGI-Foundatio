@@ -1,5 +1,7 @@
 import torch
 from torch.nn.functional import normalize
+
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -28,5 +30,5 @@ def main():
                     errors.append(float(e.square().sum()))
                 for start,end in ((0,256),(256,512)):
                     acc=(normalize(k[start:end]@s,dim=-1)@v.T).argmax(-1).eq(torch.arange(start,end)).double().mean()
-                    print(dict(seed=seed,d=d,mode=mode,start=start,accuracy=float(acc),pre_error=sum(errors[start:end])/(end-start)),flush=True)
+                    print({'seed': seed,'d': d,'mode': mode,'start': start,'accuracy': float(acc),'pre_error': sum(errors[start:end])/(end-start)},flush=True)
 if __name__=='__main__':main()

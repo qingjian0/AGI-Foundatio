@@ -1,9 +1,11 @@
 import torch
-from torch import nn
-from native_rope_lm import RotaryLM,RotaryBlock
 from native_learned_rls import LearnedRLS
-from native_window_attention import local
 from native_rope import rope
+from native_rope_lm import RotaryBlock, RotaryLM
+from native_window_attention import local
+from torch import nn
+
+
 class RLSBlock(RotaryBlock):
     def __init__(self,d,window):
         super().__init__(d,window)

@@ -1,4 +1,7 @@
-import torch,time
+import time
+
+import torch
+
 
 def scan(a,x):
     n=x.shape[1]
@@ -40,8 +43,8 @@ def main():
                 args=(k,a,p)
                 def run(fn):
                     start=time.perf_counter()
-                    y=fn(*args)
-                    g=torch.autograd.grad(y.square().mean(),args)
+                    y=fn(*args)  # noqa: B023
+                    g=torch.autograd.grad(y.square().mean(),args)  # noqa: B023
                     return (y,*g),time.perf_counter()-start
                 ref,rt=run(recurrent)
                 out,pt=run(parallel)
@@ -51,5 +54,5 @@ def main():
                     first=parallel(k[:,:j],a[:,:j],p)
                     last=parallel(k[:,j:],a[:,j:],first[:,-1])
                     torch.testing.assert_close(torch.cat((first,last),1),out[0],atol=1e-8,rtol=1e-8)
-                print(dict(seed=seed,length=t,low=low,speedup=rt/pt),flush=True)
+                print({"seed": seed,"length": t,"low": low,"speedup": rt/pt},flush=True)
 if __name__=="__main__":main()

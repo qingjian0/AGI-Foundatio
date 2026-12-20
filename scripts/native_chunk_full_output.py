@@ -1,5 +1,8 @@
-import torch,time
+import time
+
+import torch
 from native_chunk_pipeline import prepare
+
 
 def recurrent(q,k,v,b,s):
     ys=[]
@@ -49,5 +52,5 @@ def main():
                 for x,w in zip(ag,rg):torch.testing.assert_close(x,w,atol=1e-8,rtol=1e-8)
                 prefix,_=parallel(q[:,:t//2],k[:,:t//2],v[:,:t//2],b[:,:t//2],s,c)
                 torch.testing.assert_close(prefix,a[:,:t//2],atol=1e-8,rtol=1e-8)
-                print(dict(seed=seed,length=t,chunk=c,seconds=elapsed,baseline=base,speedup=base/elapsed),flush=True)
+                print({"seed": seed,"length": t,"chunk": c,"seconds": elapsed,"baseline": base,"speedup": base/elapsed},flush=True)
 if __name__=="__main__":main()

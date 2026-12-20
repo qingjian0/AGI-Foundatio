@@ -1,6 +1,7 @@
 import torch
 from torch.nn.functional import normalize
 
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -27,5 +28,5 @@ def main():
                         _,sv,vh=torch.linalg.svd(torch.cat((B,k[:,None]*10),1),full_matrices=False)
                         B=sv[:,:rank,None]*vh[:,:rank]
                     if i in (64,65):
-                        print(dict(seed=seed,rho=rho,rank=rank,step=i,target_mse=float(((a[:,None]@s).squeeze(1)-v).square().mean()),distractor_mse=float(((b[:,None]@s).squeeze(1)-w).square().mean()),state_elements=1024+32*rank),flush=True)
+                        print({"seed": seed,"rho": rho,"rank": rank,"step": i,"target_mse": float(((a[:,None]@s).squeeze(1)-v).square().mean()),"distractor_mse": float(((b[:,None]@s).squeeze(1)-w).square().mean()),"state_elements": 1024+32*rank},flush=True)
 if __name__=="__main__":main()

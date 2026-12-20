@@ -1,8 +1,9 @@
 """Matched-budget pilot; synthetic copying, not natural language evidence."""
 import torch
+from native_lm_bounded import BoundedLM
 from torch import nn
 from torch.nn import functional as F
-from native_lm_bounded import BoundedLM
+
 
 class AttentionLM(nn.Module):
     def __init__(self,d=64,layers=2,vocab=256):
@@ -42,6 +43,6 @@ def main():
                 x=batch(torch.Generator().manual_seed(seed+1000),32)
                 y,_=model(x[:,:-1])
                 acc=(y[:,8:].argmax(-1)==x[:,9:]).float().mean()
-            print(dict(seed=seed,model=name,params=sum(p.numel() for p in model.parameters()),accuracy=float(acc)),flush=True)
+            print({"seed": seed,"model": name,"params": sum(p.numel() for p in model.parameters()),"accuracy": float(acc)},flush=True)
 if __name__=="__main__":
     main()

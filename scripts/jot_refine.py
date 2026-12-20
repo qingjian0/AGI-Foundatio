@@ -1,7 +1,8 @@
 """INT4 shortlist with an optional packed 4-bit residual per coordinate."""
 import json
+
 import numpy as np
-from jot_compressed import encode, decode, unit
+from jot_compressed import decode, encode, unit
 
 N = 4096
 
@@ -73,9 +74,9 @@ def evaluate(seed,name,training,calibration,testing):
     threshold = np.sort(scores,axis=1)[:, -(N//100+1)].max()
     assert ((scores>threshold).sum(1)<=N//100).all()
     accept = (design(test)@w).reshape(5,N)>threshold
-    print(json.dumps(dict(seed=seed,rule=name,cost=cost,false=accept[:2].sum(1).tolist(),
-          hits=(accept & correct)[2:].sum(1).tolist(),
-          wrong=(accept & ~correct)[2:].sum(1).tolist())),flush=True)
+    print(json.dumps({'seed': seed,'rule': name,'cost': cost,'false': accept[:2].sum(1).tolist(),
+          'hits': (accept & correct)[2:].sum(1).tolist(),
+          'wrong': (accept & ~correct)[2:].sum(1).tolist()}),flush=True)
 
 
 if __name__ == "__main__":

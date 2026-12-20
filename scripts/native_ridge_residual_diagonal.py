@@ -1,6 +1,7 @@
 import torch
 from torch.nn.functional import normalize
 
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -11,7 +12,7 @@ def main():
             truth=torch.randn(64,16,generator=g,dtype=k.dtype)
             v=k@truth+.1*torch.randn(256,16,generator=g,dtype=k.dtype)
             C,F=k.T@k,k.T@v
-            I=torch.eye(64,dtype=k.dtype)
+            torch.eye(64,dtype=k.dtype)
             for rank in (4,8,16,32):
                 B=torch.zeros(rank,64,dtype=k.dtype)
                 diag=torch.zeros(64,dtype=k.dtype)
@@ -30,5 +31,5 @@ def main():
                     Z=B/D
                     W=F/D[:,None]-Z.T@torch.linalg.solve(torch.eye(rank,dtype=k.dtype)+Z@B.T,Z@F)
                     torch.testing.assert_close(W,torch.linalg.solve(B.T@B+torch.diag(D),F),atol=1e-8,rtol=1e-8)
-                    print(dict(seed=seed,latent=latent,rank=rank,mode=mode,mse=float((q@(W-truth)).square().mean()),state_elements=rank*64+1024+65),flush=True)
+                    print({"seed": seed,"latent": latent,"rank": rank,"mode": mode,"mse": float((q@(W-truth)).square().mean()),"state_elements": rank*64+1024+65},flush=True)
 if __name__=="__main__":main()

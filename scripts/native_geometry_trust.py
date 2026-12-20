@@ -1,4 +1,8 @@
-import torch,json
+import json
+
+import torch
+
+
 def direction(k,u,b,cap):
     u=u/(k*u).sum(-1,keepdim=True).clamp_min(1e-12)
     z=u-k
@@ -32,5 +36,5 @@ def main():
                     s=s+b*u[:,None]*(v[i:i+1]-old)
                     torch.testing.assert_close(v[i:i+1]-key@s,(1-b)*(v[i:i+1]-old),atol=1e-9,rtol=1e-9)
                 mse=float((k@s-v).square().mean())
-                print(json.dumps(dict(seed=seed,rho=rho,cap=cap,mse=mse,max_transition_norm=maxnorm)),flush=True)
+                print(json.dumps({"seed": seed,"rho": rho,"cap": cap,"mse": mse,"max_transition_norm": maxnorm}),flush=True)
 if __name__=="__main__":main()
