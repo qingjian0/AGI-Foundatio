@@ -477,17 +477,31 @@ def test_tree_document_training(tmp_path, newton):
 
 
 @pytest.mark.skipif(os.environ.get("ANC_FULL_SIZE_SMOKE") != "1", reason="full-size CPU")
-def test_full_anc_paired_backend_training():
+@pytest.mark.parametrize("newton", [False, True])
+def test_full_anc_paired_backend_training(monkeypatch, newton):
     """Alternate execution order; exclude checks and first-step allocation from timing."""
     torch.set_num_threads(2)
     _, candidate = trainer.load_model_candidate(MANIFEST)
     raw = (ROOT / "README.md").read_bytes()
+    import agi_ai.anc_omega as anc
+
+    solve = anc.newton_states
+    counts = {"forward": [0, 0], "recompute": [0, 0]}
+    phase = "forward"
+
+    def measured(*args, **kwargs):
+        states, accepted = solve(*args, **kwargs)
+        counts[phase][int(accepted)] += 1
+        return states, accepted
+
+    monkeypatch.setattr(anc, "newton_states", measured)
     batches = torch.tensor(list(raw[:645])).reshape(5, 129)
     models, optimizers = [], []
     for tree in (False, True):
         torch.manual_seed(47)
         model = trainer.build_training_model(
-            candidate, activation_checkpoint_chunk_size=64, tree_adjoint=tree,
+            candidate, activation_checkpoint_chunk_size=64, tree_adjoint=tree or newton,
+            newton=newton and tree,
         )
         models.append(model)
         optimizers.append(trainer.optimizer_for(model, 1e-6, 0.1))
@@ -498,8 +512,10 @@ def test_full_anc_paired_backend_training():
             model, opt = models[i], optimizers[i]
             start = time.perf_counter()
             opt.zero_grad(set_to_none=True)
+            phase = "forward"
             logits = model(row[None, :-1])
             loss = F.cross_entropy(logits[0], row[1:])
+            phase = "recompute"
             loss.backward()
             norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
             opt.step()
@@ -507,8 +523,11 @@ def test_full_anc_paired_backend_training():
                 seconds[i].append(time.perf_counter() - start)
             outputs[i] = (loss.detach(), norm.detach(), logits.detach())
         delta = float((outputs[0][2] - outputs[1][2]).abs().max())
-        print("ANC_PAIR", step, [float(outputs[i][0]) for i in range(2)], delta, seconds)
+        print("ANC_PAIR", newton, counts, step, [float(outputs[i][0]) for i in range(2)], delta, seconds)
         torch.testing.assert_close(outputs[0], outputs[1], rtol=1e-3, atol=1e-3)
+    assert sum(counts["forward"]) == (40 if newton else 0)
+    if newton:
+        assert counts["forward"][1] > 0
     for left, right in zip(models[0].parameters(), models[1].parameters(), strict=True):
         torch.testing.assert_close(left.grad, right.grad, rtol=1e-3, atol=1e-5)
         torch.testing.assert_close(left, right, rtol=1e-4, atol=1e-5)
