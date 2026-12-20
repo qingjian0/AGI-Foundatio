@@ -37,6 +37,26 @@ jobs:
           torch.save(torch.tensor(list(Path("README.md").read_bytes()), dtype=torch.long), "train.pt")
           torch.save(torch.tensor(list(Path("docs/training-harness.md").read_bytes()), dtype=torch.long), "valid.pt")
           PY
+      - name: ANC chunk scan forward and gradient parity
+        run: |
+          python - <<'PY'
+          import torch
+          from agi_ai.lm100m.model import LMConfig
+          from agi_ai.lm100m.anc_mixer import ANCMixer
+          torch.manual_seed(17)
+          m = ANCMixer(LMConfig(hidden_size=32, n_heads=4))
+          x = torch.randn(2, 19, 32, requires_grad=True)
+          state = torch.randn(2, 4, 8, 8, requires_grad=True)
+          inputs = (x, state, *m.parameters())
+          y, s = m.stream(x, state)
+          g = torch.autograd.grad(y.square().mean()+s.square().mean(), inputs)
+          for size in (1, 4, 8, 16, 32):
+              z, t = m.stream(x, state, chunk_size=size)
+              h = torch.autograd.grad(z.square().mean()+t.square().mean(), inputs)
+              for u, v in zip((y,s,*g), (z,t,*h)):
+                  torch.testing.assert_close(u,v,atol=2e-5,rtol=2e-4)
+              print("chunk parity PASS", size)
+          PY
       - name: Train ANC
         run: |
           python scripts/pretrain_lm100m.py --architecture anc --small-model --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint anc.pt --steps 4 --total-steps 8 --batch-size 2 --sequence-length 32 --eval-interval 4 --device cpu
