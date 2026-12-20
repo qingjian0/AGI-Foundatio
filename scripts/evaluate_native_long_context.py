@@ -1,0 +1,105 @@
+"""Fixed real-text long-context substitution diagnostic, not a long-trained model."""
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+
+from audit_native_holdouts_v2 import norm
+from run_native_cpython_pilot import REV, sha
+
+
+def main():
+    p = argparse.ArgumentParser()
+    for k in ("repo","archive","run","panel","report"):
+        p.add_argument("--"+k, required=True, type=Path)
+    p.add_argument("--window", type=int, choices=(0,64), required=True)
+    a = p.parse_args()
+    m = json.loads(a.panel.read_text())
+    r = json.loads((a.run/"run.json").read_text())
+    rev = subprocess.check_output(["git","-C",str(a.repo),"rev-parse","HEAD"],text=True).strip()
+    dirty = subprocess.check_output(["git","-C",str(a.repo),"status","--porcelain","--untracked-files=no"],text=True)
+    assert not dirty and rev == m["trainer_pin"] == r["trainer_sha"]
+    assert sha(a.archive) == m["archive_sha256"] == r["source_archive_sha256"]
+    assert r["seed"] == m["seed"] and r["steps"] == m["steps"] and r["sequence_length"] == m["train_context"]
+    assert r["rematerialization_policy"] == "eager" and r["attention_window"] == a.window
+    assert not r["test_evaluated"] and r["reversible_tokenizer"]
+    tok = a.run/"reversible-tokenizer/tokenizer.model"
+    profile = a.run/"reversible-tokenizer/profile.json"
+    weights = a.run/"model-weights-fp32.pt"
+    assert sha(tok) == r["tokenizer_sha256"] and sha(profile) == r["tokenizer_profile_sha256"]
+    assert sha(weights) == r["model_weights_sha256"]
+    assert sha(a.run/"checkpoint.pt") == r["final_checkpoint_sha256"] != r["phase_a_checkpoint_sha256"]
+    sys.path.insert(0,str(a.repo.resolve()/"src"))
+    import sentencepiece as spm
+    import torch
+    from torch.nn.functional import cross_entropy
+    from agi_ai.lm100m.model import AGI100MLM, LMConfig
+    from agi_ai.reversible_codec import escape, unescape
+    model = AGI100MLM(LMConfig(**json.loads((a.run/"model-config.json").read_text())),attention_window=a.window)
+    assert model.trainable_parameter_count() == 97_632_000
+    model.load_state_dict(torch.load(weights,map_location="cpu",weights_only=True),strict=True)
+    model.eval()
+    info = [norm(json.loads(line)["text"]) for split in ("train","validation")
+            for line in (a.run/(split+".jsonl")).read_text().splitlines()]
+    sp = spm.SentencePieceProcessor(model_file=str(tok))
+    assert sp.eos_id() >= 0
+    ctx, n, change = [m[k] for k in ("eval_context","scored_suffix_pieces","replace_prefix_pieces")]
+    assert ctx == 512 and n == 64 and change == 384
+    encoded, ledger, probes = [], [], []
+    with tarfile.open(a.archive,"r:gz") as arc:
+        for e in m["spans"]:
+            path,start,end = e["path"], e["start_byte"], e["end_byte"]
+            assert path.startswith(("Doc/howto/","Doc/reference/")) and ".." not in path
+            raw = arc.extractfile(f"cpython-{REV}/{path}").read()
+            assert 0 <= start < end <= len(raw)
+            fragment = raw[start:end]
+            text = fragment.decode("utf-8")
+            canon = norm(text)
+            for fit in info + probes:
+                if canon in fit or any(canon[i:i+128] in fit for i in range(0,len(canon)-127,32)):
+                    raise ValueError("Sampled substantial overlap")
+            probes.append(canon)
+            ids = sp.encode(escape(text),out_type=int)
+            assert unescape(sp.decode(ids)) == text and len(ids) >= ctx
+            encoded.append(ids[:ctx])
+            ledger.append({**e, "excerpt_sha256":hashlib.sha256(fragment).hexdigest(),
+                           "document_sha256":hashlib.sha256(raw).hexdigest()})
+    assert len(encoded) == 3 and len({e["path"] for e in ledger}) == len(ledger)
+    def id_hash(ids):
+        return hashlib.sha256(json.dumps(ids,separators=(",",":")).encode()).hexdigest()
+    output=[]
+    with torch.inference_mode():
+        for i, true_ids in enumerate(encoded):
+            donor=(i+1)%len(encoded)
+            contrary=encoded[donor][:change]+true_ids[change:]
+            assert len(contrary)==len(true_ids) and contrary[change:]==true_ids[change:] and contrary!=true_ids
+            targets=torch.tensor(true_ids[-n:])
+            scores=[]
+            for ids in (true_ids,contrary):
+                x=torch.tensor([[sp.eos_id(),*ids[:-1]]])
+                logits=model(x)["logits"][0,-n:].double()
+                score=float(cross_entropy(logits,targets))/math.log(2)
+                assert math.isfinite(score)
+                scores.append(score)
+            output.append({**ledger[i],"donor_path":ledger[donor]["path"],
+                           "true_ids_sha256":id_hash(true_ids),
+                           "substituted_ids_sha256":id_hash(contrary),
+                           "unaltered_recent_and_target_ids_sha256":id_hash(true_ids[change:]),
+                           "scored_targets":n,"true_bits_per_token":scores[0],
+                           "substituted_bits_per_token":scores[1],"substitution_delta":scores[1]-scores[0]})
+    report=dict(panel_sha256=sha(a.panel), window=a.window, seed=r["seed"], train_steps=r["steps"],
+                train_targets=r["tokens_seen"], train_context=r["sequence_length"], eval_context=ctx,
+                tokenizer_sha256=r["tokenizer_sha256"], tokenizer_profile_sha256=r["tokenizer_profile_sha256"],
+                trainer_sha=rev, fitting_splits=r["splits"], sealed_test_scored=False,
+                scope="Same absolute 512 token positions, same last 64 prefix pieces and 64 scored suffix pieces; real unrelated donor replaces first 384 pieces. Bits/token not BPB. Context sensitivity, not a trained 512 context or cross-domain effect.",
+                documents=output)
+    a.report.write_text(json.dumps(report,indent=2)+"\n")
+    print(json.dumps(report,indent=2))
+
+
+if __name__ == "__main__":
+    main()
