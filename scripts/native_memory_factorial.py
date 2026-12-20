@@ -61,7 +61,6 @@ def paired(rng, fact_held, query_held, overwrite, pool=KEYS):
     return rows, (old, new), current
 
 
-@torch.inference_mode()
 def identity_diagnostic(model, batch):
     # Targets derived from raw fixture text; used only as train supervision
     # or evaluation instrumentation, never as an input or address mask.
@@ -343,7 +342,9 @@ def main():
                 x, y = encode([styled(*entry, (step + i // 4) % 4)
                                for i, entry in enumerate(rows)])
                 logits = model(x)[:, -1]
-                loss = F.cross_entropy(logits, y) + alignment_weight * identity_diagnostic(model, x)[0]
+                identity_loss = identity_diagnostic(model, x)[0]
+                assert identity_loss.requires_grad
+                loss = F.cross_entropy(logits, y) + alignment_weight * identity_loss
                 pair_logits = logits.reshape(-1, 4, logits.size(-1))[:, :2]
                 pair_ids = y.reshape(-1, 4)[:, :2]
                 assert (pair_ids[:, 0] != pair_ids[:, 1]).all()
