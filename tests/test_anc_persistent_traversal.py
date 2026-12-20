@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import torch
 import torch.nn.functional as F
 
@@ -27,6 +28,49 @@ def _note_in_cluster(index: ANCEvidenceIVFIndex, cluster: int) -> int:
     hi = int(index.offsets[cluster + 1])
     assert hi > lo
     return int(index.ids[lo])
+
+
+
+def test_traversal_maps_hits_to_raw_anc_evidence_and_replays_tokens():
+    from agi_ai.anc_evidence_bank import ANCEvidenceBank
+
+    torch.manual_seed(53)
+    keys = _unit(torch.randn(96, 16))
+    bank = ANCEvidenceBank(capacity=96, max_note_tokens=4)
+    for index, key in enumerate(keys):
+        token_ids = torch.tensor([index // 256, index % 256], dtype=torch.long)
+        bank.write(token_ids, key, key, torch.zeros_like(key), position=index * 2)
+    index = bank.build_ivf_index(clusters=12, train_size=96, block_size=13, seed=53)
+    router = ANCPersistentTraversal(index, degree=4, local_probe_count=1)
+    query_note = 41
+    result = router.retrieve_evidence(keys[query_note], top_k=1)
+    assert len(result.hits) == 1
+    hit = result.hits[0]
+    assert hit.note_id == query_note
+    assert hit.position == query_note * 2
+    replay = bank.replay_tokens(result.hits, separator_byte=None)
+    assert replay.tolist() == [0, query_note]
+
+
+def test_traversal_rejects_stale_bank_index_after_write():
+    from agi_ai.anc_evidence_bank import ANCEvidenceBank
+
+    torch.manual_seed(59)
+    keys = _unit(torch.randn(24, 16))
+    bank = ANCEvidenceBank(capacity=32, max_note_tokens=4)
+    for index, key in enumerate(keys):
+        bank.write(
+            torch.tensor([index, 255 - index], dtype=torch.long),
+            key, key, torch.zeros_like(key), position=index,
+        )
+    index = bank.build_ivf_index(clusters=6, train_size=24, seed=59)
+    router = ANCPersistentTraversal(index, degree=3)
+    bank.write(
+        torch.tensor([250, 251], dtype=torch.long),
+        torch.ones(16), torch.ones(16) * 10, torch.zeros(16), position=99,
+    )
+    with pytest.raises(RuntimeError, match="bank changed after IVF build"):
+        router.retrieve_evidence(torch.ones(16))
 
 
 def test_graph_contains_only_valid_nonself_clusters():

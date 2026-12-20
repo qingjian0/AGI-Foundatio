@@ -37,6 +37,15 @@ class TraversalResult:
     stats: TraversalStats
 
 
+@dataclass(frozen=True)
+class TraversalEvidenceResult:
+    """Evidence-bank hits plus the next per-stream cursor."""
+
+    hits: tuple[object, ...]
+    cursor: TraversalCursor
+    stats: TraversalStats
+
+
 class ANCPersistentTraversal:
     """Stateful local router layered over the ANC-native packed IVF index.
 
@@ -152,6 +161,47 @@ class ANCPersistentTraversal:
                 max_decode_rows=max_rows,
                 certified=False,
             ),
+        )
+
+    def retrieve_evidence(
+        self,
+        query: Tensor,
+        cursor: TraversalCursor | None = None,
+        *,
+        top_k: int = 2,
+    ) -> TraversalEvidenceResult:
+        """Route a query and map packed-index rows back to ANC evidence notes.
+
+        The returned cursor is owned by the caller and should be retained per
+        conversation. Raw evidence remains in ANCEvidenceBank and can be
+        replayed with bank.replay_tokens(result.hits).
+        """
+        bank = self.index._bank
+        if bank is None:
+            raise RuntimeError("persistent evidence retrieval requires a bank-attached IVF index")
+        if (
+            bank._ivf_index is not self.index
+            or bank._next_id != self.index._bank_version
+        ):
+            raise RuntimeError("evidence bank changed after IVF build; rebuild the index")
+        from agi_ai.anc_evidence_bank import EvidenceHit
+
+        routed = self.search(query, cursor, top_k=top_k)
+        hits = tuple(
+            EvidenceHit(
+                note_id=bank._entries[int(row)]["note_id"],
+                position=bank._entries[int(row)]["position"],
+                score=float(score),
+                priority=float(bank._entries[int(row)]["priority"]),
+            )
+            for row, score in zip(
+                routed.search.indices, routed.search.scores, strict=True,
+            )
+        )
+        return TraversalEvidenceResult(
+            hits=hits,
+            cursor=routed.cursor,
+            stats=routed.stats,
         )
 
     def search(

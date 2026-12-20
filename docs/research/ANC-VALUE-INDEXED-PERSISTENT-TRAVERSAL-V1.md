@@ -148,4 +148,4 @@ It must also preserve source attribution, exact replay order, update/rollback co
 4. Extend the benchmark to real held-out text with multiple complementary evidence spans.
 5. Integrate only after the utility and stream-cost gates pass.
 
-**Current status:** proposal only. The existing packed IVF and ANC replay implementation is integrated; VIPT's learned utility geometry, persistent traversal, and boundary-aware writer have not been implemented or measured.
+**Current status:** the proposal's first engineering slice now has a CPU research prototype on branch `research/anc-persistent-local-traversal-v1`: a centroid-neighbour graph, per-stream cursor, drift/confidence re-anchor, and bank-attached `EvidenceHit`/raw-span replay adapter. It has synthetic routing measurements described in `ANC-PERSISTENT-LOCAL-TRAVERSAL-RESULTS-V1.md`. The value-trained geometry, NLL-supervised utility labels, learned writer, versioned update manager, and real-text evaluation remain unimplemented.
