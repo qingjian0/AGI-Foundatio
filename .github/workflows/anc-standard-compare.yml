@@ -12,6 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         architecture: [anc, transformer]
+        seed: [17, 29, 43]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -30,7 +31,8 @@ jobs:
           import torch
           from pathlib import Path
           from agi_ai.lm100m.model import LMConfig, expected_parameter_count
-          c = LMConfig(architecture="anc", anc_chunk_size=16, ffn_hidden_size=1280)
+          arch = "${{ matrix.architecture }}"
+          c = LMConfig(architecture=arch, anc_chunk_size=16 if arch=="anc" else 0, ffn_hidden_size=1280 if arch=="anc" else 2048)
           print("expected_parameters", expected_parameter_count(c))
           torch.save(torch.tensor(list(Path("README.md").read_bytes()),dtype=torch.long),"train.pt")
           torch.save(torch.tensor(list(Path("docs/training-harness.md").read_bytes()),dtype=torch.long),"valid.pt")
@@ -42,8 +44,8 @@ jobs:
           chunk=0
           if [ "$arch" = anc ]; then ffn=1280; chunk=16; fi
           set -o pipefail
-          python scripts/pretrain_lm100m.py --architecture "$arch" --anc-chunk-size "$chunk" --ffn-hidden-size "$ffn" --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint model.pt --steps 24 --total-steps 24 --batch-size 2 --sequence-length 64 --eval-interval 8 --eval-batches 4 --device cpu 2>&1 | tee training.log
+          python scripts/pretrain_lm100m.py --architecture "$arch" --anc-chunk-size "$chunk" --ffn-hidden-size "$ffn" --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint model.pt --seed ${{ matrix.seed }} --steps 24 --total-steps 24 --batch-size 2 --sequence-length 64 --eval-interval 8 --eval-batches 4 --device cpu 2>&1 | tee training.log
       - uses: actions/upload-artifact@v4
         with:
-          name: standard-${{ matrix.architecture }}
+          name: standard-${{ matrix.architecture }}-${{ matrix.seed }}
           path: training.log
