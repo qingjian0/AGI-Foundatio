@@ -403,8 +403,18 @@ class ANCOmegaModel(nn.Module):
         }
 
     def forward(
-        self, input_ids: Tensor, state: ANCOmegaState | None = None, *, return_state: bool = False,
-    ) -> Tensor | tuple[Tensor, ANCOmegaState]:
+        self,
+        input_ids: Tensor,
+        state: ANCOmegaState | None = None,
+        *,
+        return_state: bool = False,
+        return_features: bool = False,
+    ) -> (
+        Tensor
+        | tuple[Tensor, ANCOmegaState]
+        | tuple[Tensor, Tensor]
+        | tuple[Tensor, ANCOmegaState, Tensor]
+    ):
         if input_ids.ndim != 2 or input_ids.dtype != torch.long:
             raise ValueError("input_ids must be torch.long with shape [batch, sequence]")
         if input_ids.numel() and (
@@ -450,4 +460,10 @@ class ANCOmegaModel(nn.Module):
         next_state = ANCOmegaState(
             tuple(next_states), tuple(next_fast_memory), tuple(next_slow_memory),
         )
-        return (logits, next_state) if return_state else logits
+        if return_state and return_features:
+            return logits, next_state, hidden
+        if return_state:
+            return logits, next_state
+        if return_features:
+            return logits, hidden
+        return logits
