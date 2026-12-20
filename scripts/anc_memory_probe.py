@@ -91,6 +91,18 @@ def run(seed):
         opt.step()
     m.eval()
     with torch.no_grad():
+        # Nonorthogonal write geometry: matched correction, minimum historical interference.
+        gr = torch.Generator().manual_seed(seed+2000)
+        keys = torch.nn.functional.normalize(torch.randn(32,16,8,generator=gr,dtype=torch.double),dim=-1)
+        hist, query = keys[:,:-1], keys[:,-1]
+        cov = hist.transpose(1,2) @ hist + .1*torch.eye(8,dtype=torch.double)
+        u = torch.linalg.solve(cov,query.unsqueeze(-1)).squeeze(-1)
+        u = u / (u*query).sum(-1,keepdim=True)
+        torch.testing.assert_close((u*query).sum(-1),torch.ones(32,dtype=torch.double),atol=1e-9,rtol=0)
+        base = (hist @ query.unsqueeze(-1)).square().sum((1,2)) + .1*query.square().sum(-1)
+        cost = (hist @ u.unsqueeze(-1)).square().sum((1,2)) + .1*u.square().sum(-1)
+        assert (cost <= base+1e-9).all()
+        print(dict(seed=seed,geometry_cases=32,baseline_cost=base.mean().item(),preconditioned_cost=cost.mean().item()),flush=True)
         # Independent pointer chains: values encode the next key index.
         chain_rng = torch.Generator().manual_seed(seed+1000)
         for hops in (2,4,8,16):
