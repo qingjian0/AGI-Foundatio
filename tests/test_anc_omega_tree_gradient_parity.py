@@ -100,3 +100,33 @@ def test_full_model_tree_vjp_matches_serial_with_nonuniform_upstream(
         )
         torch.testing.assert_close(actual.grad, expected.grad, rtol=2e-6, atol=2e-8)
     assert max_abs_error < 2e-6
+
+
+@pytest.mark.parametrize("length", [0, 1, 7])
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+@pytest.mark.parametrize("newton", [False, True])
+def test_serial_adjoint_input_weight_and_initial_gradients(length, dtype, newton):
+    """Compare arbitrary upstream and final-state gradients, including empty inputs."""
+    torch.manual_seed(170 + length)
+    x = torch.randn(2, length, 3, 4, dtype=dtype, requires_grad=True)
+    w = (torch.randn(3, 4, 4, dtype=dtype) * 0.05).requires_grad_()
+    h0 = torch.randn(2, 3, 4, dtype=dtype, requires_grad=True)
+    upstream = torch.randn_like(x)
+    final_upstream = torch.randn_like(h0)
+
+    def gradients(scan):
+        states, final = scan(x, w, h0)
+        loss = (states * upstream).sum() + (final * final_upstream).sum()
+        return states, final, torch.autograd.grad(loss, (x, w, h0), allow_unused=True)
+
+    expected = gradients(anc_omega.grouped_tanh_scan)
+    actual = gradients(lambda a, b, c: anc_omega.tree_adjoint_scan(
+        a, b, c, newton=newton, serial_backward=True,
+    ))
+    for got, want in zip(actual[:2], expected[:2], strict=True):
+        torch.testing.assert_close(got, want, rtol=2e-5, atol=2e-6)
+    for got, want in zip(actual[2], expected[2], strict=True):
+        if want is None:
+            assert got is None
+        else:
+            torch.testing.assert_close(got, want, rtol=2e-5, atol=2e-6)
