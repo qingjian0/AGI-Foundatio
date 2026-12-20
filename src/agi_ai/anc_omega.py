@@ -121,6 +121,49 @@ def grouped_tanh_scan(x: Tensor, w: Tensor, h0: Tensor) -> tuple[Tensor, Tensor]
         return (torch.stack(outputs, dim=1) if outputs else x), state
 
 
+def _prefix(a, b):
+    """Inclusive affine scan on time axis zero with zero initial carry."""
+    if len(b) == 1:
+        return b
+    n = len(b) // 2
+    right = a[1::2]
+    paired = _prefix(right @ a[:2*n:2], b[1::2] + right @ b[:2*n:2])
+    even = torch.cat((b[:1], b[2::2] + a[2::2] @ paired[:(len(b)-1)//2]))
+    zipped = torch.stack((even[:n], paired), dim=1).flatten(0, 1)
+    return torch.cat((zipped, even[n:]))
+
+
+class _TreeAdjoint(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, x, w, h0):
+        h, _ = grouped_tanh_scan(x, w, h0)
+        ctx.save_for_backward(h, w, h0)
+        return h
+
+    @staticmethod
+    @torch.autograd.function.once_differentiable
+    def backward(ctx, grad):
+        h, w, h0 = ctx.saved_tensors
+        with torch.autocast(device_type=h.device.type, enabled=False):
+            # dx[t] = D[t] (grad[t] + W.T dx[t+1]); shared W across B,T.
+            d = (1 - h.square()).transpose(0, 1).flip(0).unsqueeze(-1)
+            wt = w.to(h.dtype).transpose(-1, -2)
+            b = d * grad.transpose(0, 1).flip(0).unsqueeze(-1)
+            dx = _prefix(d * wt, b).squeeze(-1).flip(0).transpose(0, 1)
+            prev = torch.cat((h0[:, None], h[:, :-1]), dim=1)
+            dw = torch.einsum("btgi,btgj->gij", dx, prev)
+            dh0 = torch.einsum("gij,bgj->bgi", wt, dx[:, 0])
+            return dx, dw, dh0
+
+
+def tree_adjoint_scan(x, w, h0):
+    """Serial forward, first-order tree VJP. Use bounded chunks for storage."""
+    if x.size(1) == 0:
+        return grouped_tanh_scan(x, w, h0)
+    h = _TreeAdjoint.apply(x, w, h0)
+    return h, h[:, -1]
+
+
 class _RMSNorm(nn.Module):
     def __init__(self, width: int, *, affine_bias: bool = False) -> None:
         super().__init__()
@@ -138,6 +181,7 @@ class _ANCOmegaBlock(nn.Module):
     def __init__(self, config: ANCOmegaConfig) -> None:
         super().__init__()
         self.config = config
+        self.tree_adjoint = False
         d, f, p = config.hidden_width, config.feed_forward_width, config.group_dim
         self.recurrent_norm = _RMSNorm(d)
         self.input_projection = nn.Linear(d, d)
@@ -160,7 +204,8 @@ class _ANCOmegaBlock(nn.Module):
             b, t, self.config.groups, self.config.group_dim,
         )
         w = bounded_recurrent_weight(self.recurrent_weight, self.config.contraction_bound)
-        h, state = grouped_tanh_scan(x, w, state)
+        scan = tree_adjoint_scan if self.tree_adjoint else grouped_tanh_scan
+        h, state = scan(x, w, state)
         hidden = hidden + self.output_projection(h.reshape(b, t, d).to(hidden.dtype))
         hidden = hidden + self.ffn_down(F.silu(self.ffn_up(self.ffn_norm(hidden))))
         return hidden, state
@@ -186,6 +231,12 @@ class ANCOmegaModel(nn.Module):
         self.output_norm = _RMSNorm(d, affine_bias=True)
         if self.count_parameters() != anc_omega_parameter_count(self.config):
             raise RuntimeError("ANC-Omega instantiated parameters disagree with the formula")
+
+    def use_tree_adjoint(self, enabled=True):
+        """Select the experimental first-order VJP before forward."""
+        for block in self.blocks:
+            block.tree_adjoint = enabled
+        return self
 
     def count_parameters(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
@@ -222,7 +273,7 @@ class ANCOmegaModel(nn.Module):
             / c.target_parameters,
             "solution": {
                 **asdict(c), "groups": c.groups, "recurrent_update": "grouped_tanh_exact",
-                "backend": "torch_serial", "vocabulary_size": VOCAB_SIZE,
+                "backend": ("serial_tree_vjp" if self.blocks[0].tree_adjoint else "torch_serial"), "vocabulary_size": VOCAB_SIZE,
                 "position": "recurrent_order", "tied_input_output_embeddings": True,
             },
             "runtime_state_elements_per_sequence": elements,

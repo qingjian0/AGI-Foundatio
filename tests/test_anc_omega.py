@@ -420,3 +420,48 @@ def test_cloud_entry_notebook_compiles_and_defaults_to_anc():
     assert any('MODEL_FAMILY = "anc_omega"' in source for source in code)
     assert any("validate_release_manifest" in source for source in code)
     assert any("blocked_unsupported_model_family" in source for source in code)
+
+
+@pytest.mark.parametrize("length", [0, 1, 2, 7, 16, 33])
+def test_tree_vjp(length):
+    from agi_ai.anc_omega import tree_adjoint_scan
+
+    torch.manual_seed(79)
+    x = torch.randn(2, length, 3, 4, dtype=torch.double, requires_grad=True)
+    w = (torch.randn(3, 4, 4, dtype=torch.double) * .2).requires_grad_()
+    h0 = torch.randn(2, 3, 4, dtype=torch.double, requires_grad=True)
+    grads = (torch.randn_like(x), torch.randn_like(h0))
+    results = []
+    for scan in (grouped_tanh_scan, tree_adjoint_scan):
+        out = scan(x, w, h0)
+        results.append(torch.autograd.grad(out, (x, w, h0), grads, allow_unused=True))
+    torch.testing.assert_close(*results, atol=1e-12, rtol=1e-12)
+
+
+def test_tree_document_training(tmp_path):
+    torch.set_num_threads(1)
+    torch.manual_seed(79)
+    _, candidate = tiny_candidate(tmp_path)
+    original = ANCOmegaModel(candidate, activation_checkpoint_chunk_size=31).double()
+    raw = (ROOT / "README.md").read_bytes()
+    tokens = torch.tensor(list(raw[:1028])).reshape(4, 257)
+    references = []
+    for tree in (False, True):
+        model = copy.deepcopy(original).use_tree_adjoint(tree)
+        opt = trainer.optimizer_for(model, 1e-4, 0.1)
+        elapsed = []
+        for step, row in enumerate(tokens):
+            start = time.perf_counter()
+            opt.zero_grad(set_to_none=True)
+            logits = model(row[None, :-1])
+            loss = F.cross_entropy(logits[0], row[1:])
+            loss.backward()
+            grads = torch.cat([p.grad.flatten() for p in model.parameters()])
+            opt.step()
+            elapsed.append(time.perf_counter() - start)
+            result = (logits.detach(), loss.detach(), grads, copy.deepcopy(model.state_dict()))
+            if tree:
+                torch.testing.assert_close(result, references[step], atol=1e-9, rtol=1e-8)
+            else:
+                references.append(result)
+        print("TREE_TIMING", tree, elapsed, float(loss.detach()))
