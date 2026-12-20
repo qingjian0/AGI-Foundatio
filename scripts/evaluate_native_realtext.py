@@ -27,7 +27,10 @@ def main():
     parser.add_argument("--score-step-zero", action="store_true")
     parser.add_argument('--profiled-trainer', action='store_true')
     parser.add_argument('--preregistered-panel', type=Path)
+    parser.add_argument('--architecture-window', type=int, choices=(0,64))
     args = parser.parse_args()
+    if args.architecture_window is not None and (args.paired_block_policy != 'eager' or args.profiled_trainer):
+        raise ValueError('Invalid evaluand architecture route')
     out = args.training_output
     repo = args.repo.resolve()
     rev = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
@@ -37,6 +40,8 @@ def main():
         if not args.paired_block_policy:
             raise ValueError('Profiled lineage requires an explicit policy')
         expected = "14ae9e1258052db41c671d7d932f589cf7f2690f"
+    if args.architecture_window is not None:
+        expected = "3995a33d8e20102eb354e12d0e19a0a0690b1832"
     if rev != expected or dirty or sha(args.archive) != ARCHIVE_SHA256:
         raise ValueError("Unexpected trainer, checkout or data archive")
     sys.path.insert(0, str(repo/"src"))
@@ -54,6 +59,8 @@ def main():
     config_path = out/"model-config.json"
     if args.paired_block_policy and run.get("rematerialization_policy") != args.paired_block_policy:
         raise ValueError("Unexpected trained policy")
+    if args.architecture_window is not None and run.get("attention_window") != args.architecture_window:
+        raise ValueError("Unexpected trained attention window")
     if not run["reversible_tokenizer"] or run["trainer_sha"] != rev or run["test_evaluated"]:
         raise ValueError("Unexpected training lineage")
     for file, key in [(tok,"tokenizer_sha256"),(profile,"tokenizer_profile_sha256"),
@@ -76,7 +83,8 @@ def main():
     config = LMConfig(**json.loads(config_path.read_text()))
     if args.score_step_zero:
         torch.manual_seed(run["seed"])
-    model = AGI100MLM(config)
+    kwargs = {'attention_window': args.architecture_window} if args.architecture_window is not None else {}
+    model = AGI100MLM(config, **kwargs)
     if args.score_step_zero:
         observed = {"steps": 0, "training_targets": 0, "seed": run["seed"],
                     "state_tensor_sha256": state_tensor_sha256(model)}
@@ -212,6 +220,8 @@ def main():
                       "decoded_tokens":used,"policy":"greedy; force one non-EOS, strip incomplete trailing escape; unscored"},
         "scope":"Real English technical text, tiny CPU training budget; not formal corpus, quality or deployment evidence",
     }
+    if args.architecture_window is not None:
+        report['attention_window'] = args.architecture_window
     if panel:
         report['panel_manifest_sha256'] = sha(args.preregistered_panel)
         report['evaluation_policy'] = 'Preregistered absolute byte intervals; canonical EOS-reset windows, no generation. Sampled lexical overlap checks are not semantic decontamination.'
