@@ -1,6 +1,9 @@
 """Grouped tanh recurrence, first order only. CPU FP64 reference."""
 import torch
-from anc_torch_adjoint_contract import reference
+try:
+    from anc_torch_adjoint_contract import reference
+except ModuleNotFoundError:
+    from scripts.anc_torch_adjoint_contract import reference
 
 
 def mv(a, v):
