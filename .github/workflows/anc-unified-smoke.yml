@@ -177,3 +177,30 @@ jobs:
                   print("generation parity PASS",size)
               assert m.generate_stream(x,0).shape == (2,0)
           PY
+
+      - name: Mixed precision recurrent state and gradient parity
+        run: |
+          python - <<'PY'
+          import torch
+          from agi_ai.lm100m.model import LMConfig
+          from agi_ai.lm100m.anc_mixer import ANCMixer
+          torch.manual_seed(43)
+          m = ANCMixer(LMConfig(hidden_size=32,n_heads=4))
+          x = torch.randn(2,19,32,requires_grad=True)
+          state = torch.randn(2,4,8,8,requires_grad=True)
+          inputs = (x,state,*m.parameters())
+          ref = None
+          for size in (0,1,4,8,16,32):
+              with torch.autocast("cpu",dtype=torch.bfloat16):
+                  y,s = m.stream(x,state,chunk_size=size)
+                  loss = y.float().square().mean()+s.square().mean()
+              grads = torch.autograd.grad(loss,inputs)
+              assert s.dtype == torch.float32
+              assert all(torch.isfinite(t).all() for t in (y,s,*grads))
+              if ref is None:
+                  ref = (y,s,*grads)
+              else:
+                  for u,v in zip(ref,(y,s,*grads)):
+                      torch.testing.assert_close(u.float(),v.float(),atol=2e-3,rtol=2e-2)
+              print("BF16 projection FP32 recurrence PASS",size)
+          PY
