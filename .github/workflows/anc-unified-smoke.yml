@@ -86,3 +86,46 @@ jobs:
             anc.pt
             anc-full.pt
           if-no-files-found: error
+      - name: Matched parameter real-text comparison
+        run: |
+          python - <<'PY'
+          import json, math, time, torch
+          from agi_ai.lm100m.model import AGI100MLM, LMConfig
+          torch.set_num_threads(2)
+          train = torch.load("train.pt", weights_only=True)
+          valid = torch.load("valid.pt", weights_only=True)
+          rows = []
+          def batch(data, generator):
+              i = torch.randint(len(data)-32, (4,), generator=generator)
+              return data[i[:, None]+torch.arange(32)]
+          for seed in (17, 29, 43):
+              for architecture, ffn in (("anc", 32), ("transformer", 64)):
+                  torch.manual_seed(seed)
+                  m = AGI100MLM(LMConfig(architecture=architecture, anc_chunk_size=8 if architecture=="anc" else 0, vocab_size=256, n_layers=2, hidden_size=32, n_heads=4, ffn_hidden_size=ffn))
+                  opt = torch.optim.AdamW(m.parameters(), lr=0.001)
+                  g = torch.Generator().manual_seed(seed+100)
+                  start = time.perf_counter()
+                  for _ in range(100):
+                      x = batch(train,g)
+                      opt.zero_grad()
+                      loss = m(x,x)["loss"]
+                      loss.backward()
+                      torch.nn.utils.clip_grad_norm_(m.parameters(),1)
+                      opt.step()
+                  elapsed = time.perf_counter()-start
+                  vg = torch.Generator().manual_seed(101)
+                  m.eval()
+                  with torch.no_grad():
+                      nll = sum(m(x,x)["loss"].item() for x in (batch(valid,vg) for _ in range(32)))/32
+                  row = dict(seed=seed, architecture=architecture, parameters=m.trainable_parameter_count(), tokens=12400, bpb=nll/math.log(2), seconds=elapsed)
+                  rows.append(row)
+                  print(json.dumps(row))
+          assert abs(rows[0]["parameters"]-rows[1]["parameters"])/rows[1]["parameters"] < 0.01
+          with open("anc-comparison.json","w") as f:
+              json.dump(rows,f,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anc-matched-comparison
+          path: anc-comparison.json
+          if-no-files-found: error
