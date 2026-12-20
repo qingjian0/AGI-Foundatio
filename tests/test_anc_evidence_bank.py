@@ -71,7 +71,7 @@ def test_native_address_lookup_and_binding_shuffle():
             key, key, torch.zeros_like(key), position=position * 10,
         )
     shuffled_hit = shuffled.retrieve(query, keys[1], torch.zeros_like(query), top_k=1)
-    assert bank.replay_tokens(shuffled_hit, separator_byte=None).tolist() == list(b"red")
+    assert shuffled.replay_tokens(shuffled_hit, separator_byte=None).tolist() == list(b"red")
     assert shuffled_hit[0].note_id == hits[0].note_id
 
 
