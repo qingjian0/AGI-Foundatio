@@ -1,6 +1,8 @@
 import torch
 from torch import nn
 from torch.nn.functional import normalize
+
+
 class CAAM(nn.Module):
     def __init__(self,d=32,r=19):
         super().__init__()
@@ -9,7 +11,7 @@ class CAAM(nn.Module):
         self.v=nn.Linear(d,d)
         self.router=nn.Linear(d+1,3)
     def forward(self,x,state=None):
-        b,t,d=x.shape
+        b,_t,d=x.shape
         r=self.k.out_features
         s,p,c=state if state is not None else (x.new_zeros(b,r,d),torch.eye(r,device=x.device,dtype=x.dtype).expand(b,-1,-1)*10,x.new_ones(b,r))
         out=[]

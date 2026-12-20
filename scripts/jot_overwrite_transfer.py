@@ -1,8 +1,9 @@
 """Learn addresses from fresh maps. Evaluate every key, including untouched ones."""
 import json
+
 import torch
-from torch import nn
 from native_gated_fcp import recurrent
+from torch import nn
 
 torch.set_num_threads(1)
 
@@ -51,11 +52,11 @@ def evaluate(model, seed, n, step):
     erased = model(data, True).argmax(-1)
     def hits(x, y, mask):
         return int(((x == y) & mask).sum())
-    print(json.dumps(dict(seed=seed, n=n, step=step, count=int(changed.sum()),
-                          updated=hits(pred,target,changed), retained=hits(pred,target,~changed),
-                          stale=hits(pred,old,changed), erased=hits(erased,target,changed),
-                          shifted=hits(pred.roll(1,1),target,changed),
-                          perfect=int((pred == target).all(1).sum()))), flush=True)
+    print(json.dumps({"seed": seed, "n": n, "step": step, "count": int(changed.sum()),
+                          "updated": hits(pred,target,changed), "retained": hits(pred,target,~changed),
+                          "stale": hits(pred,old,changed), "erased": hits(erased,target,changed),
+                          "shifted": hits(pred.roll(1,1),target,changed),
+                          "perfect": int((pred == target).all(1).sum())}), flush=True)
 
 
 for seed in (17, 29, 43):

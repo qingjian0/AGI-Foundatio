@@ -1,6 +1,8 @@
 import torch
-from torch.nn.functional import normalize
 from native_rls_memory import update
+from torch.nn.functional import normalize
+
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -17,5 +19,5 @@ def main():
                         if p is None: s=s+a[:,None]*(b-a@s)[None,:]
                         else: s,p=update(s,p,a,b)
                     acc=((normalize(k@s,dim=-1)@v.T).argmax(-1)==torch.arange(n)).float().mean()
-                    print(dict(seed=seed,d=d,n=n,mode=mode,r=r,state=s.numel()+(0 if p is None else p.numel()),accuracy=float(acc)),flush=True)
+                    print({'seed': seed,'d': d,'n': n,'mode': mode,'r': r,'state': s.numel()+(0 if p is None else p.numel()),'accuracy': float(acc)},flush=True)
 if __name__=='__main__': main()

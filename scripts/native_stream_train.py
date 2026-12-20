@@ -1,7 +1,11 @@
-import copy,torch
-from torch.nn.functional import cross_entropy
+import copy
+
+import torch
 from native_uncertainty_lm import LM
 from native_uncertainty_stream import stream
+from torch.nn.functional import cross_entropy
+
+
 def detach(s):
     if isinstance(s,torch.Tensor):return s.detach()
     if isinstance(s,tuple):return tuple(map(detach,s))
@@ -32,5 +36,5 @@ def main():
             loss.backward()
             torch.nn.utils.clip_grad_norm_(n.parameters(),1.,error_if_nonfinite=True)
             opt.step();state=detach(state)
-        print(dict(adaptive=adaptive,gradient_equivalence=True,updates=8,offset=state[0]),flush=True)
+        print({'adaptive': adaptive,'gradient_equivalence': True,'updates': 8,'offset': state[0]},flush=True)
 if __name__=='__main__':main()

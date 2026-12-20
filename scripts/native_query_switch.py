@@ -8,7 +8,6 @@ from torch.nn import functional as F
 
 from agi_ai.linear_attention_family import LinearAttentionFamilyModel
 
-
 # Each key and value has 16 possible partners in each disjoint split.
 OFFSETS = torch.randperm(32, generator=torch.Generator().manual_seed(1907))
 
@@ -48,8 +47,8 @@ def score(model, examples):
     x, y = examples
     pred = torch.cat([model(part)[:, -1].argmax(-1) for part in x.split(32)]).view_as(y)
     hits = pred.eq(y)
-    return dict(first=int(hits[:, 0].sum()), last=int(hits[:, 1].sum()),
-                both=int(hits.all(1).sum()), unchanged=int(pred[:, 0].eq(pred[:, 1]).sum()))
+    return {"first": int(hits[:, 0].sum()), "last": int(hits[:, 1].sum()),
+                "both": int(hits.all(1).sum()), "unchanged": int(pred[:, 0].eq(pred[:, 1]).sum())}
 
 
 @torch.no_grad()
@@ -60,8 +59,8 @@ def all_positions(model, examples, mode="off"):
     x = torch.cat((prefix.repeat_interleave(keys.size(1), 0), keys.reshape(-1, 1)), 1)
     pred = torch.cat([read(model, part, mode).argmax(-1) for part in x.split(32)]).view_as(keys)
     hits = pred.eq(targets)
-    return dict(correct=hits.sum(0).tolist(), all_correct=int(hits.all(1).sum()),
-                constant=int(pred.eq(pred[:, :1]).all(1).sum()))
+    return {"correct": hits.sum(0).tolist(), "all_correct": int(hits.all(1).sum()),
+                "constant": int(pred.eq(pred[:, :1]).all(1).sum())}
 
 
 def read(model, x, mode):
@@ -119,11 +118,11 @@ def overwrite(model, examples, trained):
         left, right = [predict(c, keys[:, :1], mode) for c in (a, b)]
         other = torch.stack([predict(c, keys[:, 1:2], mode) for c in (a, b)])
         ok = (left == new[:, 0]) & (right == vals[:, 0])
-        result[mode] = dict(both=int(ok.sum()), same=int((left == right).sum()),
-                            latest=int((left == new[:, 0]).sum() + (right == vals[:, 0]).sum()),
-                            unaffected_hits=int((other == vals[:, 1]).sum()),
-                            lost=int(((control == vals[:, 1]) & (other != vals[:, 1])).sum()),
-                            control_hits=int((control == vals[:, 1]).sum()))
+        result[mode] = {"both": int(ok.sum()), "same": int((left == right).sum()),
+                            "latest": int((left == new[:, 0]).sum() + (right == vals[:, 0]).sum()),
+                            "unaffected_hits": int((other == vals[:, 1]).sum()),
+                            "lost": int(((control == vals[:, 1]) & (other != vals[:, 1])).sum()),
+                            "control_hits": int((control == vals[:, 1]).sum())}
     return result
 
 
@@ -183,10 +182,10 @@ def run(seed, randomized, binding=False):
     tests = {mode: {n: all_positions(model, p, mode) for n, p in probes.items()}
              for mode in modes}
     updates = {n: overwrite(model, probes[n], trained) for n in (4, 8, 16)} if binding else {}
-    return dict(seed=seed, updates=updates, familiar=matched, pair_counts=[len(trained), len(novel), len(trained & novel)], binding=binding, initial=initial, tests=tests,
-                parameters=sum(p.numel() for p in model.parameters()),
-                randomized=randomized, maps=maps.hexdigest(),
-                full=all_positions(model, probes[4]), four_fact_input_sha256=digest, before=before, backbone_after=after)
+    return {"seed": seed, "updates": updates, "familiar": matched, "pair_counts": [len(trained), len(novel), len(trained & novel)], "binding": binding, "initial": initial, "tests": tests,
+                "parameters": sum(p.numel() for p in model.parameters()),
+                "randomized": randomized, "maps": maps.hexdigest(),
+                "full": all_positions(model, probes[4]), "four_fact_input_sha256": digest, "before": before, "backbone_after": after}
 
 
 if __name__ == "__main__":

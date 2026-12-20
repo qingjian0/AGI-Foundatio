@@ -2,6 +2,7 @@ import torch
 from torch import nn
 from torch.nn.functional import normalize
 
+
 class Memory(nn.Module):
     def __init__(self,d=64,heads=4,independent=True):
         super().__init__()
@@ -41,5 +42,5 @@ def main():
                 torch.testing.assert_close(state,s,atol=2e-5,rtol=2e-5)
                 y.square().mean().backward()
                 assert all(p.grad is not None and p.grad.isfinite().all() for p in m.parameters())
-                print(dict(seed=seed,heads=h,independent=independent,state_bytes=s.numel()*4,params=sum(p.numel() for p in m.parameters())),flush=True)
+                print({"seed": seed,"heads": h,"independent": independent,"state_bytes": s.numel()*4,"params": sum(p.numel() for p in m.parameters())},flush=True)
 if __name__=="__main__":main()

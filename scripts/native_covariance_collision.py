@@ -1,6 +1,7 @@
 import torch
 from torch.nn.functional import normalize
 
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -32,5 +33,5 @@ def main():
                     if i in (1,8,32,64,65):
                         ea=((a[:,None]@s).squeeze(1)-v).square().mean()
                         eb=((b[:,None]@s).squeeze(1)-w).square().mean()
-                        print(dict(seed=seed,rho=rho,mode=mode,step=i,target_mse=float(ea),distractor_mse=float(eb),state_elements=d*32+(d*d if mode=="dense" else d if mode=="diagonal" else 0)),flush=True)
+                        print({"seed": seed,"rho": rho,"mode": mode,"step": i,"target_mse": float(ea),"distractor_mse": float(eb),"state_elements": d*32+(d*d if mode=="dense" else d if mode=="diagonal" else 0)},flush=True)
 if __name__=="__main__":main()

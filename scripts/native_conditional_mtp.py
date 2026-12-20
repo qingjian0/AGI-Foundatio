@@ -1,7 +1,9 @@
 import torch
+from native_mtp import MultiTokenLM
 from torch import nn
 from torch.nn.functional import cross_entropy
-from native_mtp import MultiTokenLM
+
+
 class ConditionalMTP(MultiTokenLM):
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)

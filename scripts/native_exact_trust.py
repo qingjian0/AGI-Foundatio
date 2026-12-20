@@ -1,5 +1,8 @@
-import torch,json
+import json
+
+import torch
 from native_geometry_trust import direction
+
 
 def exact(k,u,b,cap):
     u=u/(k*u).sum(-1,keepdim=True).clamp_min(1e-12)
@@ -35,5 +38,5 @@ def main():
                         old=key@s
                         s=s+b*u[:,None]*(v[i:i+1]-old)
                         torch.testing.assert_close(v[i:i+1]-key@s,(1-b)*(v[i:i+1]-old),atol=1e-9,rtol=1e-9)
-                    print(json.dumps(dict(seed=seed,rho=rho,cap=cap,mode=mode,mse=float((k@s-v).square().mean()),maxnorm=maxnorm)),flush=True)
+                    print(json.dumps({"seed": seed,"rho": rho,"cap": cap,"mode": mode,"mse": float((k@s-v).square().mean()),"maxnorm": maxnorm}),flush=True)
 if __name__=="__main__":main()

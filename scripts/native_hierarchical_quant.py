@@ -1,6 +1,7 @@
 import torch
+from native_packed_retrieval import pack, unpack
 from torch.nn.functional import normalize
-from native_packed_retrieval import pack,unpack
+
 
 def search(q,k,c,s,e,groups,centers,radii,mode):
     upper=q@centers.T+radii+1e-5
@@ -41,5 +42,5 @@ def main():
                 for mode in ("partition","fused"):
                     p,a,b=zip(*(search(x,k,c,s,e,groups,centers,radii,mode) for x in q))
                     assert torch.equal(torch.tensor(p),ref)
-                    print(dict(seed=seed,spread=spread,sigma=sigma,mode=mode,scan_fraction=sum(a)/(32*n),exact_fraction=sum(b)/(32*n)),flush=True)
+                    print({"seed": seed,"spread": spread,"sigma": sigma,"mode": mode,"scan_fraction": sum(a)/(32*n),"exact_fraction": sum(b)/(32*n)},flush=True)
 if __name__=="__main__":main()

@@ -1,6 +1,7 @@
 import torch
 from torch.nn.functional import normalize
 
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -8,7 +9,7 @@ def main():
             g=torch.Generator().manual_seed(seed)
             basis=torch.linalg.qr(torch.randn(64,latent,generator=g,dtype=torch.float64)).Q
             def sample(n):
-                return normalize(torch.randn(n,latent,generator=g,dtype=torch.float64)@basis.T+.03*torch.randn(n,64,generator=g,dtype=torch.float64),dim=-1)
+                return normalize(torch.randn(n,latent,generator=g,dtype=torch.float64)@basis.T+.03*torch.randn(n,64,generator=g,dtype=torch.float64),dim=-1)  # noqa: B023
             k,q=sample(256),sample(128)
             teacher=torch.randn(64,16,generator=g,dtype=k.dtype)
             v=k@teacher+.1*torch.randn(256,16,generator=g,dtype=k.dtype)
@@ -30,5 +31,5 @@ def main():
                         mse=float((q@W-target).square().mean())
                         bound=delta/(.2 if correction else .1)*float(W.norm())
                         assert float((W-exact).norm())<=bound+1e-8
-                        print(dict(seed=seed,latent=latent,rank=rank,mode=mode,correction=int(correction),heldout_error=error,teacher_mse=mse,exact_mse=float((q@exact-target).square().mean())),flush=True)
+                        print({"seed": seed,"latent": latent,"rank": rank,"mode": mode,"correction": int(correction),"heldout_error": error,"teacher_mse": mse,"exact_mse": float((q@exact-target).square().mean())},flush=True)
 if __name__=="__main__":main()

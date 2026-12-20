@@ -1,6 +1,7 @@
 import torch
 from native_mtp import MultiTokenLM
 
+
 @torch.no_grad()
 def greedy(m,x,n):
     for _ in range(n):
@@ -41,6 +42,6 @@ def smoke():
             x=torch.randint(256,(1,9))
             y,c,a=speculative(m,x,n)
             torch.testing.assert_close(y,greedy(m,x,n))
-            print(dict(seed=seed,tokens=n,calls=c,accepted=a),flush=True)
+            print({"seed": seed,"tokens": n,"calls": c,"accepted": a},flush=True)
 if __name__=="__main__":
     smoke()

@@ -1,9 +1,11 @@
 """Optimizer pilot on identical initial weights and synthetic batches."""
 import copy
+
 import torch
-from torch.nn import functional as F
 from native_lm_bounded import BoundedLM
 from native_lm_compete import batch
+from torch.nn import functional as F
+
 
 def main():
     torch.set_num_threads(1)
@@ -33,6 +35,6 @@ def main():
                 y,_=model(x[:,:-1])
                 loss=F.cross_entropy(y[:,8:].reshape(-1,256),x[:,9:].reshape(-1))
                 acc=(y[:,8:].argmax(-1)==x[:,9:]).float().mean()
-            print(dict(seed=seed,optimizer=mode,loss=float(loss),accuracy=float(acc)),flush=True)
+            print({"seed": seed,"optimizer": mode,"loss": float(loss),"accuracy": float(acc)},flush=True)
 if __name__=="__main__":
     main()

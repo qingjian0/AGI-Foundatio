@@ -1,6 +1,8 @@
 """Independent nonlinear fast-weight reference, not full TTT reproduction."""
 import torch
 from torch import nn
+
+
 class FastMLP(nn.Module):
     def __init__(self,d=16,h=32):
         super().__init__()

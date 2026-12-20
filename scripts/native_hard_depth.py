@@ -2,6 +2,7 @@
 import torch
 from native_omega_core import OmegaLM
 
+
 @torch.no_grad()
 def hard_refine(model,x,threshold=.5):
     shape=x.shape
@@ -39,6 +40,6 @@ def smoke():
         assert w==int(d.sum())
         if threshold==0.: assert w==34
         if threshold==1.: assert w==34*m.steps
-        print(dict(threshold=threshold,updates=w,dense_updates=34*m.steps),flush=True)
+        print({"threshold": threshold,"updates": w,"dense_updates": 34*m.steps},flush=True)
 if __name__=="__main__":
     smoke()

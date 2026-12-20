@@ -2,6 +2,7 @@
 import torch
 from torch.nn.functional import normalize
 
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -26,6 +27,6 @@ def main():
                             s=s+u[:,None]*(b-a@s)[None,:]
                     pred=normalize(k@s,dim=-1)
                     acc=( (pred@v.T).argmax(-1)==torch.arange(n)).float().mean()
-                    print(dict(seed=seed,d=d,n=n,mode=mode,accuracy=float(acc),mse=float((k@s-v).square().mean())),flush=True)
+                    print({"seed": seed,"d": d,"n": n,"mode": mode,"accuracy": float(acc),"mse": float((k@s-v).square().mean())},flush=True)
 if __name__=="__main__":
     main()

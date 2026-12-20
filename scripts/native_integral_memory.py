@@ -1,7 +1,8 @@
 import torch
+from native_decoupled_head import Memory
 from torch import nn
 from torch.nn.functional import normalize
-from native_decoupled_head import Memory
+
 
 class IntegralMemory(Memory):
     def __init__(self,d=32,heads=4):
@@ -42,5 +43,5 @@ def main():
                 for a,b in zip(st,s):torch.testing.assert_close(a,b)
             y.square().mean().backward()
             assert all(p.grad is not None and p.grad.isfinite().all() for p in m.parameters())
-            print(dict(seed=seed,heads=heads,state_bytes=sum(z.numel()*4 for z in s)),flush=True)
+            print({"seed": seed,"heads": heads,"state_bytes": sum(z.numel()*4 for z in s)},flush=True)
 if __name__=="__main__":main()

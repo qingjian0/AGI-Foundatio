@@ -1,7 +1,11 @@
-import torch,time
-from torch.nn.functional import cross_entropy,cosine_similarity
+import time
+
+import torch
 from native_uncertainty_lm import LM
 from native_uncertainty_stream import stream
+from torch.nn.functional import cosine_similarity, cross_entropy
+
+
 def gradient(m,x,k):
     m.zero_grad(set_to_none=True)
     cut=x.size(1)-1-k
@@ -30,5 +34,5 @@ def main():
                 err=float((g-ref).norm()/ref.norm().clamp_min(1e-12))
                 cos=float(cosine_similarity(g,ref,dim=0))
                 if k==128:assert err<1e-6
-                print(dict(seed=seed,adaptive=adaptive,horizon=k,error=err,cosine=cos,seconds=seconds),flush=True)
+                print({'seed': seed,'adaptive': adaptive,'horizon': k,'error': err,'cosine': cos,'seconds': seconds},flush=True)
 if __name__=='__main__':main()

@@ -1,9 +1,10 @@
 """Copy-learning diagnostic with explicit positions and longer training."""
 import torch
-from torch import nn
-from torch.nn import functional as F
 from native_lm_bounded import BoundedLM
 from native_lm_compete import AttentionLM
+from torch import nn
+from torch.nn import functional as F
+
 
 def main():
     torch.set_num_threads(1)
@@ -14,7 +15,7 @@ def main():
             pos=nn.Embedding(33,model.emb.embedding_dim)
             # Add position information only to input, preserve tied output weights.
             def hook(module,args,out):
-                return out+pos(torch.arange(out.size(1),device=out.device))[None]
+                return out+pos(torch.arange(out.size(1),device=out.device))[None]  # noqa: B023
             model.emb.register_forward_hook(hook)
             opt=torch.optim.AdamW(list(model.parameters())+list(pos.parameters()),lr=.002)
             g=torch.Generator().manual_seed(seed)
@@ -34,6 +35,6 @@ def main():
                         z=batch(32,length,torch.Generator().manual_seed(seed+1000))
                         p,_=model(z[:,:-1])
                         acc=(p[:,length:].argmax(-1)==z[:,length+1:]).float().mean()
-                    print(dict(seed=seed,model=mode,step=i+1,length=length,accuracy=float(acc),loss=float(loss.detach())),flush=True)
+                    print({"seed": seed,"model": mode,"step": i+1,"length": length,"accuracy": float(acc),"loss": float(loss.detach())},flush=True)
 if __name__=="__main__":
     main()

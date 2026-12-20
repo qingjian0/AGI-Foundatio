@@ -1,6 +1,10 @@
-import torch,time,json
-from torch.utils.checkpoint import checkpoint
+import json
+import time
+
+import torch
 from native_gated_block_scan import parallel
+from torch.utils.checkpoint import checkpoint
+
 
 def run(q,k,v,b,a,s,c=32,blocks=8,remat=True):
     ys=[]
@@ -40,5 +44,5 @@ def main():
                         if ref is None:ref=out
                         else:
                             for x,z in zip(ref,out):torch.testing.assert_close(x,z,atol=1e-8,rtol=1e-8)
-                        print(json.dumps(dict(seed=seed,dim=d,length=t,blocks=blocks,remat=remat,saved_tensor_bytes=saved,seconds=time.perf_counter()-start)),flush=True)
+                        print(json.dumps({"seed": seed,"dim": d,"length": t,"blocks": blocks,"remat": remat,"saved_tensor_bytes": saved,"seconds": time.perf_counter()-start}),flush=True)
 if __name__=="__main__":main()

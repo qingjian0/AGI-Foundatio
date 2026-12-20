@@ -1,12 +1,14 @@
 import torch
 from torch import nn
+
+
 class Pointer(nn.Module):
     def __init__(self,identity):
         super().__init__()
         self.score=nn.Sequential(nn.Linear(2,16),nn.SiLU(),nn.Linear(16,1))
         self.identity=identity
     def forward(self,e,s,depth):
-        b,n=e.shape
+        _b,n=e.shape
         p=nn.functional.one_hot(s,n).float()
         ys=[]
         for _ in range(depth):
@@ -44,5 +46,5 @@ def main():
                         e,s,t=batch(torch.Generator().manual_seed(999),128,n,d)
                         y=m(e,s,d)
                         p=y.argmax(-1)
-                        print(dict(seed=seed,identity=identity,n=n,depth=d,path=float((p==t).all(-1).float().mean()),nll=float(nn.functional.nll_loss(y.flatten(0,1),t.flatten())),confidence=float(y.exp().amax(-1)[:,-1].mean())),flush=True)
+                        print({'seed': seed,'identity': identity,'n': n,'depth': d,'path': float((p==t).all(-1).float().mean()),'nll': float(nn.functional.nll_loss(y.flatten(0,1),t.flatten())),'confidence': float(y.exp().amax(-1)[:,-1].mean())},flush=True)
 if __name__=='__main__':main()

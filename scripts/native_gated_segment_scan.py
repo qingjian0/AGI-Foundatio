@@ -1,6 +1,10 @@
-import torch,json,time
+import json
+import time
+
+import torch
 from native_gated_block_scan import parallel
 from native_gated_fcp import chunk
+
 
 def segmented(q,k,v,b,a,s,c=32,blocks=8):
     ys=[]
@@ -23,12 +27,12 @@ def main():
                 args=[x.requires_grad_() for x in (q,k,v,b,a,s)]
                 def run(fn):
                     start=time.perf_counter()
-                    y,h=fn(*args)
-                    g=torch.autograd.grad(y.square().mean()+h.square().mean(),args)
+                    y,h=fn(*args)  # noqa: B023
+                    g=torch.autograd.grad(y.square().mean()+h.square().mean(),args)  # noqa: B023
                     return (y,h,*g),time.perf_counter()-start
                 ref,_=run(lambda *x:chunk(*x,32))
                 for blocks in (2,8,32,256):
-                    out,dt=run(lambda *x:segmented(*x,32,blocks))
+                    out,dt=run(lambda *x:segmented(*x,32,blocks))  # noqa: B023
                     for x,z in zip(ref,out):torch.testing.assert_close(x,z,atol=1e-8,rtol=1e-8)
-                    print(json.dumps(dict(seed=seed,dim=d,length=t,blocks=blocks,seconds=dt)),flush=True)
+                    print(json.dumps({"seed": seed,"dim": d,"length": t,"blocks": blocks,"seconds": dt}),flush=True)
 if __name__=="__main__":main()

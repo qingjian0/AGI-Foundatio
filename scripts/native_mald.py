@@ -1,6 +1,8 @@
 import torch
-from torch import nn
 from native_dual_uncertainty import data
+from torch import nn
+
+
 def run(k,v,net,mode):
     b,t,d=k.shape
     p=k.new_ones(b,d);s=k.new_zeros(b,d,d);h=k.new_zeros(b,1)
@@ -42,5 +44,5 @@ def main():
                 for d in (16,32):
                     k,v,y=data(torch.Generator().manual_seed(999),32,256,d)
                     e=(run(k,v,net,mode)-y).square()
-                    print(dict(seed=seed,mode=mode,d=d,pre=float(e[:,96:128].mean()),early=float(e[:,128:160].mean()),late=float(e[:,224:].mean())),flush=True)
+                    print({'seed': seed,'mode': mode,'d': d,'pre': float(e[:,96:128].mean()),'early': float(e[:,128:160].mean()),'late': float(e[:,224:].mean())},flush=True)
 if __name__=='__main__':main()

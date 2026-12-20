@@ -4,8 +4,10 @@ import gc
 import json
 import statistics
 import time
+
 import torch
 from native_selective_remat import execute
+
 
 def main():
     p = argparse.ArgumentParser()
@@ -20,7 +22,7 @@ def main():
     cuda = opt.device == "cuda"
     torch.set_num_threads(1)
     torch.manual_seed(17)
-    kw = dict(device=opt.device, dtype=torch.float64)
+    kw = {"device": opt.device, "dtype": torch.float64}
     q,k,v = [torch.randn(1,opt.length,opt.dim,**kw) for _ in range(3)]
     k = torch.nn.functional.normalize(k,dim=-1)
     b = torch.rand(1,opt.length,**kw)
@@ -57,15 +59,15 @@ def main():
                 except torch.cuda.OutOfMemoryError:
                     gc.collect()
                     torch.cuda.empty_cache()
-                    print(json.dumps(dict(c=c,blocks=blocks,mode=mode,status="oom")),flush=True)
+                    print(json.dumps({"c": c,"blocks": blocks,"mode": mode,"status": "oom"}),flush=True)
                     continue
-                row = dict(c=c,blocks=blocks,mode=mode,seconds=statistics.median(times),
-                           peak_allocated_mib=max(peaks) if peaks else None,
-                           tokens_per_second=opt.length/statistics.median(times))
+                row = {"c": c,"blocks": blocks,"mode": mode,"seconds": statistics.median(times),
+                           "peak_allocated_mib": max(peaks) if peaks else None,
+                           "tokens_per_second": opt.length/statistics.median(times)}
                 rows.append(row)
                 print(json.dumps(row),flush=True)
     feasible = [r for r in rows if (r["peak_allocated_mib"] is not None and r["peak_allocated_mib"] <= opt.budget_mib) or (not cuda and opt.budget_mib == float("inf"))]
-    print(json.dumps(dict(device=opt.device,torch_version=torch.__version__,winner=min(feasible,key=lambda r:r["seconds"]) if feasible else None)),flush=True)
+    print(json.dumps({"device": opt.device,"torch_version": torch.__version__,"winner": min(feasible,key=lambda r:r["seconds"]) if feasible else None}),flush=True)
 
 if __name__ == "__main__":
     main()

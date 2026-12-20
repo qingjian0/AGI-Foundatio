@@ -1,8 +1,9 @@
 """Learn addresses from fresh maps. Evaluate every key, including untouched ones."""
 import json
+
 import torch
-from torch import nn
 from native_gated_fcp import recurrent
+from torch import nn
 
 torch.set_num_threads(1)
 
@@ -50,17 +51,17 @@ def test(model, seed, dim):
         data = batch(n, 512, torch.Generator().manual_seed(9000+n))
         _, old, _, _, changed, target = data
         for name, kw in [
-            ("base", {}), ("no_decay", dict(decay=False)),
-            ("weak", dict(scale=.75)), ("half", dict(scale=.5)),
-            ("orth32", dict(orth=True)),
+            ("base", {}), ("no_decay", {"decay": False}),
+            ("weak", {"scale": .75}), ("half", {"scale": .5}),
+            ("orth32", {"orth": True}),
         ]:
             pred = model(data, **kw).argmax(-1)
             correct = pred == target
-            print(json.dumps(dict(seed=seed, dim=dim, n=n, arm=name,
-                total=int(changed.sum()), updated=int((correct & changed).sum()),
-                retained=int((correct & ~changed).sum()),
-                stale=int(((pred == old) & changed).sum()),
-                perfect=int(correct.all(1).sum()))), flush=True)
+            print(json.dumps({"seed": seed, "dim": dim, "n": n, "arm": name,
+                "total": int(changed.sum()), "updated": int((correct & changed).sum()),
+                "retained": int((correct & ~changed).sum()),
+                "stale": int(((pred == old) & changed).sum()),
+                "perfect": int(correct.all(1).sum())}), flush=True)
 
 
 if __name__ == "__main__":

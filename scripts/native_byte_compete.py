@@ -1,9 +1,15 @@
-import argparse,math,time,hashlib
+import argparse
+import hashlib
+import math
+import time
 from pathlib import Path
+
 import torch
-from torch.nn.functional import cross_entropy
-from native_bound_rls_compete import model,BoundRLS
+from native_bound_rls_compete import BoundRLS
 from native_rls_lm import RLSLM
+from torch.nn.functional import cross_entropy
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('corpus')
@@ -14,7 +20,7 @@ def main():
     assert len(raw)>=10000
     data=torch.tensor(list(raw),dtype=torch.long)
     train,valid=data[:int(len(data)*.9)],data[int(len(data)*.9):]
-    print(dict(sha256=hashlib.sha256(raw).hexdigest(),train=len(train),valid=len(valid)),flush=True)
+    print({'sha256': hashlib.sha256(raw).hexdigest(),'train': len(train),'valid': len(valid)},flush=True)
     torch.set_num_threads(1)
     def sample(data,g):
         i=torch.randint(len(data)-a.length,(4,),generator=g)
@@ -42,5 +48,5 @@ def main():
                 for _ in range(32):
                     x=sample(valid,g)
                     losses.append(float(cross_entropy(m(x[:,:-1])[0].flatten(0,1),x[:,1:].flatten())))
-            print(dict(seed=seed,shift=shift,params=sum(p.numel() for p in m.parameters()),bpb=sum(losses)/len(losses)/math.log(2),train_bytes=a.steps*4*a.length,seconds=elapsed),flush=True)
+            print({'seed': seed,'shift': shift,'params': sum(p.numel() for p in m.parameters()),'bpb': sum(losses)/len(losses)/math.log(2),'train_bytes': a.steps*4*a.length,'seconds': elapsed},flush=True)
 if __name__=='__main__':main()

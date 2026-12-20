@@ -1,4 +1,6 @@
 import torch
+
+
 def update(s,p,k,v,lam):
     u=p@k
     g=u/(lam+k@u)
@@ -27,5 +29,5 @@ def main():
                     b=lam*b+x[:,None]*y[None,:]
                     if i+1 in (16,128,144,256):
                         torch.testing.assert_close(s,torch.linalg.solve(a,b),atol=1e-7,rtol=1e-7)
-                print(dict(seed=seed,d=d,mode=mode,pre=sum(errors[96:128])/32,post=sum(errors[128:160])/32,late=sum(errors[-32:])/32),flush=True)
+                print({"seed": seed,"d": d,"mode": mode,"pre": sum(errors[96:128])/32,"post": sum(errors[128:160])/32,"late": sum(errors[-32:])/32},flush=True)
 if __name__=="__main__": main()

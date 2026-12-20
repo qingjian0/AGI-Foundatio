@@ -1,12 +1,14 @@
 """Independent depth-mixture objective pilot, inspired by arXiv:2612.14712."""
 import torch
-from torch.nn import functional as F
 from native_omega_core import OmegaLM
+from torch.nn import functional as F
+
 
 class MixtureLM(OmegaLM):
     def forward(self,tokens):
         x=self.emb(tokens)
         aux=[]
+        anchor=x
         for i,block in enumerate(self.blocks):
             if i:
                 x=x+self.cross[i-1].tanh()*anchor

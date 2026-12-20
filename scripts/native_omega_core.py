@@ -1,7 +1,8 @@
 """Unified candidate; soft adaptive depth is not compute skipping."""
 import torch
-from torch import nn
 from native_rope_lm import RotaryLM
+from torch import nn
+
 
 class OmegaLM(RotaryLM):
     def __init__(self,d=32,layers=2,vocab=256,window=16,steps=4):
@@ -13,6 +14,7 @@ class OmegaLM(RotaryLM):
     def forward(self,tokens):
         x=self.emb(tokens)
         aux=[]
+        anchor=x
         for i,block in enumerate(self.blocks):
             if i:
                 x=x+self.cross[i-1].tanh()*anchor

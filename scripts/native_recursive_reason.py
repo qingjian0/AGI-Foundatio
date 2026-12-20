@@ -1,5 +1,7 @@
 import torch
 from torch import nn
+
+
 class Reason(nn.Module):
     def __init__(self,d=32):
         super().__init__()
@@ -41,5 +43,5 @@ def main():
                 for depth in (1,2,4,8,16,32):
                     e,s,t=batch(torch.Generator().manual_seed(999),512,depth)
                     p=m(e,s,depth).argmax(-1)
-                    print(dict(seed=seed,intermediate=intermediate,depth=depth,final=float((p[:,-1]==t[:,-1]).float().mean()),all_steps=float((p==t).all(-1).float().mean()),parameters=sum(p.numel() for p in m.parameters())),flush=True)
+                    print({'seed': seed,'intermediate': intermediate,'depth': depth,'final': float((p[:,-1]==t[:,-1]).float().mean()),'all_steps': float((p==t).all(-1).float().mean()),'parameters': sum(p.numel() for p in m.parameters())},flush=True)
 if __name__=='__main__':main()

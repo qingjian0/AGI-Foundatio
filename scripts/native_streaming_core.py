@@ -1,8 +1,9 @@
 """Stable hybrid streaming reference with explicit recurrent and local state."""
 import torch
-from torch.nn import functional as F
 from native_hybrid_core import HybridCore
 from native_stable_delta import step
+from torch.nn import functional as F
+
 
 class StreamingCore(HybridCore):
     def forward(self,tokens,state=None,return_state=False):

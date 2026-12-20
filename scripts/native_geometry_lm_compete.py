@@ -1,9 +1,15 @@
-import torch,hashlib,json,math,time
+import hashlib
+import json
+import math
+import time
 from pathlib import Path
-from torch.nn import functional as F
+
+import torch
+from native_gated_fcp import chunk
 from native_gated_lm_compete import LM
 from native_geometry_scan import parallel
-from native_gated_fcp import chunk
+from torch.nn import functional as F
+
 
 def bounded_write(k, u, b, a):
     """Unit keys and k.u=1. Bound ||a(I-b u k^T)||_2 by one."""
@@ -83,7 +89,7 @@ def main():
     paths=sorted((p for p in root.rglob("*.md") if ".git" not in p.parts and p.stat().st_size>=512),key=lambda p:hashlib.sha256(p.relative_to(root).as_posix().encode()).hexdigest())
     cut=max(1,len(paths)//5)
     groups=[b"\n".join(p.read_bytes() for p in ps) for ps in (paths[cut:],paths[:cut])]
-    print(json.dumps(dict(corpus_sha=[hashlib.sha256(x).hexdigest() for x in groups],corpus_bytes=list(map(len,groups)))),flush=True)
+    print(json.dumps({"corpus_sha": [hashlib.sha256(x).hexdigest() for x in groups],"corpus_bytes": list(map(len,groups))}),flush=True)
     tr,te=[torch.tensor(list(x)) for x in groups]
     def batch(data,g,t):
         i=torch.randint(len(data)-t,(256//t,),generator=g)[:,None]+torch.arange(t+1)
@@ -111,5 +117,5 @@ def main():
                             for _ in range(16):
                                 x,y=batch(te,eg,t)
                                 losses.append(float(F.cross_entropy(m(x).reshape(-1,256),y.flatten())))
-                            print(json.dumps(dict(seed=seed,geometry=geo,step=step,length=t,params=sum(p.numel() for p in m.parameters()),bpb=sum(losses)/len(losses)/math.log(2),seconds=elapsed)),flush=True)
+                            print(json.dumps({"seed": seed,"geometry": geo,"step": step,"length": t,"params": sum(p.numel() for p in m.parameters()),"bpb": sum(losses)/len(losses)/math.log(2),"seconds": elapsed}),flush=True)
 if __name__=="__main__":main()

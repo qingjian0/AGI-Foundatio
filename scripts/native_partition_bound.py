@@ -1,5 +1,8 @@
-import torch,time,math
+import time
+
+import torch
 from torch.nn.functional import normalize
+
 
 def search(q,k,groups,axis,angle,radius,center,mode):
     if mode=="ball":
@@ -44,5 +47,5 @@ def main():
                     elapsed=time.perf_counter()-start
                     pred,count=zip(*out)
                     assert torch.equal(torch.tensor(pred),ref)
-                    print(dict(seed=seed,n=n,spread=spread,mode=mode,recall=1.,fraction=sum(count)/(64*n),seconds=elapsed),flush=True)
+                    print({"seed": seed,"n": n,"spread": spread,"mode": mode,"recall": 1.,"fraction": sum(count)/(64*n),"seconds": elapsed},flush=True)
 if __name__=="__main__":main()

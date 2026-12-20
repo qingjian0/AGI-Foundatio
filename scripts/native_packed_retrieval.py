@@ -1,5 +1,7 @@
 import torch
 from torch.nn.functional import normalize
+
+
 def pack(k):
     scale=k.abs().amax(-1,keepdim=True).clamp_min(1e-12)/7
     c=(k/scale).round().clamp(-7,7).to(torch.int16)+7
@@ -35,5 +37,5 @@ def main():
                     ids=shortlist(q,c,s,top)
                     v=(q[:,None]*k[ids]).sum(-1)
                     pred=ids.gather(1,v.argmax(-1,keepdim=True)).squeeze(1)
-                    print(dict(seed=seed,n=n,sigma=sigma,top=top,recall=float((pred==ref).float().mean()),target=float((pred==target).float().mean()),exact=float((ref==target).float().mean()),code_bytes=c.numel()+4*s.numel(),source_bytes=4*k.numel()),flush=True)
+                    print({"seed": seed,"n": n,"sigma": sigma,"top": top,"recall": float((pred==ref).float().mean()),"target": float((pred==target).float().mean()),"exact": float((ref==target).float().mean()),"code_bytes": c.numel()+4*s.numel(),"source_bytes": 4*k.numel()},flush=True)
 if __name__=="__main__":main()

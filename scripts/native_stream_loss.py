@@ -1,8 +1,12 @@
-import torch,time
-from torch.utils.checkpoint import checkpoint
-from torch.nn.functional import cross_entropy
+import time
+
+import torch
 from native_uncertainty_lm import LM
 from native_uncertainty_stream import stream
+from torch.nn.functional import cross_entropy
+from torch.utils.checkpoint import checkpoint
+
+
 def objective(m,x,chunk,scalar):
     state=None;parts=[]
     def block(z,target,st):
@@ -39,5 +43,5 @@ def main():
                 b,h,u,v=measure(m,x,chunk,True)
                 torch.testing.assert_close(a,b,atol=1e-5,rtol=1e-5)
                 torch.testing.assert_close(g,h,atol=1e-4,rtol=1e-3)
-                print(dict(seed=seed,adaptive=adaptive,chunk=chunk,saved_bytes=s,scalar_bytes=u,seconds=t,scalar_seconds=v,error=float((g-h).norm()/g.norm().clamp_min(1e-12))),flush=True)
+                print({'seed': seed,'adaptive': adaptive,'chunk': chunk,'saved_bytes': s,'scalar_bytes': u,'seconds': t,'scalar_seconds': v,'error': float((g-h).norm()/g.norm().clamp_min(1e-12))},flush=True)
 if __name__=='__main__':main()

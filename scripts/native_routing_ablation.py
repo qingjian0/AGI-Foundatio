@@ -2,6 +2,7 @@
 import torch
 import torch.nn.functional as F
 
+
 def trial(n,seed):
     torch.manual_seed(seed)
     d,b=32,16
@@ -15,7 +16,7 @@ def trial(n,seed):
             s[j]+=torch.outer(k[i],v[i]-k[i]@s[j])
         read=torch.bmm(k[:,None,:],s[route]).squeeze(1)
         acc=( (F.normalize(read,dim=-1)@v.T).argmax(-1)==torch.arange(n)).float().mean()
-        print(dict(n=n,seed=seed,mode=name,accuracy=float(acc),load=torch.bincount(route,minlength=b).tolist()),flush=True)
+        print({"n": n,"seed": seed,"mode": name,"accuracy": float(acc),"load": torch.bincount(route,minlength=b).tolist()},flush=True)
 if __name__=="__main__":
     torch.set_num_threads(1)
     for n in (128,256,512,1024):

@@ -1,7 +1,8 @@
 """Unified LM with bounded local attention reference."""
 import torch
-from native_mom_lm import NativeLM, Block
+from native_mom_lm import Block, NativeLM
 from native_window_attention import local
+
 
 class BoundedBlock(Block):
     def forward(self,x):

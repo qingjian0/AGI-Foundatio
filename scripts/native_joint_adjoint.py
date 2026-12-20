@@ -1,6 +1,9 @@
-import torch,time
-from native_triangular_adjoint import Solve
+import time
+
+import torch
 from native_chunk_pipeline import prepare
+from native_triangular_adjoint import Solve
+
 
 def joint(k,v,b,c):
     n,t,d=k.shape
@@ -22,8 +25,8 @@ def main():
                 b=torch.rand(2,t,dtype=k.dtype,requires_grad=True)
                 args=(k,v,b)
                 def run(fn):
-                    _,u,w=fn(*args,c)
-                    grad=torch.autograd.grad(u.square().mean()+w.square().mean(),args)
+                    _,u,w=fn(*args,c)  # noqa: B023
+                    grad=torch.autograd.grad(u.square().mean()+w.square().mean(),args)  # noqa: B023
                     return (u,w,*grad)
                 ref=run(prepare)
                 out=run(joint)
@@ -33,5 +36,5 @@ def main():
                     start=time.perf_counter()
                     for _ in range(10):run(fn)
                     times.append((time.perf_counter()-start)/10)
-                print(dict(seed=seed,length=t,chunk=c,reference=times[0],joint=times[1],speedup=times[0]/times[1]),flush=True)
+                print({"seed": seed,"length": t,"chunk": c,"reference": times[0],"joint": times[1],"speedup": times[0]/times[1]},flush=True)
 if __name__=="__main__":main()

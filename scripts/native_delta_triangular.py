@@ -2,6 +2,7 @@
 import torch
 from torch.nn import functional as F
 
+
 def chunk(s,k,v,b):
     # k: B,T,D; v: B,T,V; b: B,T
     gram=k@k.transpose(-1,-2)
@@ -32,6 +33,6 @@ def smoke():
             gz=torch.autograd.grad(z.square().mean(),args)
             for x,y in zip(ga,gz):
                 torch.testing.assert_close(x,y,atol=1e-9,rtol=1e-9)
-            print(dict(d=d,t=t,forward_gradient="PASS"),flush=True)
+            print({"d": d,"t": t,"forward_gradient": "PASS"},flush=True)
 if __name__=="__main__":
     smoke()

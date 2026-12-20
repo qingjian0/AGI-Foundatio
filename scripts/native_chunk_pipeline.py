@@ -1,4 +1,7 @@
-import torch,time
+import time
+
+import torch
+
 
 def sequential(k,v,b,s):
     for i in range(k.shape[1]):
@@ -44,5 +47,5 @@ def main():
                 elapsed=time.perf_counter()-start
                 torch.testing.assert_close(out,ref,atol=1e-8,rtol=1e-8)
                 for a,z in zip(grad,rg):torch.testing.assert_close(a,z,atol=1e-8,rtol=1e-8)
-                print(dict(seed=seed,length=t,chunk=c,prepare_seconds=prep,total_seconds=elapsed,sequential_seconds=baseline),flush=True)
+                print({"seed": seed,"length": t,"chunk": c,"prepare_seconds": prep,"total_seconds": elapsed,"sequential_seconds": baseline},flush=True)
 if __name__=="__main__":main()

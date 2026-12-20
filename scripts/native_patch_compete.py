@@ -1,6 +1,11 @@
-import torch,math,time
-from torch.nn.functional import cross_entropy
+import math
+import time
+
+import torch
 from native_patch_core import PatchLM
+from torch.nn.functional import cross_entropy
+
+
 def batch(g,b,t):
     a=torch.randint(32,96,(b,1),generator=g)
     c=torch.randint(1,8,(b,1),generator=g)
@@ -27,5 +32,5 @@ def main():
             with torch.no_grad():
                 x=batch(torch.Generator().manual_seed(999),128,129)
                 y,a,_,c=m(x[:,:-1])
-                print(dict(seed=seed,threshold=threshold,cap=cap,bpb=float(cross_entropy(y.flatten(0,1),x[:,1:].flatten()))/math.log(2),rate=c/y.shape[0]/y.shape[1],seconds=elapsed,params=sum(p.numel() for p in m.parameters())),flush=True)
+                print({'seed': seed,'threshold': threshold,'cap': cap,'bpb': float(cross_entropy(y.flatten(0,1),x[:,1:].flatten()))/math.log(2),'rate': c/y.shape[0]/y.shape[1],'seconds': elapsed,'params': sum(p.numel() for p in m.parameters())},flush=True)
 if __name__=='__main__':main()

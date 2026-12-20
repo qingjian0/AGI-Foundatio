@@ -1,6 +1,10 @@
-import torch,math
+import math
+
+import torch
 from native_scale_compete import ScaledLM
 from native_uncertainty_stream import stream
+
+
 def dataset(train):
     return torch.tensor([list(f"{a:02d}+{b:02d}={a+b:03d}".encode()) for a in range(100) for b in range(100) if ((min(a,b)*101+max(a,b))%7!=0)==train])
 @torch.no_grad()
@@ -35,5 +39,5 @@ def main():
                         nll=float(torch.nn.functional.cross_entropy(a.flatten(0,1),val[:,6:].reshape(-1)))
                         free=evaluate(m,val)
                     m.train()
-                    print(dict(seed=seed,adaptive=adaptive,step=step,teacher_exact=tf,free_exact=free,answer_bpb=nll/math.log(2)),flush=True)
+                    print({"seed": seed,"adaptive": adaptive,"step": step,"teacher_exact": tf,"free_exact": free,"answer_bpb": nll/math.log(2)},flush=True)
 if __name__=='__main__':main()

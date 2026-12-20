@@ -1,6 +1,8 @@
 import torch
 from torch import nn
 from torch.nn.functional import normalize
+
+
 def stream(g,b,t,d):
     k=normalize(torch.randn(b,t,d,generator=g),dim=-1)
     w=torch.randn(b,d,d,generator=g)
@@ -43,5 +45,5 @@ def main():
                 k,v,y,sigma=stream(torch.Generator().manual_seed(999),32,256,d)
                 for mode in ('fixed','learned','oracle'):
                     pred=run(k,v,mode,net,sigma)
-                    print(dict(seed=seed,d=d,mode=mode,mse=float((pred[:,128:]-y[:,128:]).square().mean()),covariance_elements=d),flush=True)
+                    print({'seed': seed,'d': d,'mode': mode,'mse': float((pred[:,128:]-y[:,128:]).square().mean()),'covariance_elements': d},flush=True)
 if __name__=='__main__':main()

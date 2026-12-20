@@ -2,6 +2,7 @@ import torch
 from native_scale_compete import ScaledLM
 from native_uncertainty_stream import stream
 
+
 def batch(g,b,n,depth,family):
     if family=="permutation":
         e=torch.rand(b,n,generator=g).argsort(-1)
@@ -48,5 +49,5 @@ def main():
                 for n in (4,8,16):
                     for depth in (1,2,4):
                         z=batch(torch.Generator().manual_seed(999),64,n,depth,family)
-                        print(dict(seed=seed,adaptive=adaptive,family=family,n=n,depth=depth,free_exact=evaluate(m,z)),flush=True)
+                        print({"seed": seed,"adaptive": adaptive,"family": family,"n": n,"depth": depth,"free_exact": evaluate(m,z)},flush=True)
 if __name__=="__main__":main()

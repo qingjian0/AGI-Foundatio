@@ -1,5 +1,7 @@
 import torch
 from torch.nn.functional import normalize
+
+
 class Memory:
     def __init__(self,d,cap,policy):
         self.p=torch.eye(d,dtype=torch.float64)*10
@@ -46,5 +48,5 @@ def main():
                         m.write(k[i],y);target[i]=y
                     pred=torch.stack([m.read(x) for x in k])
                     acc=(normalize(pred,dim=-1)@target.T).argmax(-1).eq(torch.arange(n)).double().mean()
-                    print(dict(seed=seed,d=d,cap=cap,policy=policy,accuracy=float(acc),state=2*d*d+cap*(2*d+2)),flush=True)
+                    print({'seed': seed,'d': d,'cap': cap,'policy': policy,'accuracy': float(acc),'state': 2*d*d+cap*(2*d+2)},flush=True)
 if __name__=='__main__':main()

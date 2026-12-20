@@ -1,5 +1,5 @@
 import torch
-from native_gated_fcp import chunk
+
 
 def geometry(k,a,ridge=.1):
     p=torch.zeros_like(k[:,0])
@@ -50,10 +50,10 @@ def main():
                 s=torch.randn(2,16,16,dtype=q.dtype)
                 args=[x.requires_grad_() for x in (q,k,v,b,a,s)]
                 def run(fn):
-                    y,h=fn(*args)
-                    g=torch.autograd.grad(y.square().mean()+h.square().mean(),args)
+                    y,h=fn(*args)  # noqa: B023
+                    g=torch.autograd.grad(y.square().mean()+h.square().mean(),args)  # noqa: B023
                     return (y,h,*g)
-                for x,z in zip(run(recurrent),run(lambda *x:parallel(*x,c))):
-                    torch.testing.assert_close(x,z,atol=1e-8,rtol=1e-8)
-                print(dict(seed=seed,length=t,chunk=c,passed=True),flush=True)
+                for actual,z in zip(run(recurrent),run(lambda *values:parallel(*values,c))):  # noqa: B023
+                    torch.testing.assert_close(actual,z,atol=1e-8,rtol=1e-8)
+                print({"seed": seed,"length": t,"chunk": c,"passed": True},flush=True)
 if __name__=="__main__":main()

@@ -1,8 +1,9 @@
 """Stress frozen addresses with hot-key churn and untouched cold keys."""
 import json
+
 import torch
-from torch import nn
 from jot_address_ablation import Memory, batch
+from torch import nn
 
 
 @torch.no_grad()
@@ -28,13 +29,13 @@ def test(model, seed, dim):
         def write(ids, vals):
             for key, val in zip(ids.T, vals.T):
                 k = address[key, None]
-                if arm in ("base", "half", "dual"):
-                    state.mul_((.95 + .05*alpha[key])[:, None, None])
-                rate = beta[key] * (.5 if arm == "half" else 1.)
-                if arm == "dual_unit":
+                if arm in ("base", "half", "dual"):  # noqa: B023
+                    state.mul_((.95 + .05*alpha[key])[:, None, None])  # noqa: B023
+                rate = beta[key] * (.5 if arm == "half" else 1.)  # noqa: B023
+                if arm == "dual_unit":  # noqa: B023
                     rate = torch.ones_like(rate)
-                err = nn.functional.one_hot(val, 32) - (k @ state).squeeze(1)
-                state.add_(direction[key, :, None] * (rate[:, None]*err)[:, None])
+                err = nn.functional.one_hot(val, 32) - (k @ state).squeeze(1)  # noqa: B023
+                state.add_(direction[key, :, None] * (rate[:, None]*err)[:, None])  # noqa: B023
 
         write(keys, initial)
         for i, idx in enumerate(order, 1):
@@ -46,10 +47,10 @@ def test(model, seed, dim):
                 ok = pred == target
                 if arm == "dual_unit":
                     assert ok.all()
-                print(json.dumps(dict(seed=seed, dim=dim, arm=arm, rounds=i,
-                    hot=int(ok[:, :16].sum()), cold=int(ok[:, 16:].sum()),
-                    stale=int((pred[:, :16] == old).sum()), perfect=int(ok.all(1).sum()),
-                    norm=float(direction.norm(dim=1).max()))), flush=True)
+                print(json.dumps({"seed": seed, "dim": dim, "arm": arm, "rounds": i,
+                    "hot": int(ok[:, :16].sum()), "cold": int(ok[:, 16:].sum()),
+                    "stale": int((pred[:, :16] == old).sum()), "perfect": int(ok.all(1).sum()),
+                    "norm": float(direction.norm(dim=1).max())}), flush=True)
 
 
 if __name__ == "__main__":

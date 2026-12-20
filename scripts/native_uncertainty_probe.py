@@ -1,4 +1,6 @@
 import torch
+
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -25,5 +27,5 @@ def main():
                         if mode=='isotropic':p=torch.eye(d,dtype=k.dtype)*p.diag().mean()
                         assert p.diag().min()>0
                         if t>=512:err.append(float((x@s-y[t]).square().mean()))
-                    print(dict(seed=seed,d=d,mode=mode,informed=informed,mse=sum(err)/len(err),covariance_elements={'full':d*d,'diagonal':d,'isotropic':1}[mode]),flush=True)
+                    print({'seed': seed,'d': d,'mode': mode,'informed': informed,'mse': sum(err)/len(err),'covariance_elements': {'full':d*d,'diagonal':d,'isotropic':1}[mode]},flush=True)
 if __name__=='__main__':main()

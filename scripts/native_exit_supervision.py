@@ -1,11 +1,13 @@
 """CALM-inspired independent recursive supervision objective."""
 import torch
-from torch.nn import functional as F
 from native_omega_core import OmegaLM
+from torch.nn import functional as F
+
 
 def objective(model,tokens):
     x=model.emb(tokens[:,:-1])
     aux=[]
+    anchor=x
     for i,block in enumerate(model.blocks):
         if i:
             x=x+model.cross[i-1].tanh()*anchor

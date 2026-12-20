@@ -2,6 +2,7 @@
 import torch
 from torch.nn import functional as F
 
+
 def local(q,k,v,window):
     assert window>0
     T=q.size(1)

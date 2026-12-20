@@ -1,10 +1,15 @@
-import hashlib,json,math,time
+import hashlib
+import json
+import math
+import time
 from pathlib import Path
+
 import torch
-from torch import nn
-from torch.nn import functional as F
 from native_fcp_lm import LM
 from native_mqar_compete import Attention
+from torch import nn
+from torch.nn import functional as F
+
 
 class Hybrid(LM):
     def __init__(self,d=32):
@@ -29,7 +34,7 @@ def main():
     paths=sorted((p for p in root.rglob("*.md") if ".git" not in p.parts and p.stat().st_size>=512),key=lambda p:hashlib.sha256(p.relative_to(root).as_posix().encode()).hexdigest())
     cut=max(1,len(paths)//5)
     groups=[b"\n".join(p.read_bytes() for p in ps) for ps in (paths[cut:],paths[:cut])]
-    print(json.dumps(dict(corpus_sha=[hashlib.sha256(x).hexdigest() for x in groups],corpus_bytes=list(map(len,groups)))),flush=True)
+    print(json.dumps({"corpus_sha": [hashlib.sha256(x).hexdigest() for x in groups],"corpus_bytes": list(map(len,groups))}),flush=True)
     tr,te=[torch.tensor(list(x)) for x in groups]
     def batch(data,g,t):
         i=torch.randint(len(data)-t,(256//t,),generator=g)[:,None]+torch.arange(t+1)
@@ -60,6 +65,6 @@ def main():
                             for _ in range(16):
                                 x,y=batch(te,eg,t)
                                 losses.append(float(F.cross_entropy(m(x).reshape(-1,256),y.flatten())))
-                            print(json.dumps(dict(seed=seed,mode=mode,step=step,length=t,params=count(m),bpb=sum(losses)/len(losses)/math.log(2),seconds=elapsed)),flush=True)
+                            print(json.dumps({"seed": seed,"mode": mode,"step": step,"length": t,"params": count(m),"bpb": sum(losses)/len(losses)/math.log(2),"seconds": elapsed}),flush=True)
                     m.train()
 if __name__=="__main__":main()

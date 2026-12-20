@@ -1,10 +1,13 @@
-import torch,time
-from torch import nn
-from native_rope_lm import RotaryLM,RotaryBlock
+import time
+
+import torch
 from native_decoupled_head import Memory
-from native_mqar_compete import batch,logits,Attention
+from native_mqar_compete import Attention, batch, logits
 from native_rope import rope
+from native_rope_lm import RotaryBlock, RotaryLM
 from native_window_attention import local
+from torch import nn
+
 
 class Block(RotaryBlock):
     def __init__(self,d,heads,independent):
@@ -49,5 +52,5 @@ def main():
                     x,idx=batch(torch.Generator().manual_seed(999),64,n)
                     y=logits(m,x)[:,idx]
                     ok=y.argmax(-1)==x[:,idx+1]
-                    print(dict(seed=seed,mode=mode,n=n,params=sum(p.numel() for p in m.parameters()),accuracy=float(ok.float().mean()),all_queries=float(ok.all(-1).float().mean()),seconds=elapsed),flush=True)
+                    print({"seed": seed,"mode": mode,"n": n,"params": sum(p.numel() for p in m.parameters()),"accuracy": float(ok.float().mean()),"all_queries": float(ok.all(-1).float().mean()),"seconds": elapsed},flush=True)
 if __name__=="__main__":main()

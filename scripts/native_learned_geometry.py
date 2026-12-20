@@ -1,5 +1,7 @@
 import torch
-from torch.nn.functional import normalize,cross_entropy
+from torch.nn.functional import cross_entropy, normalize
+
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -24,5 +26,5 @@ def main():
                         ids=torch.stack([torch.randperm(n,generator=g) for _ in range(128)])
                         pred=(a@a.T)@b[ids]
                         scores=normalize(pred,dim=-1)@b.T
-                        print(dict(seed=seed,d=d,n=n,mode=mode,accuracy=float((scores.argmax(-1)==ids).float().mean()),mse=float((pred-b[ids]).square().mean())),flush=True)
+                        print({'seed': seed,'d': d,'n': n,'mode': mode,'accuracy': float((scores.argmax(-1)==ids).float().mean()),'mse': float((pred-b[ids]).square().mean())},flush=True)
 if __name__=='__main__':main()
