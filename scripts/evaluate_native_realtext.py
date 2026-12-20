@@ -22,12 +22,17 @@ def main():
     for k in ("repo", "archive", "training-output", "report"):
         parser.add_argument("--"+k, required=True, type=Path)
     parser.add_argument("--paired-block-policy", choices=("eager", "block-nonreentrant-v1"))
+    parser.add_argument('--profiled-trainer', action='store_true')
     args = parser.parse_args()
     out = args.training_output
     repo = args.repo.resolve()
     rev = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
     dirty = subprocess.check_output(["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=no"], text=True)
     expected = "3683a8760a859428a3a592da89d5c2d1dc4135ec" if args.paired_block_policy else REVERSIBLE_TRAINER_REV
+    if args.profiled_trainer:
+        if not args.paired_block_policy:
+            raise ValueError('Profiled lineage requires an explicit policy')
+        expected = "14ae9e1258052db41c671d7d932f589cf7f2690f"
     if rev != expected or dirty or sha(args.archive) != ARCHIVE_SHA256:
         raise ValueError("Unexpected trainer, checkout or data archive")
     sys.path.insert(0, str(repo/"src"))
