@@ -122,49 +122,72 @@ def intervene(model, fact_held, query_held, pool):
     cases = [paired(rng, fact_held, query_held, True, pool) for _ in range(96)]
     examples = [row for group, _, _ in cases for row in group]
     x, y = encode(examples)
-    swaps = {"target": [], "unrelated": []}
+    masks = {"target": [], "unrelated": []}
     alternatives = []
     missed = 0
     for group, (old, new), _ in cases:
-        for i, (txt, _) in enumerate(group):
-            locs = {m[0]: m.start() for m in re.finditer(r"[1-8]", txt)}
-            if len(locs) != 4:
+        record_masks = []
+        for txt, _ in group:
+            records = list(re.finditer(r"[^.]+\\. ", txt))
+            if len(records) != 4 or any(len(re.findall(r"[1-8]", m[0])) != 1 for m in records):
                 missed += 1
-                # Do not treat an unparsed intervention as measured evidence.
                 continue
-            swaps["target"].append((locs[old], locs[new]))
-            others = sorted(v for v in locs if v not in (old, new))
-            swaps["unrelated"].append(tuple(locs[v] for v in others))
+            target = [m.span() for m in records if re.search(r"[1-8]", m[0])[0] in (old, new)]
+            other = [m.span() for m in records if re.search(r"[1-8]", m[0])[0] not in (old, new)]
+            record_masks.append((target, other))
+        if len(record_masks) != 4:
+            continue
+        for i, (target, other) in enumerate(record_masks):
+            mate = record_masks[i ^ 1]
+            assert target == mate[0] and other == mate[1]
+            assert len(target) == len(other) == 2
+            txt, answer = group[i]
+            donor, donor_answer = group[i ^ 1]
+            assert all(txt[a:b] == donor[a:b] for a, b in other)
+            assert all(txt[a:b] != donor[a:b] for a, b in target)
+            assert (answer != donor_answer) == (i < 2)
+            for mode, spans in (("target", target), ("unrelated", other)):
+                mask = torch.zeros(x.size(1), dtype=torch.bool)
+                for left, right in spans:
+                    mask[left:right] = True
+                masks[mode].append(mask)
         alternatives += [ord(old), ord(new)]
     if missed:
         return {"maps": len(cases), "missed_parse": missed}
+    masks = {key: torch.stack(value) for key, value in masks.items()}
     alt = torch.tensor(alternatives).reshape(-1, 2)
     y = y.reshape(-1, 4)
     preds = {}
-    for mode in ("aligned", "off", "target", "unrelated"):
+    logits_by_mode = {}
+    for mode in ("aligned", "null", "off", "target", "unrelated"):
         model.enabled = mode != "off"
         chunks = []
         for start in range(0, len(x), 16):
             batch = x[start:start + 16]
+            assert start % 4 == 0 and len(batch) % 4 == 0
             hook = None
-            if mode in swaps:
-                pos = torch.tensor(swaps[mode][start:start + len(batch)])
+            if mode in masks or mode == "null":
+                mask = masks[mode if mode != "null" else "target"][start:start + len(batch)]
                 ids = torch.arange(len(batch))
-                def exchange(_module, _inputs, value):
-                    changed = value.clone()
-                    changed[ids, pos[:, 0]] = value[ids, pos[:, 1]]
-                    changed[ids, pos[:, 1]] = value[ids, pos[:, 0]]
-                    return changed
-                hook = model.v.register_forward_hook(exchange)
+                donor_ids = ids if mode == "null" else ids ^ 1
+                def transplant(_module, _inputs, value):
+                    return torch.where(mask.unsqueeze(-1), value[donor_ids], value)
+                hook = model.v.register_forward_hook(transplant)
             try:
-                chunks.append(model(batch)[:, -1].argmax(-1))
+                chunks.append(model(batch)[:, -1])
             finally:
                 if hook is not None:
                     hook.remove()
-        preds[mode] = torch.cat(chunks).reshape(-1, 4)
+        logits_by_mode[mode] = torch.cat(chunks)
+        preds[mode] = logits_by_mode[mode].argmax(-1).reshape(-1, 4)
+    assert torch.equal(logits_by_mode["null"], logits_by_mode["aligned"])
     baseline_correct = preds["aligned"][:, :2].eq(y[:, :2])
     result = {"maps": len(cases), "missed_parse": 0,
-              "eligible_baseline_target_responses": int(baseline_correct.sum())}
+              "eligible_baseline_target_responses": int(baseline_correct.sum()),
+              "null_logits_identical": True,
+              "patched_positions_mean": {k: float(v.sum(-1).float().mean()) for k, v in masks.items()},
+              "mean_logit_change": {k: float((logits_by_mode[k] - logits_by_mode["aligned"]).abs().mean())
+                                    for k in ("target", "unrelated", "null")}}
     for mode, pred in preds.items():
         h = pred.eq(y)
         follow = pred[:, :2].eq(alt)
