@@ -41,10 +41,10 @@ class DenseFP32Search:
         self._dims = keys.shape[1]
         self._max_norm = max(float(np.linalg.norm(chunk.astype(np.float64), axis=1).max())
                              for chunk in np.array_split(self._keys, max(1,(len(keys)+self.tile-1)//self.tile)))
-        u = np.finfo(np.float32).eps / 2
+        u = float(np.finfo(np.float32).eps) / 2
         work = (2*self._dims+4)*u
         self._gamma = work/(1-work) if work < .125 else np.inf
-        self._tiny = 8*self._dims*np.finfo(np.float32).tiny
+        self._tiny = 8*self._dims*float(np.finfo(np.float32).tiny)
 
     def _matvec(self, q):
         with np.errstate(over="ignore",invalid="ignore"):
