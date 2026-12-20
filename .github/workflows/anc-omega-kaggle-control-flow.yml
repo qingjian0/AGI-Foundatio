@@ -1,0 +1,25 @@
+name: ANC Omega Kaggle notebook CPU control flow
+
+on:
+  push:
+    branches: [integration/anc-omega-byte-eval-v1]
+    paths:
+      - notebooks/agi100m_phone_cloud_training.ipynb
+      - tests/test_anc_omega_kaggle_notebook.py
+      - .github/workflows/anc-omega-kaggle-control-flow.yml
+
+permissions:
+  contents: read
+
+jobs:
+  notebook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python tests/test_anc_omega_kaggle_notebook.py -v
