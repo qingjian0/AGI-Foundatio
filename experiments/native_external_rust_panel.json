@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "seed": 211,
+  "seeds": [
+    211,
+    307,
+    401
+  ],
+  "steps": 12,
+  "train_context": 512,
+  "eval_context": 512,
+  "scored_suffix_pieces": 64,
+  "replace_prefix_pieces": 383,
+  "trainer_pin": "cead61c4ab68d7aa294f28d4544b190739c147f6",
+  "archive_sha256": "37c8e18b35e659da6ff4db74caea50ed4170cf66c6d51f97d22e436e338d7b5b",
+  "external": {
+    "repo": "rust-lang/book",
+    "commit": "c976903459e37407cfa6964530ea3469957b3549",
+    "path": "src/ch04-01-what-is-ownership.md",
+    "git_blob_sha1": "aa8fc61b00c415da53ce62396ee2ff49c4cb2bb6",
+    "license": "MIT OR Apache-2.0",
+    "notice": "https://github.com/rust-lang/book/blob/c976903459e37407cfa6964530ea3469957b3549/COPYRIGHT",
+    "piece_starts": [
+      0,
+      512,
+      1024
+    ]
+  },
+  "scope": "One external Rust Book chapter, three disjoint canonical windows in one document, exact fixed source and spans before scoring. Not fit or training data. No broad domain/generalization claim; bits/target piece only."
+}
