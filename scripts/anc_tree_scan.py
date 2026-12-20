@@ -1,5 +1,6 @@
 import numpy as np
 
+
 def scan(A,b,h):
     n=len(b)
     if n == 0:
