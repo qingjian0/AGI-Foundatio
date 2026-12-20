@@ -78,9 +78,9 @@ def run(seed: int = 20261220, sequence_length: int = 8) -> dict[str, Any]:
             if use_newton:
                 original = anc_omega.newton_states
 
-                def tracked(*args, **kwargs):
-                    states, ok = original(*args, **kwargs)
-                    accepted.append(bool(ok))
+                def tracked(*args, _original=original, _accepted=accepted, **kwargs):
+                    states, ok = _original(*args, **kwargs)
+                    _accepted.append(bool(ok))
                     return states, ok
 
                 anc_omega.newton_states = tracked
