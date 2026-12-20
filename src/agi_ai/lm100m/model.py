@@ -26,8 +26,11 @@ class LMConfig:
     linear_bias: bool = True
     init_std: float = 0.02
     architecture: str = "transformer"
+    anc_chunk_size: int = 0
 
     def __post_init__(self) -> None:
+        if self.anc_chunk_size < 0:
+            raise ValueError("anc_chunk_size must be nonnegative")
         if self.architecture not in ("transformer", "anc"):
             raise ValueError("unknown architecture")
         if self.hidden_size % self.n_heads:
