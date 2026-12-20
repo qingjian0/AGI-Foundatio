@@ -26,6 +26,7 @@ def main():
     p.add_argument("--seed", type=int, required=True)
     p.add_argument("--steps", type=int, choices=(12, 36), default=12)
     p.add_argument("--exclude-panel", type=Path)
+    p.add_argument("--placement", choices=("distributed", "early", "late"), default="distributed")
     p.add_argument("--dose-slots", type=int, choices=(0, 1, 2, 3),
                    help="Nested replacements in 12 updates: 0, 1, 2 or 3 Chinese windows")
     a = p.parse_args()
@@ -87,7 +88,13 @@ def main():
     dose_stream = stream(extras["zh"]) if a.dose_slots else []
     if dose_stream:
         assert len(dose_stream) >= TARGETS
+    if a.placement != "distributed" and (a.steps != 36 or a.dose_slots != 3):
+        p.error("Early/late placements require three windows in 36 steps")
     schedule = (2, 0, 4) if a.steps == 12 else (2, 14, 8)
+    source_slot = {}
+    if a.placement != "distributed":
+        schedule = (0, 1, 2) if a.placement == "early" else (15, 16, 17)
+        source_slot = dict(zip(schedule, (2, 8, 14), strict=True))
     zh_slots = set(schedule[:a.dose_slots]) if a.dose_slots is not None else set()
     slot_languages = []
     torch.manual_seed(a.seed)
@@ -114,7 +121,7 @@ def main():
             slot = step // 2
             selected = dose_stream if slot in zh_slots else intervention
             slot_languages.append("zh" if slot in zh_slots else a.arm)
-            start = (slot * TARGETS) % len(selected)
+            start = (source_slot.get(slot, slot) * TARGETS) % len(selected)
             y = [selected[(start+i) % len(selected)] for i in range(TARGETS)]
             group = "exposure"
         x = torch.tensor([[eos, *y]], dtype=torch.long)
@@ -136,6 +143,7 @@ def main():
                   scope="half of targets are repeated authored exposure; no formal corpus or sealed test access")
     if a.dose_slots is not None:
         report["dose_slots"] = a.dose_slots
+        report["placement"] = a.placement
         report["exposure_slot_languages"] = slot_languages
         report["achieved_chinese_target_fraction"] = slot_languages.count("zh") / a.steps
         report["chinese_window_hashes"] = [windows["exposure"][i] for i in sorted(zh_slots)]
