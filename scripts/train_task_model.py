@@ -47,6 +47,11 @@ def generate(model: nn.Module, prompt: str, device: torch.device, max_new_bytes:
     result = model(inputs)
     logits = result[0][:, -1, :]
     state = result[1]
+    # FoundationMemoryModel retains its legacy 3-result API; ANC adapters
+    # return two results whose second result may itself be a tuple.
+    # Dispatch on result arity, not on the type or truthiness of state.
+    carries_memory = len(result) == 3
+    memory = result[2] if carries_memory else None
     generated: list[int] = []
     for _ in range(max_new_bytes):
         token = int(logits.argmax(dim=-1).item())
@@ -54,7 +59,10 @@ def generate(model: nn.Module, prompt: str, device: torch.device, max_new_bytes:
             break
         generated.append(token)
         next_input = torch.tensor([[token]], dtype=torch.long, device=device)
-        logits, state = model(next_input, state=state)
+        if carries_memory:
+            logits, state, memory = model(next_input, state=state, memory=memory)
+        else:
+            logits, state = model(next_input, state=state)
         logits = logits[:, -1, :]
     return bytes(generated).decode("utf-8", errors="replace")
 
