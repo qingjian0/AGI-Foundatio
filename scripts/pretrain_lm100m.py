@@ -809,7 +809,7 @@ def main() -> None:
             "targets_per_second": sum(r["targets"] for r in profile_rows) / sum(r["seconds"] for r in profile_rows),
             "scope": "serial synchronized optimizer step (zero_grad to scheduler), excludes input sampling, evaluation and checkpoint; CUDA allocator only",
         }
-        args.profile_optimizer_json.write_text(json.dumps(report,indent=2)+"\\n")
+        args.profile_optimizer_json.write_text(json.dumps(report,indent=2)+"\n")
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
     state = {
         "flat_resume_contract": flat_resume_contract,
