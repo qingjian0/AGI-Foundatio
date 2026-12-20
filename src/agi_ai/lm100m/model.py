@@ -8,6 +8,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from .anc_mixer import ANCMixer
+
 
 @dataclass(frozen=True)
 class LMConfig:
@@ -23,8 +25,11 @@ class LMConfig:
     tie_embeddings: bool = True
     linear_bias: bool = True
     init_std: float = 0.02
+    architecture: str = "transformer"
 
     def __post_init__(self) -> None:
+        if self.architecture not in ("transformer", "anc"):
+            raise ValueError("unknown architecture")
         if self.hidden_size % self.n_heads:
             raise ValueError("hidden_size must be divisible by n_heads")
         if self.hidden_size // self.n_heads % 2:
@@ -44,7 +49,8 @@ def expected_parameter_count(config: LMConfig) -> int:
     f = config.ffn_hidden_size
     bias = config.linear_bias
     embedding = v * h
-    attention = 4 * h * h + (4 * h if bias else 0)
+    projections = 7 if config.architecture == "anc" else 4
+    attention = projections * h * h + (projections * h if bias else 0)
     swiglu = 3 * h * f + (2 * f + h if bias else 0)
     norms_per_layer = 2 * h
     final_norm = h
@@ -137,7 +143,8 @@ class TransformerBlock(nn.Module):
     def __init__(self, config: LMConfig) -> None:
         super().__init__()
         self.attn_norm = RMSNorm(config.hidden_size, config.rms_norm_eps)
-        self.attn = CausalSelfAttention(config)
+        self.attn = (ANCMixer(config) if config.architecture == "anc"
+                     else CausalSelfAttention(config))
         self.ffn_norm = RMSNorm(config.hidden_size, config.rms_norm_eps)
         self.ffn = SwiGLU(config)
 
