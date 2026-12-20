@@ -3,7 +3,7 @@ import unittest
 
 import torch
 
-from native_memory_factorial import delta_write
+from native_memory_factorial import delta_write, sequential_write
 
 
 class DeltaStepOracle(unittest.TestCase):
@@ -56,6 +56,16 @@ class DeltaStepOracle(unittest.TestCase):
         partial = self.stream(self.zero,events[:3])
         self.exact(partial[:,0], .5*(self.A+self.B))
         self.exact(partial[:,1], self.C)
+
+    def test_separate_erasure_cancels_orthogonal_address_and_preserves_third(self):
+        w, e, j = torch.eye(3, dtype=torch.float64).unsqueeze(1)
+        prior = torch.stack((self.A, self.C, self.A2), dim=1)
+        out = sequential_write(prior, w, e, self.B, 1., 1.)
+        self.exact(out[:,0], self.B)
+        self.exact(out[:,1], torch.zeros_like(self.C))
+        self.exact(out[:,2], self.A2)
+        self.exact(sequential_write(prior,w,e,self.B,1.,0.)[:,1], self.C)
+        self.exact(sequential_write(prior,w,e,self.B,1.,.5)[:,1], .5*self.C)
 
     def test_exact_value_gradient_for_tied_full_overwrite(self):
         stale = self.A.clone().requires_grad_()
