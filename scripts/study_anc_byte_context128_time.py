@@ -155,6 +155,22 @@ def dependency_cases(doc):
     return cases
 
 
+FRESH_SOURCES = {
+    "julia_functions": ("doc/src/manual/functions.md", "0eaf6ebd8ac4d37a70580cce99d58e2eb3850a99"),
+    "rust_vectors": ("src/ch08-01-vectors.md", "25b8f67bf76f9baf77712665f4b55e2543df291a"),
+}
+
+
+def fresh_panel(doc, training):
+    """Predeclared offsets; skip exact 32-byte overlap without reading model scores."""
+    for start in range(1024, len(doc) - 2048, 512):
+        span = doc[start:start + 2049]
+        if all(span[i:i + 32] not in section
+               for section in training for i in range(len(span) - 31)):
+            return span, (start, start + len(span))
+    raise ValueError("no complete disjoint fresh panel")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for label in ("train", "dev", "holdout", "julia_arrays", "rust_enums", "modules", "errors"):
@@ -162,7 +178,10 @@ def main():
     p.add_argument("--seed", required=True, choices=SEEDS, type=int)
     p.add_argument("--matched-labels", action="store_true")
     p.add_argument("--prefix-probes", nargs=2, type=Path)
+    p.add_argument("--fresh-docs", nargs=2, type=Path)
     args = p.parse_args()
+    if args.fresh_docs and (not args.matched_labels or args.prefix_probes):
+        p.error("--fresh-docs requires --matched-labels and excludes --prefix-probes")
     if args.prefix_probes and not args.matched_labels:
         p.error("--prefix-probes requires --matched-labels")
     train = pilot.pinned(args.train, pilot.TRAIN)
@@ -182,10 +201,18 @@ def main():
                                ("julia_arrays", JULIA_ARRAYS),
                                ("rust_enums", RUST_ENUMS))
     }
+    panel_offsets = SPANS
+    if args.fresh_docs:
+        frozen = {
+            name: fresh_panel(pilot.pinned(file, identity), training.values())
+            for (name, identity), file in zip(FRESH_SOURCES.items(), args.fresh_docs, strict=True)
+        }
+        panels = {name: value[0] for name, value in frozen.items()}
+        panel_offsets = {name: value[1] for name, value in frozen.items()}
     context = 128
     overlap_guard = 32
     for name, data in panels.items():
-        assert len(data) == SPANS[name][1] - SPANS[name][0]
+        assert len(data) == panel_offsets[name][1] - panel_offsets[name][0]
         assert all(
             data[i:i+overlap_guard] not in document
             for document in training.values() for i in range(len(data)-overlap_guard+1)
@@ -200,13 +227,13 @@ def main():
         return {str(window): {
             k: pilot.evaluator._score_bytes(model, v, window, device)["bits_per_byte"]
             for k, v in panels.items()
-        } for window in (32, 128)}
+        } for window in ((32,) if args.fresh_docs else (32, 128))}
 
     results = []
     pairs = list(RATES.items())
     full_plan = CHAPTER_PLAN + CHAPTER_EXTENSION
     arms = (
-        list(product(pairs, TRAIN_CONTEXTS))
+        list(product(pairs, (32,) if args.fresh_docs else TRAIN_CONTEXTS))
         if args.matched_labels else [(pair, context) for pair in pairs]
     )
     if args.matched_labels and args.seed == 307:
@@ -325,7 +352,8 @@ def main():
         },
         "timing_scope": "CPU forward/backward/grad norm/AdamW only; no scoring or startup",
         "max_target_bytes_per_arm": target_count * (MATCHED_STEPS if args.matched_labels else len(STEPS)),
-        "panel_offsets": SPANS,
+        "panel_offsets": panel_offsets,
+        "fresh_sources": FRESH_SOURCES if args.fresh_docs else {},
         "train_chapter_sha256": {k: hashlib.sha256(v).hexdigest() for k, v in training.items()},
         "train_expansion": TRAIN_EXPANSION,
         "panel_sha256": {k: hashlib.sha256(v).hexdigest() for k, v in panels.items()},
