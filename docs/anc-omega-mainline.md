@@ -89,3 +89,22 @@ KDA/GDN/Transformer baselines.
 
 Do not infer general intelligence, long-context accuracy or accelerator
 throughput from the 100M parameter manifest or CPU microbenchmarks.
+
+
+## ANC-native evidence and persistent routing status (2026-12-20)
+
+The current optional inference-time evidence stack is now integrated in layers:
+
+1. `ANCEvidenceBank` stores original byte spans and ANC-native semantic addresses, with raw-span replay through the same model. Semantic-only scoring is the default; the fast-minus-slow residual address remains an explicit ablation because the matched three-seed synthetic address sweep did not show consistent benefit from dynamic weighting.
+2. `ANCEvidenceIVFIndex` adds packed INT4 spherical IVF, block-bounded decoding, deterministic streaming Top-K, and certificate-guided adaptive probing. The certificate is exact relative to the packed INT4 codebook, not original FP32 keys or semantic relevance.
+3. `ANCPersistentTraversal` adds a caller-owned per-conversation cursor and bounded centroid-neighbour routing with global re-anchoring. Global IVF-4 remains the default; persistent local K2 is an opt-in research route.
+
+Evidence boundaries:
+- The trained address diagnostic uses a 7,552-parameter ANC model and synthetic byte records, not 100M pretraining or natural-language retrieval.
+- The corrected packed-IVF scale study measured 6.17× compression at 100K × 32D and 6.38× at 1M × 32D. Fixed IVF-4 matched exhaustive packed Top-1 on the 96 sampled queries, but target Top-1 at 1M was 35.4%; address quality remains a bottleneck.
+- The persistent cursor pilot used synthetic clustered vectors. It reduced median routing latency about 39–42% with K2, while lowering packed-oracle agreement by 0.78–1.56 percentage points and worsening P95. It is not a universal retrieval improvement.
+- These results do not establish long-context language accuracy, multi-hop reasoning, or AGI.
+
+The next architecture gate is full-model gradient parity for the optional tree-adjoint/Newton path under token-varying cross-entropy upstream gradients and final-state losses. Until that gate passes, the exact serial PyTorch recurrence remains the training reference. The Newton state estimate and NumPy adjoint experiment are not directed-rounding end-to-end training certificates.
+
+The formal 99,807,776-parameter ANC candidate is still not pretrained. Full-size CPU smoke evidence is a single tiny update, and the formal corpus release remains gated on the source-review approvals recorded by the data pipeline. Retrieval infrastructure does not substitute for real-corpus training.
