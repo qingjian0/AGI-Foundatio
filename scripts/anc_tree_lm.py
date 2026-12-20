@@ -301,14 +301,19 @@ def run_task_adapter_contract(device="cpu"):
             torch.cuda.manual_seed_all(911)
         model = ANCTaskAdapter(integral_memory=not affine_control,
                                affine_control=affine_control).to(device)
-        optimizer = torch.optim.AdamW(model.parameters(), lr=3e-4)
-        for step in range(24):
+        optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+        for step in range(100):
             optimizer.zero_grad(set_to_none=True)
             loss = example_loss(model, train_examples[step % len(train_examples)],
                                 torch.device(device))
             loss.backward()
             optimizer.step()
-        pilot_results[name] = evaluate(model, ood_examples, torch.device(device), 8)
+        pilot_results[name] = {
+            "train": evaluate(model, train_examples, torch.device(device), 8),
+            "ood": evaluate(model, ood_examples, torch.device(device), 8),
+            "updates": 100,
+            "training_examples": len(train_examples),
+        }
     print(dict(task_adapter="ANC, ANC-CIM, and matched control",
                parameter_counts=parameter_counts, device=device, stream=True,
                delayed_retrieval_pilot=pilot_results), flush=True)
