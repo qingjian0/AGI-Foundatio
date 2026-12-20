@@ -21,6 +21,9 @@ class LM(nn.Module):
             state = x.new_zeros(b, 8, 4)
         elif state.shape != (b, 8, 4):
             raise ValueError(f"state must have shape {(b, 8, 4)}")
+        if t == 0:
+            empty_logits = self.head(x.new_empty(0, b, 32))
+            return empty_logits, 0, state
         y, ok = Tree.apply(x, w, state, 9) if tree else (reference(x, w, state), 0)
         return self.head(y.flatten(2)), int(ok), y[-1]
 
@@ -42,6 +45,11 @@ def run(seed):
     b = copy.deepcopy(a)
     opts = [torch.optim.AdamW(m.parameters(), lr=.01) for m in (a,b)]
     val = batch(9000)
+    empty_state = torch.randn(8, 8, 4, dtype=torch.float64)
+    empty_logits, empty_ok, carried_state = b(
+        torch.empty(0, 8, dtype=torch.long), True, empty_state)
+    assert empty_logits.shape == (0, 8, 256)
+    assert empty_ok == 0 and carried_state is empty_state
     before = loss(a, val, False)[0].item()/math.log(2)
     direct = 0
     peak = dict(loss=0., grad=0., weight=0.)
