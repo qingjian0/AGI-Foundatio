@@ -350,15 +350,28 @@ def sparse_slot_contract(seed):
                     idx[:, start:stop], values[:, start:stop],
                     beta[:, start:stop], state, use_reentrant=False)
             return state
+        candidates = [("full", full_bytes, full_time),
+                      ("remat", remat_bytes, remat_time)]
         if idx.size(1):
             for width in (1, 3, 7, 32):
                 chunked = chunked_remat(width)
                 torch.testing.assert_close(chunked, y, atol=1e-9, rtol=0)
                 for left, right in zip(expected, torch.autograd.grad(chunked, args, cotangent)):
                     torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
-                print("slot_chunked_remat", tuple(idx.shape), width,
-                      saved_bytes(lambda: chunked_remat(width)),
-                      measure(lambda: chunked_remat(width)))
+                size = saved_bytes(lambda: chunked_remat(width))
+                elapsed = measure(lambda: chunked_remat(width))
+                candidates.append((f"chunk_{width}", size, elapsed))
+                print("slot_chunked_remat", tuple(idx.shape), width, size, elapsed)
+        frontier = [p for p in candidates if not any(
+            q[1] <= p[1] and q[2] <= p[2] and
+            (q[1] < p[1] or q[2] < p[2]) for q in candidates)]
+        for budget in sorted({p[1] for p in candidates}):
+            feasible = [p for p in candidates if p[1] <= budget]
+            chosen = min(feasible, key=lambda p: (p[2], p[1], p[0]))
+            assert chosen in frontier
+            assert chosen[1] <= budget
+            print("slot_budget_choice", seed, tuple(idx.shape), budget, chosen)
+        print("slot_pareto_frontier", seed, tuple(idx.shape), frontier)
         bidirectional = SlotBidirectionalAdjoint.apply(idx, *args)
         torch.testing.assert_close(bidirectional, y, atol=1e-9, rtol=0)
         for left, right in zip(expected, torch.autograd.grad(bidirectional, args, cotangent)):
