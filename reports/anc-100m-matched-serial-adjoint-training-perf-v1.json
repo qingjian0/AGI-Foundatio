@@ -1,0 +1,185 @@
+{
+  "schema_version": "anc-100m-matched-serial-adjoint-training-perf-v1",
+  "evidence_scope": "full-size ANC CPU paired optimizer steps on real repository text",
+  "environment": {
+    "device": "cpu",
+    "torch": "2.7.1+cpu",
+    "python": "3.12.16",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "threads": 2,
+    "dtype": "float32"
+  },
+  "source_manifest": {
+    "path": "experiments/architecture-search/agi-100m-anc-omega-reference-v1.json",
+    "sha256": "55a951dc699111b5eebb1bc7fd170680d684130807234bc9a59837501f804007"
+  },
+  "source_document": {
+    "path": "README.md",
+    "bytes": 5162,
+    "sha256": "5c06fbc65687049c77a5d386538b8d9b4919e699bbf8ad0731655dd82daca9dc",
+    "training_prefix_bytes": 645,
+    "training_prefix_sha256": "acf48d6c6134ce4b4a4c0fc704c5b34793632e64316539048621cfdfffb67f97"
+  },
+  "trainable_parameters": 99807776,
+  "batch_size": 1,
+  "sequence_length": 128,
+  "optimizer_steps": 5,
+  "tokens_per_backend": 640,
+  "activation_checkpoint_chunk_size": 64,
+  "seed": 47,
+  "optimizer": {
+    "type": "AdamW",
+    "learning_rate": 1e-06,
+    "weight_decay": 0.1,
+    "grad_norm_clip": 1.0
+  },
+  "summary_excluding_first_update": {
+    "autograd": {
+      "median_step_seconds": 1.5157281940000757,
+      "median_byte_tokens_per_second": 84.4478584661028,
+      "aggregate_byte_tokens_per_second": 86.38094285072079,
+      "actual_model_backend": "torch_serial"
+    },
+    "serial_adjoint": {
+      "median_step_seconds": 1.2796599700000115,
+      "median_byte_tokens_per_second": 100.02657190253349,
+      "aggregate_byte_tokens_per_second": 99.7607833448362,
+      "actual_model_backend": "serial_serial_vjp"
+    }
+  },
+  "serial_adjoint_speedup_vs_autograd": 1.1844773061081704,
+  "process_peak_rss_kib": 3924168,
+  "memory_scope": "peak RSS of both co-resident models, optimizers and comparisons; not per-backend memory",
+  "steps": [
+    {
+      "optimizer_step": 1,
+      "execution_order": [
+        "autograd",
+        "serial_adjoint"
+      ],
+      "warmup": true,
+      "backends": {
+        "autograd": {
+          "seconds": 3.26839801899996,
+          "byte_tokens_per_second": 39.162916895649225,
+          "loss_nats": 5.843388557434082,
+          "gradient_norm_before_clip": 23.74077033996582
+        },
+        "serial_adjoint": {
+          "seconds": 3.1963578980000875,
+          "byte_tokens_per_second": 40.04557815008377,
+          "loss_nats": 5.843388557434082,
+          "gradient_norm_before_clip": 23.740772247314453
+        }
+      },
+      "max_abs_logit_error": 0.0,
+      "max_abs_clipped_gradient_error": 3.259629011154175e-09,
+      "max_abs_parameter_error": 1.4901161193847656e-08,
+      "abs_loss_difference_nats": 0.0
+    },
+    {
+      "optimizer_step": 2,
+      "execution_order": [
+        "serial_adjoint",
+        "autograd"
+      ],
+      "warmup": false,
+      "backends": {
+        "serial_adjoint": {
+          "seconds": 1.2713505649999206,
+          "byte_tokens_per_second": 100.68033438126328,
+          "loss_nats": 5.671169757843018,
+          "gradient_norm_before_clip": 25.879087448120117
+        },
+        "autograd": {
+          "seconds": 1.531006391000119,
+          "byte_tokens_per_second": 83.60513760911535,
+          "loss_nats": 5.671169757843018,
+          "gradient_norm_before_clip": 25.879087448120117
+        }
+      },
+      "max_abs_logit_error": 2.384185791015625e-06,
+      "max_abs_clipped_gradient_error": 4.6566128730773926e-09,
+      "max_abs_parameter_error": 1.4901161193847656e-08,
+      "abs_loss_difference_nats": 0.0
+    },
+    {
+      "optimizer_step": 3,
+      "execution_order": [
+        "autograd",
+        "serial_adjoint"
+      ],
+      "warmup": false,
+      "backends": {
+        "autograd": {
+          "seconds": 1.5004499970000325,
+          "byte_tokens_per_second": 85.30774118159249,
+          "loss_nats": 5.758669376373291,
+          "gradient_norm_before_clip": 26.604713439941406
+        },
+        "serial_adjoint": {
+          "seconds": 1.2879693750001024,
+          "byte_tokens_per_second": 99.38124499271562,
+          "loss_nats": 5.758669376373291,
+          "gradient_norm_before_clip": 26.604713439941406
+        }
+      },
+      "max_abs_logit_error": 2.1457672119140625e-06,
+      "max_abs_clipped_gradient_error": 4.6566128730773926e-09,
+      "max_abs_parameter_error": 1.4901161193847656e-08,
+      "abs_loss_difference_nats": 0.0
+    },
+    {
+      "optimizer_step": 4,
+      "execution_order": [
+        "serial_adjoint",
+        "autograd"
+      ],
+      "warmup": false,
+      "backends": {
+        "serial_adjoint": {
+          "seconds": 1.243401262999896,
+          "byte_tokens_per_second": 102.94343733508875,
+          "loss_nats": 5.616054058074951,
+          "gradient_norm_before_clip": 25.611679077148438
+        },
+        "autograd": {
+          "seconds": 1.594525153999939,
+          "byte_tokens_per_second": 80.27468220172392,
+          "loss_nats": 5.616055011749268,
+          "gradient_norm_before_clip": 25.611679077148438
+        }
+      },
+      "max_abs_logit_error": 2.384185791015625e-06,
+      "max_abs_clipped_gradient_error": 4.190951585769653e-09,
+      "max_abs_parameter_error": 1.4901161193847656e-08,
+      "abs_loss_difference_nats": 9.5367431640625e-07
+    },
+    {
+      "optimizer_step": 5,
+      "execution_order": [
+        "autograd",
+        "serial_adjoint"
+      ],
+      "warmup": false,
+      "backends": {
+        "autograd": {
+          "seconds": 1.3012517469999239,
+          "byte_tokens_per_second": 98.36682278821755,
+          "loss_nats": 5.559443473815918,
+          "gradient_norm_before_clip": 25.255281448364258
+        },
+        "serial_adjoint": {
+          "seconds": 1.3295560589999695,
+          "byte_tokens_per_second": 96.27273640216093,
+          "loss_nats": 5.559443473815918,
+          "gradient_norm_before_clip": 25.255281448364258
+        }
+      },
+      "max_abs_logit_error": 2.384185791015625e-06,
+      "max_abs_clipped_gradient_error": 4.6566128730773926e-09,
+      "max_abs_parameter_error": 5.960464477539063e-08,
+      "abs_loss_difference_nats": 0.0
+    }
+  ]
+}
