@@ -13,16 +13,27 @@ def mv(a, b):
 
 
 def affine_scan(a, b, h0):
-    """Inclusive Hillis-Steele scan for y[t] = A[t] y[t-1] + b[t]."""
-    a, b = a.copy(), b.copy()
-    step = 1
-    while step < len(b):
-        a1 = a[step:] @ a[:-step]
-        b1 = b[step:] + mv(a[step:], b[:-step])
-        a[step:], b[step:] = a1, b1
-        step *= 2
-    return b + mv(a, h0)
+    """Work-efficient inclusive affine prefix scan, preserving chronological order.
 
+    Pair adjacent maps, recursively scan their composition, then reconstruct
+    the missing even prefixes. O(T) map compositions and O(log T) levels.
+    Only the original recurrence is changed in evaluation order, not semantics;
+    floating-point regrouping is still subject to rounding/overflow.
+    """
+    n = len(b)
+    if n == 0:
+        return b.copy()
+    if n == 1:
+        return b + mv(a, h0)
+    m = n // 2
+    left, right = a[:2*m:2], a[1:2*m:2]
+    paired = affine_scan(right @ left,
+                         b[1:2*m:2] + mv(right, b[:2*m:2]), h0)
+    out = np.empty_like(b)
+    out[1:2*m:2] = paired
+    out[0] = b[0] + mv(a[0], h0)
+    out[2::2] = b[2::2] + mv(a[2::2], paired[:(n-1)//2])
+    return out
 
 def previous(h, h0):
     return np.concatenate((h0[None], h[:-1]), axis=0)
@@ -155,3 +166,4 @@ def adjoint(x,w,h0,g,forward,tol=1e-8):
                 return Gradient(dx,dw,dh0,bounds,True)
     dx,dw,dh0 = serial_grad(serial(x,w,h0),w,h0,g)
     return Gradient(dx,dw,dh0,tuple(np.zeros_like(a) for a in (dx,dw,dh0)),False)
+

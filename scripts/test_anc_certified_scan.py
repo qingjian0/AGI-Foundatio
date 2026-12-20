@@ -52,6 +52,24 @@ class Tests(unittest.TestCase):
         for A,v in zip(a,b):
             h=np.einsum('...ij,...j->...i',A,h)+v; expected.append(h)
         np.testing.assert_allclose(affine_scan(a,b,h0),expected,rtol=1e-13,atol=1e-13)
+    def test_scan_ragged_and_empty(self):
+        # Noncommuting matrices, nonzero initial state, arbitrary lengths.
+        rng = np.random.default_rng(20261220)
+        for n in (0,1,2,3,4,5,7,8,9,16,17,63,64,65,513):
+            a = rng.normal(size=(n,2,3,3)) * .2
+            b = rng.normal(size=(n,2,3))
+            h = rng.normal(size=(2,3))
+            h0 = h.copy()
+            expected = np.empty_like(b)
+            for i in range(n):
+                h = np.einsum("...ij,...j->...i", a[i], h) + b[i]
+                expected[i] = h
+            ac, bc = a.copy(), b.copy()
+            np.testing.assert_allclose(affine_scan(a,b,h0),expected,
+                                       rtol=1e-13,atol=1e-13)
+            np.testing.assert_array_equal(a,ac)
+            np.testing.assert_array_equal(b,bc)
+
     def test_budget_fallback(self):
         x,w,h0,g=example(17,1.4,8)
         f=solve(x,w,h0,max_iter=0)
@@ -112,3 +130,4 @@ class Tests(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main(verbosity=2)
+
