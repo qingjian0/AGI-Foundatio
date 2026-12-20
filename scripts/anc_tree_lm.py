@@ -257,6 +257,69 @@ def run_integral_candidate(seed, device="cpu"):
            "stream_grad_error": stream_grad_error}, flush=True)
 
 
+
+def pointer_probe(model, train, test, device):
+    """Frozen ANC + learned positional match weights on explicitly delimited records."""
+    def features(prompt):
+        facts, query = prompt.removeprefix("<FACTS> ").split(" <QUERY> retrieve ")
+        query = query.removesuffix(" <ANSWER>")
+        keys, values = zip(*(s.split("=") for s in facts.split(" ; ")))
+        if any(len(k) != len(query) for k in keys):
+            raise ValueError("paired pointer requires equal key widths")
+        matches = [[a == b for a, b in zip(k, query)] for k in keys]
+        return (torch.tensor(matches, dtype=torch.double, device=device),
+                torch.tensor([list((v + "\n").encode()) for v in values], device=device))
+
+    def tokens(s):
+        return torch.tensor([list(s.encode())], device=device)
+
+    model.eval()
+    with torch.no_grad():
+        base, targets = [], []
+        for item in train:
+            target = tokens(item.target + "\n")[0]
+            logits = model(tokens(item.prompt + item.target))[0]
+            base.append(logits[0, -len(target):])
+            targets.append(target)
+        base = torch.stack(base)
+        targets = torch.stack(targets)
+        x, ids = map(torch.stack, zip(*(features(t.prompt) for t in train)))
+    weights = nn.Parameter(x.new_zeros(x.size(-1)))
+    gain = nn.Parameter(x.new_zeros(()))
+    opt = torch.optim.Adam([weights, gain], lr=0.15)
+    for _ in range(160):
+        prob = (x @ weights).softmax(1)
+        mass = torch.zeros_like(base).scatter_add(
+            2, ids.transpose(1, 2), prob[:, None, :].expand(-1, ids.size(2), -1))
+        loss = nn.functional.cross_entropy((base + gain * mass).flatten(0, 1), targets.flatten())
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+
+    @torch.no_grad()
+    def decode(prompt, rotate):
+        match, values = features(prompt)
+        prob = (match @ weights).softmax(0)
+        if rotate:
+            values = values.roll(1, 0)
+        logits, state = model(tokens(prompt))
+        result = []
+        for column in values.T:
+            scores = logits[0, -1].scatter_add(0, column, gain * prob)
+            token = int(scores.argmax())
+            if token == 10:
+                break
+            result.append(token)
+            logits, state = model(torch.tensor([[token]], device=device), state=state)
+        return bytes(result)
+
+    report = {"updates": 160, "gain": gain.item(), "weights": weights.detach().tolist()}
+    for name, rotate in (("aligned", False), ("rotated", True)):
+        hits = [decode(t.prompt, rotate) == t.target.encode() for t in test]
+        report[name] = [sum(hits), sum(a and b for a, b in zip(hits[::2], hits[1::2]))]
+    return report
+
+
 def run_task_adapter_contract(device="cpu"):
     import sys
     from pathlib import Path
@@ -327,6 +390,9 @@ def run_task_adapter_contract(device="cpu"):
                 loss.backward()
                 optimizer.step()
             final_loss = mean_loss(model)
+            if not affine_control:
+                print("structured_pointer", pilot_seed,
+                      pointer_probe(model, train_examples, ood_examples, device), flush=True)
             pilot_results[str(pilot_seed)][name] = {
                 "protocol": "paired-retrieval-v2",
                 "ood_pairs_correct": paired_hits(model, ood_examples),
