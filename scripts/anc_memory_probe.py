@@ -324,6 +324,7 @@ def sparse_slot_contract(seed, device="cpu"):
             device = idx.device
             torch.cuda.synchronize(device)
             baseline = torch.cuda.memory_allocated(device)
+            reserved_baseline = torch.cuda.memory_reserved(device)
             torch.cuda.reset_peak_memory_stats(device)
             torch.autograd.grad(fn(), args, cotangent)
             torch.cuda.synchronize(device)
@@ -331,7 +332,10 @@ def sparse_slot_contract(seed, device="cpu"):
             reserved = torch.cuda.max_memory_reserved(device)
             assert allocated >= baseline
             return dict(baseline=baseline, allocated=allocated,
-                        incremental=allocated-baseline, reserved=reserved)
+                        incremental=allocated-baseline,
+                        reserved_baseline=reserved_baseline,
+                        reserved=reserved,
+                        reserved_incremental=max(0, reserved-reserved_baseline))
         def measure(fn):
             def sync():
                 if idx.is_cuda:
