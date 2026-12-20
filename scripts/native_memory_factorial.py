@@ -213,6 +213,35 @@ def layout_group(rows, layout_index):
     return out
 
 
+class QuerySeparatedLM(RetrievalLM):
+    """Only the slot read carries facts when the contextual bypass is off."""
+    def __init__(self, contextual_bypass):
+        super().__init__(True)
+        self.contextual_bypass = contextual_bypass
+
+    def hidden(self, tokens):
+        states = self.emb(tokens)
+        for block in self.blocks:
+            states, _ = block(states)
+        return states
+
+    def forward(self, tokens):
+        # Every authored question template in this diagnostic is 23 bytes.
+        # The split is a fixture boundary, not a learned parser.
+        assert tokens.size(1) > 23
+        prefix = self.hidden(tokens) 
+        query = self.hidden(tokens[:, -23:])[:, -1]
+        history = prefix[:, :-23]
+        q = F.normalize(self.q(query), dim=-1)
+        k = F.normalize(self.k(history), dim=-1)
+        r = ((q[:, None] * k).sum(-1) * 16).softmax(1)
+        retrieved = (r.unsqueeze(-1) * self.v(history)).sum(1)
+        residual = prefix[:, -1] if self.contextual_bypass else query
+        final = residual + float(self.enabled) * self.gate(query).sigmoid() * retrieved
+        # Only the final prediction is used in this benchmark.
+        return (self.norm(final) @ self.emb.weight.T)[:, None, :]
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--seed", type=int, required=True)
@@ -220,9 +249,9 @@ def main():
     args = p.parse_args()
     torch.set_num_threads(1)
     for randomized in (True,):
-        for enabled in (True,):
+        for bypass in (False, True):
             torch.manual_seed(args.seed)
-            model = RetrievalLM(enabled)
+            model = QuerySeparatedLM(bypass)
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
             rng = random.Random(args.seed + 321)
             layout_rng = random.Random(args.seed + 7333)
@@ -252,13 +281,20 @@ def main():
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
                 opt.step()
             model.eval()
-            result = {f"entity_{label}_surface_{int(held)}":
-                      intervene(model, held, held, pool)
-                      for held in (False, True)
-                      for label, pool in (("seen", KEYS), ("novel", NEW_KEYS))}
+            # Read-disabled bottleneck must be bitwise invariant to the facts.
+            fixture = [p for p in example(random.Random(7))[0]]
+            probe, _ = encode(fixture)
+            if not bypass:
+                model.enabled = False
+                with torch.no_grad():
+                    out = model(probe)
+                    assert torch.equal(out[0], out[1]) and torch.equal(out[2], out[3])
+            result = {f"fact_{int(f)}_query_{int(q)}_overwrite_{int(o)}":
+                      {m: metric(model, f, q, o, m) for m in ("aligned", "off", "rotated_values")}
+                      for f in (False, True) for q in (False, True) for o in (False, True)}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
-                                  trained_retrieval=enabled,
+                                  contextual_bypass=bypass,
                                   parameters=sum(p.numel() for p in model.parameters()),
                                   results=result)), flush=True)
 
