@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import torch
 from torch import Tensor
 
+from agi_ai.anc_evidence_bank import EvidenceHit
 from agi_ai.anc_evidence_ivf import ANCEvidenceIVFIndex, IVFSearchResult, IVFSearchStats
 
 
@@ -41,7 +42,7 @@ class TraversalResult:
 class TraversalEvidenceResult:
     """Evidence-bank hits plus the next per-stream cursor."""
 
-    hits: tuple[object, ...]
+    hits: tuple[EvidenceHit, ...]
     cursor: TraversalCursor
     stats: TraversalStats
 
@@ -184,8 +185,6 @@ class ANCPersistentTraversal:
             or bank._next_id != self.index._bank_version
         ):
             raise RuntimeError("evidence bank changed after IVF build; rebuild the index")
-        from agi_ai.anc_evidence_bank import EvidenceHit
-
         routed = self.search(query, cursor, top_k=top_k)
         hits = tuple(
             EvidenceHit(
