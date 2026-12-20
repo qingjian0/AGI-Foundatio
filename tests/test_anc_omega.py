@@ -380,10 +380,10 @@ def test_full_size_anc_repository_document_step(warmup, windows, seed):
         optimizer.step()
         trajectory.append(heldout_bpb(panel))
     assert all(math.isfinite(v) for v in trajectory)
-    print("ANC_TRAJECTORY", json.dumps(dict(
-        seed=seed, windows=windows, warmup=warmup, panel_bpb=trajectory,
-        total_bytes=steps * windows * 8,
-    )), flush=True)
+    print("ANC_TRAJECTORY", json.dumps({
+        "seed": seed, "windows": windows, "warmup": warmup, "panel_bpb": trajectory,
+        "total_bytes": steps * windows * 8,
+    }), flush=True)
     assert math.isfinite(before) and math.isfinite(after)
     print(json.dumps({
         "evidence_scope": "full_size_100m_cpu_one_step_not_formal_release",
