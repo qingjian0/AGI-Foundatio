@@ -18,7 +18,11 @@ from torch.utils.checkpoint import checkpoint
 
 VOCAB_SIZE = 256
 EPSILON = 1e-6
-ARCHITECTURE = "anc_omega_grouped_tanh_exact_v1"
+ARCHITECTURE = "anc_omega_grouped_tanh_exact_multiscale_memory_v1"
+FAST_MEMORY_DECAY = 0.90
+SLOW_MEMORY_DECAY = 0.99
+FAST_MEMORY_GAIN = 0.25
+SLOW_MEMORY_GAIN = 0.10
 
 
 @dataclass(frozen=True)
@@ -40,6 +44,8 @@ class ANCOmegaConfig:
 @dataclass(frozen=True)
 class ANCOmegaState:
     layers: tuple[Tensor, ...]
+    fast_memory: tuple[Tensor, ...] = ()
+    slow_memory: tuple[Tensor, ...] = ()
 
 
 def anc_omega_parameter_count(config: ANCOmegaConfig) -> int:
@@ -119,6 +125,39 @@ def grouped_tanh_scan(x: Tensor, w: Tensor, h0: Tensor) -> tuple[Tensor, Tensor]
             state = torch.tanh(token + torch.einsum("gij,bgj->bgi", w, state))
             outputs.append(state)
         return (torch.stack(outputs, dim=1) if outputs else x), state
+
+
+def multiscale_memory_scan(
+    states: Tensor, fast0: Tensor, slow0: Tensor,
+) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+    """Causal fast/slow exponential traces over recurrent states.
+
+    The memory traces add no trainable parameters. Their carries are explicit
+    so token streaming, chunking, and checkpoint recomputation share one
+    deterministic state contract.
+    """
+    if states.ndim != 4 or states.shape[0] != fast0.shape[0] or (
+        states.shape[2:] != fast0.shape[1:] or fast0.shape != slow0.shape
+    ):
+        raise ValueError("multi-timescale memory shape mismatch")
+    if states.device != fast0.device or states.device != slow0.device:
+        raise ValueError("multi-timescale memory tensors must share the device")
+    dtype = _state_dtype(fast0.dtype)
+    with torch.autocast(device_type=states.device.type, enabled=False):
+        values = states.to(dtype)
+        fast = fast0.to(dtype)
+        slow = slow0.to(dtype)
+        fast_outputs = []
+        slow_outputs = []
+        for token in values.unbind(dim=1):
+            fast = FAST_MEMORY_DECAY * fast + (1.0 - FAST_MEMORY_DECAY) * token
+            slow = SLOW_MEMORY_DECAY * slow + (1.0 - SLOW_MEMORY_DECAY) * token
+            fast_outputs.append(fast)
+            slow_outputs.append(slow)
+        empty = values.new_empty(values.shape)
+        fast_trace = torch.stack(fast_outputs, dim=1) if fast_outputs else empty
+        slow_trace = torch.stack(slow_outputs, dim=1) if slow_outputs else empty
+        return fast_trace, slow_trace, fast, slow
 
 
 def _prefix(a, b):
@@ -227,7 +266,9 @@ class _ANCOmegaBlock(nn.Module):
             device=device, dtype=_state_dtype(dtype),
         )
 
-    def scan_chunk(self, hidden: Tensor, state: Tensor) -> tuple[Tensor, Tensor]:
+    def scan_chunk(
+        self, hidden: Tensor, state: Tensor, fast_memory: Tensor, slow_memory: Tensor,
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor]:
         b, t, d = hidden.shape
         x = self.input_projection(self.recurrent_norm(hidden)).reshape(
             b, t, self.config.groups, self.config.group_dim,
@@ -237,9 +278,17 @@ class _ANCOmegaBlock(nn.Module):
             h, state = tree_adjoint_scan(x, w, state, newton=self.newton)
         else:
             h, state = grouped_tanh_scan(x, w, state)
-        hidden = hidden + self.output_projection(h.reshape(b, t, d).to(hidden.dtype))
+        fast_trace, slow_trace, fast_memory, slow_memory = multiscale_memory_scan(
+            h, fast_memory, slow_memory,
+        )
+        memory_augmented = (
+            h + FAST_MEMORY_GAIN * fast_trace + SLOW_MEMORY_GAIN * slow_trace
+        )
+        hidden = hidden + self.output_projection(
+            memory_augmented.reshape(b, t, d).to(hidden.dtype),
+        )
         hidden = hidden + self.ffn_down(F.silu(self.ffn_up(self.ffn_norm(hidden))))
-        return hidden, state
+        return hidden, state, fast_memory, slow_memory
 
 
 class ANCOmegaModel(nn.Module):
@@ -277,9 +326,14 @@ class ANCOmegaModel(nn.Module):
         if batch_size < 1:
             raise ValueError("batch_size must be positive")
         p = self.embedding.weight
-        return ANCOmegaState(tuple(
+        recurrent = tuple(
             block.initial_state(batch_size, p.device, p.dtype) for block in self.blocks
-        ))
+        )
+        return ANCOmegaState(
+            recurrent,
+            tuple(torch.zeros_like(value) for value in recurrent),
+            tuple(torch.zeros_like(value) for value in recurrent),
+        )
 
     def _validate_state(self, state: ANCOmegaState, batch_size: int) -> None:
         if not isinstance(state, ANCOmegaState) or len(state.layers) != len(self.blocks):
@@ -292,10 +346,20 @@ class ANCOmegaModel(nn.Module):
                 or layer.dtype != _state_dtype(p.dtype)
             ):
                 raise ValueError("ANC-Omega state shape, device, or dtype mismatch")
+        for memory_stream in (state.fast_memory, state.slow_memory):
+            if memory_stream and len(memory_stream) != len(self.blocks):
+                raise ValueError("ANC-Omega memory state layer count mismatch")
+            for memory in memory_stream:
+                if (
+                    memory.shape != expected or memory.device != p.device
+                    or memory.dtype != _state_dtype(p.dtype)
+                ):
+                    raise ValueError("ANC-Omega memory state shape, device, or dtype mismatch")
 
     def parameter_manifest(self) -> dict[str, Any]:
         c = self.config
-        elements = c.layer_count * c.hidden_width
+        recurrent_elements = c.layer_count * c.hidden_width
+        elements = 3 * recurrent_elements
         chunk = self.activation_checkpoint_chunk_size
         return {
             "architecture": ARCHITECTURE,
@@ -310,6 +374,20 @@ class ANCOmegaModel(nn.Module):
             },
             "runtime_state_elements_per_sequence": elements,
             "runtime_state_bytes_per_sequence_float32": elements * 4,
+            "runtime_state_breakdown": {
+                "recurrent_elements": recurrent_elements,
+                "fast_memory_elements": recurrent_elements,
+                "slow_memory_elements": recurrent_elements,
+                "total_elements": elements,
+            },
+            "multi_timescale_memory": {
+                "enabled": True,
+                "decays": [FAST_MEMORY_DECAY, SLOW_MEMORY_DECAY],
+                "gains": [FAST_MEMORY_GAIN, SLOW_MEMORY_GAIN],
+                "trainable_parameters": 0,
+                "update": "causal_exponential_trace_of_recurrent_state",
+                "status": "experimental_fixed_timescale_baseline",
+            },
             "activation_checkpoint": {
                 "enabled_by_default": chunk is not None,
                 "chunk_size_tokens": chunk,
@@ -338,22 +416,38 @@ class ANCOmegaModel(nn.Module):
         self._validate_state(previous, b)
         hidden = self.embedding(input_ids)
         next_states = []
+        next_fast_memory = []
+        next_slow_memory = []
+        fast_previous = previous.fast_memory or tuple(torch.zeros_like(v) for v in previous.layers)
+        slow_previous = previous.slow_memory or tuple(torch.zeros_like(v) for v in previous.layers)
         chunk_size = self.activation_checkpoint_chunk_size or max(t, 1)
         use_checkpoint = (
             self.training and torch.is_grad_enabled()
             and self.activation_checkpoint_chunk_size is not None
         )
-        for block, prior in zip(self.blocks, previous.layers, strict=True):
+        for block, prior, fast_memory, slow_memory in zip(
+            self.blocks, previous.layers, fast_previous, slow_previous, strict=True,
+        ):
             outputs = []
             for start in range(0, t, chunk_size):
                 chunk = hidden[:, start:start + chunk_size]
                 if use_checkpoint:
-                    y, prior = checkpoint(block.scan_chunk, chunk, prior, use_reentrant=False)
+                    y, prior, fast_memory, slow_memory = checkpoint(
+                        block.scan_chunk, chunk, prior, fast_memory, slow_memory,
+                        use_reentrant=False,
+                    )
                 else:
-                    y, prior = block.scan_chunk(chunk, prior)
+                    y, prior, fast_memory, slow_memory = block.scan_chunk(
+                        chunk, prior, fast_memory, slow_memory,
+                    )
                 outputs.append(y)
             if outputs:
                 hidden = torch.cat(outputs, dim=1)
             next_states.append(prior)
+            next_fast_memory.append(fast_memory)
+            next_slow_memory.append(slow_memory)
         logits = self.output_norm(hidden) @ self.embedding.weight.t()
-        return (logits, ANCOmegaState(tuple(next_states))) if return_state else logits
+        next_state = ANCOmegaState(
+            tuple(next_states), tuple(next_fast_memory), tuple(next_slow_memory),
+        )
+        return (logits, next_state) if return_state else logits
