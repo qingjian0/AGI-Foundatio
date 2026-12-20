@@ -42,4 +42,19 @@ jobs:
           python scripts/pretrain_lm100m.py --architecture anc --small-model --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint anc.pt --steps 4 --total-steps 8 --batch-size 2 --sequence-length 32 --eval-interval 4 --device cpu
       - name: Resume ANC
         run: |
-          python scripts/pretrain_lm100m.py --architecture anc --small-model --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint anc.pt --steps 8 --total-steps 8 --batch-size 2 --sequence-length 32 --eval-interval 4 --device cpu --resume
+          python scripts/pretrain_lm100m.py --architecture anc --small-model --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint anc.pt --steps 4 --total-steps 8 --batch-size 2 --sequence-length 32 --eval-interval 4 --device cpu --resume
+      - name: Uninterrupted ANC control
+        run: |
+          python scripts/pretrain_lm100m.py --architecture anc --small-model --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint anc-full.pt --steps 8 --total-steps 8 --batch-size 2 --sequence-length 32 --eval-interval 4 --device cpu
+      - name: Verify resumed weights match uninterrupted training
+        run: |
+          python - <<'PY'
+          import torch
+          a = torch.load("anc.pt", map_location="cpu", weights_only=False)
+          b = torch.load("anc-full.pt", map_location="cpu", weights_only=False)
+          assert a["step"] == b["step"] == 8
+          assert a["model"].keys() == b["model"].keys()
+          for k in a["model"]:
+              assert torch.equal(a["model"][k], b["model"][k]), k
+          print("ANC checkpoint resume exact model parity PASS")
+          PY
