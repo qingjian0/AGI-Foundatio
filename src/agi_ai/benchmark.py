@@ -158,3 +158,20 @@ def validate_suite(examples: Iterable[TaskExample]) -> None:
         if key in seen:
             raise ValueError("duplicate prompt within suite")
         seen.add(key)
+
+
+def paired_retrieval(seed: int) -> tuple[list[TaskExample], list[TaskExample]]:
+    """Four maps per split, two different queries per map, no shared keys or values."""
+    keys = random.Random(seed).sample(range(1000, 10000), 72)
+    values = random.Random(seed + 1).sample(range(100000, 1000000), 72)
+    splits: list[list[TaskExample]] = [[], []]
+    for side, split in enumerate(("train", "ood")):
+        rng = random.Random(seed + 2 + side)
+        for group in range(4):
+            start = 36 * side + 9 * group
+            facts = [(f"K{keys[i]}", f"V{values[i]}") for i in range(start, start + 9)]
+            prefix = "<FACTS> " + " ; ".join(f"{k}={v}" for k, v in facts)
+            for key, value in rng.sample(facts, 2):
+                prompt = prefix + " <QUERY> retrieve " + key + " <ANSWER>"
+                splits[side].append(_example("paired_retrieval", split, prompt, value, key=key))
+    return splits[0], splits[1]
