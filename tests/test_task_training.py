@@ -4,6 +4,7 @@ import torch
 
 from agi_ai.benchmark import TaskExample
 from agi_ai.foundation import FoundationModel
+from agi_ai.foundation_memory import FoundationMemoryModel
 from scripts.train_task_model import (
     ANCTaskAdapter,
     evaluate,
@@ -62,3 +63,9 @@ def test_generation_passes_tuple_state_between_tokens() -> None:
 
     model = TupleStateModel()
     assert generate(model, "P", torch.device("cpu"), max_new_bytes=3) == "A"
+
+
+def test_generation_preserves_foundation_memory_state() -> None:
+    model = FoundationMemoryModel()
+    result = generate(model, "<ANSWER>", torch.device("cpu"), max_new_bytes=2)
+    assert isinstance(result, str)

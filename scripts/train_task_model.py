@@ -47,6 +47,7 @@ def generate(model: nn.Module, prompt: str, device: torch.device, max_new_bytes:
     result = model(inputs)
     logits = result[0][:, -1, :]
     state = result[1]
+    memory = result[2] if len(result) == 3 else None
     generated: list[int] = []
     for _ in range(max_new_bytes):
         token = int(logits.argmax(dim=-1).item())
@@ -54,7 +55,10 @@ def generate(model: nn.Module, prompt: str, device: torch.device, max_new_bytes:
             break
         generated.append(token)
         next_input = torch.tensor([[token]], dtype=torch.long, device=device)
-        logits, state = model(next_input, state=state)
+        if memory is None:
+            logits, state = model(next_input, state=state)
+        else:
+            logits, state, memory = model(next_input, state=state, memory=memory)
         logits = logits[:, -1, :]
     return bytes(generated).decode("utf-8", errors="replace")
 
