@@ -66,6 +66,7 @@ class ANCEvidenceBank:
         self._entries: list[dict[str, Any]] = []
         self._next_id = 0
         self._feature_dim: int | None = None
+        self._ivf_index = None
 
     @staticmethod
     def _unit(value: Tensor, name: str) -> Tensor:
@@ -88,13 +89,62 @@ class ANCEvidenceBank:
 
     @property
     def estimated_storage_bytes(self) -> int:
-        total = 0
+        total = self._ivf_index.resident_bytes if self._ivf_index is not None else 0
         for entry in self._entries:
             total += entry["tokens"].numel() * entry["tokens"].element_size()
-            total += entry["semantic"].numel() * entry["semantic"].element_size()
-            total += entry["dynamic"].numel() * entry["dynamic"].element_size()
+            if self._ivf_index is None:
+                total += entry["semantic"].numel() * entry["semantic"].element_size()
+            if entry["dynamic"] is not None:
+                total += entry["dynamic"].numel() * entry["dynamic"].element_size()
             total += 8 + 8 + 4
         return total
+
+    def build_ivf_index(
+        self,
+        *,
+        clusters: int = 512,
+        train_size: int = 32_768,
+        block_size: int = 1_024,
+        build_block: int = 4_096,
+        seed: int = 17,
+        compress: bool = True,
+    ):
+        """Build a packed semantic index; optionally discard resident FP32 keys."""
+        if not self._entries:
+            raise ValueError("cannot index an empty evidence bank")
+        if self.dynamic_weight != 0.0:
+            raise ValueError("packed IVF currently requires semantic-only addressing")
+        from agi_ai.anc_evidence_ivf import ANCEvidenceIVFIndex
+
+        if self._ivf_index is not None:
+            self._restore_ivf_keys()
+        self._entries.sort(key=lambda row: (row["position"], row["note_id"]))
+        keys = torch.stack([row["semantic"] for row in self._entries])
+        index = ANCEvidenceIVFIndex(
+            keys,
+            bank=self,
+            clusters=clusters,
+            train_size=train_size,
+            block_size=block_size,
+            build_block=build_block,
+            seed=seed,
+        )
+        self._ivf_index = index
+        if compress:
+            for row in self._entries:
+                row["semantic"] = None
+                row["dynamic"] = None
+        return index
+
+    def _restore_ivf_keys(self) -> None:
+        if self._ivf_index is None:
+            return
+        keys = self._ivf_index.materialize_keys()
+        for row, key in zip(self._entries, keys, strict=True):
+            row["semantic"] = key
+            if row["dynamic"] is None:
+                row["dynamic"] = torch.zeros_like(key)
+        self._ivf_index = None
 
     def write(
         self,
@@ -133,6 +183,7 @@ class ANCEvidenceBank:
         if any(torch.equal(tokens, entry["tokens"]) for entry in self._entries):
             return False
 
+        self._restore_ivf_keys()
         if self._entries:
             keys = torch.stack([entry["semantic"] for entry in self._entries])
             redundancy = float((keys @ semantic).clamp_min(0).amax())
@@ -170,6 +221,8 @@ class ANCEvidenceBank:
         slow_query: Tensor,
         *,
         top_k: int = 2,
+        ivf_nprobe: int = 4,
+        ivf_adaptive: bool = False,
     ) -> tuple[EvidenceHit, ...]:
         if top_k < 1:
             raise ValueError("top_k must be positive")
@@ -184,6 +237,10 @@ class ANCEvidenceBank:
             raise ValueError("query fast/slow states must be finite")
         if semantic.numel() != self._feature_dim:
             raise ValueError("query feature dimension differs from archive")
+        if self._ivf_index is not None:
+            return self._ivf_index.retrieve(
+                semantic, top_k=top_k, nprobe=ivf_nprobe, adaptive=ivf_adaptive,
+            )
         dynamic = self._unit(fast - slow, "query_fast_slow_residual")
         semantic_keys = torch.stack([entry["semantic"] for entry in self._entries])
         dynamic_keys = torch.stack([entry["dynamic"] for entry in self._entries])
@@ -231,6 +288,10 @@ class ANCEvidenceBank:
         return torch.cat(pieces)
 
     def to_dict(self) -> dict[str, Any]:
+        semantic_rows = (
+            self._ivf_index.materialize_keys()
+            if self._ivf_index is not None else None
+        )
         return {
             "schema_version": SCHEMA,
             "config": {
@@ -246,11 +307,18 @@ class ANCEvidenceBank:
                     "note_id": entry["note_id"],
                     "position": entry["position"],
                     "tokens": entry["tokens"].tolist(),
-                    "semantic": entry["semantic"].tolist(),
-                    "dynamic": entry["dynamic"].tolist(),
+                    "semantic": (
+                        semantic_rows[index].tolist()
+                        if semantic_rows is not None else entry["semantic"].tolist()
+                    ),
+                    "dynamic": (
+                        entry["dynamic"].tolist()
+                        if entry["dynamic"] is not None
+                        else [0.0] * int(self._feature_dim or 0)
+                    ),
                     "priority": entry["priority"],
                 }
-                for entry in self._entries
+                for index, entry in enumerate(self._entries)
             ],
         }
 
