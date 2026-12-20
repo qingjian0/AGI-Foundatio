@@ -6,6 +6,7 @@ This is an engineering smoke runner, not a production distributed trainer.
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_right
 import hashlib
 import json
 import math
@@ -207,6 +208,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--profile-optimizer-json", type=Path,
                         help="Record synchronized warmed optimizer-step timing and CUDA allocator peaks")
     parser.add_argument("--profile-warmup-steps", type=int, default=2)
+    parser.add_argument("--paired-document-contained", action="store_true")
     parser.add_argument("--paired-attention-reset", type=int, choices=(0,128),
                         help="512-token matcher: mask boundary targets in both full(0) and reset(128) arms")
     parser.add_argument("--attention-window", type=int, default=0,
@@ -233,6 +235,44 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--small-model", action="store_true",
                         help="Use a tiny model for CI/smoke tests.")
     return parser.parse_args()
+
+
+def train_document_windows(metadata, token_count, length):
+    """Consume the native encoder's sidecar; no re-tokenization or copied index."""
+    if not metadata or not metadata.get("document_index"):
+        raise ValueError("Contained sampling needs a native encoder document index")
+    raw = Path(metadata["document_index"]).read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != metadata.get("document_index_sha256"):
+        raise ValueError("Contained sampling document index SHA-256 mismatch")
+    spans, cumulative, last, seen = [], [], 0, 0
+    for i, line in enumerate(raw.splitlines()):
+        d = json.loads(line)
+        start, stop = d["token_start"], d["token_end_exclusive"]
+        if not (d["document_index"] == i and d["split"] == "train" and start == last < stop <= token_count):
+            raise ValueError("Contained sampling document index has invalid bounds, ordering or split")
+        if (count := stop - start - length + 1) > 0:
+            seen += count
+            spans.append((i, start, stop))
+            cumulative.append(seen)
+        last = stop
+    if last != token_count or not cumulative:
+        raise ValueError("Contained sampling index coverage or context capacity invalid")
+    return digest, spans, cumulative
+
+
+def sample_contained(tokens, count, length, device, rng, spans, cumulative):
+    ordinals = torch.randint(cumulative[-1], (count,), generator=rng).tolist()
+    evidence, samples = [], []
+    for candidate in ordinals:
+        slot = bisect_right(cumulative, candidate)
+        previous = cumulative[slot - 1] if slot else 0
+        doc, start, stop = spans[slot]
+        offset = start + candidate - previous
+        assert start <= offset and offset + length <= stop
+        samples.append(tokens[offset:offset + length])
+        evidence.append([doc, offset, start, stop])
+    return torch.stack(samples).to(device=device,dtype=torch.long), evidence
 
 
 def sample_batch(tokens: torch.Tensor, batch_size: int, sequence_length: int,
@@ -318,6 +358,10 @@ def main() -> None:
     if paired_reset is not None and (args.sequence_length != 512 or args.attention_window != 0):
         raise ValueError("Paired reset requires exactly 512 tokens and no window mask")
     paired_window_hashes = []
+    paired_contained_windows = []
+    document_index_sha = None
+    if args.paired_document_contained and (paired_reset is None or args.mixture_manifest is not None):
+        raise ValueError('Contained pairing is valid only with the flat reset comparator')
     step_targets = args.batch_size * (args.sequence_length - 1 - (3 if paired_reset is not None else 0))
     strict_flat = args.flat_resume_profile is not None or args.flat_resume_tokenizer is not None
     if strict_flat:
@@ -470,6 +514,11 @@ def main() -> None:
         )
         if strict_flat else None
     )
+    if args.paired_document_contained:
+        if not strict_flat:
+            raise ValueError("Contained pairing requires strict token provenance")
+        document_index_sha, document_spans, document_cumulative = train_document_windows(
+            token_metadata, tokens.numel(), args.sequence_length)
     if args.small_model:
         config = LMConfig(vocab_size=256, max_seq_len=max(args.sequence_length, 8),
                           n_layers=2, hidden_size=32, n_heads=4,
@@ -553,6 +602,11 @@ def main() -> None:
     if args.resume:
         state = torch.load(args.checkpoint, map_location=device, weights_only=False)
         resume_state = state
+        if state.get('paired_document_index_sha256') != document_index_sha:
+            raise ValueError('checkpoint document-contained index must match when resuming')
+        if args.paired_document_contained:
+            paired_contained_windows = list(state['paired_contained_windows'])
+            assert len(paired_contained_windows) == state['step']
         if state.get('paired_attention_reset') != paired_reset:
             raise ValueError('checkpoint paired reset policy must match when resuming')
         if paired_reset is not None:
@@ -738,6 +792,10 @@ def main() -> None:
             batch, _ = mixture_sampler.sample_batch(
                 args.batch_size, args.sequence_length, device
             )
+        elif args.paired_document_contained:
+            batch, positions = sample_contained(tokens, args.batch_size, args.sequence_length,
+                                                device, generator, document_spans, document_cumulative)
+            paired_contained_windows.append(positions)
         else:
             batch = sample_batch(tokens, args.batch_size, args.sequence_length,
                                  device, generator)
@@ -840,6 +898,8 @@ def main() -> None:
         "attention_window": args.attention_window,
         "paired_attention_reset": paired_reset,
         "paired_window_hashes": paired_window_hashes if paired_reset is not None else None,
+        "paired_document_index_sha256": document_index_sha,
+        "paired_contained_windows": paired_contained_windows if args.paired_document_contained else None,
         "model": model.state_dict(),
         "optimizer": optimizer.state_dict(),
         "step": start_step + args.steps,
