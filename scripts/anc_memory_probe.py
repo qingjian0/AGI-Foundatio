@@ -39,7 +39,8 @@ class Memory(LM):
         prefix = torch.stack((k,v), dim=-1).flatten(1)
         seq = torch.cat((prefix,q[:,None]),1).T
         logits, direct, _, _ = super().forward(seq, True)
-        if not self.training and seq.size(0) > 11:
+        self.last_chunk_error = 0.0
+        if not self.training:
             all_direct = []
             for width in (3, 7, 11):
                 state = self.w.new_zeros(len(k), 8, 4)
@@ -52,9 +53,11 @@ class Memory(LM):
                     state = y[-1]
                 last = self.head(state.flatten(1))
                 torch.testing.assert_close(last, logits[-1], atol=1e-9, rtol=0)
+                self.last_chunk_error = max(
+                    self.last_chunk_error, (last - logits[-1]).abs().max().item())
                 all_direct.extend(flags)
             logits = last[None]
-            direct = int(all(all_direct))
+            direct = int(bool(direct) and all(all_direct))
         if mode == 'off':
             return logits[-1], direct
         if mode == 'rotate':
@@ -417,13 +420,29 @@ def sparse_slot_contract(seed, device="cpu"):
                    gradient_error=max((l-r).abs().max().item()
                                       for l,r in zip(expected,actual))),flush=True)
     target_device = torch.device(device)
-    initial = torch.randn(2, 32, 4, generator=rng, dtype=torch.double,
-                           device=target_device, requires_grad=True)
-    empty = slot_sparse_scan(
-        torch.empty(2, 0, dtype=torch.long, device=target_device),
-        torch.empty(2, 0, 4, device=target_device),
-        torch.empty(2, 0, 1, device=target_device), initial)
+    # rng is a CPU generator. Draw on CPU before moving to the target
+    # device; passing it directly to CUDA torch.randn is invalid.
+    initial = torch.randn(2, 32, 4, generator=rng, dtype=torch.double).to(
+        target_device).requires_grad_()
+    empty_ids = torch.empty(2, 0, dtype=torch.long, device=target_device)
+    empty_values = initial.new_empty(2, 0, 4).requires_grad_()
+    empty_beta = initial.new_empty(2, 0, 1).requires_grad_()
+    empty = slot_sparse_scan(empty_ids, empty_values, empty_beta, initial)
     assert empty is initial
+    # Empty state transition must be the identity and preserve the
+    # cotangent of the initial state for every analytic VJP backend.
+    cotangent = torch.randn(initial.shape, generator=rng,
+                            dtype=torch.double).to(target_device)
+    for backend in (SlotAdjoint, SlotParallelAdjoint, SlotBidirectionalAdjoint):
+        result = backend.apply(empty_ids, empty_values, empty_beta, initial)
+        torch.testing.assert_close(result, initial, atol=0, rtol=0)
+        gv, gb, gi = torch.autograd.grad(
+            result, (empty_values, empty_beta, initial), cotangent)
+        assert gv.shape == empty_values.shape and gv.numel() == 0
+        assert gb.shape == empty_beta.shape and gb.numel() == 0
+        torch.testing.assert_close(gi, cotangent, atol=0, rtol=0)
+    print(dict(seed=seed, device=str(target_device), empty_vjp_backends=3,
+               initial_cotangent_exact=True), flush=True)
     # Compare dense/sparse forward on a wider workload, avoiding slow
     # sequential reference here. Earlier probes establish both paths' parity.
     from time import perf_counter
@@ -659,6 +678,7 @@ def run(seed):
             r = torch.Generator().manual_seed(907+n)
             totals = torch.zeros(6,dtype=torch.long)
             accepted = 0
+            peak_chunk_logit_error = 0.0
             for _ in range(8):
                 k,v,q,u = draw(r,32,n)
                 rows = torch.arange(len(q))
@@ -675,29 +695,51 @@ def run(seed):
                 swap = v.clone()
                 swap[rows,first], swap[rows,last] = new, old
                 def predict(vals,query,mode='on'):
-                    nonlocal accepted
+                    nonlocal accepted, peak_chunk_logit_error
                     logits,ok = m(k,vals,query,mode)
                     expected,ok_ref = reference(k,vals,query,mode)
+                    peak_chunk_logit_error = max(peak_chunk_logit_error,
+                        m.last_chunk_error, reference.last_chunk_error)
                     assert ok == ok_ref
                     torch.testing.assert_close(logits,expected,atol=1e-9,rtol=0)
                     assert torch.isfinite(logits).all()
                     accepted += ok
                     return logits.argmax(-1)
-                # Query a carried state without replaying the original prefix.
+                # Query the state without replaying the prefix. Check both
+                # the historical fixed segmentation and independently drawn,
+                # variable boundaries including an explicit empty chunk.
                 carried = None
                 for kc, vc in zip(k.split(3,1),v.split(3,1)):
                     carried = m.write_slots(kc,vc,carried)
+                partition_rng = torch.Generator().manual_seed(
+                    14000 + 10*seed + n + int(shuffled)*100 + _)
+                variable = m.write_slots(k[:, :0], v[:, :0])
+                start = 0
+                while start < k.size(1):
+                    width = int(torch.randint(1, 8, (), generator=partition_rng))
+                    stop = min(start + width, k.size(1))
+                    variable = m.write_slots(k[:, start:stop], v[:, start:stop], variable)
+                    unchanged = m.write_slots(k[:, :0], v[:, :0], variable)
+                    assert unchanged is variable
+                    start = stop
+                torch.testing.assert_close(variable, carried, atol=1e-9, rtol=0)
                 assert (m.read_slots(carried,q).argmax(-1)+128 == new).all()
                 assert (m.read_slots(carried,u).argmax(-1)+128 == kept).all()
+                assert (m.read_slots(variable,q).argmax(-1)+128 == new).all()
+                assert (m.read_slots(variable,u).argmax(-1)+128 == kept).all()
                 p = predict(v,q)
                 hit = p==new
                 totals += torch.stack([hit,p==old,hit & (predict(swap,q)==old),
                     predict(v,u)==kept,predict(v,q,'off')==new,
                     predict(v,q,'rotate')==new]).sum(1)
-            print(dict(seed=seed,shuffled=shuffled,keys=n,maps=256,train_direct=direct,all_chunks_direct=accepted,
+            print(dict(seed=seed,shuffled=shuffled,keys=n,maps=256,train_direct=direct,
+                       train_direct_denominator=80,all_chunks_direct=accepted,
+                       all_chunks_direct_denominator=40,
+                       peak_chunk_logit_error=peak_chunk_logit_error,
                        counts=dict(zip(('new','stale','both_orders','retain','off','rotate'),
                                        totals.tolist()))),flush=True)
             assert direct == 80 and accepted == 40
+            assert peak_chunk_logit_error <= 1e-9
             assert totals[:4].tolist() == [256,0,256,256]
             assert totals[4] <= 25 and totals[5] == 0
 
