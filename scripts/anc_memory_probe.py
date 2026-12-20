@@ -315,6 +315,28 @@ def sparse_slot_contract(seed):
         remat_bytes = saved_bytes(lambda: checkpoint(
             SlotBidirectionalAdjoint.apply, idx, *args, use_reentrant=False))
         print("slot_saved_storage_bytes", idx.shape, full_bytes, remat_bytes)
+        import time as _clock
+        import statistics as _stats
+        def measure(fn):
+            def sync():
+                if idx.is_cuda:
+                    torch.cuda.synchronize(idx.device)
+            for _ in range(2):
+                torch.autograd.grad(fn(), args, cotangent)
+            samples = []
+            for _ in range(5):
+                sync()
+                start = _clock.perf_counter()
+                torch.autograd.grad(fn(), args, cotangent)
+                sync()
+                samples.append(_clock.perf_counter()-start)
+            return _stats.median(samples)
+        full_time = measure(lambda: SlotBidirectionalAdjoint.apply(idx, *args))
+        remat_time = measure(lambda: checkpoint(
+            SlotBidirectionalAdjoint.apply, idx, *args, use_reentrant=False))
+        print("slot_adjoint_timing", tuple(idx.shape), str(idx.device),
+              full_time, remat_time, full_bytes, remat_bytes)
+
         rematerialized = checkpoint(SlotBidirectionalAdjoint.apply, idx, *args,
                                     use_reentrant=False)
         torch.testing.assert_close(rematerialized, y, atol=1e-9, rtol=0)
