@@ -85,22 +85,23 @@ def run(seed):
         torch.testing.assert_close(torch.cat(chunk_logits), full_logits,
                                    atol=1e-9, rtol=0)
     full_logits, _, _ = b(tokens, True)
-    chunk_logits = []
-    state = None
-    for chunk in tokens.split(7):
-        logits, _, state = b(chunk, True, state)
-        chunk_logits.append(logits)
-    chunked_logits = torch.cat(chunk_logits)
-    torch.testing.assert_close(chunked_logits, full_logits, atol=1e-9, rtol=0)
     probe = torch.randn_like(full_logits)
     full_grads = torch.autograd.grad((full_logits * probe).sum(), tuple(b.parameters()))
-    chunked_grads = torch.autograd.grad((chunked_logits * probe).sum(), tuple(b.parameters()))
-    stream_grad_error = max(
-        (full - chunked).abs().max().item()
-        for full, chunked in zip(full_grads, chunked_grads)
-    )
-    for full, chunked in zip(full_grads, chunked_grads):
-        torch.testing.assert_close(full, chunked, atol=1e-8, rtol=0)
+    stream_grad_error = 0.
+    for width in (1, 7, 13, 64):
+        chunk_logits = []
+        state = None
+        for chunk in tokens.split(width):
+            logits, _, state = b(chunk, True, state)
+            chunk_logits.append(logits)
+        chunked_logits = torch.cat(chunk_logits)
+        torch.testing.assert_close(chunked_logits, full_logits, atol=1e-9, rtol=0)
+        chunked_grads = torch.autograd.grad(
+            (chunked_logits * probe).sum(), tuple(b.parameters()))
+        for full, chunked in zip(full_grads, chunked_grads):
+            torch.testing.assert_close(full, chunked, atol=1e-8, rtol=0)
+            stream_grad_error = max(
+                stream_grad_error, (full - chunked).abs().max().item())
     assert direct == 32 and accepted and after < before
     print(dict(seed=seed, params=sum(p.numel() for p in a.parameters()),
                direct=direct, initial_bpb=before, final_bpb=after,
