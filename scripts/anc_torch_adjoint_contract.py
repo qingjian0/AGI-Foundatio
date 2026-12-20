@@ -39,13 +39,19 @@ def reference(x,w,h):
     return torch.stack(ys)
 
 def test():
+    import os
+
+    device = "cuda" if os.environ.get("ANC_CUDA_CONTRACT") == "1" else "cpu"
+    if device == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("ANC_CUDA_CONTRACT=1 requires CUDA")
+    print("adjoint device", device, torch.cuda.get_device_name() if device == "cuda" else "CPU")
     torch.set_num_threads(1)
     for seed in (17,29,43):
         torch.manual_seed(seed)
         for n in (1,17,128):
-            x = torch.randn(n,2,3,4,dtype=torch.float64).requires_grad_()
-            w = (torch.randn(n,2,3,4,4,dtype=x.dtype)*.3).requires_grad_()
-            h = torch.randn(2,3,4,dtype=x.dtype).requires_grad_()
+            x = torch.randn(n,2,3,4,device=device,dtype=torch.float64).requires_grad_()
+            w = (torch.randn(n,2,3,4,4,device=device,dtype=x.dtype)*.3).requires_grad_()
+            h = torch.randn(2,3,4,device=device,dtype=x.dtype).requires_grad_()
             args = (x,w,h)
             ref = reference(*args)
             out = Recurrence.apply(*args)
