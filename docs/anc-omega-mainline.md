@@ -18,7 +18,8 @@ contracts, and checkpoint replay passed
 [CI 50600365404](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50600365404).
 The accompanying tiny document control used one seed, 768 processed bytes per
 arm, and 7,552/7,560 parameters; it is a pipeline check, not pretraining evidence
-or a model promotion decision. The formal 100M model is untrained.
+or a model promotion decision. A later [full-size CPU smoke](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50600884506) actually allocated and updated all 99,807,776 parameters (8 real document byte tokens, one AdamW step, 0.667 s, peak process RSS 2,175,612 KiB). Held-out BPB worsened from 7.887 to 16.774; this is evidence of successful execution and inadequate one-step tiny-batch training quality, not a promotion. The formal 100M model is not pretrained.
+The Kaggle entry defaults to ANC and pins the tested integrated trainer at b6a5234. It remains blocked by pending source approvals and missing formal release; the legacy evaluator cannot load ANC and must not report invented scores.
 
 ## Research intake
 

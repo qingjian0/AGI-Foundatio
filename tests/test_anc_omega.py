@@ -76,6 +76,40 @@ def test_scan_contraction_and_autograd():
     assert torch.autograd.gradcheck(grouped_tanh_scan, (x, w, h0))
 
 
+def test_exact_torch_operator_against_certified_numpy_oracle():
+    """One mathematical operator: shared W PyTorch vs time-varying NumPy oracle."""
+    np = pytest.importorskip("numpy")
+    from scripts.anc_certified_scan import adjoint, serial, serial_grad, solve
+
+    torch.manual_seed(53)
+    batch, length, groups, dim = 2, 13, 3, 4
+    x = torch.randn(batch, length, groups, dim, dtype=torch.float64, requires_grad=True)
+    raw = torch.randn(groups, dim, dim, dtype=torch.float64)
+    w = bounded_recurrent_weight(raw, 0.85).detach().requires_grad_(True)
+    h0 = torch.randn(batch, groups, dim, dtype=torch.float64, requires_grad=True)
+    h, _ = grouped_tanh_scan(x, w, h0)
+    upstream = torch.randn_like(h)
+    (h * upstream).sum().backward()
+
+    xn = x.detach().transpose(0, 1).numpy()
+    wn = np.broadcast_to(w.detach().numpy(), (length, batch, groups, dim, dim))
+    h0n = h0.detach().numpy()
+    gn = upstream.transpose(0, 1).numpy()
+    exact = serial(xn, wn, h0n)
+    dx, dw, dh0 = serial_grad(exact, wn, h0n, gn)
+    np.testing.assert_allclose(h.detach().transpose(0, 1).numpy(), exact, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(x.grad.transpose(0, 1).numpy(), dx, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(w.grad.numpy(), dw.sum(axis=(0, 1)), rtol=0, atol=1e-12)
+    np.testing.assert_allclose(h0.grad.numpy(), dh0, rtol=0, atol=1e-12)
+
+    result = solve(xn, wn, h0n)
+    vjp = adjoint(xn, wn, h0n, gn, result)
+    np.testing.assert_allclose(result.h, exact, rtol=0, atol=1.02e-10)
+    np.testing.assert_allclose(vjp.dx, dx, rtol=0, atol=1.002e-8)
+    np.testing.assert_allclose(vjp.dw, dw, rtol=0, atol=1.002e-8)
+    np.testing.assert_allclose(vjp.dh0, dh0, rtol=0, atol=1.002e-8)
+
+
 @pytest.mark.parametrize("chunk", [1, 3, 8, 16])
 def test_model_causality_and_streaming(tmp_path, chunk):
     _, candidate = tiny_candidate(tmp_path)
@@ -333,3 +367,21 @@ def test_full_size_anc_repository_document_step():
         "train_sha256": hashlib.sha256(raw).hexdigest(),
         "heldout_sha256": hashlib.sha256(heldout).hexdigest(),
     }, sort_keys=True), flush=True)
+
+
+def test_cloud_entry_notebook_compiles_and_defaults_to_anc():
+    notebook = json.loads(
+        (ROOT / "notebooks/agi100m_phone_cloud_training.ipynb").read_text(encoding="utf-8")
+    )
+    assert notebook["nbformat"] == 4
+    cells = notebook["cells"]
+    assert len({c["id"] for c in cells}) == len(cells)
+    code = []
+    for cell in cells:
+        if cell["cell_type"] == "code":
+            source = "".join(cell["source"])
+            compile(source, cell["id"], "exec")
+            code.append(source)
+    assert any('MODEL_FAMILY = "anc_omega"' in source for source in code)
+    assert any("validate_release_manifest" in source for source in code)
+    assert any("blocked_unsupported_model_family" in source for source in code)
