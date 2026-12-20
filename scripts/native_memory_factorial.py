@@ -255,9 +255,9 @@ def main():
     args = p.parse_args()
     torch.set_num_threads(1)
     for randomized in (True,):
-        for record_slots in (False, True):
+        for balance_roles in (False, True):
             torch.manual_seed(args.seed)
-            model = QuerySeparatedLM(record_slots)
+            model = QuerySeparatedLM(True)
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
             rng = random.Random(args.seed + 321)
             layout_rng = random.Random(args.seed + 7333)
@@ -280,7 +280,21 @@ def main():
                 assert (pair_ids[:, 0] != pair_ids[:, 1]).all()
                 own = pair_logits.gather(-1, pair_ids.unsqueeze(-1)).squeeze(-1)
                 swapped = pair_logits.gather(-1, pair_ids.flip(1).unsqueeze(-1)).squeeze(-1)
-                loss = loss + F.softplus(1. - (own - swapped)).mean()
+                updated_contrast = F.softplus(1. - (own - swapped)).mean()
+                if balance_roles:
+                    unchanged_logits = logits.reshape(-1, 4, logits.size(-1))[:, 2:]
+                    unchanged_ids = y.reshape(-1, 4)[:, 2:]
+                    assert torch.equal(unchanged_ids[:, 0], unchanged_ids[:, 1])
+                    assert (unchanged_ids != pair_ids).all()
+                    unchanged_own = unchanged_logits.gather(-1, unchanged_ids.unsqueeze(-1))
+                    # Same target labels already used by CE are wrong alternatives
+                    # for the unchanged key; use the same two for both twins.
+                    negatives = unchanged_logits.gather(
+                        -1, pair_ids[:, None, :].expand(-1, 2, -1))
+                    unchanged_contrast = F.softplus(1. - (unchanged_own - negatives)).mean()
+                    loss = loss + .5 * (updated_contrast + unchanged_contrast)
+                else:
+                    loss = loss + updated_contrast
                 predictions += y.numel()
                 opt.zero_grad()
                 loss.backward()
@@ -308,7 +322,7 @@ def main():
                 for m in ('aligned', 'off', 'rotated_values')}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
-                                  record_slots=record_slots,
+                                  record_slots=True, balance_roles=balance_roles,
                                   parameters=sum(p.numel() for p in model.parameters()),
                                   results=result)), flush=True)
 
