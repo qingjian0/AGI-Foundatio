@@ -30,8 +30,9 @@ def _candidate() -> dict:
 
 @pytest.mark.parametrize("length", [1, 7, 17, 65])
 @pytest.mark.parametrize("newton", [False, True])
+@pytest.mark.parametrize("serial_backward", [False, True])
 def test_full_model_tree_vjp_matches_serial_with_nonuniform_upstream(
-    length: int, newton: bool, monkeypatch: pytest.MonkeyPatch,
+    length: int, newton: bool, serial_backward: bool, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Compare all parameter gradients under token-varying CE and state losses."""
     torch.set_num_threads(1)
@@ -39,7 +40,9 @@ def test_full_model_tree_vjp_matches_serial_with_nonuniform_upstream(
     serial = ANCOmegaModel(
         _candidate(), activation_checkpoint_chunk_size=None,
     ).double()
-    parallel = copy.deepcopy(serial).use_tree_adjoint(True, newton=newton)
+    parallel = copy.deepcopy(serial).use_tree_adjoint(
+        True, newton=newton, serial_backward=serial_backward,
+    )
     tokens = torch.randint(0, 256, (2, length))
     targets = torch.randint(0, 256, (2, length))
     token_weights = torch.linspace(0.2, 1.7, length, dtype=torch.float64)[None, :]
