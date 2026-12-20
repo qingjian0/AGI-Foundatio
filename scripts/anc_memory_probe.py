@@ -107,10 +107,9 @@ def run(seed):
             print(dict(seed=seed,shuffled=shuffled,keys=n,maps=256,train_direct=direct,all_chunks_direct=accepted,
                        counts=dict(zip(('new','stale','both_orders','retain','off','rotate'),
                                        totals.tolist()))),flush=True)
-            if not shuffled:
-                assert direct == 80 and accepted == 40
-                assert totals[:4].tolist() == [256,0,256,256]
-                assert totals[4] <= 25 and totals[5] == 0
+            assert direct == 80 and accepted == 40
+            assert totals[:4].tolist() == [256,0,256,256]
+            assert totals[4] <= 25 and totals[5] == 0
 
 
 if __name__ == '__main__':
