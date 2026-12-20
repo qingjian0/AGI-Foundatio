@@ -1,0 +1,36 @@
+name: ANC full-model gradient parity
+
+on:
+  pull_request:
+    paths:
+      - "src/agi_ai/anc_omega.py"
+      - "tests/test_anc_omega_tree_gradient_parity.py"
+      - ".github/workflows/anc-gradient-parity.yml"
+  push:
+    branches: ["research/anc-model-gradient-parity-v1"]
+    paths:
+      - "src/agi_ai/anc_omega.py"
+      - "tests/test_anc_omega_tree_gradient_parity.py"
+      - ".github/workflows/anc-gradient-parity.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  model-gradient-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "torch==2.7.1" --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m ruff check src/agi_ai/anc_omega.py tests/test_anc_omega_tree_gradient_parity.py
+      - run: python -m pytest tests/test_anc_omega_tree_gradient_parity.py tests/test_anc_omega.py -q
