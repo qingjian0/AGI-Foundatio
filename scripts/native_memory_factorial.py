@@ -67,6 +67,7 @@ def metric(model, fact_held, query_held, overwrite, mode, pool=KEYS):
     cases = [paired(rng, fact_held, query_held, overwrite, pool) for _ in range(96)]
     x, y = encode([p for group, _, _ in cases for p in group])
     model.enabled = mode != "off"
+    model.erase_off = mode == "erase_off"
     handle = None
     if mode == "rotated_values":
         handle = model.v.register_forward_hook(lambda _m, _i, out: out.roll(1, 1))
@@ -220,6 +221,7 @@ class QuerySeparatedLM(RetrievalLM):
         self.record_slots = record_slots
         self.entity_keys = True
         self.decouple_erase = decouple_erase
+        self.erase_off = False
         self.erase_transform = torch.nn.Parameter(torch.eye(32))
         self.recency = torch.nn.Parameter(torch.zeros(()))
 
@@ -256,21 +258,20 @@ class QuerySeparatedLM(RetrievalLM):
             starts = chars[:, :, :3][spans].reshape(tokens.size(0) * 4, 3)
             key_input = self.hidden(starts)[:, -1].reshape_as(history)
         k = F.normalize(self.k(key_input), dim=-1)
-        scores = (q[:, None] * k).sum(-1) * 16
-        ordinal = torch.arange(4, device=tokens.device).expand(tokens.size(0), -1)
-        scores = scores + self.recency * (ordinal - 1.5)
-        # A later slot can reduce the surviving weight of an earlier one.
-        # No name equality, latest selector, output labels or hard write mask.
-        # Same transform is trainable in both arms; only tying differs.
-        erase_queries = F.normalize(k @ self.erase_transform, dim=-1)
-        erase_keys = k if self.decouple_erase else erase_queries
-        affinities = erase_keys @ erase_queries.transpose(-1, -2)
-        erase_logits = 8 * (affinities - .5)
-        later = torch.ones(4, 4, dtype=torch.bool, device=tokens.device).triu(1)
-        log_survival = torch.where(later, F.logsigmoid(-erase_logits), 0.).sum(-1)
-        scores = scores + log_survival
-        r = scores.softmax(1)
-        retrieved = (r.unsqueeze(-1) * self.v(history)).sum(1)
+        # The four causal records update persistent state in input order.
+        # Each new record writes a residual and erases the prediction retrieved
+        # along its address. Read receives the resulting state only.
+        transformed = F.normalize(k @ self.erase_transform, dim=-1)
+        write_keys = k if self.decouple_erase else transformed
+        values = self.v(history)
+        state = values.new_zeros(tokens.size(0), values.size(-1), values.size(-1))
+        for i in range(4):
+            erase_query = transformed[:, i]
+            prediction = (erase_query.unsqueeze(1) @ state)[:, 0]
+            delta = values[:, i] if self.erase_off else values[:, i] - prediction
+            strength = torch.sigmoid(self.recency * (i - 1.5))
+            state = state + strength * write_keys[:, i, :, None] * delta[:, None, :]
+        retrieved = (q.unsqueeze(1) @ state)[:, 0]
         final = query + self.gate(query).sigmoid() * retrieved
         # Only the final prediction is used in this benchmark.
         return (self.norm(final) @ self.emb.weight.T)[:, None, :]
@@ -343,11 +344,11 @@ def main():
                     for i, j in ((0,1),(2,3)):
                         assert torch.equal(model(probe[i:i+1]), model(probe[j:j+1]))
             result = {f"fact_{int(f)}_query_{int(q)}_overwrite_{int(o)}":
-                      {m: metric(model, f, q, o, m) for m in ("aligned", "off", "rotated_values")}
+                      {m: metric(model, f, q, o, m) for m in ("aligned", "off", "rotated_values", "erase_off")}
                       for f in (False, True) for q in (False, True) for o in (False, True)}
             result['new_names_new_surface'] = {
                 m: metric(model, True, True, True, m, NEW_KEYS)
-                for m in ('aligned', 'off', 'rotated_values')}
+                for m in ('aligned', 'off', 'rotated_values', 'erase_off')}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
                                   record_slots=True, balance_roles=True, entity_keys=True, decouple_erase=decouple_erase,
