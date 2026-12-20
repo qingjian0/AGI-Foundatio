@@ -31,7 +31,6 @@ from agi_ai.anc_omega import (
     load_anc_omega_config,
     newton_states,
 )
-from scripts import train_agi_100m_linear_attention as trainer
 
 
 def _sync(device: torch.device) -> None:
@@ -135,7 +134,23 @@ def run(
         torch.cuda.manual_seed_all(seed)
         torch.cuda.reset_peak_memory_stats(device)
 
-    manifest, candidate = trainer.load_model_candidate(MANIFEST)
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    architecture = manifest["architecture"]
+    candidate = {
+        "family": manifest["family"],
+        "parameter_target": manifest["target_trainable_parameters"],
+        "parameter_tolerance_pct": manifest["parameter_tolerance_pct"],
+        "factors": {
+            "recurrent_update": architecture["recurrent_update"],
+            "position": architecture["position"],
+            "hidden_width": architecture["hidden_width"],
+            "group_dim": architecture["group_dim"],
+            "feed_forward_width": architecture["feed_forward_width"],
+            "depth": architecture["layer_count"],
+            "context": architecture["context_length"],
+            "contraction_bound": architecture["contraction_bound"],
+        },
+    }
     config = load_anc_omega_config(candidate)
     std = 0.5 / math.sqrt(config.group_dim)
     weights: list[Tensor] = []
