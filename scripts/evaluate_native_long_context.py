@@ -25,7 +25,7 @@ def main():
     dirty = subprocess.check_output(["git","-C",str(a.repo),"status","--porcelain","--untracked-files=no"],text=True)
     assert not dirty and rev == m["trainer_pin"] == r["trainer_sha"]
     assert sha(a.archive) == m["archive_sha256"] == r["source_archive_sha256"]
-    assert r["seed"] == m["seed"] and r["steps"] == m["steps"] and r["sequence_length"] == m["train_context"]
+    assert r["seed"] in m.get("seeds", [m["seed"]]) and r["steps"] == m["steps"] and r["sequence_length"] == m["train_context"]
     assert r["rematerialization_policy"] == "eager" and r["attention_window"] == a.window
     assert not r["test_evaluated"] and r["reversible_tokenizer"]
     if a.eval_reset:
@@ -101,7 +101,9 @@ def main():
                            "scored_targets":n,"true_bits_per_token":scores[0],
                            "substituted_bits_per_token":scores[1],"substitution_delta":scores[1]-scores[0]})
     report=dict(training_attention_reset=r.get("paired_attention_reset"), eval_attention_reset=a.eval_reset,
-                paired_window_hashes=r.get("paired_window_hashes"), panel_sha256=sha(a.panel), window=a.window, seed=r["seed"], train_steps=r["steps"],
+                paired_window_hashes=r.get("paired_window_hashes"),
+                paired_document_index_sha256=r.get("paired_document_index_sha256"),
+                paired_contained_windows=r.get("paired_contained_windows"), panel_sha256=sha(a.panel), window=a.window, seed=r["seed"], train_steps=r["steps"],
                 train_targets=r["tokens_seen"], train_context=r["sequence_length"], eval_context=ctx,
                 tokenizer_sha256=r["tokenizer_sha256"], tokenizer_profile_sha256=r["tokenizer_profile_sha256"],
                 trainer_sha=rev, fitting_splits=r["splits"], sealed_test_scored=False,
