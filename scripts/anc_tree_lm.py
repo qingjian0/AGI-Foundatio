@@ -199,8 +199,8 @@ def run(seed, device="cpu"):
                 stream_grad_error, (full - chunked).abs().max().item())
     assert direct == 32 and accepted and after < before
     print({"seed": seed, "params": sum(p.numel() for p in a.parameters()),
-               direct=direct, initial_bpb=before, final_bpb=after,
-               stream_grad_error=stream_grad_error, peak=peak))
+           "direct": direct, "initial_bpb": before, "final_bpb": after,
+           "stream_grad_error": stream_grad_error, "peak": peak})
 
 
 def run_integral_candidate(seed, device="cpu"):
@@ -251,11 +251,10 @@ def run_integral_candidate(seed, device="cpu"):
             stream_grad_error = max(
                 stream_grad_error, (full - streamed).abs().max().item())
     print({"candidate": "ANC-CIM", "control": "matched affine readout", "seed": seed,
-               "params": sum(p.numel() for p in model.parameters(}),
-               initial_bpb=before, final_bpb=after,
-               control_initial_bpb=control_before,
-               control_final_bpb=control_after,
-               stream_grad_error=stream_grad_error), flush=True)
+           "params": sum(p.numel() for p in model.parameters()),
+           "initial_bpb": before, "final_bpb": after,
+           "control_initial_bpb": control_before, "control_final_bpb": control_after,
+           "stream_grad_error": stream_grad_error}, flush=True)
 
 
 def run_task_adapter_contract(device="cpu"):
@@ -328,8 +327,8 @@ def run_task_adapter_contract(device="cpu"):
                 "final_loss_nats_per_byte": final_loss,
             }
     print({"task_adapter": "ANC, ANC-CIM, and matched control",
-               "parameter_counts": parameter_counts, "device": device, "stream": True,
-               "delayed_retrieval_pilot": pilot_results}, flush=True)
+           "parameter_counts": parameter_counts, "device": device, "stream": True,
+           "delayed_retrieval_pilot": pilot_results}, flush=True)
 
 
 if __name__ == '__main__':
