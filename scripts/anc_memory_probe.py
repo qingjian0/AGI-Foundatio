@@ -300,6 +300,21 @@ def sparse_slot_contract(seed):
         torch.testing.assert_close(analytic, y, atol=1e-9, rtol=0)
         analytic_grads = torch.autograd.grad(analytic, args, cotangent)
         from torch.utils.checkpoint import checkpoint
+        def saved_bytes(fn):
+            sizes = {}
+            def pack(t):
+                storage = t.untyped_storage()
+                if storage.nbytes():
+                    sizes[(str(t.device), storage.data_ptr())] = storage.nbytes()
+                return t
+            with torch.autograd.graph.saved_tensors_hooks(pack, lambda t: t):
+                result = fn()
+            torch.autograd.grad(result, args, cotangent)
+            return sum(sizes.values())
+        full_bytes = saved_bytes(lambda: SlotBidirectionalAdjoint.apply(idx, *args))
+        remat_bytes = saved_bytes(lambda: checkpoint(
+            SlotBidirectionalAdjoint.apply, idx, *args, use_reentrant=False))
+        print("slot_saved_storage_bytes", idx.shape, full_bytes, remat_bytes)
         rematerialized = checkpoint(SlotBidirectionalAdjoint.apply, idx, *args,
                                     use_reentrant=False)
         torch.testing.assert_close(rematerialized, y, atol=1e-9, rtol=0)
