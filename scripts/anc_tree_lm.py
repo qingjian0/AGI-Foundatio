@@ -13,13 +13,16 @@ class LM(nn.Module):
         self.w = nn.Parameter(torch.randn(8, 4, 4) * .08)
         self.head = nn.Linear(32, 256)
 
-    def forward(self, tokens, tree):
+    def forward(self, tokens, tree, state=None):
         t, b = tokens.shape
         x = self.embed(tokens).reshape(t, b, 8, 4)
         w = self.w.expand(t, b, -1, -1, -1)
-        h = x.new_zeros(b, 8, 4)
-        y, ok = Tree.apply(x, w, h, 9) if tree else (reference(x, w, h), 0)
-        return self.head(y.flatten(2)), int(ok)
+        if state is None:
+            state = x.new_zeros(b, 8, 4)
+        elif state.shape != (b, 8, 4):
+            raise ValueError(f"state must have shape {(b, 8, 4)}")
+        y, ok = Tree.apply(x, w, state, 9) if tree else (reference(x, w, state), 0)
+        return self.head(y.flatten(2)), int(ok), y[-1]
 
 
 def batch(start):
@@ -29,7 +32,7 @@ def batch(start):
 
 
 def loss(model, data, tree):
-    logits, ok = model(data[:-1], tree)
+    logits, ok, _ = model(data[:-1], tree)
     return nn.functional.cross_entropy(logits.flatten(0, 1), data[1:].flatten()), ok
 
 
@@ -72,6 +75,15 @@ def run(seed):
         altered[16:] = (altered[16:]+1)%256
         check_prefix = b(val, True)[0][:16]
         torch.testing.assert_close(check_prefix, b(altered, True)[0][:16], atol=1e-9, rtol=0)
+        tokens = val[:-1]
+        full_logits, _, _ = b(tokens, True)
+        chunk_logits = []
+        state = None
+        for chunk in tokens.split(7):
+            logits, _, state = b(chunk, True, state)
+            chunk_logits.append(logits)
+        torch.testing.assert_close(torch.cat(chunk_logits), full_logits,
+                                   atol=1e-9, rtol=0)
     assert direct == 32 and accepted and after < before
     print(dict(seed=seed, params=sum(p.numel() for p in a.parameters()),
                direct=direct, initial_bpb=before, final_bpb=after, peak=peak))
