@@ -143,6 +143,23 @@ class ANCEvidenceIVFIndex:
             keys[self.ids[start:end].long()] = decoded
         return keys
 
+    @staticmethod
+    def _merge_topk(
+        left_scores: Tensor,
+        left_ids: Tensor,
+        right_scores: Tensor,
+        right_ids: Tensor,
+        *,
+        top_k: int,
+    ) -> tuple[Tensor, Tensor]:
+        """Deterministic streaming merge ordered by score desc, ID asc."""
+        scores = torch.cat((left_scores, right_scores))
+        ids = torch.cat((left_ids, right_ids))
+        by_id = torch.argsort(ids, stable=True)
+        by_score = torch.argsort(scores[by_id], descending=True, stable=True)
+        chosen = by_id[by_score[:top_k]]
+        return scores[chosen], ids[chosen]
+
     def search(
         self,
         query: Tensor,
@@ -178,8 +195,8 @@ class ANCEvidenceIVFIndex:
         probe_limit = self.occupied_clusters if adaptive else min_probes
         effective_k = min(top_k, self.n)
 
-        score_parts: list[Tensor] = []
-        id_parts: list[Tensor] = []
+        best_scores = torch.empty(0, dtype=torch.float32)
+        best_ids = torch.empty(0, dtype=torch.long)
         scanned = 0
         max_rows = 0
         certified = False
@@ -189,40 +206,49 @@ class ANCEvidenceIVFIndex:
             cluster_id = int(ordered_clusters[cluster_position])
             lo = int(self.offsets[cluster_id])
             hi = int(self.offsets[cluster_id + 1])
+
+            # Keep only the cluster-local top-k as blocks are decoded. The
+            # working set is O(block_size + k), even for a very large list.
+            cluster_best_scores = torch.empty(0, dtype=torch.float32)
+            cluster_best_ids = torch.empty(0, dtype=torch.long)
             for start in range(lo, hi, self.block_size):
                 end = min(start + self.block_size, hi)
                 decoded = self._decode(self.code[start:end])
-                scores = decoded @ query
-                score_parts.append(scores)
-                id_parts.append(self.ids[start:end].long())
+                block_scores = decoded @ query
+                block_ids = self.ids[start:end].long()
+                cluster_best_scores, cluster_best_ids = self._merge_topk(
+                    cluster_best_scores,
+                    cluster_best_ids,
+                    block_scores,
+                    block_ids,
+                    top_k=effective_k,
+                )
                 scanned += end - start
                 max_rows = max(max_rows, end - start)
+
+            best_scores, best_ids = self._merge_topk(
+                best_scores,
+                best_ids,
+                cluster_best_scores,
+                cluster_best_ids,
+                top_k=effective_k,
+            )
             probes += 1
 
             if probes == self.occupied_clusters:
                 certified = True
                 break
-            if adaptive and probes >= min_probes:
-                all_scores = torch.cat(score_parts)
-                if all_scores.numel() >= effective_k:
-                    kth_score = torch.topk(all_scores, effective_k).values[-1]
-                    next_upper = ordered_upper[probes]
-                    if float(kth_score) > float(next_upper):
-                        certified = True
-                        break
+            if adaptive and probes >= min_probes and best_scores.numel() >= effective_k:
+                next_upper = ordered_upper[probes]
+                if float(best_scores[-1]) > float(next_upper):
+                    certified = True
+                    break
 
-        if not score_parts:
+        if best_scores.numel() == 0:
             raise RuntimeError("IVF search did not inspect any populated cluster")
-        candidate_scores = torch.cat(score_parts)
-        candidate_ids = torch.cat(id_parts)
-        by_id = torch.argsort(candidate_ids, stable=True)
-        by_score = torch.argsort(
-            candidate_scores[by_id], descending=True, stable=True,
-        )[:effective_k]
-        chosen = by_id[by_score]
         return IVFSearchResult(
-            indices=candidate_ids[chosen],
-            scores=candidate_scores[chosen],
+            indices=best_ids,
+            scores=best_scores,
             stats=IVFSearchStats(
                 probes=probes,
                 scanned=scanned,

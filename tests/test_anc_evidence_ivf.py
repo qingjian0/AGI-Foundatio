@@ -67,6 +67,24 @@ def test_certified_adaptive_probe_is_exact_against_packed_full_scan():
     assert max(total_probes) <= index.occupied_clusters
 
 
+def test_streaming_topk_ties_and_large_list_block_bound():
+    keys = F.normalize(torch.tensor([[1.0, 0.0, 0.0, 0.0]]).repeat(257, 1), dim=-1)
+    index = ANCEvidenceIVFIndex(
+        keys, clusters=4, train_size=64, block_size=7, build_block=32, seed=11,
+    )
+    result = index.search(torch.tensor([1.0, 0.0, 0.0, 0.0]), top_k=5, nprobe=0)
+    assert result.indices.tolist() == [0, 1, 2, 3, 4]
+    assert result.stats.scanned == 257
+    assert result.stats.max_decode_rows <= 7
+    adaptive = index.search(
+        torch.tensor([1.0, 0.0, 0.0, 0.0]),
+        top_k=5, nprobe=1, adaptive=True,
+    )
+    assert adaptive.indices.tolist() == [0, 1, 2, 3, 4]
+    assert adaptive.stats.certified
+    assert adaptive.stats.max_decode_rows <= 7
+
+
 def test_index_compression_staleness_and_write_rebuild():
     torch.manual_seed(37)
     keys = F.normalize(torch.randn(96, 16), dim=-1)
