@@ -19,18 +19,21 @@ class Memory(LM):
         seq = torch.cat((prefix,q[:,None]),1).T
         logits, direct = super().forward(seq, True)
         if not self.training and seq.size(0) > 11:
-            state = self.w.new_zeros(len(k), 8, 4)
-            flags = []
-            for chunk in seq.split(11):
-                x = self.embed(chunk).reshape(len(chunk), len(k), 8, 4)
-                weights = self.w.expand(len(chunk), len(k), -1, -1, -1)
-                y, flag = Tree.apply(x, weights, state, 9)
-                flags.append(int(flag))
-                state = y[-1]
-            last = self.head(state.flatten(1))
-            torch.testing.assert_close(last, logits[-1], atol=1e-9, rtol=0)
+            all_direct = []
+            for width in (3, 7, 11):
+                state = self.w.new_zeros(len(k), 8, 4)
+                flags = []
+                for chunk in seq.split(width):
+                    x = self.embed(chunk).reshape(len(chunk), len(k), 8, 4)
+                    weights = self.w.expand(len(chunk), len(k), -1, -1, -1)
+                    y, flag = Tree.apply(x, weights, state, 9)
+                    flags.append(int(flag))
+                    state = y[-1]
+                last = self.head(state.flatten(1))
+                torch.testing.assert_close(last, logits[-1], atol=1e-9, rtol=0)
+                all_direct.extend(flags)
             logits = last[None]
-            direct = int(all(flags))
+            direct = int(all(all_direct))
         if mode == 'off':
             return logits[-1], direct
         if mode == 'rotate':
