@@ -23,9 +23,7 @@ def chunk_scan(q, k, v, a, b, w, state):
     n = q.shape[-2]
     idx = torch.arange(n, device=a.device)
     after = idx[:, None] > idx[None, :]
-    causal = idx[:, None] >= idx[None, :]
     P = torch.where(after[..., None], a.unsqueeze(-2), 1).cumprod(-3)
-    P = P * causal[..., None]
     A = a.cumprod(-2)
     e = b * k
     eye = torch.eye(n, device=q.device, dtype=q.dtype)
@@ -35,7 +33,7 @@ def chunk_scan(q, k, v, a, b, w, state):
     # L = I + M: V - solve(L, E + M @ V) = solve(L, V - E).
     U = UnitLowerSolve.apply(L, V - E)
     y = torch.einsum("...id,...id,...dv->...iv", q, A, state)
-    y = y + torch.einsum("...id,...ijd,...jd->...ij", q, P, k) @ U
+    y = y + torch.einsum("...id,...ijd,...jd->...ij", q, P, k).tril() @ U
     end = A[..., -1, :, None] * state
     end = end + torch.einsum("...jd,...jd,...jv->...dv", P[..., -1, :, :], k, U)
     return y, end
