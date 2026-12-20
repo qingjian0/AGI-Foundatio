@@ -27,7 +27,7 @@ The search probes clusters in descending upper-bound order and stops only when t
 
 The dedicated CPU workflow runs packed-code/full-probe parity, bounded decode blocks, deterministic tie ordering, adaptive certificate parity against exhaustive packed search, compressed bank mutation/rebuild, serialization round-trip, and a complete ANC query-probe/retrieval/replay path. It also runs three seeds at 100K and 1M synthetic clustered addresses, comparing 1/4/16/64 probes and certified adaptive probing.
 
-The scaling study reports target Top-1, packed full-scan agreement, scanned fraction, resident index bytes versus an FP32 key matrix, build time and per-query latency. Synthetic vectors do not establish language retrieval or an ANC long-context capability.
+The first v1 scale run used an unnormalized Gaussian perturbation and returned zero target hits at every size; those target-accuracy values are invalid as a useful comparison and are not promoted. It did show that the certificate was exact but scanned about 99% of 100K/1M records, so it did not provide a speed win. The follow-up benchmark now uses unit-sphere perturbations matching the prior NumPy study, doubles the coarse partition count to 512, doubles the centroid-training sample to 32,768, and adds nprobe=128. Its result will determine whether this index merits promotion. Synthetic vectors still do not establish language retrieval or an ANC long-context capability.
 
 ## Research alignment
 

@@ -28,18 +28,16 @@ def run(seed: int, n: int, queries: int, dimension: int = 32) -> dict[str, Any]:
     generator = torch.Generator(device="cpu").manual_seed(seed)
     prototypes = _unit(torch.randn(256, dimension, generator=generator))
     labels = torch.randint(256, (n,), generator=generator)
-    keys = _unit(
-        prototypes[labels] + 0.5 * torch.randn(n, dimension, generator=generator),
-    )
+    key_noise = _unit(torch.randn(n, dimension, generator=generator))
+    keys = _unit(prototypes[labels] + 0.5 * key_noise)
     truth = torch.randperm(n, generator=generator)[:queries]
-    query_vectors = _unit(
-        keys[truth] + 0.6 * torch.randn(queries, dimension, generator=generator),
-    )
+    query_noise = _unit(torch.randn(queries, dimension, generator=generator))
+    query_vectors = _unit(keys[truth] + 0.6 * query_noise)
     started = time.perf_counter()
     index = ANCEvidenceIVFIndex(
         keys,
-        clusters=256,
-        train_size=16_384,
+        clusters=512,
+        train_size=32_768,
         block_size=1_024,
         build_block=4_096,
         seed=seed,
@@ -57,6 +55,7 @@ def run(seed: int, n: int, queries: int, dimension: int = 32) -> dict[str, Any]:
         ("nprobe_4", 4, False),
         ("nprobe_16", 16, False),
         ("nprobe_64", 64, False),
+        ("nprobe_128", 128, False),
         ("adaptive_min4", 4, True),
     ]
     rows = []
