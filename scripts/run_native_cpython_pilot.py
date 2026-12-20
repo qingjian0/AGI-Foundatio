@@ -194,13 +194,16 @@ def main():
     parser.add_argument("--profile-warmup-steps", type=int, default=2)
     parser.add_argument("--uninterrupted", action="store_true")
     parser.add_argument("--architecture-window", type=int, choices=(0,64))
+    parser.add_argument('--paired-reset', type=int, choices=(0,128))
     args = parser.parse_args()
+    if args.paired_reset is not None and (args.architecture_window != 0 or args.profile_optimizer):
+        parser.error('Paired reset uses explicit full window, no profiling')
     if args.architecture_window is not None and (
             args.paired_block_policy != "eager" or args.profile_optimizer):
         parser.error("Window comparison requires eager paired policy without profiler")
     if args.profile_sequence is not None and (not args.profile_optimizer or not 2 <= args.profile_sequence <= 2048):
         parser.error('--profile-sequence requires profiling and a length from 2 to 2048')
-    sequence_length = args.profile_sequence or SEQ
+    sequence_length = 512 if args.paired_reset is not None else (args.profile_sequence or SEQ)
     if args.profile_optimizer and not args.paired_block_policy:
         parser.error("--profile-optimizer requires an explicit --paired-block-policy")
     if args.uninterrupted and not args.profile_optimizer:
@@ -221,6 +224,8 @@ def main():
         expected_rev = "14ae9e1258052db41c671d7d932f589cf7f2690f"
     if args.architecture_window is not None:
         expected_rev = "3995a33d8e20102eb354e12d0e19a0a0690b1832"
+    if args.paired_reset is not None:
+        expected_rev = "0816ba77cde5a35330d97d253ba99a37c5cc6ebd"
     if actual != expected_rev or dirty:
         raise ValueError(f"Expected clean trainer revision {expected_rev}")
     if args.steps < 4 or args.steps % 2:
@@ -282,6 +287,8 @@ def main():
     torch.manual_seed(args.seed)
     arch_kwargs = ({"attention_window": args.architecture_window}
                    if args.architecture_window is not None else {})
+    if args.paired_reset is not None:
+        arch_kwargs['attention_reset'] = args.paired_reset
     initial = AGI100MLM(LMConfig(), **arch_kwargs).to(device)
     actual_parameters = sum(p.numel() for p in initial.parameters() if p.requires_grad)
     if actual_parameters != EXPECTED_PARAMETERS:
@@ -309,6 +316,8 @@ def main():
         base_args += ['--rematerialize-blocks']
     if args.architecture_window is not None:
         base_args += ['--attention-window', args.architecture_window]
+    if args.paired_reset is not None:
+        base_args += ['--paired-attention-reset', args.paired_reset]
     def profile_args(segment):
         return (["--profile-optimizer-json", out/f"profile-{segment}.json",
                  "--profile-warmup-steps", args.profile_warmup_steps]
@@ -319,7 +328,7 @@ def main():
     if not args.uninterrupted:
         run(repo, "pretrain_lm100m.py", *base_args, *profile_args("b"), "--resume", log=out / "segment-b.log")
     stored = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    tokens_seen = args.steps * BATCH * (sequence_length - 1)
+    tokens_seen = args.steps * BATCH * (sequence_length - 1 - (3 if args.paired_reset is not None else 0))
     if profile is not None and stored["flat_resume_contract"]["profile_sha256"] != sha(profile):
         raise RuntimeError("Checkpoint failed to bind the reversible tokenizer profile")
     if (stored["step"], stored["tokens_seen"]) != (args.steps, tokens_seen):
@@ -329,6 +338,8 @@ def main():
     final = AGI100MLM(LMConfig(**stored["config"]), **arch_kwargs)
     final.load_state_dict(stored["model"])
     stored_policy = stored.get("rematerialization_policy")
+    stored_reset = stored.get("paired_attention_reset")
+    stored_windows = stored.get("paired_window_hashes")
     del stored
     final = final.to(device)
     end_loss = eval_validation(final)
@@ -370,6 +381,11 @@ def main():
         }
     if args.architecture_window is not None:
         digest['attention_window'] = args.architecture_window
+    if args.paired_reset is not None:
+        if stored_reset != args.paired_reset or len(stored_windows) != args.steps:
+            raise ValueError("Paired reset checkpoint lost policy or window ledger")
+        digest['paired_attention_reset'] = stored_reset
+        digest['paired_window_hashes'] = stored_windows
     if args.profile_optimizer:
         digest['optimizer_profiles'] = [json.loads((out/f"profile-{part}.json").read_text())
                                         for part in ("a",) if args.uninterrupted] if args.uninterrupted else [
