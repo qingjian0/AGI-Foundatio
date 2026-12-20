@@ -9,6 +9,7 @@ import torch
 
 from scripts import evaluate_native_model_capabilities as evaluator
 from scripts import train_agi_100m_linear_attention as trainer
+
 ROOT = Path(__file__).resolve().parents[1]
 ANC_MANIFEST = ROOT / "experiments/architecture-search/agi-100m-anc-omega-reference-v1.json"
 
