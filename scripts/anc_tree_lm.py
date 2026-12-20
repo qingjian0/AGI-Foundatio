@@ -39,7 +39,7 @@ class IntegralCIMLM(LM):
     def __init__(self):
         super().__init__()
         self.decay_logit = nn.Parameter(torch.tensor(2.0))
-        self.read_mix_logit = nn.Parameter(torch.zeros(32))
+        self.read_mix_logit = nn.Parameter(torch.full((32,), 2.1972246))
 
     def forward(self, tokens, tree, state=None):
         fast_state = None if state is None else state[0]
