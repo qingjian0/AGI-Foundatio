@@ -133,6 +133,36 @@ def slot_sparse_scan(indices, values, beta, initial):
     return (retention.unsqueeze(-1) * initial + additions).to(state_dtype)
 
 
+class SlotAdjoint(torch.autograd.Function):
+    """First-order analytic VJP, independent of the scan autograd graph."""
+    @staticmethod
+    def forward(ctx, ids, values, beta, initial):
+        state = initial.clone()
+        prev = torch.empty_like(values)
+        rows = torch.arange(ids.size(0), device=ids.device)
+        for t in range(ids.size(1)):
+            j = ids[:, t]
+            prev[:, t] = state[rows, j]
+            state[rows, j] = (1-beta[:, t])*prev[:, t]+beta[:, t]*values[:, t]
+        ctx.save_for_backward(ids, values, beta, prev)
+        return state
+
+    @staticmethod
+    @torch.autograd.function.once_differentiable
+    def backward(ctx, grad):
+        ids, values, beta, prev = ctx.saved_tensors
+        g = grad.clone()
+        gv, gb = torch.empty_like(values), torch.empty_like(beta)
+        rows = torch.arange(ids.size(0), device=ids.device)
+        for t in reversed(range(ids.size(1))):
+            j = ids[:, t]
+            q = g[rows, j]
+            gv[:, t] = beta[:, t]*q
+            gb[:, t] = (q*(values[:, t]-prev[:, t])).sum(-1, keepdim=True)
+            g[rows, j] = (1-beta[:, t])*q
+        return None, gv, gb, g
+
+
 def sparse_slot_contract(seed):
     """Exact overwrite, empty, collisions, wide address space and gradient parity."""
     rng = torch.Generator().manual_seed(7300 + seed)
@@ -156,6 +186,12 @@ def sparse_slot_contract(seed):
         cotangent = torch.randn(y.shape, generator=rng, dtype=torch.double)
         expected = torch.autograd.grad(y, args, cotangent)
         actual = torch.autograd.grad(z, args, cotangent)
+        analytic = SlotAdjoint.apply(idx, *args)
+        torch.testing.assert_close(analytic, y, atol=1e-9, rtol=0)
+        analytic_grads = torch.autograd.grad(analytic, args, cotangent)
+        for left, right in zip(expected, analytic_grads):
+            torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
+
         for left, right in zip(expected, actual):
             torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
         print(dict(seed=seed, sparse_slots=slots, length=length, pattern=pattern,
