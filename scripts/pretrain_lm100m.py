@@ -188,6 +188,21 @@ def require_matching_flat_resume_contract(saved, current):
         raise ValueError("flat resume contract mismatch: tokenizer, profile, or token streams changed")
 
 
+def state_tensor_sha256(model):
+    """Digest canonical names, dtypes, shapes and raw dense state bytes."""
+    tensor_hashes = {}
+    for name, value in sorted(model.state_dict().items()):
+        raw = value.detach().cpu().contiguous()
+        metadata = (str(raw.dtype), list(raw.shape))
+        digest = hashlib.sha256(json.dumps(metadata, separators=(",", ":")).encode())
+        digest.update(bytes(1))
+        digest.update(memoryview(raw.numpy()).cast("B"))
+        tensor_hashes[name] = digest.hexdigest()
+    return hashlib.sha256(
+        json.dumps(tensor_hashes, separators=(",", ":"), sort_keys=True).encode()
+    ).hexdigest()
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     input_group = parser.add_mutually_exclusive_group(required=True)
@@ -213,6 +228,8 @@ def parse_args() -> argparse.Namespace:
                         help="512-token matcher: mask boundary targets in both full(0) and reset(128) arms")
     parser.add_argument("--attention-window", type=int, default=0,
                         help="0 is default full causal attention; positive is local causal history")
+    parser.add_argument("--record-initial-state-digest", action="store_true",
+                        help="Bind exact live trainer state before the first update")
     parser.add_argument("--steps", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--sequence-length", type=int, default=128)
@@ -584,6 +601,7 @@ def main() -> None:
     remat_policy = 'block-nonreentrant-v1' if args.rematerialize_blocks else 'eager'
     model = AGI100MLM(config, rematerialize_blocks=args.rematerialize_blocks,
                        attention_window=args.attention_window, attention_reset=paired_reset or 0).to(device)
+    initial_state_digest = (state_tensor_sha256(model) if args.record_initial_state_digest and not args.resume else None)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate,
                                   betas=(0.9, 0.95), weight_decay=0.1)
     warmup_steps = int(args.total_steps * args.warmup_ratio)
@@ -602,6 +620,9 @@ def main() -> None:
     if args.resume:
         state = torch.load(args.checkpoint, map_location=device, weights_only=False)
         resume_state = state
+        initial_state_digest = state.get('initial_state_tensor_sha256')
+        if bool(initial_state_digest) != args.record_initial_state_digest:
+            raise ValueError('checkpoint initial-state provenance policy must match when resuming')
         if state.get('paired_document_index_sha256') != document_index_sha:
             raise ValueError('checkpoint document-contained index must match when resuming')
         if args.paired_document_contained:
@@ -896,6 +917,7 @@ def main() -> None:
         "flat_resume_contract": flat_resume_contract,
         "rematerialization_policy": remat_policy,
         "attention_window": args.attention_window,
+        "initial_state_tensor_sha256": initial_state_digest,
         "paired_attention_reset": paired_reset,
         "paired_window_hashes": paired_window_hashes if paired_reset is not None else None,
         "paired_document_index_sha256": document_index_sha,
