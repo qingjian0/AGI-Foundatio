@@ -1,0 +1,66 @@
+{
+  "schema_version": "anc-newton-forward-throughput-summary-v1",
+  "source_run": 50626589258,
+  "source_commit": "c47f6be369ffc0b2b9fba7532d26725ffaf9086d",
+  "source_artifact": 17366063533,
+  "evidence_scope": "isolated_anc_grouped_recurrence_forward_benchmark_not_full_model_training",
+  "architecture": "ANC-OMEGA-GROUPED-TANH-EXACT",
+  "model_parameter_reference": 99807776,
+  "target_parameter_manifest": 100000000,
+  "groups": 127,
+  "group_dim": 16,
+  "recurrent_layers": 4,
+  "device": "cpu",
+  "torch": "2.7.1+cpu",
+  "python": "3.11.18",
+  "threads": 1,
+  "seed": 20261220,
+  "warmup_runs": 1,
+  "timed_repeats": 3,
+  "newton_budget": 5,
+  "process_peak_rss_bytes": 1324707840,
+  "whole_benchmark_wall_seconds": 57.359148646,
+  "results": [
+    {
+      "sequence_length": 128,
+      "layers": 4,
+      "serial_mean_median_seconds": 0.006419844999996371,
+      "newton_scan_mean_median_seconds": 0.08966350950000646,
+      "serial_tokens_per_second": 19938.176077471082,
+      "newton_scan_tokens_per_second": 1427.5595581053046,
+      "newton_slowdown_factor": 13.966615938555703,
+      "newton_accepted_layers": 4,
+      "max_state_abs_error": 1.1920928955078125e-7
+    },
+    {
+      "sequence_length": 512,
+      "layers": 4,
+      "serial_mean_median_seconds": 0.025642712500001608,
+      "newton_scan_mean_median_seconds": 0.5342240377500005,
+      "serial_tokens_per_second": 19966.68644161447,
+      "newton_scan_tokens_per_second": 958.3994051566796,
+      "newton_slowdown_factor": 20.83336689712397,
+      "newton_accepted_layers": 4,
+      "max_state_abs_error": 1.1920928955078125e-7
+    },
+    {
+      "sequence_length": 2048,
+      "layers": 4,
+      "serial_mean_median_seconds": 0.1074017445000024,
+      "newton_scan_mean_median_seconds": 2.7864744547499996,
+      "serial_tokens_per_second": 19068.59157208526,
+      "newton_scan_tokens_per_second": 734.9789252540429,
+      "newton_slowdown_factor": 25.944405909998395,
+      "newton_accepted_layers": 4,
+      "max_state_abs_error": 1.1920928955078125e-7
+    }
+  ],
+  "conclusion": "Numerically accepted on all tested cells; Newton+recursive affine scan is 13.97x-25.94x slower than exact serial on this CPU. Do not promote it as CPU production backend. CUDA fused-kernel performance remains unmeasured.",
+  "limitations": [
+    "Single CPU host and one thread",
+    "One recurrent layer forward only",
+    "No embeddings/projections/FFN/multiscale memory/backward/optimizer",
+    "No CUDA result",
+    "No end-to-end training result"
+  ]
+}
