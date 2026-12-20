@@ -73,6 +73,7 @@ def _rotate_half(x: torch.Tensor) -> torch.Tensor:
 class CausalSelfAttention(nn.Module):
     def __init__(self, config: LMConfig) -> None:
         super().__init__()
+        self.attention_window = 0
         self.n_heads = config.n_heads
         self.head_dim = config.hidden_size // config.n_heads
         self.dropout = config.dropout
@@ -106,12 +107,18 @@ class CausalSelfAttention(nn.Module):
         q = self._apply_rope(q.transpose(1, 2))
         k = self._apply_rope(k.transpose(1, 2))
         v = v.transpose(1, 2)
+        mask = None
+        if self.attention_window and seq_len > self.attention_window:
+            ids = torch.arange(seq_len, device=x.device)
+            distance = ids[:, None] - ids[None, :]
+            mask = (distance >= 0) & (distance < self.attention_window)
         attended = F.scaled_dot_product_attention(
             q,
             k,
             v,
             dropout_p=self.dropout if self.training else 0.0,
-            is_causal=True,
+            attn_mask=mask,
+            is_causal=mask is None,
         )
         attended = attended.transpose(1, 2).contiguous().view(batch, seq_len, width)
         return self.proj(attended)
@@ -151,7 +158,7 @@ class TransformerBlock(nn.Module):
 class AGI100MLM(nn.Module):
     """A from-scratch causal LM; no pretrained checkpoint is loaded."""
 
-    def __init__(self, config: LMConfig | None = None, *, rematerialize_blocks: bool = False) -> None:
+    def __init__(self, config: LMConfig | None = None, *, rematerialize_blocks: bool = False, attention_window: int = 0) -> None:
         super().__init__()
         self.config = config or LMConfig()
         self.rematerialize_blocks = rematerialize_blocks
@@ -161,6 +168,10 @@ class AGI100MLM(nn.Module):
         self.blocks = nn.ModuleList(
             [TransformerBlock(self.config) for _ in range(self.config.n_layers)]
         )
+        if not 0 <= attention_window <= self.config.max_seq_len:
+            raise ValueError('attention window outside model context')
+        for block in self.blocks:
+            block.attn.attention_window = attention_window
         self.final_norm = RMSNorm(
             self.config.hidden_size, self.config.rms_norm_eps
         )
