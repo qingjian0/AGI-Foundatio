@@ -21,12 +21,11 @@ class UnitLowerSolve(torch.autograd.Function):
 def chunk_scan(q, k, v, a, b, w, state):
     # Inputs: [batch, heads, time, width].
     n = q.shape[-2]
-    p = []
-    for j in range(n):
-        p.append(torch.cat((torch.zeros_like(a[..., :j, :]),
-                            torch.ones_like(a[..., j:j+1, :]),
-                            a[..., j+1:, :].cumprod(-2)), -2))
-    P = torch.stack(p, -2)
+    idx = torch.arange(n, device=a.device)
+    after = idx[:, None] > idx[None, :]
+    causal = idx[:, None] >= idx[None, :]
+    P = torch.where(after[..., None], a.unsqueeze(-2), 1).cumprod(-3)
+    P = P * causal[..., None]
     A = a.cumprod(-2)
     e = b * k
     eye = torch.eye(n, device=q.device, dtype=q.dtype)
