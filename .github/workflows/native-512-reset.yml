@@ -1,0 +1,103 @@
+name: Native matched 512-window training context
+on:
+  push:
+    branches: [fix/agi-p0-audit-resume-20261219]
+    paths: ['.github/workflows/native-512-reset.yml']
+permissions:
+  contents: read
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 0816ba77cde5a35330d97d253ba99a37c5cc6ebd
+          path: trainer-pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install sentencepiece==0.2.1 numpy==2.2.6
+      - name: Exact layered block isolation and masked loss denominator
+        run: |
+          PYTHONPATH=trainer-pinned/src python - <<'PY'
+          import torch
+          from torch.nn.functional import cross_entropy
+          from agi_ai.lm100m.model import LMConfig,AGI100MLM
+          torch.manual_seed(7)
+          c=LMConfig(vocab_size=32,hidden_size=16,n_layers=3,n_heads=2,ffn_hidden_size=24,max_seq_len=512)
+          model=AGI100MLM(c,attention_reset=128).eval()
+          x=torch.randint(0,32,(1,512)); y=x.clone(); y[:,128::128]=-100
+          x2=x.clone(); x2[:,:128]=(x2[:,:128]+1)%32
+          with torch.no_grad():
+              a=model(x,labels=y); b=model(x2)
+              torch.testing.assert_close(a["logits"][:,128:],b["logits"][:,128:],atol=0,rtol=0)
+              keep=y[0,1:]!=-100
+              assert int(keep.sum())==508
+              torch.testing.assert_close(a["loss"],cross_entropy(a["logits"][0,:-1][keep],y[0,1:][keep]),atol=1e-6,rtol=1e-6)
+          print("Three-layer exact cross-block isolation; exactly 508 supervised labels")
+          PY
+      - name: Same 512 token windows and targets, full history versus 128-block reset
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/cpython-pinned.tar.gz"
+          curl --fail --silent --show-error --location --max-time 60 --output "$archive" https://codeload.github.com/python/cpython/tar.gz/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7
+          mkdir reports
+          for reset in 0 128; do
+            out="$RUNNER_TEMP/native-$reset"
+            python scripts/run_native_cpython_pilot.py --reversible --paired-block-policy eager --record-step-zero --architecture-window 0 --paired-reset "$reset" --repo trainer-pinned --archive "$archive" --out "$out" --device cpu --steps 12 --seed 211
+            for eval_reset in 0 128; do
+              python scripts/evaluate_native_long_context.py --repo trainer-pinned --archive "$archive" --run "$out" --panel experiments/native_reset_512_panel.json --report "reports/$reset-$eval_reset.json" --window 0 --eval-reset "$eval_reset"
+            done
+            cp "$out/run.json" "reports/provenance-$reset.json"
+            rm -- "$out/checkpoint.pt" "$out/model-weights-fp32.pt"
+          done
+          python - <<'PY'
+          import json,statistics
+          from pathlib import Path
+          out=Path("reports")
+          xp,yp=[json.loads((out/f"provenance-{w}.json").read_text()) for w in (0,128)]
+          assert xp["pilot_step_zero"]==yp["pilot_step_zero"]
+          assert len(xp["paired_window_hashes"])==12
+          assert xp["paired_window_hashes"]==yp["paired_window_hashes"]
+          rows={}
+          for ev in (0,128):
+              a,b=[json.loads((out/f"{w}-{ev}.json").read_text()) for w in (0,128)]
+              assert a["training_attention_reset"]==0 and b["training_attention_reset"]==128
+              assert a["eval_attention_reset"]==b["eval_attention_reset"]==ev
+              for k in ("panel_sha256","seed","train_steps","train_targets","train_context","eval_context",
+                        "tokenizer_sha256","tokenizer_profile_sha256","trainer_sha","fitting_splits","paired_window_hashes"):
+                  assert a[k]==b[k], k
+              assert not (a["sealed_test_scored"] or b["sealed_test_scored"])
+              assert a["train_targets"] == 6096 and a["train_context"] == 512
+              docs=[]
+              for f,w in zip(a["documents"],b["documents"],strict=True):
+                  for k in ("path","donor_path","excerpt_sha256","true_ids_sha256","substituted_ids_sha256",
+                            "unaltered_recent_and_target_ids_sha256","scored_targets"):
+                      assert f[k]==w[k], k
+                  assert f["scored_targets"]==64
+                  docs.append(dict(path=f["path"],full_trained=f["true_bits_per_token"],
+                                   block_trained=w["true_bits_per_token"],
+                                   full_trained_substitution_delta=f["substitution_delta"],
+                                   block_trained_substitution_delta=w["substitution_delta"]))
+              rows[ev]=dict(documents=docs,mean={k:statistics.mean(r[k] for r in docs)
+                            for k in docs[0] if k!="path"})
+          report=dict(eval_reset=rows,training_targets_per_arm=6096,updates=12,
+                      scope="One seed; revisited exploratory CPython panel; equal window/target/update, not equal measured compute. Flat chapter stream may cross document EOS.")
+          (out/"summary.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-512-reset-comparison
+          path: reports
+          if-no-files-found: error
+          retention-days: 14
