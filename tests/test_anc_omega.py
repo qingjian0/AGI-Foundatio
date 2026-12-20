@@ -5,6 +5,8 @@ import copy
 import hashlib
 import json
 import math
+import os
+import resource
 import sys
 import time
 from pathlib import Path
@@ -273,3 +275,61 @@ def test_repository_document_training_smoke(tmp_path):
             "tokens_per_second": updates * sequence * batch_size / elapsed,
         }
     print(json.dumps(report, sort_keys=True), flush=True)
+
+
+@pytest.mark.skipif(
+    os.environ.get("ANC_FULL_SIZE_SMOKE") != "1",
+    reason="opt-in 100M CPU optimizer smoke; requires multi-GB RAM",
+)
+def test_full_size_anc_repository_document_step():
+    """Actually allocate 100M weights and update them; no formal release claim."""
+    torch.set_num_threads(2)
+    torch.manual_seed(47)
+    _, candidate = trainer.load_model_candidate(MANIFEST)
+    raw = (ROOT / "README.md").read_bytes()
+    heldout = (ROOT / "docs/anc-certified-scan.md").read_bytes()
+    # Fixed real-document offsets and separate held-out document.
+    source = torch.tensor(list(raw[128:137]), dtype=torch.long)[None]
+    evaluation = torch.tensor(list(heldout[128:137]), dtype=torch.long)[None]
+    assert source.shape == evaluation.shape == (1, 9)
+    model = trainer.build_training_model(candidate, activation_checkpoint_chunk_size=4)
+    assert model.count_parameters() == 99_807_776
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, foreach=False)
+
+    def heldout_bpb():
+        model.eval()
+        with torch.no_grad():
+            logits = model(evaluation[:, :-1])
+            return float(F.cross_entropy(logits.flatten(0, 1), evaluation[:, 1:].flatten())
+                         / math.log(2))
+
+    before = heldout_bpb()
+    model.train()
+    recurrent = model.blocks[0].recurrent_weight
+    previous = recurrent.detach().clone()
+    start = time.perf_counter()
+    loss = F.cross_entropy(model(source[:, :-1]).flatten(0, 1), source[:, 1:].flatten())
+    assert torch.isfinite(loss)
+    loss.backward()
+    assert recurrent.grad is not None and recurrent.grad.abs().sum() > 0
+    assert all(p.grad is not None for p in model.parameters())
+    norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+    optimizer.step()
+    elapsed = time.perf_counter() - start
+    assert not torch.equal(previous, recurrent)
+    assert all(torch.isfinite(p).all() for p in model.parameters())
+    after = heldout_bpb()
+    assert math.isfinite(before) and math.isfinite(after)
+    print(json.dumps({
+        "evidence_scope": "full_size_100m_cpu_one_step_not_formal_release",
+        "parameters": model.count_parameters(),
+        "processed_tokens": 8,
+        "train_loss_nats": float(loss.detach()),
+        "heldout_initial_bpb": before,
+        "heldout_final_bpb": after,
+        "gradient_norm_before_clip": float(norm),
+        "elapsed_seconds": elapsed,
+        "peak_rss_kib_linux": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+        "train_sha256": hashlib.sha256(raw).hexdigest(),
+        "heldout_sha256": hashlib.sha256(heldout).hexdigest(),
+    }, sort_keys=True), flush=True)

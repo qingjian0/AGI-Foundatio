@@ -58,6 +58,8 @@ jobs:
       - name: Validate live source review packet consistency without granting approval
         run: python scripts/validate_source_review_decisions.py
       - name: Run evidence, exact UTF-8 quota and resumable trainer regressions
+        env:
+          ANC_FULL_SIZE_SMOKE: '1'
         run: >
           python -m pytest -s
           tests/test_source_review_decisions.py
