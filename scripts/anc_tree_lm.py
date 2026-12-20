@@ -30,8 +30,8 @@ class LM(nn.Module):
             raise ValueError(
                 f"state must have shape {(b, 8, 4)} and match token device and model dtype")
         if t == 0:
-            empty_logits = self.head(x.new_empty(0, b, 32))
-            return empty_logits, 0, state
+            empty_logits = self.head(x.flatten(2))
+            return empty_logits, 0, state, x
         y, ok = Tree.apply(x, w, state, 9) if tree else (reference(x, w, state), 0)
         return self.head(y.flatten(2)), int(ok), y[-1], y
 
@@ -123,9 +123,10 @@ def run(seed, device="cpu"):
     opts = [torch.optim.AdamW(m.parameters(), lr=.01) for m in (a,b)]
     val = batch(9000, device=device)
     empty_state = torch.randn(8, 8, 4, dtype=torch.float64, device=device)
-    empty_logits, empty_ok, carried_state = b(
+    empty_logits, empty_ok, carried_state, empty_hidden = b(
         torch.empty(0, 8, dtype=torch.long, device=device), True, empty_state)
     assert empty_logits.shape == (0, 8, 256)
+    assert empty_hidden.shape == (0, 8, 8, 4)
     assert empty_ok == 0 and carried_state is empty_state
     try:
         b(torch.empty(0, 8, dtype=torch.long, device=device), True,
