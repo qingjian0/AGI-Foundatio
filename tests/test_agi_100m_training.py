@@ -353,9 +353,10 @@ def test_checkpoint_contract_accepts_resume_and_rejects_drift() -> None:
     with pytest.raises(ValueError, match="outside"):
         validate_checkpoint_contract(checkpoint, contract, 10)
     checkpoint["completed_steps"] = 7
-    checkpoint["processed_tokens"] = 1
-    with pytest.raises(ValueError, match="processed_tokens"):
-        validate_checkpoint_contract(checkpoint, contract, 10)
+    for processed_tokens in (1, 14.0, True):
+        checkpoint["processed_tokens"] = processed_tokens
+        with pytest.raises(ValueError, match="processed_tokens"):
+            validate_checkpoint_contract(checkpoint, contract, 10)
 
 
 def _tiny_training_args(tmp_path, monkeypatch, native):
@@ -482,6 +483,8 @@ def test_interrupted_cpu_training_matches_continuous_run(
     actual = torch.load(args.output_dir / filename, weights_only=False)
     assert actual["completed_steps"] == 4
     assert actual["processed_tokens"] == 128
+    assert actual["runtime_contract"] == expected["runtime_contract"]
+    assert actual["runtime_contract"]["device_type"] == "cpu"
     assert actual["train_rng_state"] == expected["train_rng_state"]
     assert actual["last_loss"] == expected["last_loss"]
     for key in ("model_state_dict", "optimizer_state_dict", "torch_rng_state"):
@@ -497,3 +500,14 @@ def test_interrupted_cpu_training_matches_continuous_run(
     assert not updates
     for key in ("validation", "test"):
         assert complete[key]["bits_per_byte"] == reference[key]["bits_per_byte"]
+
+
+    # Refuse to claim deterministic replay when checkpoint metadata drifted.
+    actual["runtime_contract"]["threads"] += 1
+    bad_runtime_checkpoint = tmp_path / "runtime-drift.pt"
+    torch.save(actual, bad_runtime_checkpoint)
+    args.resume_from = bad_runtime_checkpoint
+    args.output_dir = tmp_path / "runtime-drift"
+    with pytest.raises(ValueError, match="runtime contract"):
+        trainer.run_training(args)
+    assert not updates
