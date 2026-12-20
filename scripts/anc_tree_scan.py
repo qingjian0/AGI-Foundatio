@@ -1,7 +1,10 @@
 import numpy as np
 
 def scan(A,b,h):
-    n=len(b); m=1<<(n-1).bit_length(); d=b.shape[-1]
+    n=len(b)
+    if n == 0:
+        return b.copy()
+    m=1<<(n-1).bit_length(); d=b.shape[-1]
     a=np.broadcast_to(np.eye(d),(2*m,)+A.shape[1:]).copy(); v=np.zeros((2*m,)+b.shape[1:]); a[m:m+n]=A; v[m:m+n]=b
     k=m//2
     while k:
@@ -23,5 +26,7 @@ def test():
                 for a,x in zip(A,b):
                     h=x+(a@h[...,None])[...,0]; ref.append(h)
                 err=np.max(np.abs(out-ref)); worst=max(worst,err); assert err<1e-10; count+=1
-    print(f'PASS {count} cases; max error {worst:.6g}')
+    empty=scan(np.empty((0,3,4,4)), np.empty((0,3,4)), np.zeros((3,4)))
+    assert empty.shape == (0,3,4)
+    print(f'PASS {count} cases plus empty; max error {worst:.6g}')
 if __name__=='__main__': test()
