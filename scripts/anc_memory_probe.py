@@ -21,6 +21,8 @@ class Memory(LM):
         if slots is None:
             slots = self.w.new_zeros(len(k),32,32)
         values = one_hot(v-128,32).double()
+        if self.parallel_slots == "sparse":
+            return slot_sparse_scan(k-65,values,beta,slots)
         if self.parallel_slots:
             return slot_scan(k-65,values,beta,slots)
         keys = one_hot(k-65,32).double()
@@ -85,6 +87,105 @@ def slot_scan(indices, values, beta, initial):
     return initial*reverse[:, 0, :, None] + additions
 
 
+
+def slot_sparse_scan(indices, values, beta, initial):
+    """Stable sort + segmented suffix products; no batch*time*slots tensor.
+
+    No division: beta==1 (an exact overwrite) and beta==0 retain their
+    mathematical gradients. Stable ordering preserves time within each slot.
+    """
+    if indices.size(1) == 0:
+        return initial
+    order = indices.argsort(dim=1, stable=True)
+    ids = indices.gather(1, order)
+    b = beta.squeeze(-1).gather(1, order)
+    product = 1 - b
+    step = 1
+    length = ids.size(1)
+    while step < length:
+        same = ids[:, :-step] == ids[:, step:]
+        combined = product[:, :-step] * torch.where(
+            same, product[:, step:], torch.ones_like(product[:, step:]))
+        product = torch.cat((combined, product[:, -step:]), dim=1)
+        step *= 2
+    same_next = ids[:, :-1] == ids[:, 1:]
+    suffix = torch.cat((torch.where(same_next, product[:, 1:],
+                        torch.ones_like(product[:, 1:])),
+                        torch.ones_like(product[:, :1])), dim=1)
+    first = torch.cat((torch.ones_like(ids[:, :1], dtype=torch.bool),
+                       ~same_next), dim=1)
+    # Scatter exactly one product per addressed slot. Unaddressed slots = 1.
+    retained = torch.zeros_like(initial[:, :, 0]).scatter_add(
+        1, ids, torch.where(first, product, torch.zeros_like(product)))
+    touched = torch.zeros_like(retained, dtype=torch.bool).scatter(1, ids, True)
+    retention = torch.where(touched, retained, torch.ones_like(retained))
+    ordered_values = values.gather(1, order.unsqueeze(-1).expand_as(values))
+    additions = torch.zeros_like(initial).scatter_add(
+        1, ids.unsqueeze(-1).expand_as(values),
+        (b * suffix).unsqueeze(-1) * ordered_values)
+    return retention.unsqueeze(-1) * initial + additions
+
+
+def sparse_slot_contract(seed):
+    """Exact overwrite, empty, collisions, wide address space and gradient parity."""
+    rng = torch.Generator().manual_seed(7300 + seed)
+    for slots, length, pattern in ((8, 1, "random"), (32, 129, "random"),
+                                  (4, 257, "collision"), (512, 257, "random"),
+                                  (16, 1024, "random"), (32, 129, "interleave")):
+        idx = torch.randint(0, slots, (2, length), generator=rng)
+        if pattern == "collision":
+            idx.zero_()
+        if pattern == "interleave":
+            idx = torch.arange(length).remainder(2).expand(2, -1)
+        value = torch.randn(2, length, 4, generator=rng, dtype=torch.double)
+        beta = torch.rand(2, length, 1, generator=rng, dtype=torch.double)
+        beta[:, ::7] = 1.
+        beta[:, 1::7] = 0.
+        initial = torch.randn(2, slots, 4, generator=rng, dtype=torch.double)
+        args = [a.requires_grad_() for a in (value, beta, initial)]
+        y = slot_reference(idx, *args)
+        z = slot_sparse_scan(idx, *args)
+        torch.testing.assert_close(z, y, atol=1e-9, rtol=0)
+        cotangent = torch.randn(y.shape, generator=rng, dtype=torch.double)
+        expected = torch.autograd.grad(y, args, cotangent)
+        actual = torch.autograd.grad(z, args, cotangent)
+        for left, right in zip(expected, actual):
+            torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
+        print(dict(seed=seed, sparse_slots=slots, length=length, pattern=pattern,
+                   output_error=(y-z).abs().max().item(),
+                   gradient_error=max((l-r).abs().max().item()
+                                      for l,r in zip(expected,actual))),flush=True)
+    initial = torch.randn(2, 32, 4, generator=rng, dtype=torch.double, requires_grad=True)
+    empty = slot_sparse_scan(torch.empty(2, 0, dtype=torch.long),
+                             torch.empty(2, 0, 4), torch.empty(2, 0, 1), initial)
+    assert empty is initial
+    # Compare dense/sparse forward on a wider workload, avoiding slow
+    # sequential reference here. Earlier probes establish both paths' parity.
+    from time import perf_counter
+    from statistics import median
+    with torch.no_grad():
+        for slots, length in ((32, 1024), (1024, 2048), (4096, 2048)):
+            idx = torch.randint(0, slots, (2, length), generator=rng)
+            args = (torch.randn(2, length, 4, generator=rng,dtype=torch.double),
+                    torch.rand(2, length, 1, generator=rng,dtype=torch.double),
+                    torch.zeros(2, slots, 4,dtype=torch.double))
+            y, z = slot_scan(idx, *args), slot_sparse_scan(idx, *args)
+            torch.testing.assert_close(z,y,atol=1e-9,rtol=0)
+            times = {}
+            for name,fn in (("dense",slot_scan),("sparse",slot_sparse_scan)):
+                fn(idx,*args)
+                samples = []
+                for _ in range(5):
+                    start = perf_counter()
+                    fn(idx,*args)
+                    samples.append((perf_counter()-start)*1000)
+                times[name] = median(samples)
+            print(dict(seed=seed,sparse_bench_slots=slots,length=length,
+                       milliseconds=times,speedup=times["dense"]/times["sparse"],
+                       dense_factor_elements=2*slots*length,
+                       sparse_factor_elements=2*length),flush=True)
+
+
 def slot_reference(indices, values, beta, initial):
     keys = one_hot(indices,initial.size(1)).to(initial.dtype)
     slots = initial
@@ -147,10 +248,11 @@ def draw(r,b,n):
 
 def run(seed):
     slot_scan_contract(seed)
+    sparse_slot_contract(seed)
     torch.manual_seed(seed)
     reference = Memory().double()
     m = deepcopy(reference)
-    m.parallel_slots = True
+    m.parallel_slots = "sparse"
     opt_ref = torch.optim.AdamW(reference.parameters(),lr=.03)
     opt = torch.optim.AdamW(m.parameters(),lr=.03)
     rng = torch.Generator().manual_seed(seed)
