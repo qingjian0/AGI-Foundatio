@@ -215,11 +215,12 @@ def layout_group(rows, layout_index):
 
 class QuerySeparatedLM(RetrievalLM):
     """Fact access only through byte states or causally computed record-end states."""
-    def __init__(self, record_slots, retain):
+    def __init__(self, record_slots, decouple_erase):
         super().__init__(True)
         self.record_slots = record_slots
         self.entity_keys = True
-        self.retain = retain
+        self.decouple_erase = decouple_erase
+        self.erase_transform = torch.nn.Parameter(torch.eye(32))
         self.recency = torch.nn.Parameter(torch.zeros(()))
 
     def hidden(self, tokens):
@@ -258,18 +259,16 @@ class QuerySeparatedLM(RetrievalLM):
         scores = (q[:, None] * k).sum(-1) * 16
         ordinal = torch.arange(4, device=tokens.device).expand(tokens.size(0), -1)
         scores = scores + self.recency * (ordinal - 1.5)
-        if self.retain != "all":
-            # Input-only duplicate entity detection. No question or answer is
-            # consulted: apply the same write rule for every literal entity.
-            names = starts.reshape(tokens.size(0), 4, 3)
-            equal = (names[:, :, None, :] == names[:, None, :, :]).all(-1)
-            index = torch.arange(4, device=tokens.device)
-            if self.retain == "latest":
-                replaced = (equal & (index[None, :] > index[:, None])).any(-1)
-            else:
-                replaced = (equal & (index[None, :] < index[:, None])).any(-1)
-            assert (replaced.sum(1) <= 1).all()  # benchmark: zero or one duplicate write
-            scores = scores.masked_fill(replaced, float("-inf"))
+        # A later slot can reduce the surviving weight of an earlier one.
+        # No name equality, latest selector, output labels or hard write mask.
+        # Same transform is trainable in both arms; only tying differs.
+        erase_queries = F.normalize(k @ self.erase_transform, dim=-1)
+        erase_keys = k if self.decouple_erase else erase_queries
+        affinities = erase_keys @ erase_queries.transpose(-1, -2)
+        erase_logits = 8 * (affinities - .5)
+        later = torch.ones(4, 4, dtype=torch.bool, device=tokens.device).triu(1)
+        log_survival = torch.where(later, F.logsigmoid(-erase_logits), 0.).sum(-1)
+        scores = scores + log_survival
         r = scores.softmax(1)
         retrieved = (r.unsqueeze(-1) * self.v(history)).sum(1)
         final = query + self.gate(query).sigmoid() * retrieved
@@ -284,9 +283,9 @@ def main():
     args = p.parse_args()
     torch.set_num_threads(1)
     for randomized in (True,):
-        for retain in ('all', 'latest', 'oldest'):
+        for decouple_erase in (False, True):
             torch.manual_seed(args.seed)
-            model = QuerySeparatedLM(True, retain)
+            model = QuerySeparatedLM(True, decouple_erase)
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
             rng = random.Random(args.seed + 321)
             layout_rng = random.Random(args.seed + 7333)
@@ -351,7 +350,7 @@ def main():
                 for m in ('aligned', 'off', 'rotated_values')}
             print(json.dumps(dict(seed=args.seed, steps=args.steps, randomized_layout=randomized,
                                   layout_histogram=dict(layouts), predictions=predictions,
-                                  record_slots=True, balance_roles=True, entity_keys=True, retain=retain,
+                                  record_slots=True, balance_roles=True, entity_keys=True, decouple_erase=decouple_erase,
                                   recency=float(model.recency.detach()),
                                   parameters=sum(p.numel() for p in model.parameters()),
                                   results=result)), flush=True)
