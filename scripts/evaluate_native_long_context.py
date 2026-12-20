@@ -17,6 +17,7 @@ def main():
     for k in ("repo","archive","run","panel","report"):
         p.add_argument("--"+k, required=True, type=Path)
     p.add_argument("--window", type=int, choices=(0,64), required=True)
+    p.add_argument('--eval-reset', type=int, choices=(0,128), default=0)
     a = p.parse_args()
     m = json.loads(a.panel.read_text())
     r = json.loads((a.run/"run.json").read_text())
@@ -27,6 +28,8 @@ def main():
     assert r["seed"] == m["seed"] and r["steps"] == m["steps"] and r["sequence_length"] == m["train_context"]
     assert r["rematerialization_policy"] == "eager" and r["attention_window"] == a.window
     assert not r["test_evaluated"] and r["reversible_tokenizer"]
+    if a.eval_reset:
+        assert r.get("paired_attention_reset") in (0,128)
     tok = a.run/"reversible-tokenizer/tokenizer.model"
     profile = a.run/"reversible-tokenizer/profile.json"
     weights = a.run/"model-weights-fp32.pt"
@@ -39,7 +42,7 @@ def main():
     from torch.nn.functional import cross_entropy
     from agi_ai.lm100m.model import AGI100MLM, LMConfig
     from agi_ai.reversible_codec import escape, unescape
-    model = AGI100MLM(LMConfig(**json.loads((a.run/"model-config.json").read_text())),attention_window=a.window)
+    model = AGI100MLM(LMConfig(**json.loads((a.run/"model-config.json").read_text())),attention_window=a.window,attention_reset=a.eval_reset)
     assert model.trainable_parameter_count() == 97_632_000
     model.load_state_dict(torch.load(weights,map_location="cpu",weights_only=True),strict=True)
     model.eval()
@@ -85,13 +88,16 @@ def main():
                 score=float(cross_entropy(logits,targets))/math.log(2)
                 assert math.isfinite(score)
                 scores.append(score)
+            if a.eval_reset:
+                assert scores[0] == scores[1], 'distant substitution leaked across block boundaries'
             output.append({**ledger[i],"donor_path":ledger[donor]["path"],
                            "true_ids_sha256":id_hash(true_ids),
                            "substituted_ids_sha256":id_hash(contrary),
                            "unaltered_recent_and_target_ids_sha256":id_hash(true_ids[change:]),
                            "scored_targets":n,"true_bits_per_token":scores[0],
                            "substituted_bits_per_token":scores[1],"substitution_delta":scores[1]-scores[0]})
-    report=dict(panel_sha256=sha(a.panel), window=a.window, seed=r["seed"], train_steps=r["steps"],
+    report=dict(training_attention_reset=r.get("paired_attention_reset"), eval_attention_reset=a.eval_reset,
+                paired_window_hashes=r.get("paired_window_hashes"), panel_sha256=sha(a.panel), window=a.window, seed=r["seed"], train_steps=r["steps"],
                 train_targets=r["tokens_seen"], train_context=r["sequence_length"], eval_context=ctx,
                 tokenizer_sha256=r["tokenizer_sha256"], tokenizer_profile_sha256=r["tokenizer_profile_sha256"],
                 trainer_sha=rev, fitting_splits=r["splits"], sealed_test_scored=False,
