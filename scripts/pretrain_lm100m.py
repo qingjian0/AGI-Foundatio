@@ -11,6 +11,7 @@ import json
 import math
 import os
 import random
+import time
 from pathlib import Path
 from typing import Any
 
@@ -203,6 +204,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--rematerialize-blocks", action="store_true",
                         help="Recompute Transformer blocks in backward (non-reentrant)")
+    parser.add_argument("--profile-optimizer-json", type=Path,
+                        help="Record synchronized warmed optimizer-step timing and CUDA allocator peaks")
+    parser.add_argument("--profile-warmup-steps", type=int, default=2)
     parser.add_argument("--steps", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--sequence-length", type=int, default=128)
@@ -303,6 +307,9 @@ def main() -> None:
     if device.type == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA requested but unavailable")
 
+    if args.profile_optimizer_json and not 0 <= args.profile_warmup_steps < args.steps:
+        raise ValueError("profile warmup must leave at least one measured segment step")
+    profile_rows = []
     strict_flat = args.flat_resume_profile is not None or args.flat_resume_tokenizer is not None
     if strict_flat:
         if args.flat_resume_profile is None or args.flat_resume_tokenizer is None:
@@ -717,6 +724,14 @@ def main() -> None:
         else:
             batch = sample_batch(tokens, args.batch_size, args.sequence_length,
                                  device, generator)
+        measuring = bool(args.profile_optimizer_json and step-start_step >= args.profile_warmup_steps)
+        if measuring:
+            before_allocated = None
+            if device.type == "cuda":
+                torch.cuda.synchronize(device)
+                before_allocated = torch.cuda.memory_allocated(device)
+                torch.cuda.reset_peak_memory_stats(device)
+            step_timer = time.perf_counter()
         optimizer.zero_grad(set_to_none=True)
         use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
         with torch.autocast(device_type=device.type, dtype=torch.bfloat16,
@@ -732,6 +747,17 @@ def main() -> None:
             raise FloatingPointError(f"non-finite gradient norm at step {step}")
         optimizer.step()
         scheduler.step()
+        if measuring:
+            if device.type == "cuda":
+                torch.cuda.synchronize(device)
+            elapsed = time.perf_counter() - step_timer
+            profile_rows.append({
+                "step": step+1, "seconds": elapsed,
+                "targets": args.batch_size * (args.sequence_length-1),
+                "allocated_before_bytes": before_allocated,
+                "peak_allocated_bytes": torch.cuda.max_memory_allocated(device) if device.type == "cuda" else None,
+                "peak_reserved_bytes": torch.cuda.max_memory_reserved(device) if device.type == "cuda" else None,
+            })
         tokens_seen += args.batch_size * (args.sequence_length - 1)
         if mixture_schedule is not None:
             mixture_schedule_index, applied = apply_due_switches(
@@ -770,6 +796,20 @@ def main() -> None:
                                     args.seed + 1)
                 print(f"validation_step={step + 1} validation_loss={val_loss:.6f}")
 
+    if args.profile_optimizer_json:
+        report = {
+            "device": str(device),
+            "device_name": torch.cuda.get_device_name(device) if device.type == "cuda" else None,
+            "cuda_runtime": torch.version.cuda if device.type == "cuda" else None,
+            "torch": str(torch.__version__),
+            "bf16_autocast": bool(device.type == "cuda" and torch.cuda.is_bf16_supported()),
+            "policy": remat_policy, "resume": args.resume, "segment_start": start_step,
+            "batch": args.batch_size, "sequence": args.sequence_length,
+            "warmup_steps": args.profile_warmup_steps, "rows": profile_rows,
+            "targets_per_second": sum(r["targets"] for r in profile_rows) / sum(r["seconds"] for r in profile_rows),
+            "scope": "serial synchronized optimizer step (zero_grad to scheduler), excludes input sampling, evaluation and checkpoint; CUDA allocator only",
+        }
+        args.profile_optimizer_json.write_text(json.dumps(report,indent=2)+"\\n")
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
     state = {
         "flat_resume_contract": flat_resume_contract,
