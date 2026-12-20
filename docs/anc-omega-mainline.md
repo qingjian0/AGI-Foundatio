@@ -108,3 +108,10 @@ Evidence boundaries:
 The full-model gradient-parity gate passed in CI run [50619192329](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50619192329) and [50619184651](https://github.com/qingjian0/AGI-Foundatio/actions/runs/50619184651): sequence lengths 1, 7, 17, and 65; tree VJP with and without Newton forward solving; token-varying cross-entropy upstream gradients; recurrent, fast-memory and slow-memory final-state losses; logits, states, loss, and every trainable parameter gradient matched the serial reference within the test tolerances. This is a correctness result on the 7,552-parameter CPU fixture, not a 100M throughput or convergence result. The exact serial PyTorch recurrence remains the production training reference until matched speed/memory gains are measured on real hardware. The Newton state estimate and NumPy adjoint experiment are not directed-rounding end-to-end training certificates.
 
 The formal 99,807,776-parameter ANC candidate is still not pretrained. Full-size CPU smoke evidence is a single tiny update, and the formal corpus release remains gated on the source-review approvals recorded by the data pipeline. Retrieval infrastructure does not substitute for real-corpus training.
+
+
+## External learning-rate pilot (2026-12-20)
+
+A three-seed matched CPU study on the full 99,807,776-parameter ANC model compared AdamW learning rates 3e-4 and 3e-5 for 16 updates at sequence length 32 (512 processed byte tokens per arm). The same initialization and pinned train/dev/independent-holdout windows were used for each seed. All three matrix jobs passed.
+
+Mean development BPB moved from 8.4755 initially to 5.8511 at 3e-4 and 5.7589 at 3e-5. Mean independent holdout BPB moved from 8.4432 to 6.0044 and 5.4310 respectively. The 3e-5 arm improved holdout on all three seeds and showed a smaller first-step degradation. This supports a lower-rate candidate for a larger sweep, not a locked production schedule: 512 tokens and 16 updates are far below a meaningful pretraining budget. Full protocol and per-seed results: `docs/research/ANC-100M-EXTERNAL-LR-PILOT-2026-12-20.md`.
