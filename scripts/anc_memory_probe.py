@@ -439,11 +439,16 @@ def sparse_slot_contract(seed, device="cpu"):
             torch.testing.assert_close(z,y,atol=1e-9,rtol=0)
             times = {}
             for name,fn in (("dense",slot_scan),("sparse",slot_sparse_scan)):
-                fn(idx,*args)
+                for _ in range(2):
+                    fn(idx,*args)
+                if target_device.type == "cuda":
+                    torch.cuda.synchronize(target_device)
                 samples = []
                 for _ in range(5):
                     start = perf_counter()
                     fn(idx,*args)
+                    if target_device.type == "cuda":
+                        torch.cuda.synchronize(target_device)
                     samples.append((perf_counter()-start)*1000)
                 times[name] = median(samples)
             print(dict(seed=seed,sparse_bench_slots=slots,length=length,
