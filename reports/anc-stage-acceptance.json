@@ -1,0 +1,116 @@
+{
+  "scope": "CPU synthetic log evidence, not GPU or natural-language model certification",
+  "main_sha": "7712a4a8dd8988afdb2663884da0a87594392d1d",
+  "research_sha": "11c18f160fa46d772a62e79d3237970b8c287af7",
+  "historical_memory": {
+    "run_id": 50626543449,
+    "job_id": 156215634851,
+    "audit": {
+      "checkout_sha_matches": true,
+      "chunk_last_logits_numeric_evidence": "pending",
+      "conclusion": "success",
+      "cpu_synthetic_checks": {
+        "adjoint_9": true,
+        "memory_12x256": true,
+        "pointer_chains_12x256": true,
+        "training_3x32": true,
+        "tree_24": true
+      },
+      "cpu_synthetic_counts_pass": true,
+      "gpu_execution": "pending",
+      "sha": "da310031e73d529a959dfabfbbeb458c85cdd5b9",
+      "stage_acceptance": "incomplete"
+    }
+  },
+  "latest_paired_byte_lm": {
+    "run_id": 50682792828,
+    "job_id": 156391960212,
+    "audit": {
+      "candidate_promoted": false,
+      "checkout_sha_matches": true,
+      "chunk_last_logits_numeric_evidence": "pending",
+      "conclusion": "success",
+      "cpu_synthetic_checks": {
+        "adjoint_9": true,
+        "memory_12x256": false,
+        "pointer_chains_12x256": false,
+        "training_3x32": true,
+        "tree_24": true
+      },
+      "cpu_synthetic_counts_pass": false,
+      "gpu_execution": "pending",
+      "matched_retrieval_pilot": [
+        {
+          "cim": 0,
+          "control": 0,
+          "seed": 17,
+          "total": 8
+        },
+        {
+          "cim": 0,
+          "control": 0,
+          "seed": 29,
+          "total": 8
+        },
+        {
+          "cim": 0,
+          "control": 0,
+          "seed": 43,
+          "total": 8
+        }
+      ],
+      "sha": "11c18f160fa46d772a62e79d3237970b8c287af7",
+      "stage_acceptance": "incomplete"
+    }
+  },
+  "latest_memory": {
+    "run_id": 50682792750,
+    "job_id": 156391959821,
+    "audit": {
+      "candidate_promoted": false,
+      "checkout_sha_matches": true,
+      "chunk_last_logits_numeric_evidence": "pending",
+      "conclusion": "success",
+      "cpu_synthetic_checks": {
+        "adjoint_9": true,
+        "memory_12x256": true,
+        "pointer_chains_12x256": true,
+        "training_3x32": true,
+        "tree_24": true
+      },
+      "cpu_synthetic_counts_pass": true,
+      "gpu_execution": "pending",
+      "matched_retrieval_pilot": [
+        {
+          "cim": 0,
+          "control": 0,
+          "seed": 17,
+          "total": 8
+        },
+        {
+          "cim": 0,
+          "control": 0,
+          "seed": 29,
+          "total": 8
+        },
+        {
+          "cim": 0,
+          "control": 0,
+          "seed": 43,
+          "total": 8
+        }
+      ],
+      "sha": "11c18f160fa46d772a62e79d3237970b8c287af7",
+      "stage_acceptance": "incomplete"
+    }
+  },
+  "candidate": "ANC-CIM",
+  "candidate_decision": "do not promote: zero exact-match retrieval hits in both arms and worse synthetic byte-LM loss for all three seeds",
+  "open": [
+    "numeric final-logit error report",
+    "GPU all-input gradients and actual memory",
+    "resident packed INT4 and million-key retrieval",
+    "real corpus release and recoverable pretraining"
+  ],
+  "stage_acceptance": "incomplete"
+}
