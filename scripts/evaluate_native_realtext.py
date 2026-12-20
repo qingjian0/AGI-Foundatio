@@ -59,7 +59,13 @@ def main():
                       (export,"model_weights_sha256"),(original_checkpoint,"final_checkpoint_sha256")]:
         if sha(file) != run[key]:
             raise ValueError(f"Lineage hash mismatch for {file.name}")
-    if not run["phase_a_checkpoint_sha256"] or run["phase_a_checkpoint_sha256"] == run["final_checkpoint_sha256"]:
+    uninterrupted = args.profiled_trainer and run.get("uninterrupted") is True
+    if uninterrupted:
+        profiles = run.get("optimizer_profiles", [])
+        if (len(profiles) != 1 or profiles[0]["resume"] or profiles[0]["segment_start"] != 0
+                or run["phase_a_checkpoint_sha256"] != run["final_checkpoint_sha256"]):
+            raise ValueError("Uninterrupted profile evidence mismatch")
+    elif not run["phase_a_checkpoint_sha256"] or run["phase_a_checkpoint_sha256"] == run["final_checkpoint_sha256"]:
         raise ValueError("No resumed checkpoint evidence")
     train_docs = [json.loads(line)["text"] for line in (out/"train.jsonl").read_text().splitlines()]
     dev_docs = [json.loads(line)["text"] for line in (out/"validation.jsonl").read_text().splitlines()]
@@ -165,7 +171,7 @@ def main():
         "model_config_sha256":sha(config_path),"training_splits":run["splits"],
         "tokenizer_sha256":run["tokenizer_sha256"],"tokenizer_profile_sha256":run["tokenizer_profile_sha256"],
         "first_segment_checkpoint_sha256":run["phase_a_checkpoint_sha256"],
-        "restored_checkpoint_sha256":run["final_checkpoint_sha256"],
+        "restored_checkpoint_sha256":None if uninterrupted else run["final_checkpoint_sha256"],
         "strict_loaded_weights_sha256":run["model_weights_sha256"],
         "parameters":97_632_000,"steps":run["steps"],"training_targets":run["tokens_seen"],
         "seed":run["seed"],"sealed_test_scored":False,
