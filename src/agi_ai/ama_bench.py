@@ -379,6 +379,67 @@ def evaluate_retrieval(
         if references and all(turn in valid_turns for turn in references):
             eligible.append(task)
 
+    # Cache one BM25 corpus index per episode and rank each task/method once.
+    # The previous nested method × K loop rebuilt the same index repeatedly,
+    # making a full held-out run needlessly expensive.
+    index_cache: dict[int, BM25Index] = {}
+    ranked_by_method: dict[str, list[tuple[list[int], set[int]]]] = {
+        method: [] for method in methods
+    }
+    for task in eligible:
+        episode_id = task["episode_id"]
+        events = episodes[episode_id]["trajectory"]
+        index = index_cache.get(episode_id)
+        if index is None:
+            documents = [event["action"] + " " + event["observation"] for event in events]
+            index = BM25Index(documents)
+            index_cache[episode_id] = index
+
+        scores = index.score(task["question"])
+        bm25_positions = sorted(
+            range(len(events)),
+            key=lambda pos: (-scores[pos], events[pos]["turn_idx"]),
+        )
+        anchor = bm25_positions[0]
+        causal_positions = [anchor]
+        if anchor > 0:
+            causal_positions.append(anchor - 1)
+        if anchor + 1 < len(events):
+            causal_positions.append(anchor + 1)
+        causal_selected = set(causal_positions)
+        causal_positions.extend(
+            position for position in bm25_positions if position not in causal_selected
+        )
+
+        recency_positions = sorted(
+            range(len(events)),
+            key=lambda pos: events[pos]["turn_idx"],
+            reverse=True,
+        )
+        import random
+        seed = int.from_bytes(
+            hashlib.sha256(task["question_uuid"].encode("utf-8")).digest()[:8],
+            "big",
+        )
+        random_positions = list(range(len(events)))
+        random.Random(seed).shuffle(random_positions)
+
+        references = task["referenced_turn_indices"]
+        oracle_turns = list(references) + [
+            event["turn_idx"] for event in events
+            if event["turn_idx"] not in set(references)
+        ]
+        turn_orders = {
+            "bm25": [events[pos]["turn_idx"] for pos in bm25_positions],
+            "causal_window": [events[pos]["turn_idx"] for pos in causal_positions],
+            "recency": [events[pos]["turn_idx"] for pos in recency_positions],
+            "random": [events[pos]["turn_idx"] for pos in random_positions],
+            "oracle": oracle_turns,
+        }
+        gold = set(references)
+        for method in methods:
+            ranked_by_method[method].append((turn_orders[method], gold))
+
     results: dict[str, Any] = {}
     for method in methods:
         per_k: dict[str, Any] = {}
@@ -386,21 +447,7 @@ def evaluate_retrieval(
         for k in top_k:
             recall_values: list[float] = []
             complete_values: list[float] = []
-            for task in eligible:
-                episode = episodes[task["episode_id"]]
-                events = episode["trajectory"]
-                if method == "oracle":
-                    references = task["referenced_turn_indices"]
-                    ranked_turns = list(references) + [
-                        event["turn_idx"] for event in events if event["turn_idx"] not in references
-                    ]
-                else:
-                    positions = retrieve_event_indices(
-                        task["question"], events, method=method,
-                        question_uuid=task["question_uuid"],
-                    )
-                    ranked_turns = [events[position]["turn_idx"] for position in positions]
-                gold = set(task["referenced_turn_indices"])
+            for ranked_turns, gold in ranked_by_method[method]:
                 selected = set(ranked_turns[:k])
                 recall_values.append(len(gold & selected) / len(gold))
                 complete_values.append(float(gold <= selected))
