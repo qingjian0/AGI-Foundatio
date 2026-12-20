@@ -93,9 +93,16 @@ def slot_sparse_scan(indices, values, beta, initial):
 
     No division: beta==1 (an exact overwrite) and beta==0 retain their
     mathematical gradients. Stable ordering preserves time within each slot.
+    Accumulate at a minimum of FP32, casting only the result to state dtype.
     """
     if indices.size(1) == 0:
         return initial
+    state_dtype = initial.dtype
+    work_dtype = torch.promote_types(torch.promote_types(beta.dtype, values.dtype),
+                                     initial.dtype)
+    if work_dtype in (torch.float16, torch.bfloat16):
+        work_dtype = torch.float32
+    beta, values, initial = (x.to(work_dtype) for x in (beta, values, initial))
     order = indices.argsort(dim=1, stable=True)
     ids = indices.gather(1, order)
     b = beta.squeeze(-1).gather(1, order)
@@ -123,7 +130,7 @@ def slot_sparse_scan(indices, values, beta, initial):
     additions = torch.zeros_like(initial).scatter_add(
         1, ids.unsqueeze(-1).expand_as(values),
         (b * suffix).unsqueeze(-1) * ordered_values)
-    return retention.unsqueeze(-1) * initial + additions
+    return (retention.unsqueeze(-1) * initial + additions).to(state_dtype)
 
 
 def sparse_slot_contract(seed):
@@ -236,6 +243,52 @@ def slot_scan_contract(seed):
                 times[name] = median(samples)
             print(dict(seed=seed,slot_benchmark_length=length,ms=times,
                        speedup=times["reference"]/times["scan"]),flush=True)
+
+
+
+def sparse_slot_precision_contract():
+    """Counterexample: 1-beta rounds to one in half/bfloat16 before scanning."""
+    import math
+    for dtype, output_atol in ((torch.float16, 5e-4), (torch.bfloat16, 3e-3)):
+        length = 8193
+        idx = torch.zeros(1, length, dtype=torch.long)
+        beta = torch.full((1, length, 1), 1e-4, dtype=dtype)
+        values = torch.full((1, length, 1), .75, dtype=dtype)
+        initial = torch.full((1, 1, 1), .25, dtype=dtype)
+        b = beta[0,0,0].item()
+        assert (1-beta == 1).all()
+        expected = .75 + (.25-.75)*math.exp(length*math.log1p(-b))
+        actual = slot_sparse_scan(idx, values, beta, initial)
+        assert actual.dtype == dtype
+        error = abs(actual.item() - expected)
+        assert error <= output_atol, (dtype, actual.item(), expected, error)
+        # Compare every input gradient to a double sequential oracle, rounded
+        # to the respective input dtype. This checks the cast-back VJP path.
+        rng = torch.Generator().manual_seed(520)
+        idx = torch.randint(0, 8, (2, 41), generator=rng)
+        vals = torch.randn(2,41,4,generator=rng,dtype=torch.double).to(dtype)
+        gates = torch.rand(2,41,1,generator=rng,dtype=torch.double).to(dtype)
+        gates[:,::5] = 1
+        gates[:,1::5] = 0
+        state = torch.randn(2,8,4,generator=rng,dtype=torch.double).to(dtype)
+        low = [a.requires_grad_() for a in (vals,gates,state)]
+        high = [a.detach().double().requires_grad_() for a in low]
+        y = slot_sparse_scan(idx,*low)
+        ref = slot_reference(idx,*high)
+        cot = torch.randn(y.shape,generator=rng,dtype=torch.double).to(dtype)
+        gy = torch.autograd.grad(y,low,cot)
+        gr = torch.autograd.grad(ref,high,cot.double())
+        # Work is FP32 and the values are rounded to the low-precision dtype;
+        # threshold covers at most ordinary low-precision rounding, not a
+        # relaxation of the existing FP64 tests.
+        eps = torch.finfo(dtype).eps
+        for got,want in zip(gy,gr):
+            torch.testing.assert_close(got.double(),want,atol=eps,rtol=eps)
+        torch.testing.assert_close(y.double(),ref,atol=eps,rtol=eps)
+        print(dict(slot_precision=str(dtype), length=length,
+                   expected=expected, actual=actual.item(), error=error,
+                   max_gradient_error=max((a.double()-b).abs().max().item()
+                                          for a,b in zip(gy,gr))),flush=True)
 
 
 def draw(r,b,n):
@@ -370,5 +423,6 @@ def run(seed):
 
 if __name__ == '__main__':
     torch.set_num_threads(1)
+    sparse_slot_precision_contract()
     for seed in (17,29,43):
         run(seed)
