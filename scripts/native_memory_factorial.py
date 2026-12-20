@@ -116,90 +116,84 @@ assert not set(NEW_KEYS) & set(KEYS)
 assert set("".join(NEW_KEYS)) <= set("".join(KEYS))
 
 
+def forced_logits(model, x, positions, mode):
+    h = model.emb(x)
+    for block in model.blocks:
+        h, _ = block(h)
+    q = F.normalize(model.q(h), dim=-1)
+    k = F.normalize(model.k(h), dim=-1)
+    scores = (q @ k.transpose(-1, -2) * 16)[:, -1]
+    indices = {name: torch.stack((pos, pos + 1), dim=1)
+               for name, pos in positions.items()}
+    weights = scores.softmax(-1)
+    clean_mass = {name: weights.gather(1, ix).sum(1) for name, ix in indices.items()}
+    if mode in indices:
+        keep = torch.zeros_like(scores, dtype=torch.bool).scatter_(1, indices[mode], True)
+        weights = scores.masked_fill(~keep, float("-inf")).softmax(-1)
+    value = (weights.unsqueeze(1) @ model.v(h))[:, 0]
+    last = h[:, -1]
+    last = last + float(mode != "off") * model.gate(last).sigmoid() * value
+    return model.norm(last) @ model.emb.weight.T, clean_mass
+
+
 @torch.inference_mode()
 def intervene(model, fact_held, query_held, pool):
     rng = random.Random(97_333)
     cases = [paired(rng, fact_held, query_held, True, pool) for _ in range(96)]
-    examples = [row for group, _, _ in cases for row in group]
-    x, y = encode(examples)
-    masks = {"target": [], "unrelated": []}
-    alternatives = []
-    missed = 0
+    x, y = encode([row for group, _, _ in cases for row in group])
+    modes = ("current", "stale", "unrelated")
+    positions, expected = ({m: [] for m in modes} for _ in range(2))
     for group, (old, new), _ in cases:
-        record_masks = []
-        for txt, _ in group:
-            records = list(re.finditer(r"[^.]+[.] ", txt))
-            if len(records) != 4 or any(len(re.findall(r"[1-8]", m[0])) != 1 for m in records):
-                missed += 1
-                continue
-            target = [m.span() for m in records if re.search(r"[1-8]", m[0])[0] in (old, new)]
-            other = [m.span() for m in records if re.search(r"[1-8]", m[0])[0] not in (old, new)]
-            record_masks.append((target, other))
-        if len(record_masks) != 4:
-            continue
-        for i, (target, other) in enumerate(record_masks):
-            mate = record_masks[i ^ 1]
-            assert target == mate[0] and other == mate[1]
-            assert len(target) == len(other) == 2
-            txt, answer = group[i]
-            donor, donor_answer = group[i ^ 1]
-            assert all(txt[a:b] == donor[a:b] for a, b in other)
-            assert all(txt[a:b] != donor[a:b] for a, b in target)
-            assert (answer != donor_answer) == (i < 2)
-            for mode, spans in (("target", target), ("unrelated", other)):
-                mask = torch.zeros(x.size(1), dtype=torch.bool)
-                for left, right in spans:
-                    mask[left:right] = True
-                masks[mode].append(mask)
-        alternatives += [ord(old), ord(new)]
-    if missed:
-        return {"maps": len(cases), "missed_parse": missed}
-    masks = {key: torch.stack(value) for key, value in masks.items()}
-    alt = torch.tensor(alternatives).reshape(-1, 2)
+        distract = next(v for v in "12345678" if v not in (old, new, group[2][1])
+                        and v in group[0][0])
+        for i, (txt, answer) in enumerate(group):
+            locs = {match[0]: match.start() for match in re.finditer(r"[1-8]", txt)}
+            assert len(locs) == 4
+            # Untouched queries retain identical target forcing in the current
+            # and stale modes; the unrelated mode routes to the late distractor.
+            values = (answer, (old, new)[i] if i < 2 else answer, distract)
+            assert locs[distract] == max(locs.values())
+            for m, v in zip(modes, values):
+                pos = locs[v]
+                assert txt[pos + 1] == "."
+                positions[m].append(pos)
+                expected[m].append(ord(v))
+    positions = {k: torch.tensor(v) for k, v in positions.items()}
+    expected = {k: torch.tensor(v).reshape(-1, 4) for k, v in expected.items()}
     y = y.reshape(-1, 4)
+    all_modes = ("clean", "off", *modes)
     preds = {}
-    logits_by_mode = {}
-    for mode in ("aligned", "null", "off", "target", "unrelated"):
-        model.enabled = mode != "off"
-        chunks = []
+    probabilities = {}
+    mass_sums = {}
+    for mode in all_modes:
+        pp, logits = [], []
         for start in range(0, len(x), 16):
-            batch = x[start:start + 16]
-            assert start % 4 == 0 and len(batch) % 4 == 0
-            hook = None
-            if mode in masks or mode == "null":
-                mask = masks[mode if mode != "null" else "target"][start:start + len(batch)]
-                ids = torch.arange(len(batch))
-                donor_ids = ids if mode == "null" else ids ^ 1
-                def transplant(_module, _inputs, value):
-                    return torch.where(mask.unsqueeze(-1), value[donor_ids], value)
-                hook = model.v.register_forward_hook(transplant)
-            try:
-                chunks.append(model(batch)[:, -1])
-            finally:
-                if hook is not None:
-                    hook.remove()
-        logits_by_mode[mode] = torch.cat(chunks)
-        preds[mode] = logits_by_mode[mode].argmax(-1).reshape(-1, 4)
-    assert torch.equal(logits_by_mode["null"], logits_by_mode["aligned"])
-    baseline_correct = preds["aligned"][:, :2].eq(y[:, :2])
-    result = {"maps": len(cases), "missed_parse": 0,
-              "eligible_baseline_target_responses": int(baseline_correct.sum()),
-              "null_logits_identical": True,
-              "patched_positions_mean": {k: float(v.sum(-1).float().mean()) for k, v in masks.items()},
-              "mean_logit_change": {k: float((logits_by_mode[k] - logits_by_mode["aligned"]).abs().mean())
-                                    for k in ("target", "unrelated", "null")}}
-    for mode, pred in preds.items():
+            chunk = x[start:start+16]
+            logit, mass = forced_logits(model, chunk,
+                                       {k: v[start:start+16] for k, v in positions.items()}, mode)
+            pp.append(logit.argmax(-1)); logits.append(logit)
+            if mode == "clean":
+                torch.testing.assert_close(logit, model(chunk)[:, -1], atol=1e-4, rtol=1e-4)
+                for k, v in mass.items():
+                    mass_sums[k] = mass_sums.get(k, 0.) + float(v.sum())
+        preds[mode] = torch.cat(pp).reshape(-1, 4)
+        probabilities[mode] = torch.cat(logits).softmax(-1).reshape(96, 4, -1)
+    eligible = preds["clean"][:, :2].eq(y[:, :2])
+    result = {"maps": len(cases), "window": 2, "clean_native_equivalence": True,
+              "eligible_clean_correct_target": int(eligible.sum()),
+              "mean_clean_attention_mass": {k: v/len(x) for k,v in mass_sums.items()}}
+    for mode in all_modes:
+        pred = preds[mode]
         h = pred.eq(y)
-        follow = pred[:, :2].eq(alt)
+        slot = expected.get(mode, expected["current"])
+        follow = pred.eq(slot)
         result[mode] = dict(target_both=int(h[:, :2].all(1).sum()),
                             retained_both=int(h[:, 2:].all(1).sum()),
                             joint_all=int(h.all(1).sum()),
-                            follows_stale=int(follow.sum()),
-                            follows_stale_given_baseline_correct=int((follow & baseline_correct).sum()),
-                            valid_digits=int(((pred >= ord("1")) & (pred <= ord("8"))).sum()))
-    result["target_minus_unrelated_conditional_follow"] = (
-        result["target"]["follows_stale_given_baseline_correct"] -
-        result["unrelated"]["follows_stale_given_baseline_correct"])
+                            target_follow=int(follow[:, :2].sum()),
+                            target_follow_given_clean_correct=int((follow[:, :2] & eligible).sum()),
+                            mean_selected_digit_probability=float(probabilities[mode].gather(
+                                -1, slot.unsqueeze(-1))[:, :2].mean()))
     return result
 
 
