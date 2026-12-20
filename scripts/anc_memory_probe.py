@@ -308,7 +308,7 @@ def sparse_slot_contract(seed, device="cpu"):
         torch.testing.assert_close(analytic, y, atol=1e-9, rtol=0)
         analytic_grads = torch.autograd.grad(analytic, args, cotangent)
         from torch.utils.checkpoint import checkpoint
-        def saved_bytes(fn):
+        def saved_bytes(fn, args=args, cotangent=cotangent):
             sizes = {}
             def pack(t):
                 storage = t.untyped_storage()
@@ -319,13 +319,13 @@ def sparse_slot_contract(seed, device="cpu"):
                 result = fn()
             torch.autograd.grad(result, args, cotangent)
             return sum(sizes.values())
-        full_bytes = saved_bytes(lambda: SlotBidirectionalAdjoint.apply(idx, *args))
-        remat_bytes = saved_bytes(lambda: checkpoint(
+        full_bytes = saved_bytes(lambda idx=idx, args=args: SlotBidirectionalAdjoint.apply(idx, *args))
+        remat_bytes = saved_bytes(lambda idx=idx, args=args: checkpoint(
             SlotBidirectionalAdjoint.apply, idx, *args, use_reentrant=False))
         print("slot_saved_storage_bytes", idx.shape, full_bytes, remat_bytes)
         import time as _clock
         import statistics as _stats
-        def peak_cuda_bytes(fn):
+        def peak_cuda_bytes(fn, idx=idx, args=args, cotangent=cotangent):
             if not idx.is_cuda:
                 return None
             device = idx.device
@@ -343,7 +343,7 @@ def sparse_slot_contract(seed, device="cpu"):
                         reserved_baseline=reserved_baseline,
                         reserved=reserved,
                         reserved_incremental=max(0, reserved-reserved_baseline))
-        def measure(fn):
+        def measure(fn, idx=idx, args=args, cotangent=cotangent):
             def sync():
                 if idx.is_cuda:
                     torch.cuda.synchronize(idx.device)
@@ -357,8 +357,8 @@ def sparse_slot_contract(seed, device="cpu"):
                 sync()
                 samples.append(_clock.perf_counter()-start)
             return _stats.median(samples)
-        full_time = measure(lambda: SlotBidirectionalAdjoint.apply(idx, *args))
-        remat_time = measure(lambda: checkpoint(
+        full_time = measure(lambda idx=idx, args=args: SlotBidirectionalAdjoint.apply(idx, *args))
+        remat_time = measure(lambda idx=idx, args=args: checkpoint(
             SlotBidirectionalAdjoint.apply, idx, *args, use_reentrant=False))
         print("slot_adjoint_timing", tuple(idx.shape), str(idx.device),
               full_time, remat_time, full_bytes, remat_bytes)
@@ -368,7 +368,7 @@ def sparse_slot_contract(seed, device="cpu"):
         torch.testing.assert_close(rematerialized, y, atol=1e-9, rtol=0)
         for left, right in zip(expected, torch.autograd.grad(rematerialized, args, cotangent)):
             torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
-        def chunked_remat(width):
+        def chunked_remat(width, args=args, idx=idx):
             values, beta, state = args
             for start in range(0, idx.size(1), width):
                 stop = start + width
@@ -377,9 +377,9 @@ def sparse_slot_contract(seed, device="cpu"):
                     beta[:, start:stop], state, use_reentrant=False)
             return state
         print("slot_cuda_peak", seed, tuple(idx.shape), "full",
-              peak_cuda_bytes(lambda: SlotBidirectionalAdjoint.apply(idx, *args)))
+              peak_cuda_bytes(lambda idx=idx, args=args: SlotBidirectionalAdjoint.apply(idx, *args)))
         print("slot_cuda_peak", seed, tuple(idx.shape), "remat",
-              peak_cuda_bytes(lambda: checkpoint(
+              peak_cuda_bytes(lambda idx=idx, args=args: checkpoint(
                   SlotBidirectionalAdjoint.apply, idx, *args, use_reentrant=False)))
         candidates = [("full", full_bytes, full_time),
                       ("remat", remat_bytes, remat_time)]
@@ -389,11 +389,11 @@ def sparse_slot_contract(seed, device="cpu"):
                 torch.testing.assert_close(chunked, y, atol=1e-9, rtol=0)
                 for left, right in zip(expected, torch.autograd.grad(chunked, args, cotangent)):
                     torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
-                size = saved_bytes(lambda: chunked_remat(width))
-                elapsed = measure(lambda: chunked_remat(width))
+                size = saved_bytes(lambda width=width: chunked_remat(width))
+                elapsed = measure(lambda width=width: chunked_remat(width))
                 candidates.append((f"chunk_{width}", size, elapsed))
                 print("slot_cuda_peak", seed, tuple(idx.shape), f"chunk_{width}",
-                      peak_cuda_bytes(lambda: chunked_remat(width)))
+                      peak_cuda_bytes(lambda width=width: chunked_remat(width)))
                 print("slot_chunked_remat", tuple(idx.shape), width, size, elapsed)
         frontier = [p for p in candidates if not any(
             q[1] <= p[1] and q[2] <= p[2] and
@@ -699,7 +699,7 @@ def run(seed):
                 kept = v[rows,(k==u[:,None]).long().argmax(1)]
                 swap = v.clone()
                 swap[rows,first], swap[rows,last] = new, old
-                def predict(vals,query,mode='on'):
+                def predict(vals,query,mode='on', k=k):
                     nonlocal accepted, full_direct, peak_chunk_logit_error
                     logits,ok = m(k,vals,query,mode)
                     expected,ok_ref = reference(k,vals,query,mode)
