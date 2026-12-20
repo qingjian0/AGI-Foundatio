@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 import torch
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 from torch.nn import functional as F
 
 
@@ -150,9 +151,10 @@ class TransformerBlock(nn.Module):
 class AGI100MLM(nn.Module):
     """A from-scratch causal LM; no pretrained checkpoint is loaded."""
 
-    def __init__(self, config: LMConfig | None = None) -> None:
+    def __init__(self, config: LMConfig | None = None, *, rematerialize_blocks: bool = False) -> None:
         super().__init__()
         self.config = config or LMConfig()
+        self.rematerialize_blocks = rematerialize_blocks
         self.token_embedding = nn.Embedding(
             self.config.vocab_size, self.config.hidden_size
         )
@@ -188,7 +190,10 @@ class AGI100MLM(nn.Module):
             raise ValueError("sequence exceeds max_seq_len")
         x = self.token_embedding(input_ids)
         for block in self.blocks:
-            x = block(x)
+            if self.rematerialize_blocks and self.training and torch.is_grad_enabled():
+                x = checkpoint(block, x, use_reentrant=False)
+            else:
+                x = block(x)
         logits = self.lm_head(self.final_norm(x))
         result = {"logits": logits}
         if labels is not None:
