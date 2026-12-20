@@ -172,7 +172,14 @@ def main():
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument('--paired-block-policy', choices=('eager','block-nonreentrant-v1'))
     parser.add_argument("--authored-diagnostic", action="store_true")
+    parser.add_argument("--profile-optimizer", action="store_true")
+    parser.add_argument("--profile-warmup-steps", type=int, default=2)
+    parser.add_argument("--uninterrupted", action="store_true")
     args = parser.parse_args()
+    if args.profile_optimizer and not args.paired_block_policy:
+        parser.error("--profile-optimizer requires an explicit --paired-block-policy")
+    if args.uninterrupted and not args.profile_optimizer:
+        parser.error("--uninterrupted is available only for the explicit profiling route")
     if args.authored_diagnostic and not args.reversible:
         parser.error("--authored-diagnostic requires --reversible")
     repo, archive, out = args.repo.resolve(), args.archive.resolve(), args.out.resolve()
@@ -185,6 +192,8 @@ def main():
         if not args.reversible:
             raise ValueError('Paired block policy requires reversible tokenizer')
         expected_rev = '3683a8760a859428a3a592da89d5c2d1dc4135ec'
+    if args.profile_optimizer:
+        expected_rev = "14ae9e1258052db41c671d7d932f589cf7f2690f"
     if actual != expected_rev or dirty:
         raise ValueError(f"Expected clean trainer revision {expected_rev}")
     if args.steps < 4 or args.steps % 2:
@@ -198,6 +207,8 @@ def main():
     from pretrain_lm100m import evaluate
 
     device = torch.device(args.device)
+    if device.type == 'cuda' and not torch.cuda.is_available():
+        raise RuntimeError('CUDA requested but unavailable; no CPU fallback')
     if device.type == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA requested but no device is available; not falling back")
     out.mkdir(parents=True, exist_ok=False)
@@ -250,7 +261,7 @@ def main():
     before_diagnostic = score_diagnostic(initial, processor, diagnostics, device) if diagnostics else None
     del initial
     checkpoint = out / "checkpoint.pt"
-    half = args.steps // 2
+    half = args.steps if args.uninterrupted else args.steps // 2
     base_args = [
         "--tokens", out / "train.bin", "--tokens-format", "raw-int32",
         "--token-manifest", out / "train.manifest.json", "--verify-token-sha256",
@@ -266,9 +277,15 @@ def main():
         base_args += ["--flat-resume-profile", profile, "--flat-resume-tokenizer", model_path]
     if args.paired_block_policy == 'block-nonreentrant-v1':
         base_args += ['--rematerialize-blocks']
-    run(repo, "pretrain_lm100m.py", *base_args, log=out / "segment-a.log")
+    def profile_args(segment):
+        return (["--profile-optimizer-json", out/f"profile-{segment}.json",
+                 "--profile-warmup-steps", args.profile_warmup_steps]
+                if args.profile_optimizer else [])
+
+    run(repo, "pretrain_lm100m.py", *base_args, *profile_args("a"), log=out / "segment-a.log")
     phase_a_sha = sha(checkpoint)
-    run(repo, "pretrain_lm100m.py", *base_args, "--resume", log=out / "segment-b.log")
+    if not args.uninterrupted:
+        run(repo, "pretrain_lm100m.py", *base_args, *profile_args("b"), "--resume", log=out / "segment-b.log")
     stored = torch.load(checkpoint, map_location="cpu", weights_only=True)
     tokens_seen = args.steps * BATCH * (SEQ - 1)
     if profile is not None and stored["flat_resume_contract"]["profile_sha256"] != sha(profile):
@@ -312,6 +329,12 @@ def main():
         if stored_policy != args.paired_block_policy:
             raise ValueError('Actual trainer did not persist requested policy')
         digest['rematerialization_policy'] = stored_policy
+    if args.profile_optimizer:
+        digest['optimizer_profiles'] = [json.loads((out/f"profile-{part}.json").read_text())
+                                        for part in ("a",) if args.uninterrupted] if args.uninterrupted else [
+                                            json.loads((out/f"profile-{part}.json").read_text())
+                                            for part in ("a", "b")]
+        digest['uninterrupted'] = args.uninterrupted
     if diagnostics:
         digest["authored_diagnostic"] = {
             "scope": "nine small authored examples; not natural-language or code ability evidence",
