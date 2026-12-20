@@ -170,6 +170,7 @@ def main():
     parser.add_argument("--steps", type=int, default=12)
     parser.add_argument("--reversible", action="store_true", help="Use the separately fitted raw-text profile")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument('--paired-block-policy', choices=('eager','block-nonreentrant-v1'))
     parser.add_argument("--authored-diagnostic", action="store_true")
     args = parser.parse_args()
     if args.authored_diagnostic and not args.reversible:
@@ -180,6 +181,10 @@ def main():
         ["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=no"], text=True
     )
     expected_rev = REVERSIBLE_TRAINER_REV if args.reversible else TRAINER_REV
+    if args.paired_block_policy:
+        if not args.reversible:
+            raise ValueError('Paired block policy requires reversible tokenizer')
+        expected_rev = '3683a8760a859428a3a592da89d5c2d1dc4135ec'
     if actual != expected_rev or dirty:
         raise ValueError(f"Expected clean trainer revision {expected_rev}")
     if args.steps < 4 or args.steps % 2:
@@ -259,6 +264,8 @@ def main():
     ]
     if profile is not None:
         base_args += ["--flat-resume-profile", profile, "--flat-resume-tokenizer", model_path]
+    if args.paired_block_policy == 'block-nonreentrant-v1':
+        base_args += ['--rematerialize-blocks']
     run(repo, "pretrain_lm100m.py", *base_args, log=out / "segment-a.log")
     phase_a_sha = sha(checkpoint)
     run(repo, "pretrain_lm100m.py", *base_args, "--resume", log=out / "segment-b.log")
@@ -270,6 +277,7 @@ def main():
         raise RuntimeError("Incorrect resumed checkpoint state")
     final = AGI100MLM(LMConfig(**stored["config"]))
     final.load_state_dict(stored["model"])
+    stored_policy = stored.get("rematerialization_policy")
     del stored
     final = final.to(device)
     end_loss = eval_validation(final)
@@ -300,6 +308,10 @@ def main():
         "phase_a_checkpoint_sha256": phase_a_sha, "final_checkpoint_sha256": sha(checkpoint),
         "model_weights_sha256": sha(export),
     }
+    if args.paired_block_policy:
+        if stored_policy != args.paired_block_policy:
+            raise ValueError('Actual trainer did not persist requested policy')
+        digest['rematerialization_policy'] = stored_policy
     if diagnostics:
         digest["authored_diagnostic"] = {
             "scope": "nine small authored examples; not natural-language or code ability evidence",
