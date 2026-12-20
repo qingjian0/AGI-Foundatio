@@ -235,5 +235,29 @@ class AGI100MLM(nn.Module):
             x = x[:, -1:, :]
         return {"logits": self.lm_head(self.final_norm(x)), "states": tuple(next_states)}
 
+    @torch.no_grad()
+    def generate_stream(self, input_ids, max_new_tokens, *, prefill_chunk_size=256):
+        """Greedy generation with bounded prefill workspace and recurrent state."""
+        if self.training or self.config.architecture != "anc":
+            raise ValueError("generate_stream requires ANC in eval mode")
+        if input_ids.ndim != 2 or input_ids.shape[1] == 0:
+            raise ValueError("expected nonempty [batch, sequence] input")
+        if prefill_chunk_size < 1 or max_new_tokens < 0:
+            raise ValueError("invalid generation length or chunk size")
+        if max_new_tokens == 0:
+            return input_ids[:, :0]
+        states = None
+        for part in input_ids.split(prefill_chunk_size, dim=1):
+            result = self.stream(part, states, last_logits_only=True)
+            states = result["states"]
+        generated = []
+        for step in range(max_new_tokens):
+            token = result["logits"].argmax(dim=-1)
+            generated.append(token)
+            if step + 1 < max_new_tokens:
+                result = self.stream(token, states, last_logits_only=True)
+                states = result["states"]
+        return torch.cat(generated, dim=1)
+
     def trainable_parameter_count(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
