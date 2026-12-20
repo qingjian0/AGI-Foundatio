@@ -197,6 +197,36 @@ class SlotParallelAdjoint(SlotAdjoint):
         return None, beta*q, (q*(values-prev)).sum(-1, keepdim=True), grad*retention.unsqueeze(-1)
 
 
+class SlotBidirectionalAdjoint(SlotParallelAdjoint):
+    """Parallel segmented affine prefix and analytic suffix VJP, FP64 oracle."""
+    @staticmethod
+    def forward(ctx, ids, values, beta, initial):
+        if ids.size(1) == 0:
+            ctx.save_for_backward(ids, values, beta, values)
+            return initial.clone()
+        order = ids.argsort(dim=1, stable=True)
+        keys = ids.gather(1, order)
+        index = order.unsqueeze(-1).expand_as(values)
+        b = beta.gather(1, order.unsqueeze(-1))
+        a = 1-b
+        z = b*values.gather(1, index)
+        step = 1
+        while step < keys.size(1):
+            same = (keys[:, step:] == keys[:, :-step]).unsqueeze(-1)
+            aa = a[:, step:]*torch.where(same,a[:, :-step],torch.ones_like(a[:, :-step]))
+            zz = z[:, step:]+a[:, step:]*torch.where(same,z[:, :-step],torch.zeros_like(z[:, :-step]))
+            a = torch.cat((a[:, :step],aa),dim=1)
+            z = torch.cat((z[:, :step],zz),dim=1)
+            step *= 2
+        start = initial.gather(1,keys.unsqueeze(-1).expand_as(values))
+        states = a*start+z
+        same = (keys[:, 1:] == keys[:, :-1]).unsqueeze(-1)
+        prev = torch.cat((start[:, :1],torch.where(same,states[:, :-1],start[:, 1:])),dim=1)
+        prev = prev.gather(1,order.argsort(dim=1).unsqueeze(-1).expand_as(values))
+        ctx.save_for_backward(ids,values,beta,prev)
+        return slot_sparse_scan(ids,values,beta,initial)
+
+
 def sparse_slot_contract(seed):
     """Exact overwrite, empty, collisions, wide address space and gradient parity."""
     rng = torch.Generator().manual_seed(7300 + seed)
@@ -223,6 +253,10 @@ def sparse_slot_contract(seed):
         analytic = SlotAdjoint.apply(idx, *args)
         torch.testing.assert_close(analytic, y, atol=1e-9, rtol=0)
         analytic_grads = torch.autograd.grad(analytic, args, cotangent)
+        bidirectional = SlotBidirectionalAdjoint.apply(idx, *args)
+        torch.testing.assert_close(bidirectional, y, atol=1e-9, rtol=0)
+        for left, right in zip(expected, torch.autograd.grad(bidirectional, args, cotangent)):
+            torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
         parallel = SlotParallelAdjoint.apply(idx, *args)
         torch.testing.assert_close(parallel, y, atol=1e-9, rtol=0)
         for left, right in zip(expected, torch.autograd.grad(parallel, args, cotangent)):
