@@ -1,7 +1,7 @@
 # ANC Value-Indexed Persistent Traversal (VIPT) — research proposal v1
 
 Date: 2026-12-20  
-Status: hypothesis and executable research contract; not yet implemented or validated.
+Status: first persistent local-routing prototype implemented and CPU-validated on synthetic clustered streams; value-aware graph learning, natural-language retrieval, and end-to-end ANC capability remain unvalidated.
 
 ## 1. Why this is the next bottleneck
 
@@ -13,7 +13,7 @@ The current ANC evidence path now has three working pieces:
 
 The current 7,552-parameter address diagnostic also supplies a clear design choice: semantic-only addressing matches or beats the tested fast-minus-slow residual mixtures. Cross-template augmentation improves held-out template transfer, but reduces unseen-composition retrieval. The default should therefore remain semantic-first until a new address signal wins on held-out capability.
 
-The missing capability is not another static nearest-neighbour index. It is **multi-evidence selection across a stream of related queries**, especially when the answer requires complementary facts rather than individually similar memories. Current IVF is stateless per query; the evidence writer still stores fixed spans; and current read selection ranks notes independently by query cosine.
+The next capability gap is **multi-evidence selection across a stream of related queries**, especially when answers require complementary facts. The first persistent cursor prototype now routes correlated synthetic query streams through a bounded centroid neighbourhood and re-anchors on drift. It does not yet learn value-aware graph edges, select complementary evidence sets, or validate natural-language retrieval. The evidence writer still stores fixed spans, and current read selection ranks notes independently by query cosine. See `ANC-PERSISTENT-LOCAL-TRAVERSAL-RESULTS-V1.md` for matched benchmark evidence.
 
 ## 2. Audit of nearby repository work — avoid duplicate prototypes
 
