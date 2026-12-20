@@ -6,6 +6,7 @@ on:
       - "src/agi_ai/anc_omega.py"
       - "scripts/verify_anc_100m_gradient_parity.py"
       - ".github/workflows/anc-100m-long-sequence-parity.yml"
+      - "docs/research/ANC-100M-LONG-SEQUENCE-GRADIENT-PARITY-2026-12-20.md"
       - "experiments/architecture-search/agi-100m-anc-omega-reference-v1.json"
   push:
     branches: ["research/anc-100m-long-sequence-parity-v1"]
@@ -13,6 +14,7 @@ on:
       - "src/agi_ai/anc_omega.py"
       - "scripts/verify_anc_100m_gradient_parity.py"
       - ".github/workflows/anc-100m-long-sequence-parity.yml"
+      - "docs/research/ANC-100M-LONG-SEQUENCE-GRADIENT-PARITY-2026-12-20.md"
       - "experiments/architecture-search/agi-100m-anc-omega-reference-v1.json"
 
 permissions:
