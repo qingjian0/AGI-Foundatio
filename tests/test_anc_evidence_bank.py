@@ -122,12 +122,19 @@ def test_model_context_write_and_query_replay(tmp_path):
     assert context_state.layers[-1].shape == (1, 4, 4)
     query = torch.tensor([list(b"what is alpha?")], dtype=torch.long)
     base_state = model.initial_state(1)
+    before_state = tuple(layer.clone() for layer in base_state.layers)
     answer = answer_with_evidence(model, bank, query, base_state=base_state, top_k=2)
     assert answer.logits.shape == (1, query.shape[1], 256)
     assert torch.isfinite(answer.logits).all()
     assert answer.replay_tokens.numel() > 0
     assert len(answer.hits) <= 2
     assert answer.state.layers[-1].shape == (1, 4, 4)
+    direct = model(torch.cat((answer.replay_tokens, query[0])).unsqueeze(0), base_state)
+    torch.testing.assert_close(
+        answer.logits, direct[:, answer.replay_tokens.numel():], rtol=0, atol=0,
+    )
+    for before, after in zip(before_state, base_state.layers, strict=True):
+        torch.testing.assert_close(before, after, rtol=0, atol=0)
 
 
 def test_empty_archive_replays_query_only():

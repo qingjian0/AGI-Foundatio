@@ -7,8 +7,8 @@ from the caller's base state before the query is processed for its answer.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from typing import Any
 
 import torch
@@ -255,12 +255,12 @@ class ANCEvidenceBank:
         }
 
     @classmethod
-    def from_dict(cls, payload: dict[str, Any]) -> "ANCEvidenceBank":
+    def from_dict(cls, payload: dict[str, Any]) -> ANCEvidenceBank:
         if not isinstance(payload, dict) or payload.get("schema_version") != SCHEMA:
             raise ValueError("unsupported evidence bank schema")
         config = payload.get("config")
         if not isinstance(config, dict):
-            raise ValueError("evidence bank config is missing")
+            raise TypeError("evidence bank config is missing or invalid")
         bank = cls(**config)
         entries = payload.get("entries")
         if not isinstance(entries, list) or len(entries) > bank.capacity:
