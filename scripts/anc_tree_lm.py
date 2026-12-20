@@ -75,6 +75,7 @@ class AffineControlLM(LM):
 
     def forward(self, tokens, tree, state=None):
         _, accepted, next_state, hidden = super().forward(tokens, tree, state)
+        hidden = hidden.flatten(2)
         logits = self.head(hidden * self.read_scale + self.read_bias)
         return logits, accepted, next_state, hidden
 
