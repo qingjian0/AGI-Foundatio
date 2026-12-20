@@ -23,7 +23,7 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
                 continue
             value = json.loads(line)
             if not isinstance(value, dict):
-                raise ValueError(f"{path}:{line_number}: expected an object")
+                raise TypeError(f"{path}:{line_number}: expected an object")
             rows.append(value)
     return rows
 

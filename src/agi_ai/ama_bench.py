@@ -55,16 +55,16 @@ def extract_turn_references(question: str, *, max_references: int = 64) -> list[
 
 def _validate_episode(record: object, line_number: int) -> dict[str, Any]:
     if not isinstance(record, dict):
-        raise ValueError(f"line {line_number}: episode must be an object")
+        raise TypeError(f"line {line_number}: episode must be an object")
     episode_id = record.get("episode_id")
     trajectory = record.get("trajectory")
     qa_pairs = record.get("qa_pairs")
     if type(episode_id) is not int or episode_id < 0:
-        raise ValueError(f"line {line_number}: invalid episode_id")
+        raise TypeError(f"line {line_number}: invalid episode_id")
     if not isinstance(trajectory, list) or not trajectory:
-        raise ValueError(f"line {line_number}: trajectory must be a non-empty list")
+        raise TypeError(f"line {line_number}: trajectory must be a non-empty list")
     if not isinstance(qa_pairs, list) or not qa_pairs:
-        raise ValueError(f"line {line_number}: qa_pairs must be a non-empty list")
+        raise TypeError(f"line {line_number}: qa_pairs must be a non-empty list")
 
     events: list[dict[str, Any]] = []
     previous_turn = -1
@@ -72,14 +72,14 @@ def _validate_episode(record: object, line_number: int) -> dict[str, Any]:
     edges: list[dict[str, Any]] = []
     for index, raw_event in enumerate(trajectory):
         if not isinstance(raw_event, dict):
-            raise ValueError(f"line {line_number}: trajectory event must be an object")
+            raise TypeError(f"line {line_number}: trajectory event must be an object")
         turn_idx = raw_event.get("turn_idx")
         action = raw_event.get("action")
         observation = raw_event.get("observation")
         if type(turn_idx) is not int or turn_idx <= previous_turn:
-            raise ValueError(f"line {line_number}: turn_idx must be strictly increasing")
+            raise TypeError(f"line {line_number}: turn_idx must be an increasing integer")
         if not isinstance(action, str) or not isinstance(observation, str):
-            raise ValueError(f"line {line_number}: action and observation must be text")
+            raise TypeError(f"line {line_number}: action and observation must be text")
         observation_hash = hashlib.sha256(observation.encode("utf-8")).hexdigest()
         event_id = f"{episode_id}:{turn_idx}"
         event = {
@@ -115,7 +115,7 @@ def _validate_episode(record: object, line_number: int) -> dict[str, Any]:
     tasks: list[dict[str, Any]] = []
     for qa_index, raw_qa in enumerate(qa_pairs):
         if not isinstance(raw_qa, dict):
-            raise ValueError(f"line {line_number}: QA pair must be an object")
+            raise TypeError(f"line {line_number}: QA pair must be an object")
         question = raw_qa.get("question")
         answer = raw_qa.get("answer")
         qa_type = raw_qa.get("type")
@@ -123,7 +123,7 @@ def _validate_episode(record: object, line_number: int) -> dict[str, Any]:
         if not all(isinstance(value, str) and value for value in (
             question, answer, qa_type, question_uuid,
         )):
-            raise ValueError(f"line {line_number}: malformed QA pair {qa_index}")
+            raise TypeError(f"line {line_number}: malformed QA pair {qa_index}")
         references = extract_turn_references(question)
         missing = [turn for turn in references if turn not in valid_turns]
         tasks.append({
