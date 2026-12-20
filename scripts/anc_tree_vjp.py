@@ -1,5 +1,6 @@
 """Grouped tanh recurrence, first order only. CPU FP64 reference."""
 import torch
+
 try:
     from anc_torch_adjoint_contract import reference
 except ModuleNotFoundError:
@@ -92,7 +93,7 @@ def test(device="cpu"):
                     part, _ = Tree.apply(x[i:i+31], w[i:i+31], h, budget)
                     parts.append(part)
                     h = part[-1]
-                def grads(v):
+                def grads(v, args=args):
                     return torch.autograd.grad((v.sin()+v.square()).sum(), args)
                 expected = grads(ref)
                 for result in (y, torch.cat(parts)):
@@ -100,7 +101,7 @@ def test(device="cpu"):
                         torch.testing.assert_close(u, v, atol=1e-9, rtol=0)
                         worst = max(worst, float((u-v).detach().abs().max()))
     assert hits > 0
-    print(dict(cases=total, direct=hits, max_error=worst))
+    print({"cases": total, "direct": hits, "max_error": worst})
 
 
 if __name__ == '__main__':
