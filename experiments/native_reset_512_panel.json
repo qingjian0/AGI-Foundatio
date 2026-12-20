@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "archive_sha256": "37c8e18b35e659da6ff4db74caea50ed4170cf66c6d51f97d22e436e338d7b5b",
+  "trainer_pin": "0816ba77cde5a35330d97d253ba99a37c5cc6ebd",
+  "seed": 211,
+  "steps": 12,
+  "train_context": 512,
+  "eval_context": 512,
+  "replace_prefix_pieces": 384,
+  "scored_suffix_pieces": 64,
+  "donor_rule": "cyclic next frozen document first 384 canonical pieces, no candidate-dependent selection",
+  "spans": [
+    {
+      "path": "Doc/howto/functional.rst",
+      "start_byte": 0,
+      "end_byte": 8192
+    },
+    {
+      "path": "Doc/reference/expressions.rst",
+      "start_byte": 0,
+      "end_byte": 8192
+    },
+    {
+      "path": "Doc/reference/compound_stmts.rst",
+      "start_byte": 0,
+      "end_byte": 8192
+    }
+  ],
+  "scope": "Previously scored same-project 512 panel, exploratory. Both 512-long tensors, full vs nonoverlapping 128-token causal reset per layer; both exclude three identical reset-boundary targets; flat chapter-stream can cross EOS."
+}
