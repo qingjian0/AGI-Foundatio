@@ -214,6 +214,13 @@ def layout_group(rows, layout_index):
     return out
 
 
+def delta_write(state, write_key, erase_query, value, strength, erase_off=False):
+    """One differentiable recurrent write, with no dependency on query labels."""
+    prediction = (erase_query.unsqueeze(1) @ state)[:, 0]
+    delta = value if erase_off else value - prediction
+    return state + strength * write_key[:, :, None] * delta[:, None, :]
+
+
 class QuerySeparatedLM(RetrievalLM):
     """Fact access only through byte states or causally computed record-end states."""
     def __init__(self, record_slots, decouple_erase):
@@ -267,10 +274,9 @@ class QuerySeparatedLM(RetrievalLM):
         state = values.new_zeros(tokens.size(0), values.size(-1), values.size(-1))
         for i in range(4):
             erase_query = transformed[:, i]
-            prediction = (erase_query.unsqueeze(1) @ state)[:, 0]
-            delta = values[:, i] if self.erase_off else values[:, i] - prediction
             strength = torch.sigmoid(self.recency * (i - 1.5))
-            state = state + strength * write_keys[:, i, :, None] * delta[:, None, :]
+            state = delta_write(state, write_keys[:, i], erase_query, values[:, i],
+                                strength, self.erase_off)
         retrieved = (q.unsqueeze(1) @ state)[:, 0]
         final = query + self.gate(query).sigmoid() * retrieved
         # Only the final prediction is used in this benchmark.
