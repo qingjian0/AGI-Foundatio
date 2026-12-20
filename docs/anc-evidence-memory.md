@@ -20,8 +20,8 @@ For each completed context span:
 For a query:
 
 1. Probe the query from a disposable copy of the caller's base recurrent state.
-2. Build the query's semantic and dynamic addresses with the same ANC model.
-3. Retrieve a bounded top-k set using a weighted cosine score.
+2. Build the query's semantic address and optionally its dynamic address with the same ANC model.
+3. Retrieve a bounded top-k set using a weighted cosine score. The default is semantic-only; the dynamic residual is an opt-in ablation.
 4. Sort retrieved notes back into original document order.
 5. Replay the raw bytes through ANC from the original base state, then process the query again for answer logits.
 
@@ -33,7 +33,7 @@ The query-probe state is not used as the answer state. This prevents the probe f
 - return_features=True exposes the final causal hidden stream without adding trainable weights.
 - A note is written only after its full span has been processed; later query information cannot affect its address or write priority.
 - The write priority uses fast-minus-slow state residual magnitude and semantic diversity.
-- Retrieval combines semantic and dynamic address similarity.
+- Retrieval defaults to semantic-only scoring; callers can opt into a dynamic residual contribution using `semantic_weight` and `dynamic_weight`.
 - Replayed tokens are selected from stored original byte spans and restored to document order.
 - The current answer helper requires model.eval().
 - The initial implementation supports one conversation stream per evidence bank. Batched routing and online differentiable writes are separate follow-ups.
@@ -58,5 +58,7 @@ The synthetic address probe checks the index and key/value binding path only. It
 5. Accuracy by evidence position, note age, note count, and query type.
 6. End-to-end latency and memory measurements, including CPU/GPU transfer and replay cost.
 7. Same-budget comparison against recurrent-only ANC, fast/slow-only ANC, a packed ANN archive, and a strong attention baseline.
+
+The 2026-12-20 matched v2 ANC address sweep found that semantic-only matched or exceeded the tested dynamic mixtures on unseen compositions and template-shift evaluation. The default therefore uses semantic-only scoring; dynamic residual weights remain available for controlled ablations.
 
 The current implementation is an experimental inference-time memory path, not a proven AGI capability.
