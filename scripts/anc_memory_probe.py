@@ -180,7 +180,7 @@ class SlotParallelAdjoint(SlotAdjoint):
         b = beta.squeeze(-1).gather(1, order)
         # Reverse the segmented affine tree with zero additive term.
         rev = (1-b).flip(1).unsqueeze(-1)
-        prod, _ = affine_tree_prefix(keys.flip(1), rev, torch.zeros_like(rev))
+        prod = segmented_product_prefix(keys.flip(1), rev)
         prod = prod.squeeze(-1).flip(1)
         same = keys[:, :-1] == keys[:, 1:]
         suffix = torch.cat((torch.where(same, prod[:, 1:],
@@ -194,6 +194,26 @@ class SlotParallelAdjoint(SlotAdjoint):
         touched = torch.zeros_like(retention, dtype=torch.bool).scatter(1, keys, True)
         retention = torch.where(touched, retention, torch.ones_like(retention))
         return None, beta*q, (q*(values-prev)).sum(-1, keepdim=True), grad*retention.unsqueeze(-1)
+
+
+def segmented_product_prefix(keys, a):
+    """Linear-work inclusive segmented product without additive tensors."""
+    n = keys.size(1)
+    if n <= 1:
+        return a
+    m = n // 2
+    left, right = slice(0, 2*m, 2), slice(1, 2*m, 2)
+    same = (keys[:, left] == keys[:, right]).unsqueeze(-1)
+    pairs = a[:, right]*torch.where(same,a[:, left],torch.ones_like(a[:, left]))
+    odd = segmented_product_prefix(keys[:, right],pairs)
+    k = keys[:, 2::2]
+    q = k.size(1)
+    same = (k == keys[:, 1:2*q:2]).unsqueeze(-1)
+    even = a[:, 2::2]*torch.where(same,odd[:, :q],torch.ones_like(odd[:, :q]))
+    out = torch.empty_like(a)
+    out[:, ::2] = torch.cat((a[:, :1],even),dim=1)
+    out[:, 1::2] = odd
+    return out
 
 
 def affine_tree_prefix(keys, a, z):
