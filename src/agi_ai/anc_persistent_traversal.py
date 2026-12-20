@@ -11,7 +11,6 @@ from dataclasses import dataclass
 
 import torch
 from torch import Tensor
-from torch.nn import functional as F
 
 from agi_ai.anc_evidence_ivf import ANCEvidenceIVFIndex, IVFSearchResult, IVFSearchStats
 
@@ -226,6 +225,3 @@ class ANCPersistentTraversal:
             TraversalStats(int(local_clusters.numel()), False, True),
         )
 
-    def reset(self) -> None:
-        """Cursor state lives outside the index; reset by discarding the cursor."""
-        return None
