@@ -21,7 +21,7 @@ For unit centroid c, unit query q, cluster maximum angular radius theta, and any
     angle(c, x) <= theta
     q dot x <= cos(max(0, angle(q, c) - theta))
 
-The search probes clusters in descending upper-bound order and stops only when the current kth retrieved score is strictly larger than the maximum remaining upper bound. It therefore returns the exact top-k for the packed INT4 codebook while potentially scanning fewer than all clusters. If the bound is inconclusive, it continues. A small float32 guard inflates the stored angular radius and lowers the query-centroid angle before computing the cap. The guarantee concerns packed vectors, not original FP32 addresses or semantic relevance.
+The search handles a zero query as a deterministic all-tie case by returning the smallest original IDs without scanning, and otherwise probes clusters in descending upper-bound order and stops only when the current kth retrieved score is strictly larger than the maximum remaining upper bound. It therefore returns the exact top-k for the packed INT4 codebook while potentially scanning fewer than all clusters. If the bound is inconclusive, it continues. A small float32 guard inflates the stored angular radius and lowers the query-centroid angle before computing the cap. The guarantee concerns packed vectors, not original FP32 addresses or semantic relevance.
 
 The default bank/index build parameters are 512 centroids, a 32,768-key training sample and a 1,024-row decode block, based on the synthetic 100K/1M scale pilot. Default query routing is fixed four-probe; certified adaptive probing is opt-in because it is a little slower on the measured sample.
 

@@ -86,6 +86,19 @@ def test_streaming_topk_ties_and_large_list_block_bound():
     assert adaptive.stats.max_decode_rows <= 7
 
 
+def test_zero_query_returns_deterministic_smallest_ids_without_scan():
+    keys = F.normalize(torch.randn(257, 16), dim=-1)
+    bank = _small_bank(keys)
+    index = bank.build_ivf_index(clusters=32, train_size=128, block_size=11)
+    result = index.search(torch.zeros(16), top_k=7, nprobe=4, adaptive=True)
+    assert result.indices.tolist() == list(range(7))
+    assert result.scores.tolist() == [0.0] * 7
+    assert result.stats.probes == 0
+    assert result.stats.scanned == 0
+    assert result.stats.max_decode_rows == 0
+    assert result.stats.certified
+
+
 def test_index_compression_staleness_and_write_rebuild():
     torch.manual_seed(37)
     keys = F.normalize(torch.randn(96, 16), dim=-1)

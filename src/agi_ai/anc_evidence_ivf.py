@@ -178,7 +178,19 @@ class ANCEvidenceIVFIndex:
         query = query.detach().to(device="cpu", dtype=torch.float32)
         if not bool(torch.isfinite(query).all()):
             raise ValueError("query must be finite")
-        query = F.normalize(query, dim=0)
+        query_norm = torch.linalg.vector_norm(query)
+        if float(query_norm) <= 1e-12:
+            # Every cosine score is exactly zero. Preserve deterministic
+            # original-ID tie-breaking without scanning any list.
+            count = min(top_k, self.n)
+            return IVFSearchResult(
+                indices=torch.arange(count, dtype=torch.long),
+                scores=torch.zeros(count, dtype=torch.float32),
+                stats=IVFSearchStats(
+                    probes=0, scanned=0, max_decode_rows=0, certified=True,
+                ),
+            )
+        query = query / query_norm
 
         center_scores = (self.centers[self.valid] @ query).clamp(-1.0, 1.0)
         center_angles = (torch.acos(center_scores) - 1e-5).clamp_min(0.0)
