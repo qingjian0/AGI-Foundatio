@@ -168,11 +168,10 @@ class SlotParallelAdjoint(SlotAdjoint):
     @staticmethod
     @torch.autograd.function.once_differentiable
     def backward(ctx, grad):
-        ids, values, beta, prev = ctx.saved_tensors
+        ids, values, beta, prev, *cached = ctx.saved_tensors
         if ids.size(1) == 0:
             return None, torch.zeros_like(values), torch.zeros_like(beta), grad
-        cached = getattr(ctx, "slot_order", None)
-        if cached is None:
+        if not cached:
             order = ids.argsort(dim=1, stable=True)
             keys = ids.gather(1, order)
             inverse = order.argsort(dim=1)
@@ -244,8 +243,7 @@ class SlotBidirectionalAdjoint(SlotParallelAdjoint):
         inverse = torch.empty_like(order).scatter(1, order,
             torch.arange(order.size(1), device=order.device).expand_as(order))
         prev = prev.gather(1,inverse.unsqueeze(-1).expand_as(values))
-        ctx.slot_order = (order, keys, inverse)
-        ctx.save_for_backward(ids,values,beta,prev)
+        ctx.save_for_backward(ids,values,beta,prev,order,keys,inverse)
         # Only the final prefix in each segment contributes to its slot.
         last = torch.cat((~same, torch.ones_like(same[:, :1])), dim=1) if keys.size(1)>1 else torch.ones_like(b,dtype=torch.bool)
         final = torch.zeros_like(initial).scatter_add(
