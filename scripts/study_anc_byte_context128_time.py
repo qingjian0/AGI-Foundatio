@@ -1,4 +1,10 @@
-"""Context-128 measured update-time crossing on shared from-scratch Byte training stream, not production training."""
+"""CPU real-text study: time crossing or context ablation with identical target bytes.
+
+Matched mode uses 48 updates, the same 32 suffix labels per update, and up to
+96 extra causal prefix bytes; loss gradients can propagate through that prefix.
+Fixed evaluation contexts and heldout panels are shared across all arms.
+The extra prefix costs compute, so label matching does not match compute.
+"""
 
 import argparse
 import gc
@@ -6,6 +12,7 @@ import hashlib
 import json
 import math
 import time
+from itertools import product
 from pathlib import Path
 
 import torch
@@ -18,6 +25,9 @@ SEEDS = (211, 307, 401)
 STEPS = (128, 640, 1152, 1664) + tuple(2176 + 192*i for i in range(12)) + tuple(4480 + 192*i for i in range(32))
 RATES = {"anc_omega": 3e-5, "transformer": 1e-4}
 UPDATE_BUDGET_SECONDS = 24.0
+MATCHED_STEPS = 48
+MATCHED_TARGETS = 32
+TRAIN_CONTEXTS = (32, 128)
 STEPS += tuple(11008 + 144*i for i in range(16))
 CHAPTER_EXTENSION = [("train", "modules", "errors")[i % 3] for i in range(16)]
 TRAIN_EXPANSION = {
@@ -45,6 +55,7 @@ def main():
     for label in ("train", "dev", "holdout", "julia_arrays", "rust_enums", "modules", "errors"):
         p.add_argument(label, type=Path)
     p.add_argument("--seed", required=True, choices=SEEDS, type=int)
+    p.add_argument("--matched-labels", action="store_true")
     args = p.parse_args()
     train = pilot.pinned(args.train, pilot.TRAIN)
     training = {"train": train} | {
@@ -80,7 +91,21 @@ def main():
     results = []
     pairs = list(RATES.items())
     full_plan = CHAPTER_PLAN + CHAPTER_EXTENSION
-    for arm, lr in pairs:
+    arms = (
+        list(product(pairs, TRAIN_CONTEXTS))
+        if args.matched_labels else [(pair, context) for pair in pairs]
+    )
+    if args.matched_labels and args.seed == 307:
+        arms.reverse()
+    target_count = MATCHED_TARGETS if args.matched_labels else context
+    target_ledger = []
+    if args.matched_labels:
+        for start, chapter in zip(STEPS[:MATCHED_STEPS], full_plan[:MATCHED_STEPS], strict=True):
+            labels = training[chapter][start + 1:start + target_count + 1]
+            assert len(labels) == target_count and start >= max(TRAIN_CONTEXTS) - target_count
+            target_ledger.append((chapter, start + 1, hashlib.sha256(labels).hexdigest()))
+    initial_by_architecture = {}
+    for (arm, lr), train_context in arms:
         assert len(full_plan) == len(STEPS)
         torch.manual_seed(args.seed)
         if arm == "anc_omega":
@@ -101,17 +126,29 @@ def main():
         assert model.count_parameters() == expected
         opt = torch.optim.AdamW(model.parameters(), lr=lr, foreach=False)
         initial = score(model)
+        assert initial_by_architecture.setdefault(arm, initial) == initial
+        actual_ledger = []
         trajectory = []
         update_seconds = 0.0
         crossing = None
         for step, (start, chapter) in enumerate(zip(STEPS, full_plan, strict=True), 1):
             source = training[chapter]
             model.train()
-            ids = torch.tensor(list(source[start:start + context + 1])).unsqueeze(0)
-            assert ids.shape == (1, context + 1)
+            input_start = start - (train_context - target_count)
+            sequence = source[input_start:start + target_count + 1]
+            assert input_start >= 0 and len(sequence) == train_context + 1
+            if args.matched_labels:
+                actual_ledger.append((
+                    chapter, input_start + train_context - target_count + 1,
+                    hashlib.sha256(sequence[-target_count:]).hexdigest(),
+                ))
+            ids = torch.tensor(list(sequence), dtype=torch.long).unsqueeze(0)
+            targets = ids[:, -target_count:]
             opt.zero_grad(set_to_none=True)
             started = time.perf_counter()
-            loss = F.cross_entropy(model(ids[:, :-1]).reshape(-1, 256), ids[:, 1:].reshape(-1))
+            logits = model(ids[:, :-1])[:, -target_count:]
+            assert logits.shape == (1, target_count, 256)
+            loss = F.cross_entropy(logits.reshape(-1, 256), targets.reshape(-1))
             loss.backward()
             loss_value = float(loss.detach())
             norm = float(torch.nn.utils.get_total_norm(
@@ -121,30 +158,48 @@ def main():
             opt.step()
             elapsed = time.perf_counter() - started
             update_seconds += elapsed
-            reached = crossing is None and update_seconds >= UPDATE_BUDGET_SECONDS
+            reached = (
+                not args.matched_labels and crossing is None and update_seconds >= UPDATE_BUDGET_SECONDS
+            )
+            score_now = reached or step == 16 or (args.matched_labels and step == MATCHED_STEPS)
             trajectory.append({
                 "step": step, "chapter": chapter, "training_nats": loss_value,
                 "training_gradient_l2_unclipped": norm, "forward_to_update_seconds": elapsed,
-                "cumulative_update_seconds": update_seconds, "bpb": score(model) if (reached or step == 16) else None,
+                "cumulative_update_seconds": update_seconds, "bpb": score(model) if score_now else None,
             })
             if reached:
                 crossing = trajectory[-1]
-            if step >= 16 and crossing is not None:
+            timed_done = step >= 16 and crossing is not None
+            if (args.matched_labels and step == MATCHED_STEPS) or timed_done:
                 break
-        assert crossing is not None, f"{arm}: cap not crossed in {len(trajectory)} updates"
+        if args.matched_labels:
+            assert actual_ledger == target_ledger and len(trajectory) == MATCHED_STEPS
+        else:
+            assert crossing is not None, f"{arm}: cap not crossed in {len(trajectory)} updates"
         results.append({
             "arm": arm, "parameters": expected, "lr": lr, "initial_bpb": initial,
             "trajectory": trajectory, "time_crossing": crossing,
-            "crossing_target_bytes": crossing["step"] * context,
+            "crossing_target_bytes": None if crossing is None else crossing["step"] * context,
+            "train_context": train_context,
+            "trained_target_bytes": len(trajectory) * target_count,
+            "training_input_bytes": len(trajectory) * train_context,
+            "target_ledger_sha256": (
+                hashlib.sha256(json.dumps(actual_ledger).encode()).hexdigest()
+                if args.matched_labels else None
+            ),
         })
-        del opt, model
+        del opt, model, logits, loss
         gc.collect()
     print(json.dumps({
         "study_only": True, "seed": args.seed, "context": context,
         "source": pilot.SOURCE, "holdout_source": HOLDOUT_SOURCE, "rust_source": RUST_SOURCE, "train_offsets": STEPS,
-        "update_budget_seconds": UPDATE_BUDGET_SECONDS,
+        "matched_labels": args.matched_labels,
+        "update_budget_seconds": None if args.matched_labels else UPDATE_BUDGET_SECONDS,
+        "target_count_per_update": target_count,
+        "target_ledger": target_ledger,
         "timing_scope": "CPU forward/backward/grad norm/AdamW only; no scoring or startup",
-        "max_target_bytes_per_arm": context * len(STEPS), "panel_offsets": SPANS,
+        "max_target_bytes_per_arm": target_count * (MATCHED_STEPS if args.matched_labels else len(STEPS)),
+        "panel_offsets": SPANS,
         "train_chapter_sha256": {k: hashlib.sha256(v).hexdigest() for k, v in training.items()},
         "train_expansion": TRAIN_EXPANSION,
         "panel_sha256": {k: hashlib.sha256(v).hexdigest() for k, v in panels.items()},

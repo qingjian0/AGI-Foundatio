@@ -1,4 +1,4 @@
-name: ANC Byte context-128 update-time crossover CPU
+name: ANC Byte matched target context ablation CPU
 on:
   push:
     branches: [integration/anc-omega-byte-eval-v1]
@@ -39,7 +39,7 @@ jobs:
           rust=https://raw.githubusercontent.com/rust-lang/book/c976903459e37407cfa6964530ea3469957b3549
           curl -fsS --retry 2 "$rust/COPYRIGHT" -o RUST-COPYRIGHT
           curl -fsS --retry 2 "$rust/src/ch06-01-defining-an-enum.md" -o enums.md
-      - name: Measure matched architecture trajectories
+      - name: Train and score equal-label context pairs
         shell: bash
         run: |
           set -euo pipefail
@@ -48,11 +48,11 @@ jobs:
           python -m scripts.study_anc_byte_context128_time \
             "$RUNNER_TEMP/introduction.rst" "$RUNNER_TEMP/controlflow.rst" \
             "$RUNNER_TEMP/variables.md" "$RUNNER_TEMP/arrays.md" "$RUNNER_TEMP/enums.md" \
-            "$RUNNER_TEMP/modules.rst" "$RUNNER_TEMP/errors.rst" --seed ${{ matrix.seed }} | tee "$RUNNER_TEMP/anc-context128-time.json"
-          python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["context"] == 128 and r["seed"] == int(sys.argv[2]) and [a["arm"] for a in r["arms"]] == ["anc_omega", "transformer"] and all(16 <= len(a["trajectory"]) <= 64 and a["time_crossing"]["cumulative_update_seconds"] >= 24 and set(a["trajectory"][15]["bpb"]) == {"32", "128"} and set(a["time_crossing"]["bpb"]) == {"32", "128"} for a in r["arms"]); assert r["panel_offsets"]["julia_arrays"] == [3328,4353] and r["panel_offsets"]["rust_enums"] == [2304,3329]' "$RUNNER_TEMP/anc-context128-time.json" ${{ matrix.seed }}
-          cat "$RUNNER_TEMP/anc-context128-time.json" >> "$GITHUB_STEP_SUMMARY"
+            "$RUNNER_TEMP/modules.rst" "$RUNNER_TEMP/errors.rst" --matched-labels --seed ${{ matrix.seed }} | tee "$RUNNER_TEMP/anc-matched-target-context.json"
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); a=r["arms"]; assert r["matched_labels"] and r["seed"] == int(sys.argv[2]) and len(r["target_ledger"]) == 48 and len(a) == 4 and {(x["arm"],x["train_context"]) for x in a} == {(m,c) for m in ("anc_omega","transformer") for c in (32,128)} and len({x["target_ledger_sha256"] for x in a}) == 1 and all(x["target_ledger_sha256"] and x["trained_target_bytes"] == 1536 and x["training_input_bytes"] == 48*x["train_context"] and len(x["trajectory"]) == 48 and set(x["trajectory"][-1]["bpb"]) == {"32","128"} for x in a)' "$RUNNER_TEMP/anc-matched-target-context.json" ${{ matrix.seed }}
+          cat "$RUNNER_TEMP/anc-matched-target-context.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: anc-context128-time-metrics-${{ matrix.seed }}
-          path: ${{ runner.temp }}/anc-context128-time.json
+          name: anc-matched-target-context-metrics-${{ matrix.seed }}
+          path: ${{ runner.temp }}/anc-matched-target-context.json
           if-no-files-found: error
