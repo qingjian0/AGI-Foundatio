@@ -179,7 +179,7 @@ class ANCPersistentTraversal:
             return TraversalResult(
                 result,
                 next_cursor,
-                TraversalStats(self.index.occupied_clusters, True, False),
+                TraversalStats(2 * self.index.occupied_clusters, True, False),
             )
 
         if cursor.cluster_id not in self._valid_set:
@@ -191,7 +191,7 @@ class ANCPersistentTraversal:
             return TraversalResult(
                 result,
                 TraversalCursor(cluster_id, query.clone()),
-                TraversalStats(self.index.occupied_clusters, True, False),
+                TraversalStats(2 * self.index.occupied_clusters, True, False),
             )
 
         local_clusters = torch.cat((
@@ -213,7 +213,7 @@ class ANCPersistentTraversal:
             return TraversalResult(
                 result,
                 TraversalCursor(cluster_id, query.clone()),
-                TraversalStats(self.index.occupied_clusters, True, False),
+                TraversalStats(2 * self.index.occupied_clusters, True, False),
             )
 
         selected = local_clusters[order[: self.local_probe_count]]

@@ -26,42 +26,6 @@ def _unit(x: torch.Tensor) -> torch.Tensor:
     return F.normalize(x, dim=-1)
 
 
-def _make_streams(
-    index: ANCEvidenceIVFIndex,
-    keys: torch.Tensor,
-    router: ANCPersistentTraversal,
-    *,
-    seed: int,
-    streams: int,
-    steps: int,
-    abrupt_every: int,
-) -> list[list[tuple[torch.Tensor, int, int]]]:
-    rng = random.Random(seed + 77)
-    generator = torch.Generator().manual_seed(seed + 177)
-    valid = index.valid.tolist()
-    sessions = []
-    for _ in range(streams):
-        current = rng.choice(valid)
-        session = []
-        for step in range(steps):
-            if step > 0 and abrupt_every and step % abrupt_every == 0:
-                current = rng.choice(valid)
-            elif step > 0:
-                current = rng.choice(router.neighbors[current].tolist())
-
-            lo = int(index.offsets[current])
-            hi = int(index.offsets[current + 1])
-            position = rng.randrange(lo, hi)
-            target = int(index.ids[position])
-            noise = _unit(torch.randn(32, generator=generator))
-            query = _unit(keys[target] + 0.10 * noise)
-            # Exhaustive packed-code Top-1 is precomputed outside timed paths.
-            packed_reference = int((index.materialize_keys() @ query).argmax())
-            session.append((query, target, packed_reference))
-        sessions.append(session)
-    return sessions
-
-
 def _evaluate(
     mode: str,
     index: ANCEvidenceIVFIndex,
@@ -164,10 +128,17 @@ def run(
             session.append((query, target, packed_reference))
         sessions.append(session)
 
-    rows = [
-        _evaluate("global_ivf4", index, router, sessions, n=n),
-        _evaluate("persistent_local", index, router, sessions, n=n),
-    ]
+    rows = [_evaluate("global_ivf4", index, router, sessions, n=n)]
+    for local_probe_count in (1, 2, 4):
+        local_router = ANCPersistentTraversal(
+            index, degree=16, local_probe_count=local_probe_count, global_probes=4,
+            min_query_similarity=0.10, min_local_similarity=0.38,
+            min_local_margin=0.01,
+        )
+        rows.append(_evaluate(
+            f"persistent_local_k{local_probe_count}",
+            index, local_router, sessions, n=n,
+        ))
     return {
         "seed": seed,
         "n": n,

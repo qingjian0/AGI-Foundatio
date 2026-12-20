@@ -74,7 +74,7 @@ def test_abrupt_shift_reanchors_through_global_ivf():
     baseline = index.search(query, top_k=1, nprobe=router.global_probes)
     assert result.stats.reanchored
     assert not result.stats.local
-    assert result.stats.center_evaluations == index.occupied_clusters
+    assert result.stats.center_evaluations == 2 * index.occupied_clusters
     assert result.search.indices.tolist() == baseline.indices.tolist()
 
 
@@ -85,5 +85,6 @@ def test_initial_query_uses_global_anchor_and_returns_cursor():
     result = router.search(keys[note_id], top_k=1)
     baseline = index.search(keys[note_id], top_k=1, nprobe=router.global_probes)
     assert result.stats.reanchored
+    assert result.stats.center_evaluations == 2 * index.occupied_clusters
     assert result.cursor.cluster_id in set(index.valid.tolist())
     assert result.search.indices.tolist() == baseline.indices.tolist()
