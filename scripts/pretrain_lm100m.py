@@ -207,6 +207,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--profile-optimizer-json", type=Path,
                         help="Record synchronized warmed optimizer-step timing and CUDA allocator peaks")
     parser.add_argument("--profile-warmup-steps", type=int, default=2)
+    parser.add_argument("--attention-window", type=int, default=0,
+                        help="0 is default full causal attention; positive is local causal history")
     parser.add_argument("--steps", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--sequence-length", type=int, default=128)
@@ -524,7 +526,8 @@ def main() -> None:
             args.validation_metrics_output, domain_validation_context_sha256
         )
     remat_policy = 'block-nonreentrant-v1' if args.rematerialize_blocks else 'eager'
-    model = AGI100MLM(config, rematerialize_blocks=args.rematerialize_blocks).to(device)
+    model = AGI100MLM(config, rematerialize_blocks=args.rematerialize_blocks,
+                       attention_window=args.attention_window).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate,
                                   betas=(0.9, 0.95), weight_decay=0.1)
     warmup_steps = int(args.total_steps * args.warmup_ratio)
@@ -543,6 +546,8 @@ def main() -> None:
     if args.resume:
         state = torch.load(args.checkpoint, map_location=device, weights_only=False)
         resume_state = state
+        if state.get('attention_window',0) != args.attention_window:
+            raise ValueError('checkpoint attention window must match when resuming')
         if state.get('rematerialization_policy', 'eager') != remat_policy:
             raise ValueError('checkpoint rematerialization policy must match when resuming')
         require_matching_flat_resume_contract(state.get("flat_resume_contract"), flat_resume_contract)
@@ -814,6 +819,7 @@ def main() -> None:
     state = {
         "flat_resume_contract": flat_resume_contract,
         "rematerialization_policy": remat_policy,
+        "attention_window": args.attention_window,
         "model": model.state_dict(),
         "optimizer": optimizer.state_dict(),
         "step": start_step + args.steps,
