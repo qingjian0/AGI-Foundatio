@@ -258,6 +258,96 @@ def run_integral_candidate(seed, device="cpu"):
 
 
 
+
+def byte_alignment_probe(model, seed, original, device):
+    """Weakly supervised contiguous copy. No parser or target length at inference."""
+    import random
+
+    def maps(count, held):
+        rng = random.Random(seed + 10000 * int(held))
+        result = []
+        for _ in range(count):
+            keys = rng.sample(range(5000, 10000) if held else range(1000, 5000), 9)
+            digits = rng.randint(8, 10) if held else rng.randint(5, 7)
+            vals = rng.sample(range(10**(digits-1), 10**digits), 9)
+            facts = " ; ".join(f"K{k}=V{v}" for k, v in zip(keys, vals))
+            for i in rng.sample(range(9), 2):
+                result.append((f"<FACTS> {facts} <QUERY> retrieve K{keys[i]} <ANSWER>",
+                               f"V{vals[i]}"))
+        return result
+
+    def features(prompts):
+        raw = [p.encode() for p in prompts]
+        length = max(map(len, raw))
+        data = torch.tensor([list(p.rjust(length, b"\0")) for p in raw], device=device)
+        history = nn.functional.pad(data, (6, 0)).unfold(1, 6, 1)[:, :-1]
+        suffix = data[:, -16:]
+        eq = history[:, :, :, None] == suffix[:, None, None, :]
+        valid = data.ne(0)
+        valid[:, -16:] = False
+        return data, eq.flatten(2).float(), valid
+
+    train = maps(96, False)
+    data, x, valid = features([p for p, _ in train])
+    # Derive training alignment from the occurrence of the full labelled string.
+    starts = torch.tensor([data.size(1) - len(p) + p.index(v) for p, v in train],
+                          device=device)
+    byte_labels = [(ord(c), 0.) for _, v in train for c in v]
+    byte_labels += [(ord(p[p.index(v) + len(v)]), 1.) for p, v in train]
+    chars, labels = zip(*byte_labels)
+    chars = torch.tensor(chars, device=device)
+    labels = torch.tensor(labels, device=device)
+    weights = nn.Parameter(torch.zeros(x.size(-1), device=device))
+    stop = nn.Parameter(torch.zeros(256, device=device))
+    opt = torch.optim.Adam([weights, stop], lr=.15)
+    for _ in range(100):
+        scores = (x @ weights).masked_fill(~valid, -torch.inf)
+        loss = nn.functional.cross_entropy(scores, starts)
+        loss = loss + nn.functional.binary_cross_entropy_with_logits(stop[chars], labels)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+
+    @torch.no_grad()
+    def read(prompts):
+        data, x, valid = features(prompts)
+        pos = (x @ weights).masked_fill(~valid, -torch.inf).argmax(1)
+        idx = pos[:, None] + torch.arange(16, device=device)
+        stream = nn.functional.pad(data, (0, 16)).gather(1, idx)
+        return stream.masked_fill(stop[stream] > 0, 10)
+
+    @torch.no_grad()
+    def fuse(prompts):
+        # Original paired maps have equal prompt widths. No target bytes are fed.
+        ids = torch.tensor([list(p.encode()) for p in prompts], device=device)
+        logits, state = model(ids)
+        output = []
+        for column in read(prompts).T:
+            bias = nn.functional.one_hot(column, 256) * 12.
+            token = (logits[:, -1] + bias).argmax(1, keepdim=True)
+            output.append(token)
+            logits, state = model(token, state=state)
+        return torch.cat(output, 1)
+
+    def strings(rows):
+        return [bytes(row).partition(b"\n")[0] if 10 in row else None
+                for row in rows.cpu().tolist()]
+
+    test = maps(512, True)
+    hits, swapped = [], []
+    for offset in range(0, len(test), 64):
+        batch_items = test[offset:offset + 64]
+        predictions = strings(read([p for p, _ in batch_items]))
+        for i, prediction in enumerate(predictions):
+            hits.append(prediction == batch_items[i][1].encode())
+            swapped.append(prediction == batch_items[i ^ 1][1].encode())
+    decoded = strings(fuse([item.prompt for item in original]))
+    return dict(seed=seed, updates=100, head_total=len(test), head_hits=sum(hits),
+                pairs=sum(a and b for a, b in zip(hits[::2], hits[1::2])),
+                swapped_hits=sum(swapped), original_fused_total=len(original),
+                original_fused_hits=sum(p == t.target.encode() for p, t in zip(decoded, original)))
+
+
 def pointer_probe(model, train, test, device):
     """Frozen ANC + learned positional match weights on explicitly delimited records."""
     def features(prompt):
@@ -391,6 +481,8 @@ def run_task_adapter_contract(device="cpu"):
                 optimizer.step()
             final_loss = mean_loss(model)
             if not affine_control:
+                print("byte_alignment", byte_alignment_probe(
+                    model, pilot_seed, ood_examples, device), flush=True)
                 print("structured_pointer", pilot_seed,
                       pointer_probe(model, train_examples, ood_examples, device), flush=True)
             pilot_results[str(pilot_seed)][name] = {
