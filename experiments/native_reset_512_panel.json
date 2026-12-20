@@ -6,7 +6,7 @@
   "steps": 12,
   "train_context": 512,
   "eval_context": 512,
-  "replace_prefix_pieces": 384,
+  "replace_prefix_pieces": 383,
   "scored_suffix_pieces": 64,
   "donor_rule": "cyclic next frozen document first 384 canonical pieces, no candidate-dependent selection",
   "spans": [
@@ -26,5 +26,6 @@
       "end_byte": 8192
     }
   ],
-  "scope": "Previously scored same-project 512 panel, exploratory. Both 512-long tensors, full vs nonoverlapping 128-token causal reset per layer; both exclude three identical reset-boundary targets; flat chapter-stream can cross EOS."
+  "scope": "Previously scored same-project 512 panel, exploratory. Both 512-long tensors, full vs nonoverlapping 128-token causal reset per layer; both exclude three identical reset-boundary targets; flat chapter-stream can cross EOS.",
+  "correction": "Protocol correction before successful paired scoring: with input-only EOS at model index 0, replace canonical pieces 0..382 / model inputs 1..383. Final block begins at model index384. Previous CI failed null gate; no outcome-based choice."
 }
