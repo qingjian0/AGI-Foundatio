@@ -1,0 +1,59 @@
+{
+  "schema_version": "anc-ama-bench-retrieval-eval-v1",
+  "dataset_id": "AMA-bench/AMA-bench",
+  "dataset_revision": "a5777378066f53229a94557a7b192435cd027909",
+  "dataset_file": "test/open_end_qa_set.jsonl",
+  "dataset_license": "mit",
+  "source_sha256": "45c36052e1520d87ad9de4114f71c9df42d4aac9cf158c0c353e800b653d65ff",
+  "episodes_manifest_sha256": "f601323ea839e293f65d415693ce3d1e6531e7d5603e5977767b72ed82bf690e",
+  "tasks_manifest_sha256": "5faa51842ce5852fc8ef959caa8c7097d3a7290cfed13376a6a073b4a7b0bb36",
+  "episode_count": 208,
+  "event_count": 14944,
+  "task_count": 2496,
+  "explicit_reference_tasks": 1817,
+  "missing_reference_tasks": 2,
+  "unreferenced_tasks": 677,
+  "annotation_coverage": 0.7279647435897436,
+  "model_inference_performed": false,
+  "answer_used_for_retrieval": false,
+  "methods": {
+    "bm25": {
+      "recall_at_1": 0.06859221876859292,
+      "recall_at_5": 0.27170940430069396,
+      "recall_at_10": 0.4446265140748809,
+      "complete_evidence_rate_at_10": 0.3522289488167309,
+      "mrr": 0.25317749000731743
+    },
+    "causal_window": {
+      "recall_at_1": 0.06859221876859292,
+      "recall_at_5": 0.2526732809044381,
+      "recall_at_10": 0.43792049850267906,
+      "complete_evidence_rate_at_10": 0.3467253714914695,
+      "mrr": 0.2341193568264254
+    },
+    "recency": {
+      "recall_at_1": 0.07555661569379618,
+      "recall_at_5": 0.21573444298587388,
+      "recall_at_10": 0.3302302066331188,
+      "complete_evidence_rate_at_10": 0.2817831590533847,
+      "mrr": 0.19942308101312092
+    },
+    "random": {
+      "recall_at_1": 0.026661778129120156,
+      "recall_at_5": 0.14503254957020986,
+      "recall_at_10": 0.28878598531907473,
+      "complete_evidence_rate_at_10": 0.19702806824435884,
+      "mrr": 0.17074467741870927
+    },
+    "oracle": {
+      "recall_at_1": 0.7097577807628235,
+      "recall_at_5": 0.9735274838911615,
+      "recall_at_10": 0.9907822000070788,
+      "complete_evidence_rate_at_10": 0.9790864061640066,
+      "mrr": 1
+    }
+  },
+  "evaluation_commit": "0be86b3704d4d0330a0b719e16936394069a5944",
+  "github_actions_run": 50622437773,
+  "interpretation": "Event retrieval only against weak explicit turn references; not answer accuracy or ANC model capability."
+}
