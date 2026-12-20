@@ -1,7 +1,11 @@
-import torch,time
+import time
+
+import torch
 from native_rls_lm import RLSLM
 from native_rope_lm import RotaryLM
 from torch.nn.functional import cross_entropy
+
+
 def batch(g,b,n):
     k=torch.rand(b,32,generator=g).argsort(-1)[:,:n]+1
     v=torch.randint(33,65,(b,n),generator=g)
@@ -31,5 +35,5 @@ def main():
                 for n in (4,8,16):
                     x,y=batch(torch.Generator().manual_seed(999),64,n)
                     z,_=m(x)
-                    print(dict(seed=seed,model=cls.__name__,n=n,params=sum(p.numel() for p in m.parameters()),accuracy=float((z[:,-1].argmax(-1)==y).float().mean()),nll=float(cross_entropy(z[:,-1],y)),seconds=elapsed),flush=True)
+                    print({"seed": seed,"model": cls.__name__,"n": n,"params": sum(p.numel() for p in m.parameters()),"accuracy": float((z[:,-1].argmax(-1)==y).float().mean()),"nll": float(cross_entropy(z[:,-1],y)),"seconds": elapsed},flush=True)
 if __name__=="__main__": main()

@@ -3,6 +3,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+
 class HybridCore(nn.Module):
     def __init__(self,d=64,window=16,vocab=256):
         super().__init__()

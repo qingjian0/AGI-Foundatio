@@ -1,9 +1,11 @@
 """Untrained reference benchmark; measures actual refinement work and CPU latency."""
 import time
+
 import torch
-from torch.nn import functional as F
-from native_omega_core import OmegaLM
 from native_hard_depth import hard_refine
+from native_omega_core import OmegaLM
+from torch.nn import functional as F
+
 
 @torch.no_grad()
 def main():
@@ -22,11 +24,11 @@ def main():
                     hard_refine(m,x,threshold)
                 start=time.perf_counter()
                 for _ in range(10):
-                    y,d,w=hard_refine(m,x,threshold)
+                    y,_d,w=hard_refine(m,x,threshold)
                 elapsed=(time.perf_counter()-start)/10
                 pred=F.log_softmax(m.norm(y)@m.emb.weight.T,-1)
                 kl=F.kl_div(pred,ref.exp(),reduction="sum")/(2*length)
                 agreement=(pred.argmax(-1)==ref.argmax(-1)).float().mean()
-                print(dict(seed=seed,length=length,threshold=threshold,updates=w,dense_updates=2*length*m.steps,seconds=elapsed,kl=float(kl),agreement=float(agreement)),flush=True)
+                print({"seed": seed,"length": length,"threshold": threshold,"updates": w,"dense_updates": 2*length*m.steps,"seconds": elapsed,"kl": float(kl),"agreement": float(agreement)},flush=True)
 if __name__=="__main__":
     main()

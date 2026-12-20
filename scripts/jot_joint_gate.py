@@ -1,8 +1,9 @@
 """Paired CPU retrieval with 0.5% per-group empirical calibration cap."""
-import time
 import json
+import time
+
 import numpy as np
-from jot_compressed import encode, decode, unit
+from jot_compressed import decode, encode, unit
 
 N = 4096
 
@@ -73,9 +74,9 @@ def fit(name, a, b):
         test,correct,cost = c(name)
         accept = (design(test)@w).reshape(5,N)>threshold
         us = (time.perf_counter()-start)*1e6/len(test)
-        return us, dict(rule=name,cost=cost,false=accept[:2].sum(1).tolist(),
-            hits=(accept & correct)[2:].sum(1).tolist(),
-            wrong=(accept & ~correct)[2:].sum(1).tolist())
+        return us, {'rule': name,'cost': cost,'false': accept[:2].sum(1).tolist(),
+            'hits': (accept & correct)[2:].sum(1).tolist(),
+            'wrong': (accept & ~correct)[2:].sum(1).tolist()}
     return predict
 
 

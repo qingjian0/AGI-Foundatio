@@ -1,8 +1,9 @@
 import torch
-from torch import nn
-from torch.nn import functional as F
 from native_lm_bounded import BoundedLM
 from native_rope_lm import RotaryLM
+from torch import nn
+from torch.nn import functional as F
+
 
 def batch(n,l,g):
     x=torch.randint(1,64,(n,l),generator=g)
@@ -17,7 +18,7 @@ def main():
             extra=[]
             if mode=="absolute":
                 pos=nn.Embedding(129,m.emb.embedding_dim)
-                m.emb.register_forward_hook(lambda mod,args,out:out+pos(torch.arange(out.size(1)))[None])
+                m.emb.register_forward_hook(lambda mod,args,out:out+pos(torch.arange(out.size(1)))[None])  # noqa: B023
                 extra=list(pos.parameters())
             opt=torch.optim.AdamW(list(m.parameters())+extra,lr=.002)
             g=torch.Generator().manual_seed(seed)
@@ -34,6 +35,6 @@ def main():
                     x=batch(32,l,torch.Generator().manual_seed(seed+1000))
                     y,_=m(x[:,:-1])
                     acc=(y[:,l:].argmax(-1)==x[:,l+1:]).float().mean()
-                    print(dict(seed=seed,mode=mode,length=l,accuracy=float(acc)),flush=True)
+                    print({"seed": seed,"mode": mode,"length": l,"accuracy": float(acc)},flush=True)
 if __name__=="__main__":
     main()

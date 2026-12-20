@@ -1,5 +1,7 @@
 import torch
 from native_sketch_memory import compress
+
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -22,5 +24,5 @@ def main():
                     assert e.min()>-1e-8 and e.max()<=delta+1e-8
                     for correction in (0.,.5,1.):
                         s=torch.linalg.solve(c+(.1+correction*delta)*eye,z)
-                        print(dict(seed=seed,d=d,rank=rank,m=m,correction=correction,bound=float(delta),error=float((s-ref).norm()/ref.norm())),flush=True)
+                        print({"seed": seed,"d": d,"rank": rank,"m": m,"correction": correction,"bound": float(delta),"error": float((s-ref).norm()/ref.norm())},flush=True)
 if __name__=="__main__": main()

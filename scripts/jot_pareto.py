@@ -4,6 +4,7 @@ import json
 import math
 import sys
 
+
 def frontier(rows):
     valid = [r for r in rows if all(isinstance(r.get(k), (int,float)) and math.isfinite(r[k]) and r[k]>0 for k in ("seconds","peak_allocated_mib"))]
     return sorted([r for r in valid if not any(
@@ -15,7 +16,7 @@ def select(rows,budget):
     return min((r for r in frontier(rows) if r["peak_allocated_mib"]<=budget),key=lambda r:r["seconds"],default=None)
 
 def self_test():
-    rows=[dict(seconds=2,peak_allocated_mib=4),dict(seconds=1,peak_allocated_mib=8),dict(seconds=3,peak_allocated_mib=5),dict(seconds=.1,peak_allocated_mib=None)]
+    rows=[{"seconds": 2,"peak_allocated_mib": 4},{"seconds": 1,"peak_allocated_mib": 8},{"seconds": 3,"peak_allocated_mib": 5},{"seconds": .1,"peak_allocated_mib": None}]
     assert len(frontier(rows))==2
     assert select(rows,4)==rows[0]
     assert select(rows,8)==rows[1]
@@ -32,6 +33,6 @@ def main():
         print("PASS")
         return
     rows=[json.loads(line) for line in sys.stdin if line.strip()]
-    print(json.dumps(dict(frontier=frontier(rows),winner=select(rows,a.budget_mib))))
+    print(json.dumps({"frontier": frontier(rows),"winner": select(rows,a.budget_mib)}))
 if __name__=="__main__":
     main()

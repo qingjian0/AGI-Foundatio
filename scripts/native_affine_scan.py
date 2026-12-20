@@ -1,7 +1,8 @@
 """Dense affine scan correctness reference, not an optimized training kernel."""
 import torch
-from torch.nn import functional as F
 from native_stable_delta import step
+from torch.nn import functional as F
+
 
 def transitions(k,v,d,b,w):
     k=F.normalize(k.float(),dim=-1)

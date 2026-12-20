@@ -1,6 +1,8 @@
 import torch
-from native_uncertainty_lm import LM
 from native_rope import rope
+from native_uncertainty_lm import LM
+
+
 def memory(m,x,state=None):
     b,t,d=x.shape
     q,k,v=m.proj(x).chunk(3,-1)
@@ -52,5 +54,5 @@ def main():
                     y,state=stream(model,z,state);parts.append(y)
                 torch.testing.assert_close(torch.cat(parts,1),ref,atol=3e-5,rtol=3e-5)
                 assert all(k.size(1)<=15 for _,k,v in state[1])
-                print(dict(adaptive=adaptive,chunk=chunk,offset=state[0]),flush=True)
+                print({'adaptive': adaptive,'chunk': chunk,'offset': state[0]},flush=True)
 if __name__=='__main__':main()

@@ -1,7 +1,11 @@
-import torch,time
-from torch.nn.functional import cross_entropy
+import time
+
+import torch
 from native_mtp import MultiTokenLM
-from native_mtp_decode import greedy,speculative
+from native_mtp_decode import greedy, speculative
+from torch.nn.functional import cross_entropy
+
+
 def batch(g,b=4,t=17):
     a=torch.randint(1,64,(b,1),generator=g)
     c=torch.randint(1,8,(b,1),generator=g)
@@ -35,5 +39,5 @@ def main():
                     torch.testing.assert_close(z,greedy(m,p[None],12))
                     calls+=c
                     accepted+=a
-                print(dict(seed=seed,weight=weight,nll=float(ce),accuracy=float(acc),calls=calls,accepted=accepted,seconds=elapsed),flush=True)
+                print({"seed": seed,"weight": weight,"nll": float(ce),"accuracy": float(acc),"calls": calls,"accepted": accepted,"seconds": elapsed},flush=True)
 if __name__=="__main__": main()

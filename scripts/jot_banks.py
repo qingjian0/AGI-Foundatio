@@ -1,6 +1,7 @@
 """Matched streams, FP32. Lazy sign routing vs dense quadratic lift at similar state cost."""
-import time
 import json
+import time
+
 import torch
 from torch.nn.functional import normalize, one_hot
 
@@ -53,11 +54,11 @@ def run(seed, n, dtype):
             logits += (x @ state) * (route == bank).unsqueeze(-1)
         ok = logits.argmax(-1) == target
         overloaded = one_hot(route, banks).sum(1).amax(1) > width
-        print(json.dumps(dict(seed=seed, n=n, width=width, banks=banks,
-              bytes_per_stream=sum(t.numel()*t.element_size() for pair in slots.values() for t in pair)//batch,
-              us=1e6*elapsed/len(events)/batch, hot=int(ok[:, :n//2].sum()),
-              cold=int(ok[:, n//2:].sum()), perfect=int(ok.all(1).sum()),
-              overloaded=int(overloaded.sum()), failed_fit=int((~ok.all(1) & ~overloaded).sum()))), flush=True)
+        print(json.dumps({"seed": seed, "n": n, "width": width, "banks": banks,
+              "bytes_per_stream": sum(t.numel()*t.element_size() for pair in slots.values() for t in pair)//batch,
+              "us": 1e6*elapsed/len(events)/batch, "hot": int(ok[:, :n//2].sum()),
+              "cold": int(ok[:, n//2:].sum()), "perfect": int(ok.all(1).sum()),
+              "overloaded": int(overloaded.sum()), "failed_fit": int((~ok.all(1) & ~overloaded).sum())}), flush=True)
 
     for w, b in [(32,1), (32,2), (48,1), (32,4)]:
         trial(w,b)

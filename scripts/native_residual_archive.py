@@ -1,5 +1,7 @@
 import torch
 from torch.nn.functional import normalize
+
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -28,5 +30,5 @@ def main():
                             conf,j=sim.max(-1)
                             pred=torch.where((conf>.9999)[:,None],v[torch.tensor(ids)[j]],pred)
                         acc=(normalize(pred,dim=-1)@v.T).argmax(-1).eq(torch.arange(n)).float().mean()
-                        print(dict(seed=seed,d=d,n=n,cap=cap,policy=policy,accuracy=float(acc),state=d*d+2*cap*d),flush=True)
+                        print({'seed': seed,'d': d,'n': n,'cap': cap,'policy': policy,'accuracy': float(acc),'state': d*d+2*cap*d},flush=True)
 if __name__=='__main__': main()

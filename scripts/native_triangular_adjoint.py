@@ -1,6 +1,7 @@
 import torch
 from torch.autograd import Function
 
+
 class Solve(Function):
     @staticmethod
     def forward(ctx,L,R):
@@ -30,5 +31,5 @@ def main():
                 ag=torch.autograd.grad(out,(L,R),G)
                 torch.testing.assert_close(out,ref,atol=1e-9,rtol=1e-9)
                 for x,y in zip(ag,rg):torch.testing.assert_close(x,y,atol=1e-9,rtol=1e-9)
-                print(dict(seed=seed,chunk=c,dimension=d,passed=True),flush=True)
+                print({"seed": seed,"chunk": c,"dimension": d,"passed": True},flush=True)
 if __name__=="__main__":main()

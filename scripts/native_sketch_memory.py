@@ -1,5 +1,7 @@
 import torch
 from torch.nn.functional import normalize
+
+
 def gain(b,k,alpha=.1):
     eye=torch.eye(b.size(0),dtype=b.dtype,device=b.device)
     u=(k-b.T@torch.linalg.solve(alpha*eye+b@b.T,b@k))/alpha
@@ -32,5 +34,5 @@ def main():
                             b=compress(b,x)
                         s=s+g[:,None]*(y-x@s)[None,:]
                     pred=k@s
-                    print(dict(seed=seed,d=d,n=n,rank=m,accuracy=float(((normalize(pred,dim=-1)@v.T).argmax(-1)==torch.arange(n)).double().mean()),mse=float((pred-v).square().mean())),flush=True)
+                    print({"seed": seed,"d": d,"n": n,"rank": m,"accuracy": float(((normalize(pred,dim=-1)@v.T).argmax(-1)==torch.arange(n)).double().mean()),"mse": float((pred-v).square().mean())},flush=True)
 if __name__=="__main__": main()

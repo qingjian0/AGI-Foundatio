@@ -1,4 +1,6 @@
 import torch
+
+
 def main():
     torch.set_num_threads(1)
     for seed in (17,29,43):
@@ -17,5 +19,5 @@ def main():
                     w=u+z
                     assert w@c@w>=u@c@u-1e-10
                 c=c+k[:,None]*k[None,:]
-            print(dict(seed=seed,d=d,status="PASS"),flush=True)
+            print({"seed": seed,"d": d,"status": "PASS"},flush=True)
 if __name__=="__main__":main()

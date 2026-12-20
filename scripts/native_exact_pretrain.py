@@ -1,8 +1,14 @@
-import argparse,hashlib,math,time
+import argparse
+import hashlib
+import math
+import time
 from pathlib import Path
+
 import torch
-from native_uncertainty_lm import LM
 from native_stream_loss import objective
+from native_uncertainty_lm import LM
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('corpus',type=Path)
@@ -18,7 +24,7 @@ def main():
     cut=len(x)*9//10
     train,val=x[:cut],x[cut:]
     assert len(val)>a.length
-    print(dict(corpus_sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw)),flush=True)
+    print({'corpus_sha256': hashlib.sha256(raw).hexdigest(),'bytes': len(raw)},flush=True)
     dev=torch.device(a.device)
     cuda=dev.type=='cuda'
     torch.set_num_threads(1)
@@ -55,6 +61,6 @@ def main():
                         z=batch(val,g)
                         y,_=m(z[:,:-1])
                         losses.append(float(torch.nn.functional.cross_entropy(y.flatten(0,1),z[:,1:].reshape(-1))))
-                print(dict(seed=seed,adaptive=adaptive,scalar=scalar,bpb=sum(losses)/len(losses)/math.log(2),bytes_per_second=a.steps*a.batch*a.length/elapsed,peak_allocated=peak,peak_reserved=reserved,seconds=elapsed),flush=True)
+                print({'seed': seed,'adaptive': adaptive,'scalar': scalar,'bpb': sum(losses)/len(losses)/math.log(2),'bytes_per_second': a.steps*a.batch*a.length/elapsed,'peak_allocated': peak,'peak_reserved': reserved,'seconds': elapsed},flush=True)
                 del opt,m
 if __name__=='__main__':main()

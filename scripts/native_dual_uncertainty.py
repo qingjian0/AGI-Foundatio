@@ -1,6 +1,8 @@
 import torch
 from torch import nn
 from torch.nn.functional import normalize
+
+
 def data(g,b,t,d):
     k=normalize(torch.randn(b,t,d,generator=g),dim=-1)
     w=torch.randn(b,d,d,generator=g)
@@ -45,5 +47,5 @@ def main():
                 for d in (16,32):
                     k,v,y=data(torch.Generator().manual_seed(999),32,256,d)
                     e=(run(k,v,net,mode)-y).square()
-                    print(dict(seed=seed,mode=mode,d=d,early=float(e[:,128:160].mean()),late=float(e[:,224:].mean()),pre=float(e[:,96:128].mean())),flush=True)
+                    print({'seed': seed,'mode': mode,'d': d,'early': float(e[:,128:160].mean()),'late': float(e[:,224:].mean()),'pre': float(e[:,96:128].mean())},flush=True)
 if __name__=='__main__':main()

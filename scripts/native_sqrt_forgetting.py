@@ -1,4 +1,6 @@
 import torch
+
+
 def update(r,z,k,v,lam):
     scale=lam.sqrt()
     q,rnew=torch.linalg.qr(torch.cat((scale*r,k[None]),0),mode="reduced")
@@ -25,5 +27,5 @@ def main():
                         s=torch.linalg.solve_triangular(r,z,upper=True)
                         ref=torch.linalg.lstsq(a,b).solution
                         torch.testing.assert_close(s,ref,atol=1e-6,rtol=1e-6)
-                print(dict(seed=seed,d=d,decay=decay,error=float((s-ref).abs().max())),flush=True)
+                print({"seed": seed,"d": d,"decay": decay,"error": float((s-ref).abs().max())},flush=True)
 if __name__=="__main__": main()

@@ -6,9 +6,9 @@ import statistics
 import time
 
 import torch
+from jot_pareto import frontier, select
 from native_gated_pipeline import pipeline
 from native_selective_remat import execute
-from jot_pareto import frontier, select
 
 
 def region(xs, mode):
@@ -64,15 +64,15 @@ def run(args):
                     peaks[m].append(torch.cuda.max_memory_allocated() / 2**20)
                 del out
         del xs
-    rows = [dict(mode=m, seconds=statistics.median(times[m]),
-                 peak_allocated_mib=max(peaks[m], default=None), samples=times[m])
+    rows = [{"mode": m, "seconds": statistics.median(times[m]),
+                 "peak_allocated_mib": max(peaks[m], default=None), "samples": times[m]}
             for m in sorted(modes)]
     for row in rows:
         print(json.dumps(row))
-    print(json.dumps(dict(length=args.length, dim=args.dim, device=args.device,
-                          torch=torch.__version__, gpu=torch.cuda.get_device_name() if gpu else None,
-                          median_ms={r["mode"]: 1000*r["seconds"] for r in rows},
-                          frontier=frontier(rows), winner=select(rows, args.budget_mib))))
+    print(json.dumps({"length": args.length, "dim": args.dim, "device": args.device,
+                          "torch": torch.__version__, "gpu": torch.cuda.get_device_name() if gpu else None,
+                          "median_ms": {r["mode"]: 1000*r["seconds"] for r in rows},
+                          "frontier": frontier(rows), "winner": select(rows, args.budget_mib)}))
 
 
 if __name__ == "__main__":

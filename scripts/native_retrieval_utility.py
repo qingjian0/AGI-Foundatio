@@ -1,7 +1,7 @@
 import torch
-from torch import nn
-from torch.nn.functional import cross_entropy,normalize
 from native_retrieval_lm import RetrievalLM
+from torch.nn.functional import cross_entropy, normalize
+
 
 def batch(g,b,n):
     keys=torch.rand(b,64,generator=g).argsort(-1)[:,:n]+1
@@ -41,5 +41,5 @@ def main():
                 for n in (4,8,16,32):
                     x,y,i=batch(torch.Generator().manual_seed(999),128,n)
                     z,s=m(x)
-                    print(dict(seed=seed,mode=mode,n=n,accuracy=float((z.argmax(-1)==y).float().mean()),retrieval=float((s.argmax(-1)==i).float().mean()),nll=float(cross_entropy(z,y))),flush=True)
+                    print({"seed": seed,"mode": mode,"n": n,"accuracy": float((z.argmax(-1)==y).float().mean()),"retrieval": float((s.argmax(-1)==i).float().mean()),"nll": float(cross_entropy(z,y))},flush=True)
 if __name__=="__main__":main()

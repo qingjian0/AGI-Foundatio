@@ -1,6 +1,7 @@
 import torch
-from torch.nn.functional import normalize
 from native_decoupled_head import Memory
+from torch.nn.functional import normalize
+
 
 def chunk(m,x,state=None,size=16):
     b,t,d=x.shape
@@ -47,5 +48,5 @@ def main():
                     g=torch.autograd.grad(y.square().mean()+z.square().mean(),args)
                     h=torch.autograd.grad(a.square().mean()+b.square().mean(),args)
                     for j,k in zip(g,h):torch.testing.assert_close(j,k,atol=5e-5,rtol=5e-5)
-                    print(dict(seed=seed,heads=heads,independent=independent,size=size),flush=True)
+                    print({"seed": seed,"heads": heads,"independent": independent,"size": size},flush=True)
 if __name__=="__main__":main()

@@ -1,5 +1,6 @@
 """Transfer an INT4 acceptance rule across independently sampled indexes."""
 import json
+
 import numpy as np
 from jot_compressed import encode, search, unit
 
@@ -42,9 +43,9 @@ def run(seed):
         threshold = np.sort(scores,axis=1)[:, -(N//100+1)].max()
         assert ((scores>threshold).sum(1)<=N//100).all()
         accept = fn(test).reshape(5,N)>threshold
-        print(json.dumps(dict(seed=seed,rule=name, false=accept[:2].sum(1).tolist(),
-              hits=(accept & correct)[2:].sum(1).tolist(),
-              wrong=(accept & ~correct)[2:].sum(1).tolist())),flush=True)
+        print(json.dumps({'seed': seed,'rule': name, 'false': accept[:2].sum(1).tolist(),
+              'hits': (accept & correct)[2:].sum(1).tolist(),
+              'wrong': (accept & ~correct)[2:].sum(1).tolist()}),flush=True)
 
 
 if __name__ == '__main__':

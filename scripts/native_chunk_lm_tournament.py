@@ -1,8 +1,14 @@
-import torch,time,math,json,hashlib
+import hashlib
+import json
+import math
+import time
 from pathlib import Path
-from torch.nn import functional as F
-from native_dhm_compete import LM
+
+import torch
 from native_dhm_chunk import chunk
+from native_dhm_compete import LM
+from torch.nn import functional as F
+
 
 def main():
     torch.set_num_threads(1)
@@ -25,7 +31,7 @@ def main():
                 if size:
                     for block in m.blocks:
                         mem=block.mem
-                        mem.forward=lambda x,state=None,mem=mem:chunk(mem,x,state,size)
+                        mem.forward=lambda x,state=None,mem=mem:chunk(mem,x,state,size)  # noqa: B023
                 x,_=batch(te,torch.Generator().manual_seed(99),t)
                 torch.testing.assert_close(logits(m,x),logits(base,x),atol=2e-4,rtol=2e-4)
                 opt=torch.optim.AdamW(m.parameters(),lr=.002)
@@ -42,5 +48,5 @@ def main():
                     for _ in range(16):
                         x,y=batch(te,eg,t)
                         losses.append(float(F.cross_entropy(logits(m,x).reshape(-1,256),y.flatten())))
-                print(json.dumps(dict(seed=seed,length=t,chunk=size,bpb=sum(losses)/len(losses)/math.log(2),seconds=elapsed,bytes_seen=51200)),flush=True)
+                print(json.dumps({"seed": seed,"length": t,"chunk": size,"bpb": sum(losses)/len(losses)/math.log(2),"seconds": elapsed,"bytes_seen": 51200}),flush=True)
 if __name__=="__main__":main()

@@ -1,7 +1,8 @@
 """Causal token-wise adaptive depth; dense training reference."""
 import torch
-from torch import nn
 from native_lm_bounded import BoundedLM
+from torch import nn
+
 
 class AdaptiveLM(BoundedLM):
     def __init__(self,d=32,layers=2,vocab=256,window=16,steps=4):

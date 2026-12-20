@@ -1,5 +1,9 @@
-import math,torch
+import math
+
+import torch
 from torch import nn
+
+
 def sparsemax(z):
     s=z.sort(-1,descending=True).values
     k=torch.arange(1,z.size(-1)+1,device=z.device)
@@ -23,5 +27,5 @@ def main():
                 for mode in ("softmax","scaled","sparse","hard"):
                     p=weights(z,mode)
                     torch.testing.assert_close(p.sum(-1),torch.ones(128),atol=1e-5,rtol=1e-5)
-                    print(dict(seed=seed,n=n,gap=gap,mode=mode,accuracy=float((p.argmax(-1)==idx[:,0]).float().mean()),mass=float(p.gather(1,idx).mean()),support=float((p>0).float().sum(-1).mean())),flush=True)
+                    print({"seed": seed,"n": n,"gap": gap,"mode": mode,"accuracy": float((p.argmax(-1)==idx[:,0]).float().mean()),"mass": float(p.gather(1,idx).mean()),"support": float((p>0).float().sum(-1).mean())},flush=True)
 if __name__=="__main__":main()

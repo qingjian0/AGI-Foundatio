@@ -1,6 +1,8 @@
 """Untrained normalized delta memory capacity probe; not a language benchmark."""
 import torch
 import torch.nn.functional as F
+
+
 def main():
     torch.set_num_threads(1)
     for dim in (32,64,128):

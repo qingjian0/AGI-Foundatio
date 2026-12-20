@@ -5,9 +5,9 @@ import statistics
 import time
 
 import torch
-from torch import nn
-from jot_region import region
 from jot_pareto import select
+from jot_region import region
+from torch import nn
 
 
 def trial(mode, seed, args):
@@ -67,11 +67,11 @@ def main():
                 bucket.extend(values)
         for m in modes:
             torch.testing.assert_close(traces[m], traces["none"], atol=1e-8, rtol=1e-8)
-        print(json.dumps(dict(seed=seed, losses=[r[0] for r in traces["none"]])))
-    rows = [dict(mode=m, seconds=statistics.median(t), peak_allocated_mib=max(p, default=None),
-                 peak_reserved_mib=max(r, default=None)) for m,(t,p,r) in data.items()]
-    print(json.dumps(dict(length=args.length, device=args.device, rows=rows,
-                          winner=select(rows,args.budget_mib))))
+        print(json.dumps({"seed": seed, "losses": [r[0] for r in traces["none"]]}))
+    rows = [{"mode": m, "seconds": statistics.median(t), "peak_allocated_mib": max(p, default=None),
+                 "peak_reserved_mib": max(r, default=None)} for m,(t,p,r) in data.items()]
+    print(json.dumps({"length": args.length, "device": args.device, "rows": rows,
+                          "winner": select(rows,args.budget_mib)}))
 
 
 if __name__ == "__main__":

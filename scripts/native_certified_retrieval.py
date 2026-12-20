@@ -1,6 +1,7 @@
 import torch
+from native_packed_retrieval import pack, unpack
 from torch.nn.functional import normalize
-from native_packed_retrieval import pack,unpack
+
 
 def retrieve(q,k,c,s,error,block=2048):
     lower=q.new_full((len(q),),-float("inf"))
@@ -41,5 +42,5 @@ def main():
                 pred,count=retrieve(q,k,c,s,error)
                 ref=(q@k.T).argmax(-1)
                 assert torch.equal(pred,ref)
-                print(dict(seed=seed,n=n,sigma=sigma,recall=float((pred==ref).float().mean()),mean_candidates=float(count.float().mean()),max_candidates=int(count.max()),fraction=float(count.float().mean()/n),code_bytes=c.numel()+4*(s.numel()+error.numel())),flush=True)
+                print({"seed": seed,"n": n,"sigma": sigma,"recall": float((pred==ref).float().mean()),"mean_candidates": float(count.float().mean()),"max_candidates": int(count.max()),"fraction": float(count.float().mean()/n),"code_bytes": c.numel()+4*(s.numel()+error.numel())},flush=True)
 if __name__=="__main__":main()

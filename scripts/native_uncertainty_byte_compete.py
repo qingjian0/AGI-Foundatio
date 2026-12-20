@@ -1,14 +1,20 @@
-import argparse,hashlib,math,time
+import argparse
+import hashlib
+import math
+import time
 from pathlib import Path
+
 import torch
-from torch.nn.functional import cross_entropy
 from native_uncertainty_lm import LM
+from torch.nn.functional import cross_entropy
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('corpus');p.add_argument('--steps',type=int,default=300)
     a=p.parse_args();raw=Path(a.corpus).read_bytes()
     assert len(raw)>=10000
-    print(dict(sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw)))
+    print({'sha256': hashlib.sha256(raw).hexdigest(),'bytes': len(raw)})
     x=torch.tensor(list(raw),dtype=torch.long)
     train,val=x[:len(x)*9//10],x[len(x)*9//10:]
     torch.set_num_threads(1)
@@ -34,5 +40,5 @@ def main():
                 for _ in range(32):
                     z=batch(val,g);y,_=m(z[:,:-1])
                     losses.append(float(cross_entropy(y.flatten(0,1),z[:,1:].flatten())))
-            print(dict(seed=seed,adaptive=adaptive,bpb=sum(losses)/len(losses)/math.log(2),seconds=elapsed,parameters=sum(p.numel() for p in m.parameters()),training_bytes=a.steps*256),flush=True)
+            print({'seed': seed,'adaptive': adaptive,'bpb': sum(losses)/len(losses)/math.log(2),'seconds': elapsed,'parameters': sum(p.numel() for p in m.parameters()),'training_bytes': a.steps*256},flush=True)
 if __name__=='__main__':main()

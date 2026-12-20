@@ -1,13 +1,14 @@
 import torch
-from torch import nn
-from native_scale_compete import ScaledLM
 from native_rope import rope
+from native_scale_compete import ScaledLM
+from torch import nn
+
 
 class Attention(nn.Module):
     def __init__(self,d):
         super().__init__()
         self.emb=nn.Embedding(256,d)
-        self.blocks=nn.ModuleList([nn.ModuleDict(dict(norm=nn.LayerNorm(d),qkv=nn.Linear(d,3*d),out=nn.Linear(d,d),ff=nn.Sequential(nn.LayerNorm(d),nn.Linear(d,4*d),nn.GELU(),nn.Linear(4*d,d)))) for _ in range(2)])
+        self.blocks=nn.ModuleList([nn.ModuleDict({"norm": nn.LayerNorm(d),"qkv": nn.Linear(d,3*d),"out": nn.Linear(d,d),"ff": nn.Sequential(nn.LayerNorm(d),nn.Linear(d,4*d),nn.GELU(),nn.Linear(4*d,d))}) for _ in range(2)])
         self.norm=nn.LayerNorm(d)
     def forward(self,t):
         x=self.emb(t)
@@ -51,5 +52,5 @@ def main():
                     x,idx=batch(torch.Generator().manual_seed(999),64,n)
                     y=logits(m,x)[:,idx]
                     ok=y.argmax(-1)==x[:,idx+1]
-                    print(dict(seed=seed,mode=mode,n=n,params=sum(p.numel() for p in m.parameters()),accuracy=float(ok.float().mean()),all_queries=float(ok.all(-1).float().mean())),flush=True)
+                    print({"seed": seed,"mode": mode,"n": n,"params": sum(p.numel() for p in m.parameters()),"accuracy": float(ok.float().mean()),"all_queries": float(ok.all(-1).float().mean())},flush=True)
 if __name__=="__main__":main()

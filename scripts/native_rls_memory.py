@@ -1,4 +1,6 @@
 import torch
+
+
 def update(s,p,k,v):
     u=p@k
     g=u/(1+k@u)
@@ -21,6 +23,6 @@ def smoke():
                         ref=torch.linalg.solve(a,k[:i+1].T@v[:i+1])
                         torch.testing.assert_close(s,ref,atol=1e-8,rtol=1e-8)
                         torch.testing.assert_close(p,torch.linalg.solve(a,eye),atol=1e-8,rtol=1e-8)
-                print(dict(seed=seed,d=d,alpha=alpha,mse=float((k@s-v).square().mean())),flush=True)
+                print({"seed": seed,"d": d,"alpha": alpha,"mse": float((k@s-v).square().mean())},flush=True)
 if __name__=="__main__":
     smoke()

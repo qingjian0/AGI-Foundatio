@@ -1,14 +1,18 @@
-import copy,json,time
+import copy
+import json
+import time
+
 import torch
+from native_chunk_full_output import parallel, recurrent
 from torch import nn
 from torch.nn import functional as F
-from native_chunk_full_output import parallel,recurrent
+
 
 class LM(nn.Module):
     def __init__(self,d=32,heads=4,layers=2,chunk=32):
         super().__init__()
         self.emb=nn.Embedding(256,d)
-        self.blocks=nn.ModuleList(nn.ModuleDict(dict(norm=nn.LayerNorm(d),proj=nn.Linear(d,3*d+heads),out=nn.Linear(d,d),ff=nn.Sequential(nn.LayerNorm(d),nn.Linear(d,4*d),nn.GELU(),nn.Linear(4*d,d)))) for _ in range(layers))
+        self.blocks=nn.ModuleList(nn.ModuleDict({"norm": nn.LayerNorm(d),"proj": nn.Linear(d,3*d+heads),"out": nn.Linear(d,d),"ff": nn.Sequential(nn.LayerNorm(d),nn.Linear(d,4*d),nn.GELU(),nn.Linear(4*d,d))}) for _ in range(layers))
         self.norm=nn.LayerNorm(d)
         self.heads=heads
         self.chunk=chunk
@@ -56,5 +60,5 @@ def main():
                     torch.testing.assert_close(p,q,atol=1e-8,rtol=1e-8)
             with torch.no_grad():
                 torch.testing.assert_close(b(x[:,:t//2]),b(x[:,:t])[:,:t//2],atol=1e-8,rtol=1e-8)
-            print(json.dumps(dict(seed=seed,length=t,params=sum(p.numel() for p in b.parameters()),recurrent_seconds=elapsed[0],parallel_seconds=elapsed[1],speedup=elapsed[0]/elapsed[1])),flush=True)
+            print(json.dumps({"seed": seed,"length": t,"params": sum(p.numel() for p in b.parameters()),"recurrent_seconds": elapsed[0],"parallel_seconds": elapsed[1],"speedup": elapsed[0]/elapsed[1]}),flush=True)
 if __name__=="__main__":main()

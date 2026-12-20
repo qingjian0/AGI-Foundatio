@@ -1,8 +1,9 @@
 """Sparse subsequence reference, not a fused GPU kernel."""
 import torch
+from native_stable_delta import step
 from torch import nn
 from torch.nn import functional as F
-from native_stable_delta import step
+
 
 class SparseMoM(nn.Module):
     def __init__(self,d=32,banks=4,topk=2):

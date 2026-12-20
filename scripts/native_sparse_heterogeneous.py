@@ -1,7 +1,9 @@
 import torch
+from native_ttt_mlp import FastMLP
 from torch import nn
 from torch.nn.functional import normalize
-from native_ttt_mlp import FastMLP
+
+
 class SparseHybrid(nn.Module):
     def __init__(self,d=16,k=2):
         super().__init__()
@@ -11,7 +13,7 @@ class SparseHybrid(nn.Module):
         self.views=nn.Linear(d,3*d)
         self.fast=FastMLP(d,2*d)
     def forward(self,x,state=None):
-        b,t,d=x.shape
+        b,_t,d=x.shape
         if state is None:
             s=x.new_zeros(b,d,d)
             r=s.clone()
@@ -68,5 +70,5 @@ def smoke():
         for a,b in zip(s,t): torch.testing.assert_close(a,b)
         (y.square().mean()+.01*aux).backward()
         assert m.router.weight.grad.isfinite().all()
-        print(dict(k=k,active_fraction=k/3),flush=True)
+        print({"k": k,"active_fraction": k/3},flush=True)
 if __name__=="__main__": smoke()

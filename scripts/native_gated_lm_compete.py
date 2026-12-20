@@ -1,9 +1,14 @@
-import hashlib,json,math,time
+import hashlib
+import json
+import math
+import time
 from pathlib import Path
+
 import torch
+from native_gated_fcp import chunk
 from torch import nn
 from torch.nn import functional as F
-from native_gated_fcp import chunk
+
 
 class LM(nn.Module):
     def __init__(self,gated,d=32,h=4):
@@ -11,7 +16,7 @@ class LM(nn.Module):
         self.gated=gated
         self.h=h
         self.emb=nn.Embedding(256,d)
-        self.blocks=nn.ModuleList(nn.ModuleDict(dict(norm=nn.LayerNorm(d),proj=nn.Linear(d,3*d+2*h),out=nn.Linear(d,d),ff=nn.Sequential(nn.LayerNorm(d),nn.Linear(d,4*d),nn.GELU(),nn.Linear(4*d,d)))) for _ in range(2))
+        self.blocks=nn.ModuleList(nn.ModuleDict({"norm": nn.LayerNorm(d),"proj": nn.Linear(d,3*d+2*h),"out": nn.Linear(d,d),"ff": nn.Sequential(nn.LayerNorm(d),nn.Linear(d,4*d),nn.GELU(),nn.Linear(4*d,d))}) for _ in range(2))
         self.norm=nn.LayerNorm(d)
     def forward(self,x):
         x=self.emb(x)
@@ -36,7 +41,7 @@ def main():
     paths=sorted((p for p in root.rglob("*.md") if ".git" not in p.parts and p.stat().st_size>=512),key=lambda p:hashlib.sha256(p.relative_to(root).as_posix().encode()).hexdigest())
     cut=max(1,len(paths)//5)
     groups=[b"\n".join(p.read_bytes() for p in ps) for ps in (paths[cut:],paths[:cut])]
-    print(json.dumps(dict(corpus_sha=[hashlib.sha256(x).hexdigest() for x in groups],corpus_bytes=list(map(len,groups)))),flush=True)
+    print(json.dumps({"corpus_sha": [hashlib.sha256(x).hexdigest() for x in groups],"corpus_bytes": list(map(len,groups))}),flush=True)
     tr,te=[torch.tensor(list(x)) for x in groups]
     def batch(data,g,t):
         i=torch.randint(len(data)-t,(256//t,),generator=g)[:,None]+torch.arange(t+1)
@@ -61,5 +66,5 @@ def main():
                             for _ in range(16):
                                 x,y=batch(te,eg,t)
                                 losses.append(float(F.cross_entropy(m(x).reshape(-1,256),y.flatten())))
-                            print(json.dumps(dict(seed=seed,gated=gated,step=step,length=t,params=sum(p.numel() for p in m.parameters()),bpb=sum(losses)/len(losses)/math.log(2),seconds=elapsed)),flush=True)
+                            print(json.dumps({"seed": seed,"gated": gated,"step": step,"length": t,"params": sum(p.numel() for p in m.parameters()),"bpb": sum(losses)/len(losses)/math.log(2),"seconds": elapsed}),flush=True)
 if __name__=="__main__":main()

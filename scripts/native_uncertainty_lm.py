@@ -1,9 +1,11 @@
 import torch
-from torch import nn
-from torch.nn.functional import normalize,cross_entropy
-from native_rope_lm import RotaryLM,RotaryBlock
 from native_rope import rope
+from native_rope_lm import RotaryBlock, RotaryLM
 from native_window_attention import local
+from torch import nn
+from torch.nn.functional import cross_entropy, normalize
+
+
 class Memory(nn.Module):
     def __init__(self,d,adaptive):
         super().__init__()
@@ -57,5 +59,5 @@ def main():
         loss.backward()
         assert all(p.grad is None or torch.isfinite(p.grad).all() for p in m.parameters())
         if adaptive:assert m.blocks[0].mem.ctrl.weight.grad.abs().sum()>0
-        print(dict(adaptive=adaptive,parameters=sum(p.numel() for p in m.parameters()),loss=float(loss.detach())),flush=True)
+        print({'adaptive': adaptive,'parameters': sum(p.numel() for p in m.parameters()),'loss': float(loss.detach())},flush=True)
 if __name__=='__main__':main()

@@ -2,6 +2,7 @@
 import torch
 import torch.nn.functional as F
 
+
 def trial(n,dim,banks,seed):
     torch.manual_seed(seed)
     k=F.normalize(torch.randn(n,dim),dim=-1)
@@ -21,6 +22,6 @@ def main():
     for dim,banks in ((128,1),(64,4),(32,16)):
         for n in (64,128,256,512,1024):
             scores=[trial(n,dim,banks,s) for s in (17,29,43)]
-            print(dict(dim=dim,banks=banks,state_elements=banks*dim*dim,n=n,mean=sum(scores)/3),flush=True)
+            print({"dim": dim,"banks": banks,"state_elements": banks*dim*dim,"n": n,"mean": sum(scores)/3},flush=True)
 if __name__=="__main__":
     main()

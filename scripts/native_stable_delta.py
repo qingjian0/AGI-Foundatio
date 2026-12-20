@@ -2,6 +2,7 @@
 import torch
 from torch.nn import functional as F
 
+
 def step(s,k,v,d,b,w,stable=True):
     k=F.normalize(k.float(),dim=-1)
     s=s.float()*d[...,None]

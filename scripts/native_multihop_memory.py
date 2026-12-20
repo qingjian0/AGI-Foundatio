@@ -1,8 +1,10 @@
 """Synthetic multi-hop retrieval with disjoint training/test edges."""
 import json
+
 import torch
 from torch import nn
 from torch.nn import functional as F
+
 
 def batch(rng,size,hops,held):
     # Train/test edges use disjoint modular offsets; random starting nodes.
@@ -53,8 +55,8 @@ def run(seed):
         for hops in (1,2,4,8):
             k,v,q,y = batch(torch.Generator().manual_seed(90000+hops),256,hops,True)
             hit = model(k,v,q,hops).argmax(-1).eq(y)
-            results[hops] = dict(final=int(hit[:,-1].sum()),all_steps=int(hit.all(1).sum()),total=256)
-    return dict(seed=seed,results=results)
+            results[hops] = {"final": int(hit[:,-1].sum()),"all_steps": int(hit.all(1).sum()),"total": 256}
+    return {"seed": seed,"results": results}
 
 if __name__ == "__main__":
     torch.set_num_threads(1)

@@ -1,6 +1,8 @@
 import torch
 from torch import nn
 from torch.nn.functional import normalize
+
+
 class LearnedRLS(nn.Module):
     def __init__(self,d=32,r=19):
         super().__init__()
@@ -9,7 +11,7 @@ class LearnedRLS(nn.Module):
         self.value=nn.Linear(d,d)
         self.gate=nn.Linear(d+1,1)
     def forward(self,x,state=None):
-        b,t,d=x.shape
+        b,_t,d=x.shape
         r=self.key.out_features
         s,p=state if state is not None else (x.new_zeros(b,r,d),torch.eye(r,device=x.device,dtype=x.dtype).expand(b,-1,-1)*10)
         out=[]

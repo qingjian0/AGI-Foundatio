@@ -1,8 +1,9 @@
 """Independent lightweight MTP pilot with tied vocabulary projection."""
 import torch
+from native_rope_lm import RotaryLM
 from torch import nn
 from torch.nn import functional as F
-from native_rope_lm import RotaryLM
+
 
 class MultiTokenLM(RotaryLM):
     def __init__(self,*args,horizons=4,**kwargs):

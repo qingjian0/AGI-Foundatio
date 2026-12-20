@@ -2,6 +2,7 @@
 import torch
 from native_stable_delta import step
 
+
 class Replay:
     def __init__(self,state,capacity=8):
         assert capacity>0
@@ -49,6 +50,6 @@ def smoke():
                 torch.testing.assert_close(cache.rollback(keep),s)
                 torch.testing.assert_close(cache.commit(),s)
                 assert not cache.records
-            print(dict(d=d,capacity=capacity,checkpoint_elements=2*d*d,max_input_elements=capacity*10*d),flush=True)
+            print({"d": d,"capacity": capacity,"checkpoint_elements": 2*d*d,"max_input_elements": capacity*10*d},flush=True)
 if __name__=="__main__":
     smoke()

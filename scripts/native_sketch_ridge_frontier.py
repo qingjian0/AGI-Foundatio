@@ -1,5 +1,8 @@
-import torch,time
+import time
+
+import torch
 from torch.nn.functional import normalize
+
 
 def main():
     torch.set_num_threads(1)
@@ -32,5 +35,5 @@ def main():
                         assert eig.min()>-1e-8 and eig.max()<=delta+1e-8
                     alpha=reg+(delta/2 if mode=="fd" else 0)
                     W=(cross-B.T@torch.linalg.solve(alpha*torch.eye(rank,dtype=k.dtype)+B@B.T,B@cross))/alpha
-                    print(dict(seed=seed,latent=latent,rank=rank,mode=mode,spectral_error=float(eig.abs().max()),prediction_error=float((k@(W-exact)).square().mean()),ridge_error=float((W-exact).norm()/exact.norm()),state_elements=rank*64+64*16+1,seconds=time.perf_counter()-start),flush=True)
+                    print({"seed": seed,"latent": latent,"rank": rank,"mode": mode,"spectral_error": float(eig.abs().max()),"prediction_error": float((k@(W-exact)).square().mean()),"ridge_error": float((W-exact).norm()/exact.norm()),"state_elements": rank*64+64*16+1,"seconds": time.perf_counter()-start},flush=True)
 if __name__=="__main__":main()

@@ -2,8 +2,10 @@ import json
 import platform
 import time
 import unittest
+
 import numpy as np
-from anc_certified_scan import solve, adjoint, serial, serial_grad, affine_scan
+from anc_certified_scan import adjoint, affine_scan, serial, serial_grad, solve
+
 
 def example(T,q,seed,B=2,G=3,D=4):
     r=np.random.default_rng(seed)
@@ -35,12 +37,12 @@ def sweep():
                     assert np.all(np.abs(v-r)<=b+2e-12)
                 assert max(ge)<=1e-8+2e-12
                 assert fe<=1e-10+2e-12
-                out.append(dict(T=T,q=q,seed=seed,forward_accepted=f.accepted,
-                    gradient_accepted=a.accepted,iterations=f.iterations,
-                    state_error=float(fe),gradient_error=max(ge),
-                    state_bound=float(np.max(f.error)),
-                    gradient_bound=float(max(np.max(b) for b in a.bounds)),
-                    seconds=elapsed))
+                out.append({'T': T,'q': q,'seed': seed,'forward_accepted': f.accepted,
+                    'gradient_accepted': a.accepted,'iterations': f.iterations,
+                    'state_error': float(fe),'gradient_error': max(ge),
+                    'state_bound': float(np.max(f.error)),
+                    'gradient_bound': float(max(np.max(b) for b in a.bounds)),
+                    'seconds': elapsed})
     return out
 
 class Tests(unittest.TestCase):
@@ -96,7 +98,7 @@ class Tests(unittest.TestCase):
                 arg[i]=old
                 self.assertAlmostEqual((plus-minus)/(2*step),grad[i],places=8)
     def test_chunking(self):
-        x,w,h0,g=example(47,.85,7)
+        x,w,h0,_g=example(47,.85,7)
         h=h0; parts=[]
         for start,end in ((0,1),(1,9),(9,31),(31,47)):
             f=solve(x[start:end],w[start:end],h)
@@ -116,7 +118,7 @@ class Tests(unittest.TestCase):
         for v,r in zip((a.dx,a.dw,a.dh0),serial_grad(serial(x,w,h0),w,h0,g)):
             np.testing.assert_allclose(v,r,atol=1e-8,rtol=0)
     def test_bad_inputs(self):
-        x,w,h0,g=example(2,.85,4)
+        x,w,h0,_g=example(2,.85,4)
         with self.assertRaises(ValueError): solve(x.astype(np.float32),w,h0)
         with self.assertRaises(ValueError): solve(x,w,h0,tol=float('nan'))
     def test_sweep(self):
@@ -125,8 +127,8 @@ class Tests(unittest.TestCase):
         self.assertTrue(any(r['gradient_accepted'] for r in rows))
         self.assertTrue(any(not r['gradient_accepted'] for r in rows))
         with open('anc_certified_scan_results.json','w') as file:
-            json.dump(dict(python=platform.python_version(),numpy=np.__version__,
-              device='CPU',rows=rows),file,indent=2)
+            json.dump({'python': platform.python_version(),'numpy': np.__version__,
+              'device': 'CPU','rows': rows},file,indent=2)
 
 if __name__=='__main__':
     unittest.main(verbosity=2)

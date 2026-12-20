@@ -1,6 +1,8 @@
 import torch
 from torch import nn
-from torch.nn.functional import normalize,cross_entropy
+from torch.nn.functional import cross_entropy, normalize
+
+
 def sample(g,b,n):
     k=torch.randn(b,n,32,generator=g)
     q=k[:,0]+.8*torch.randn(b,32,generator=g)
@@ -27,5 +29,5 @@ def main():
                     q,k=sample(torch.Generator().manual_seed(999),64,n)
                     z=scores(m,q,k)
                     margin=z[:,0]-z[:,1:].amax(-1)
-                    print(dict(seed=seed,hard=hard,n=n,accuracy=float((margin>0).float().mean()),margin=float(margin.mean())),flush=True)
+                    print({"seed": seed,"hard": hard,"n": n,"accuracy": float((margin>0).float().mean()),"margin": float(margin.mean())},flush=True)
 if __name__=="__main__":main()

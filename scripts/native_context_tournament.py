@@ -1,9 +1,14 @@
-import hashlib,json,math,time
+import hashlib
+import json
+import math
+import time
 from pathlib import Path
+
 import torch
-from torch.nn import functional as F
 from native_mqar_compete import Attention
 from native_scale_compete import ScaledLM
+from torch.nn import functional as F
+
 
 def main():
     torch.set_num_threads(1)
@@ -37,5 +42,5 @@ def main():
                         for _ in range(16):
                             x,y=batch(te,eg,length)
                             losses.append(float(F.cross_entropy(logits(m,x).reshape(-1,256),y.flatten())))
-                    print(json.dumps(dict(seed=seed,mode=mode,train_length=t,eval_length=length,params=sum(p.numel() for p in m.parameters()),bpb=sum(losses)/len(losses)/math.log(2),train_seconds=elapsed,bytes_seen=102400)),flush=True)
+                    print(json.dumps({"seed": seed,"mode": mode,"train_length": t,"eval_length": length,"params": sum(p.numel() for p in m.parameters()),"bpb": sum(losses)/len(losses)/math.log(2),"train_seconds": elapsed,"bytes_seen": 102400}),flush=True)
 if __name__=="__main__":main()

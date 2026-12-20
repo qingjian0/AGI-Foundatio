@@ -1,6 +1,10 @@
-import argparse,json,time
+import argparse
+import json
+import time
+
 import torch
 from native_chunk_full_output import parallel
+
 
 def fused(q,k,v,b,s):
     from fla.ops.delta_rule import chunk_delta_rule
@@ -27,8 +31,8 @@ def main():
             def ref(*xs):
                 return parallel(*(x.float() for x in xs),32)
             def run(fn):
-                y,h=fn(*inputs)
-                grads=torch.autograd.grad(y.float().square().mean()+h.float().square().mean(),inputs)
+                y,h=fn(*inputs)  # noqa: B023
+                grads=torch.autograd.grad(y.float().square().mean()+h.float().square().mean(),inputs)  # noqa: B023
                 return (y,h,*grads)
             baseline=run(ref)
             candidate=run(fused if args.device=="cuda" else ref)
@@ -46,5 +50,5 @@ def main():
                 for _ in range(5):run(fn)
                 if args.device=="cuda":torch.cuda.synchronize()
                 times[name]=(time.perf_counter()-start)/5
-            print(json.dumps(dict(seed=seed,length=t,device=args.device,actual_fused=args.device=="cuda",relative_errors=errors,seconds=times)),flush=True)
+            print(json.dumps({"seed": seed,"length": t,"device": args.device,"actual_fused": args.device=="cuda","relative_errors": errors,"seconds": times}),flush=True)
 if __name__=="__main__":main()

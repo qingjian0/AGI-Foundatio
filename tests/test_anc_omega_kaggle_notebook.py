@@ -16,7 +16,7 @@ CELLS = json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]
 
 def run_cell(index, namespace):
     assert CELLS[index]["cell_type"] == "code"
-    exec(compile("".join(CELLS[index]["source"]), f"cell-{index}", "exec"), namespace)
+    exec(compile("".join(CELLS[index]["source"]), f"cell-{index}", "exec"), namespace)  # noqa: S102
 
 
 class NotebookTests(unittest.TestCase):

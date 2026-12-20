@@ -1,6 +1,7 @@
 """Bit-exact FP32 directory; independent dictionary oracle. No capacity hint."""
 import json
 import time
+
 import numpy as np
 
 
@@ -72,10 +73,10 @@ def run(seed, ptype, stype):
         ok = np.array([mem.get(k)==oracle[k.tobytes()] for k in x[:n]])
         assert all(k.tobytes() not in oracle and mem.get(k) is None for k in unknown[:n])
         assert mem.count == n and len(mem.banks)==n//32
-        print(json.dumps(dict(p=ptype.__name__,s=stype.__name__,seed=seed,n=n,banks=len(mem.banks),
-            collisions=n-len(mem.directory), hot=int(ok[:n//2].sum()),
-            cold=int(ok[n//2:].sum()), rejected=n, paired_seconds=seconds,
-            matrix_bytes=sum(s.nbytes+p.nbytes for s,p in mem.banks))),flush=True)
+        print(json.dumps({"p": ptype.__name__,"s": stype.__name__,"seed": seed,"n": n,"banks": len(mem.banks),
+            "collisions": n-len(mem.directory), "hot": int(ok[:n//2].sum()),
+            "cold": int(ok[n//2:].sum()), "rejected": n, "paired_seconds": seconds,
+            "matrix_bytes": sum(s.nbytes+p.nbytes for s,p in mem.banks)}),flush=True)
         start=n
 
 

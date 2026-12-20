@@ -1,7 +1,9 @@
 import copy
+
 import torch
-from torch.nn import functional as F
 from native_mtp import MultiTokenLM
+from torch.nn import functional as F
+
 
 def backward_sequential(m,tokens,weight=.3):
     x,a=m.features(tokens[:,:-1])
