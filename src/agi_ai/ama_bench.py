@@ -391,7 +391,11 @@ def evaluate_retrieval(
         events = episodes[episode_id]["trajectory"]
         index = index_cache.get(episode_id)
         if index is None:
-            documents = [event["action"] + " " + event["observation"] for event in events]
+            documents = [
+                event.get("action_text", _event_text(event.get("action", ""))) + " "
+                + event.get("observation_text", _event_text(event.get("observation", "")))
+                for event in events
+            ]
             index = BM25Index(documents)
             index_cache[episode_id] = index
 

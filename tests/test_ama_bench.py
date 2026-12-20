@@ -166,3 +166,24 @@ def test_step_reference_parser_excludes_oversized_ranges_without_aborting() -> N
 
 def test_step_reference_parser_normalizes_reversed_ranges() -> None:
     assert extract_turn_references("Summarize steps 4-2.") == [2, 3, 4]
+
+
+def test_structured_and_null_event_payloads_are_retrievable() -> None:
+    events = [
+        {"turn_idx": 0, "action": None, "observation": {"state": "door closed"}},
+        {"turn_idx": 1, "action": {"verb": "push"}, "observation": None},
+    ]
+    order = retrieve_event_indices(
+        "What happened to the door?", events, method="bm25", question_uuid="structured",
+    )
+    assert sorted(order) == [0, 1]
+    episodes = {9: {"trajectory": events}}
+    tasks = [{
+        "episode_id": 9,
+        "question_uuid": "structured",
+        "question": "What happened to the door?",
+        "referenced_turn_indices": [0],
+        "missing_turn_references": [],
+    }]
+    report = evaluate_retrieval(episodes, tasks, top_k=(1, 2))
+    assert report["eligible_explicit_reference_tasks"] == 1
