@@ -40,11 +40,16 @@ jobs:
           curl -fsS --retry 2 "$rust/COPYRIGHT" -o RUST-COPYRIGHT
           curl -fsS --retry 2 "$rust/src/ch06-01-defining-an-enum.md" -o enums.md
       - name: Measure matched training-corpus trajectories
+        shell: bash
         run: |
+          set -euo pipefail
+          # Earlier Julia span [2304,3329) was rejected on exact 32-byte train overlap before scoring.
+          # The first deterministic replacement [3328,4353) has zero overlap.
           python -m scripts.study_anc_byte_chapter_confirm \
             "$RUNNER_TEMP/introduction.rst" "$RUNNER_TEMP/controlflow.rst" \
             "$RUNNER_TEMP/variables.md" "$RUNNER_TEMP/arrays.md" "$RUNNER_TEMP/enums.md" \
             "$RUNNER_TEMP/modules.rst" "$RUNNER_TEMP/errors.rst" --seed ${{ matrix.seed }} | tee "$RUNNER_TEMP/anc-chapter-confirm.json"
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["seed"] == int(sys.argv[2]) and len(r["arms"]) == 2 and all(len(a["trajectory"]) == 48 for a in r["arms"]); assert r["panel_offsets"]["julia_arrays"] == [3328,4353] and r["panel_offsets"]["rust_enums"] == [2304,3329]' "$RUNNER_TEMP/anc-chapter-confirm.json" ${{ matrix.seed }}
           cat "$RUNNER_TEMP/anc-chapter-confirm.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
