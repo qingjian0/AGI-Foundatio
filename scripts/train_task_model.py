@@ -18,6 +18,11 @@ from agi_ai.benchmark import TaskExample, build_suite
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
 
+try:
+    from anc_tree_lm import ANCTaskAdapter
+except ModuleNotFoundError:
+    from scripts.anc_tree_lm import ANCTaskAdapter
+
 
 def _encode(text: str, device: torch.device) -> Tensor:
     return torch.tensor(list(text.encode("utf-8")), dtype=torch.long, device=device)
@@ -42,7 +47,11 @@ def generate(model: nn.Module, prompt: str, device: torch.device, max_new_bytes:
     result = model(inputs)
     logits = result[0][:, -1, :]
     state = result[1]
-    memory = result[2] if len(result) == 3 else None
+    # FoundationMemoryModel retains its legacy 3-result API; ANC adapters
+    # return two results whose second result may itself be a tuple.
+    # Dispatch on result arity, not on the type or truthiness of state.
+    carries_memory = len(result) == 3
+    memory = result[2] if carries_memory else None
     generated: list[int] = []
     for _ in range(max_new_bytes):
         token = int(logits.argmax(dim=-1).item())
@@ -50,10 +59,10 @@ def generate(model: nn.Module, prompt: str, device: torch.device, max_new_bytes:
             break
         generated.append(token)
         next_input = torch.tensor([[token]], dtype=torch.long, device=device)
-        if memory is None:
-            logits, state = model(next_input, state=state)
-        else:
+        if carries_memory:
             logits, state, memory = model(next_input, state=state, memory=memory)
+        else:
+            logits, state = model(next_input, state=state)
         logits = logits[:, -1, :]
     return bytes(generated).decode("utf-8", errors="replace")
 
@@ -83,7 +92,9 @@ def evaluate(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", choices=("a", "b"), required=True)
+    parser.add_argument(
+        "--candidate", choices=("a", "b", "anc", "anc-cim", "anc-control"), required=True
+    )
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--examples-per-task", type=int, default=128)
@@ -104,7 +115,16 @@ def main() -> None:
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
     train_examples, ood_examples = build_suite(args.seed, args.examples_per_task)
-    model: nn.Module = FoundationModel() if args.candidate == "a" else FoundationMemoryModel()
+    model: nn.Module
+    if args.candidate == "a":
+        model = FoundationModel()
+    elif args.candidate == "b":
+        model = FoundationMemoryModel()
+    else:
+        model = ANCTaskAdapter(
+            integral_memory=args.candidate == "anc-cim",
+            affine_control=args.candidate == "anc-control",
+        )
     model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     started = time.perf_counter()

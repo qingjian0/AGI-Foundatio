@@ -27,6 +27,32 @@ class CanonicalLicenseTests(unittest.TestCase):
             "cc0-1.0",
         )
 
+    def test_url_authority_and_exact_path_are_required(self):
+        rejected = (
+            "https://evil.example/creativecommons.org/licenses/by/4.0/",
+            "https://notcreativecommons.org/licenses/by/4.0/",
+            "https://creativecommons.org.evil.example/licenses/by/4.0/",
+            "https://creativecommons.org@evil.example/licenses/by/4.0/",
+            "https://creativecommons.org/licenses/by/4.00/",
+            "https://creativecommons.org/licenses/by/4.0/not-a-license/",
+        )
+        for value in rejected:
+            with self.subTest(value=value):
+                self.assertNotEqual(canonical_license(value), "cc-by-4.0")
+        self.assertEqual(
+            canonical_license("https://creativecommons.org/licenses/by/4.0/legalcode.en"),
+            "cc-by-4.0",
+        )
+
+    def test_ambiguous_multiple_license_links_not_approved(self):
+        self.assertEqual(
+            canonical_license(
+                "https://creativecommons.org/licenses/by/4.0/ "
+                "https://creativecommons.org/licenses/by-nc/4.0/"
+            ),
+            "",
+        )
+
     def test_does_not_guess_missing_license_version(self):
         self.assertEqual(canonical_license("CC BY"), "cc-by")
         self.assertEqual(canonical_license("Creative Commons Attribution"), "creative-commons-attribution")

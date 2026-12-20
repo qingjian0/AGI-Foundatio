@@ -11,29 +11,25 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sqlite3
 import tempfile
 import unicodedata
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Any, BinaryIO
+from urllib.parse import urlsplit
 
 try:
-    from scripts.validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
+    from scripts.corpus_provenance import read_json_document
+    from scripts.validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, validate_plan
     from scripts.validate_source_review_decisions import PACKET as SOURCE_REVIEW_PACKET
-    from scripts.validate_source_review_decisions import (
-        git_blob_sha1,
-        validate_packet,
-    )
-    from scripts.validate_source_review_decisions import read_json as read_review_json
+    from scripts.validate_source_review_decisions import validate_packet
 except ModuleNotFoundError:
-    from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
+    from corpus_provenance import read_json_document
+    from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, validate_plan
     from validate_source_review_decisions import PACKET as SOURCE_REVIEW_PACKET
-    from validate_source_review_decisions import (
-        git_blob_sha1,
-        validate_packet,
-    )
-    from validate_source_review_decisions import read_json as read_review_json
+    from validate_source_review_decisions import validate_packet
 
 
 def canonical_license(value: Any) -> str:
@@ -43,19 +39,35 @@ def canonical_license(value: Any) -> str:
     if raw.startswith("license:"):
         raw = raw.split(":", 1)[1].strip()
 
-    # Prefer explicit versioned URLs over ambiguous human-readable labels.
-    cc_urls = (
-        ("creativecommons.org/licenses/by/4.0", "cc-by-4.0"),
-        ("creativecommons.org/licenses/by-sa/4.0", "cc-by-sa-4.0"),
-        ("creativecommons.org/licenses/by-nc/4.0", "cc-by-nc-4.0"),
-        ("creativecommons.org/licenses/by-nc-sa/4.0", "cc-by-nc-sa-4.0"),
-        ("creativecommons.org/licenses/by-nd/4.0", "cc-by-nd-4.0"),
-        ("creativecommons.org/licenses/by-nc-nd/4.0", "cc-by-nc-nd-4.0"),
-        ("creativecommons.org/publicdomain/zero/1.0", "cc0-1.0"),
-    )
-    for url_fragment, license_id in cc_urls:
-        if url_fragment in raw:
-            return license_id
+    # Parse a real Creative Commons host and exact versioned license path.
+    # A matching substring in an unrelated URL (or a longer path) is not evidence.
+    cc_urls = {
+        "/licenses/by/4.0": "cc-by-4.0",
+        "/licenses/by-sa/4.0": "cc-by-sa-4.0",
+        "/licenses/by-nc/4.0": "cc-by-nc-4.0",
+        "/licenses/by-nc-sa/4.0": "cc-by-nc-sa-4.0",
+        "/licenses/by-nd/4.0": "cc-by-nd-4.0",
+        "/licenses/by-nc-nd/4.0": "cc-by-nc-nd-4.0",
+        "/publicdomain/zero/1.0": "cc0-1.0",
+    }
+    license_ids = set()
+    for candidate in re.findall(r"https?://[^\s<>\x22\x27]+", raw):
+        # Metadata often puts a URL inside prose or parentheses.
+        try:
+            parsed = urlsplit(candidate.rstrip(".,;)"))
+        except ValueError:
+            continue
+        if parsed.netloc not in {"creativecommons.org", "www.creativecommons.org"}:
+            continue
+        path = parsed.path.rstrip("/")
+        for prefix, license_id in cc_urls.items():
+            suffix = path[len(prefix):] if path.startswith(prefix) else None
+            if suffix == "" or (suffix and re.fullmatch(r"/(?:deed|legalcode)(?:\.[a-z-]+)?", suffix)):
+                license_ids.add(license_id)
+    if len(license_ids) == 1:
+        return next(iter(license_ids))
+    if len(license_ids) > 1:
+        return ""
 
     normalized = "-".join(raw.split()).strip("- .;,")
     aliases = {
@@ -240,9 +252,9 @@ def prepare_corpus(
     block_bytes: int = 64 * 1024,
     review_packet_path: Path | None = None,
 ) -> dict[str, Any]:
-    registry = load_json(registry_path)
-    mixture = load_json(mixture_path)
-    approvals = load_json(approvals_path)
+    registry, registry_digest = read_json_document(registry_path)
+    mixture, mixture_digest = read_json_document(mixture_path)
+    approvals, approvals_digest = read_json_document(approvals_path)
     if (
         review_packet_path is None
         and registry_path == REGISTRY
@@ -253,14 +265,14 @@ def prepare_corpus(
     review_packet = None
     review_audit = None
     if review_packet_path is not None:
-        review_packet = read_review_json(review_packet_path)
+        review_packet, review_digest = read_json_document(review_packet_path)
         review_audit = validate_packet(
             registry,
             mixture,
             review_packet,
             approvals,
-            registry_blob_sha1=git_blob_sha1(registry_path),
-            mixture_blob_sha1=git_blob_sha1(mixture_path),
+            registry_blob_sha1=registry_digest["git_blob_sha1"],
+            mixture_blob_sha1=mixture_digest["git_blob_sha1"],
             strict_approved=True,
         )
         if review_audit["status"] != "all_active_sources_approved":
@@ -456,10 +468,11 @@ def prepare_corpus(
         "source_stats": source_stats,
     }
     if review_audit is not None and review_packet_path is not None:
-        manifest["source_review_packet_sha256"] = hashlib.sha256(
-            review_packet_path.read_bytes()
-        ).hexdigest()
-        manifest["source_review_packet_git_blob_sha1"] = git_blob_sha1(review_packet_path)
+        manifest["source_registry_sha256"] = registry_digest["sha256"]
+        manifest["mixture_sha256"] = mixture_digest["sha256"]
+        manifest["source_approvals_sha256"] = approvals_digest["sha256"]
+        manifest["source_review_packet_sha256"] = review_digest["sha256"]
+        manifest["source_review_packet_git_blob_sha1"] = review_digest["git_blob_sha1"]
         manifest["source_review_audit_schema"] = review_audit["schema_version"]
     manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

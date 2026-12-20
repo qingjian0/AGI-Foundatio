@@ -40,17 +40,16 @@ except ModuleNotFoundError:
     )
 
 try:
-    from scripts.validate_source_review_decisions import (
-        git_blob_sha1,
-        validate_packet,
-    )
-    from scripts.validate_source_review_decisions import read_json as read_review_json
+    from scripts.corpus_provenance import read_json_document
+    from scripts.validate_source_review_decisions import validate_packet
 except ModuleNotFoundError:
-    from validate_source_review_decisions import (
-        git_blob_sha1,
-        validate_packet,
-    )
-    from validate_source_review_decisions import read_json as read_review_json
+    from corpus_provenance import read_json_document
+    from validate_source_review_decisions import validate_packet
+
+try:
+    from scripts.checkpoint_runtime_contract import validate_resume_runtime
+except ModuleNotFoundError:
+    from checkpoint_runtime_contract import validate_resume_runtime
 
 from agi_ai.anc_omega import ARCHITECTURE as ANC_ARCHITECTURE
 from agi_ai.anc_omega import ANCOmegaModel
@@ -165,29 +164,39 @@ def validate_release_manifest(
     review_packet_path: Path = DEFAULT_SOURCE_REVIEW_PACKET,
 ) -> dict[str, Any]:
     """Validate corpus, source evidence, pins, quotas, and release hashes."""
-    release = json.loads(release_manifest_path.read_text(encoding="utf-8"))
-    registry = json.loads(registry_path.read_text(encoding="utf-8"))
-    mixture = json.loads(mixture_path.read_text(encoding="utf-8"))
-    approval_manifest = json.loads(approvals_path.read_text(encoding="utf-8"))
-    review_packet = read_review_json(review_packet_path)
+    release, release_digest = read_json_document(release_manifest_path)
+    registry, registry_digest = read_json_document(registry_path)
+    mixture, mixture_digest = read_json_document(mixture_path)
+    approval_manifest, approvals_digest = read_json_document(approvals_path)
+    review_packet, review_digest = read_json_document(review_packet_path)
+    provenance = {
+        "release_manifest_sha256": release_digest["sha256"],
+        "source_registry_sha256": registry_digest["sha256"],
+        "mixture_sha256": mixture_digest["sha256"],
+        "source_approvals_sha256": approvals_digest["sha256"],
+        "source_review_packet_sha256": review_digest["sha256"],
+    }
     review_audit = validate_packet(
         registry,
         mixture,
         review_packet,
         approval_manifest,
-        registry_blob_sha1=git_blob_sha1(registry_path),
-        mixture_blob_sha1=git_blob_sha1(mixture_path),
+        registry_blob_sha1=registry_digest["git_blob_sha1"],
+        mixture_blob_sha1=mixture_digest["git_blob_sha1"],
         strict_approved=True,
     )
     if review_audit["status"] != "all_active_sources_approved":
         details = review_audit["errors"] or review_audit["pending_source_ids"]
         raise ValueError("source review evidence gate failed: " + "; ".join(details))
-    packet_sha256 = hashlib.sha256(review_packet_path.read_bytes()).hexdigest()
-    packet_git_blob_sha1 = git_blob_sha1(review_packet_path)
+    packet_sha256 = review_digest["sha256"]
+    packet_git_blob_sha1 = review_digest["git_blob_sha1"]
     if release.get("source_review_packet_sha256") != packet_sha256:
         raise ValueError("release source-review packet SHA-256 does not match current packet")
     if release.get("source_review_packet_git_blob_sha1") != packet_git_blob_sha1:
         raise ValueError("release source-review packet Git blob SHA-1 does not match current packet")
+    for field in ("source_registry_sha256", "mixture_sha256", "source_approvals_sha256"):
+        if release.get(field) != provenance[field]:
+            raise ValueError(f"release {field} does not match the validated metadata")
     if release.get("source_review_audit_schema") != review_audit["schema_version"]:
         raise ValueError("release source-review audit schema does not match current validator")
     if release.get("status") != "prepared":
@@ -312,6 +321,7 @@ def validate_release_manifest(
         "source_approvals": approvals,
         "active_source_ids": sorted(allocations),
         "release_manifest_path_label": release_manifest_path.name,
+        "provenance": provenance,
     }
 
 
@@ -359,7 +369,11 @@ def validate_checkpoint_contract(
         * expected_contract["sequence_length"]
         * expected_contract["gradient_accumulation_steps"]
     )
-    if isinstance(processed_tokens, bool) or processed_tokens != expected_tokens:
+    if (
+        isinstance(processed_tokens, bool)
+        or not isinstance(processed_tokens, int)
+        or processed_tokens != expected_tokens
+    ):
         raise ValueError("checkpoint processed_tokens disagrees with completed_steps")
     return completed_steps
 
@@ -373,6 +387,35 @@ def _resolve_device(value: str) -> torch.device:
     if device.type == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA requested but torch.cuda.is_available() is false")
     return device
+
+
+def checkpoint_runtime_contract(device: torch.device) -> dict[str, Any]:
+    """Capture settings that may alter RNG, arithmetic or replay semantics."""
+    cuda = device.type == "cuda"
+    index = device.index
+    if cuda and index is None:
+        index = torch.cuda.current_device()
+    return {
+        "device_type": device.type,
+        "device_index": index,
+        "torch_version": str(torch.__version__),
+        "threads": torch.get_num_threads(),
+        "interop_threads": torch.get_num_interop_threads(),
+        "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+        "float32_matmul_precision": torch.get_float32_matmul_precision(),
+        "cuda_count": torch.cuda.device_count() if cuda else 0,
+        "cuda_version": torch.version.cuda if cuda else None,
+        "cuda_devices": [
+            (torch.cuda.get_device_name(i), torch.cuda.get_device_capability(i))
+            for i in range(torch.cuda.device_count())
+        ] if cuda else [],
+        "cuda_allow_tf32": torch.backends.cuda.matmul.allow_tf32 if cuda else False,
+        "cudnn_allow_tf32": torch.backends.cudnn.allow_tf32 if cuda else False,
+        "cudnn_deterministic": torch.backends.cudnn.deterministic if cuda else False,
+        "cudnn_benchmark": torch.backends.cudnn.benchmark if cuda else False,
+        "cudnn_version": torch.backends.cudnn.version() if cuda else None,
+        "cublas_workspace": os.environ.get("CUBLAS_WORKSPACE_CONFIG") if cuda else None,
+    }
 
 
 def dry_run(args: argparse.Namespace) -> dict[str, Any]:
@@ -493,6 +536,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
     checkpoint_schema = f"{schema_prefix}-checkpoint-v1"
     checkpoint_contract = {
         "corpus_sha256": release["sha256"],
+        "corpus_provenance": release.get("provenance"),
         "model_manifest_sha256": manifest_sha256,
         "seed": args.seed,
         "token_budget": args.token_budget,
@@ -523,6 +567,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         elif getattr(args, "anc_tree_adjoint", False):
             checkpoint_contract["adjoint"] = "tree_v1"
 
+    runtime_contract = checkpoint_runtime_contract(device)
     start_step = 0
     processed_tokens = 0
     elapsed_before_resume = 0.0
@@ -535,12 +580,13 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         start_step = validate_checkpoint_contract(
             saved, checkpoint_contract, total_steps, expected_schema=checkpoint_schema,
         )
+        validate_resume_runtime(saved, runtime_contract, args.precision)
         model.load_state_dict(saved["model_state_dict"])
         optimizer.load_state_dict(saved["optimizer_state_dict"])
-        scaler.load_state_dict(saved.get("scaler_state_dict", {}))
+        scaler.load_state_dict(saved["scaler_state_dict"])
         train_rng.setstate(saved["train_rng_state"])
         torch.set_rng_state(saved["torch_rng_state"].cpu())
-        if device.type == "cuda" and saved.get("cuda_rng_state") is not None:
+        if device.type == "cuda":
             torch.cuda.set_rng_state_all(saved["cuda_rng_state"])
         processed_tokens = int(saved["processed_tokens"])
         elapsed_before_resume = float(saved.get("elapsed_seconds", 0.0))
@@ -562,6 +608,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         state = {
             "schema_version": checkpoint_schema,
             "contract": checkpoint_contract,
+            "runtime_contract": runtime_contract,
             "model_state_dict": model.state_dict(),
             "optimizer_state_dict": optimizer.state_dict(),
             "scaler_state_dict": scaler.state_dict(),
@@ -701,6 +748,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
             "bytes": release["actual_bytes"],
             "sha256": release["sha256"],
             "release_manifest": release["release_manifest_path_label"],
+            "provenance": release.get("provenance"),
             "source_approvals": release["source_approvals"],
             "tokenizer": "identity_utf8_byte_v1",
             "split_policy": {"train": 0.90, "validation": 0.05, "test": 0.05},
@@ -726,6 +774,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
             "precision": args.precision,
             "device": str(device),
             "threads": args.threads,
+            "runtime_contract": runtime_contract,
             "elapsed_seconds": elapsed,
             "mean_tokens_per_second": processed_tokens / elapsed,
             "last_training_loss_nats_per_byte": last_loss,
