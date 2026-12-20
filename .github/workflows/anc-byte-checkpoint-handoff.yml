@@ -2,7 +2,7 @@ name: ANC Byte real-text checkpoint handoff CPU
 on:
   push:
     branches: [integration/anc-omega-byte-eval-v1]
-    paths: [scripts/stage_anc_byte_checkpoint_handoff.py, .github/workflows/anc-byte-checkpoint-handoff.yml]
+    paths: [scripts/stage_anc_byte_checkpoint_handoff.py, scripts/stage_anc_runtime_capture.py, scripts/checkpoint_runtime_contract.py, scripts/corpus_provenance.py, .github/workflows/anc-byte-checkpoint-handoff.yml]
 permissions:
   contents: read
 jobs:
@@ -40,11 +40,11 @@ jobs:
           import torch
 
           checkpoint = torch.load(sys.argv[1], weights_only=True, map_location="cpu")
-          checkpoint["losses"].pop()
+          checkpoint["runtime_contract"]["threads"] += 1
           torch.save(checkpoint, sys.argv[2])
           PY
           if run resume "$stage/rejected.pt" --input "$stage/wrong-cursor.pt" --sha256 "$(sha256sum "$stage/wrong-cursor.pt" | cut -d' ' -f1)" > "$stage/rejected-cursor.log" 2>&1; then exit 1; fi
-          grep -q 'staging checkpoint loss cursor differs' "$stage/rejected-cursor.log"
+          grep -q 'checkpoint runtime contract is missing or differs' "$stage/rejected-cursor.log"
           test ! -e "$stage/rejected.pt"
           rm "$stage/initial.pt" "$stage/wrong-cursor.pt"
           run control "$stage/control.pt" > "$stage/control.json"
@@ -74,7 +74,7 @@ jobs:
           assert e["input_checkpoint_sha256"] == r["output_checkpoint_sha256"]
           print(json.dumps({"study_only": True, "split": [12,12], "weight_tensors_exact": len(a["weights"]),
                             "optimizer_states_exact": len(a["optimizer"]["state"]), "rng_exact": True,
-                            "reject_bad_digest": True, "reject_bad_cursor_with_valid_digest": True, "phases": phases}, allow_nan=False))
+                            "reject_bad_digest": True, "reject_runtime_mismatch_with_valid_digest": True, "phases": phases}, allow_nan=False))
           PY
       - uses: actions/upload-artifact@v4
         with:

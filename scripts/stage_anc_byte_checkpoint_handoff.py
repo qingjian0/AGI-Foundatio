@@ -9,11 +9,14 @@ import torch
 from torch.nn import functional as F
 
 from scripts import study_anc_omega_cpython_byte as pilot
+from scripts.checkpoint_runtime_contract import validate_resume_runtime
+from scripts.corpus_provenance import read_json_document
+from scripts.stage_anc_runtime_capture import checkpoint_runtime_contract
 
 EVAL = ("Doc/tutorial/datastructures.rst", "73f17adeea72decc1f8167bcd37b842b7e9dc80b")
 CONTEXT = 32
 SUPPORTED_STEPS = (8, 24)
-SCHEMA = "anc-byte-staging-handoff-v1"
+SCHEMA = "anc-byte-staging-handoff-v2"
 
 
 def main():
@@ -42,8 +45,11 @@ def main():
     ev = pilot.evaluator
     sha = ev.trainer.corpus_sha256
     digest = lambda data: hashlib.sha256(data).hexdigest()
+    _, manifest_fingerprint = read_json_document(ev.MANIFEST)
+    torch.set_num_threads(2)
+    runtime = checkpoint_runtime_contract(torch.device("cpu"))
     contract = {"train_sha256": digest(train), "eval_sha256": digest(heldout),
-                "manifest_sha256": sha(ev.MANIFEST), "offsets": list(offsets),
+                "manifest_fingerprint": manifest_fingerprint, "formal_release": False, "offsets": list(offsets),
                 "targets": [digest(x[1:]) for x in batches],
                 "context": CONTEXT, "seed": pilot.SEED, "lr": 3e-5}
     if args.steps != 8:
@@ -57,12 +63,12 @@ def main():
         if (checkpoint.get("schema") != SCHEMA or checkpoint.get("contract") != contract
                 or checkpoint.get("step") != expected_step):
             raise ValueError("staging checkpoint contract differs")
+        validate_resume_runtime(checkpoint, runtime, "float32")
         history = checkpoint.get("losses")
         if not isinstance(history, list) or len(history) != expected_step or not all(
             isinstance(x, float) and math.isfinite(x) for x in history
         ):
             raise ValueError("staging checkpoint loss cursor differs")
-    torch.set_num_threads(2)
     torch.manual_seed(pilot.SEED)
     _, candidate = ev.trainer.load_model_candidate(ev.MANIFEST)
     model = ev.trainer.build_training_model(candidate, activation_checkpoint_chunk_size=CONTEXT)
@@ -114,7 +120,8 @@ def main():
             losses.append(float(loss.detach()))
         state = {"schema": SCHEMA, "contract": contract, "step": end, "losses": losses,
                  "weights": model.state_dict(), "optimizer": opt.state_dict(),
-                 "rng": torch.get_rng_state()}
+                 "rng": torch.get_rng_state(), "runtime_contract": runtime,
+                 "cuda_rng_state": None, "scaler_state_dict": {}, "elapsed_seconds": 0.0}
         torch.save(state, args.output)
         data.update(losses=losses, step=end, output_checkpoint_sha256=sha(args.output),
                     score=ev._score_bytes(model.eval(), panel, CONTEXT, torch.device("cpu")))
