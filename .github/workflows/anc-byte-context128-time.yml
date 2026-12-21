@@ -1,4 +1,4 @@
-name: ANC Byte fresh-document matched CPU
+name: ANC Byte fresh-document equal update time CPU
 on:
   push:
     branches: [integration/anc-omega-byte-eval-v1]
@@ -50,11 +50,11 @@ jobs:
           python -m scripts.study_anc_byte_context128_time \
             "$RUNNER_TEMP/introduction.rst" "$RUNNER_TEMP/controlflow.rst" \
             "$RUNNER_TEMP/variables.md" "$RUNNER_TEMP/arrays.md" "$RUNNER_TEMP/enums.md" \
-            "$RUNNER_TEMP/modules.rst" "$RUNNER_TEMP/errors.rst" --matched-labels --fresh-docs "$RUNNER_TEMP/functions.md" "$RUNNER_TEMP/vectors.md" --seed ${{ matrix.seed }} | tee "$RUNNER_TEMP/anc-matched-target-context.json"
-          python -c 'import json,math,sys; r=json.load(open(sys.argv[1])); a=r["arms"]; names={"julia_functions","rust_vectors"}; assert r["seed"]==int(sys.argv[2]) and len(r["target_ledger"])==48 and set(r["fresh_sources"])==names and r["scored_bytes_per_panel"]==dict.fromkeys(names,2048); assert len(a)==2 and {x["arm"] for x in a}=={"anc_omega","transformer"} and len({x["target_ledger_sha256"] for x in a})==1 and all(x["train_context"]==32 and x["trained_target_bytes"]==1536 and x["training_input_bytes"]==1536 and len(x["trajectory"])==48 and set(x["trajectory"][-1]["bpb"]["32"])==names and all(math.isfinite(v) for v in x["trajectory"][-1]["bpb"]["32"].values()) for x in a)' "$RUNNER_TEMP/anc-matched-target-context.json" ${{ matrix.seed }}
+            "$RUNNER_TEMP/modules.rst" "$RUNNER_TEMP/errors.rst" --matched-labels --equal-time --fresh-docs "$RUNNER_TEMP/functions.md" "$RUNNER_TEMP/vectors.md" --seed ${{ matrix.seed }} | tee "$RUNNER_TEMP/anc-matched-target-context.json"
+          python -c 'import json,math,sys; r=json.load(open(sys.argv[1])); a=r["arms"]; panels={"julia_functions","rust_vectors"}; assert r["equal_time"] and r["update_budget_seconds"]==24 and r["seed"]==int(sys.argv[2]) and r["scored_bytes_per_panel"]==dict.fromkeys(panels,2048); assert len(a)==2 and {x["arm"] for x in a}=={"anc_omega","transformer"} and all(x["train_context"]==32 and x["trained_target_bytes"]==x["crossing_target_bytes"]==len(x["trajectory"])*32 and 24 <= x["time_crossing"]["cumulative_update_seconds"] <= 25.5 and set(x["time_crossing"]["bpb"]["32"])==panels and all(math.isfinite(v) for v in x["time_crossing"]["bpb"]["32"].values()) for x in a)' "$RUNNER_TEMP/anc-matched-target-context.json" ${{ matrix.seed }}
           cat "$RUNNER_TEMP/anc-matched-target-context.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: anc-fresh-document-metrics-${{ matrix.seed }}
+          name: anc-fresh-equal-time-metrics-${{ matrix.seed }}
           path: ${{ runner.temp }}/anc-matched-target-context.json
           if-no-files-found: error

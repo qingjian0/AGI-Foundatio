@@ -179,7 +179,10 @@ def main():
     p.add_argument("--matched-labels", action="store_true")
     p.add_argument("--prefix-probes", nargs=2, type=Path)
     p.add_argument("--fresh-docs", nargs=2, type=Path)
+    p.add_argument("--equal-time", action="store_true")
     args = p.parse_args()
+    if args.equal_time and not args.fresh_docs:
+        p.error("--equal-time requires --fresh-docs")
     if args.fresh_docs and (not args.matched_labels or args.prefix_probes):
         p.error("--fresh-docs requires --matched-labels and excludes --prefix-probes")
     if args.prefix_probes and not args.matched_labels:
@@ -238,16 +241,20 @@ def main():
     )
     if args.matched_labels and args.seed == 307:
         arms.reverse()
+    offsets = STEPS * (2 if args.equal_time else 1)
+    full_plan *= 2 if args.equal_time else 1
+    budget = 24.0 if args.equal_time else UPDATE_BUDGET_SECONDS
     target_count = MATCHED_TARGETS if args.matched_labels else context
     target_ledger = []
     if args.matched_labels:
-        for start, chapter in zip(STEPS[:MATCHED_STEPS], full_plan[:MATCHED_STEPS], strict=True):
+        for start, chapter in zip(offsets[:len(offsets) if args.equal_time else MATCHED_STEPS],
+                                         full_plan[:len(offsets) if args.equal_time else MATCHED_STEPS], strict=True):
             labels = training[chapter][start + 1:start + target_count + 1]
             assert len(labels) == target_count and start >= max(TRAIN_CONTEXTS) - target_count
             target_ledger.append((chapter, start + 1, hashlib.sha256(labels).hexdigest()))
     initial_by_architecture = {}
     for (arm, lr), train_context in arms:
-        assert len(full_plan) == len(STEPS)
+        assert len(full_plan) == len(offsets)
         torch.manual_seed(args.seed)
         if arm == "anc_omega":
             model = pilot.evaluator.trainer.build_training_model(
@@ -272,7 +279,7 @@ def main():
         trajectory = []
         update_seconds = 0.0
         crossing = None
-        for step, (start, chapter) in enumerate(zip(STEPS, full_plan, strict=True), 1):
+        for step, (start, chapter) in enumerate(zip(offsets, full_plan, strict=True), 1):
             source = training[chapter]
             model.train()
             input_start = start - (train_context - target_count)
@@ -300,7 +307,7 @@ def main():
             elapsed = time.perf_counter() - started
             update_seconds += elapsed
             reached = (
-                not args.matched_labels and crossing is None and update_seconds >= UPDATE_BUDGET_SECONDS
+                (args.equal_time or not args.matched_labels) and crossing is None and update_seconds >= budget
             )
             score_now = reached or step == 16 or (args.matched_labels and step == MATCHED_STEPS)
             trajectory.append({
@@ -311,9 +318,12 @@ def main():
             if reached:
                 crossing = trajectory[-1]
             timed_done = step >= 16 and crossing is not None
-            if (args.matched_labels and step == MATCHED_STEPS) or timed_done:
+            if (args.equal_time and reached) or (not args.equal_time and (
+                    (args.matched_labels and step == MATCHED_STEPS) or timed_done)):
                 break
-        if args.matched_labels:
+        if args.equal_time:
+            assert crossing is not None and actual_ledger == target_ledger[:len(trajectory)]
+        elif args.matched_labels:
             assert actual_ledger == target_ledger and len(trajectory) == MATCHED_STEPS
         else:
             assert crossing is not None, f"{arm}: cap not crossed in {len(trajectory)} updates"
@@ -322,7 +332,7 @@ def main():
             "prefix_probe": score_prefix(model, probes),
             "dependency_probe": score_dependency(model, cases),
             "trajectory": trajectory, "time_crossing": crossing,
-            "crossing_target_bytes": None if crossing is None else crossing["step"] * context,
+            "crossing_target_bytes": None if crossing is None else crossing["step"] * target_count,
             "train_context": train_context,
             "trained_target_bytes": len(trajectory) * target_count,
             "training_input_bytes": len(trajectory) * train_context,
@@ -333,11 +343,16 @@ def main():
         })
         del opt, model, logits, loss
         gc.collect()
+    if args.equal_time:
+        times = [a["time_crossing"]["cumulative_update_seconds"] for a in results]
+        if max(times) > budget + 1.5 or max(times) - min(times) > 1.5:
+            raise ValueError(f"unmatched CPU update-time crossings: {times}")
     print(json.dumps({
         "study_only": True, "seed": args.seed, "context": context,
         "source": pilot.SOURCE, "holdout_source": HOLDOUT_SOURCE, "rust_source": RUST_SOURCE, "train_offsets": STEPS,
         "matched_labels": args.matched_labels,
-        "update_budget_seconds": None if args.matched_labels else UPDATE_BUDGET_SECONDS,
+        "equal_time": args.equal_time,
+        "update_budget_seconds": budget if args.equal_time or not args.matched_labels else None,
         "target_count_per_update": target_count,
         "target_ledger": target_ledger,
         "prefix_probe_contract": {
@@ -351,7 +366,7 @@ def main():
             ] for name, windows in probes.items()},
         },
         "timing_scope": "CPU forward/backward/grad norm/AdamW only; no scoring or startup",
-        "max_target_bytes_per_arm": target_count * (MATCHED_STEPS if args.matched_labels else len(STEPS)),
+        "max_target_bytes_per_arm": target_count * (len(offsets) if args.equal_time else MATCHED_STEPS if args.matched_labels else len(STEPS)),
         "panel_offsets": panel_offsets,
         "fresh_sources": FRESH_SOURCES if args.fresh_docs else {},
         "train_chapter_sha256": {k: hashlib.sha256(v).hexdigest() for k, v in training.items()},
