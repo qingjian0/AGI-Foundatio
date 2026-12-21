@@ -318,7 +318,7 @@ def byte_alignment_probe(model, seed, original, device):
 
     @torch.no_grad()
     def fuse(prompts):
-        # Original paired maps have equal prompt widths. No target bytes are fed.
+        # Group by prompt width before calling. No target bytes are fed.
         ids = torch.tensor([list(p.encode()) for p in prompts], device=device)
         logits, state = model(ids)
         output = []
@@ -342,10 +342,22 @@ def byte_alignment_probe(model, seed, original, device):
             hits.append(prediction == batch_items[i][1].encode())
             swapped.append(prediction == batch_items[i ^ 1][1].encode())
     decoded = strings(fuse([item.prompt for item in original]))
-    return dict(seed=seed, updates=100, head_total=len(test), head_hits=sum(hits),
-                pairs=sum(a and b for a, b in zip(hits[::2], hits[1::2])),
-                swapped_hits=sum(swapped), original_fused_total=len(original),
-                original_fused_hits=sum(p == t.target.encode() for p, t in zip(decoded, original)))
+    groups = {}
+    for prompt, target in test:
+        groups.setdefault(len(prompt), []).append((prompt, target))
+    fused_hits = 0
+    for group in groups.values():
+        for offset in range(0, len(group), 32):
+            items = group[offset:offset + 32]
+            preds = strings(fuse([p for p, _ in items]))
+            fused_hits += sum(pred == t.encode() for pred, (_, t) in zip(preds, items))
+    return {
+        "seed": seed, "updates": 100, "head_total": len(test), "head_hits": sum(hits),
+        "pairs": sum(a and b for a, b in zip(hits[::2], hits[1::2])),
+        "swapped_hits": sum(swapped), "original_fused_total": len(original),
+        "original_fused_hits": sum(p == t.target.encode() for p, t in zip(decoded, original)),
+        "long_fused_hits": fused_hits,
+    }
 
 
 def pointer_probe(model, train, test, device):
