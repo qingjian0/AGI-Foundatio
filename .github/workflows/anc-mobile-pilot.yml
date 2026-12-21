@@ -1,0 +1,33 @@
+name: ANC mobile pilot notebook contract
+on:
+  push:
+    branches: [integration/anc-omega-byte-eval-v1]
+    paths: [notebooks/anc_byte_cuda_pilot.ipynb, .github/workflows/anc-mobile-pilot.yml]
+permissions:
+  contents: read
+jobs:
+  notebook:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          python - <<'PY'
+          import ast, json, subprocess
+          from pathlib import Path
+          text = Path("notebooks/anc_byte_cuda_pilot.ipynb").read_text()
+          doc = json.loads(text)
+          assert doc["nbformat"] == 4 and len(doc["cells"]) == 2
+          cell = doc["cells"][1]
+          assert cell["execution_count"] is None and not cell["outputs"]
+          code = "".join(cell["source"])
+          tree = ast.parse(code)
+          assigns = {x.targets[0].id: ast.literal_eval(x.value) for x in tree.body if isinstance(x, ast.Assign)}
+          assert assigns["RUN_PILOT"] is False and assigns["PRIVATE_OUTPUT_DIR"] is None
+          source = subprocess.check_output(["git", "show", assigns["PIN"] + ":scripts/stage_anc_byte_checkpoint_handoff.py"], text=True)
+          assert "99_807_776" in source and "CUDA requested but unavailable; no CPU fallback" in source
+          assert 'phase("initial"' in code and 'phase("resume"' in code and 'phase("evaluate"' in code
+          print("PASS notebook AST, private opt-in defaults, pinned ANC CUDA runner and three phases; no GPU executed")
+          PY
