@@ -1,10 +1,11 @@
-name: ANC Byte fresh-document equal update time CPU
+name: ANC Byte pinned main equal update time CPU
 on:
   push:
     branches: [integration/anc-omega-byte-eval-v1]
     paths:
       - .github/workflows/anc-byte-context128-time.yml
       - scripts/study_anc_byte_context128_time.py
+      - scripts/study_anc_pinned_main.py
 permissions:
   contents: read
 jobs:
@@ -18,6 +19,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 21d59cd23ed6a295ec0cbf93275006ae56ae0739
+          path: .anc-main
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -47,7 +53,7 @@ jobs:
           set -euo pipefail
           # Earlier Julia span [2304,3329) was rejected on exact 32-byte train overlap before scoring.
           # The first deterministic replacement [3328,4353) has zero overlap.
-          python -m scripts.study_anc_byte_context128_time \
+          PYTHONPATH="$GITHUB_WORKSPACE/.anc-main/src" python -m scripts.study_anc_pinned_main "$GITHUB_WORKSPACE/.anc-main" \
             "$RUNNER_TEMP/introduction.rst" "$RUNNER_TEMP/controlflow.rst" \
             "$RUNNER_TEMP/variables.md" "$RUNNER_TEMP/arrays.md" "$RUNNER_TEMP/enums.md" \
             "$RUNNER_TEMP/modules.rst" "$RUNNER_TEMP/errors.rst" --matched-labels --equal-time --fresh-docs "$RUNNER_TEMP/functions.md" "$RUNNER_TEMP/vectors.md" --seed ${{ matrix.seed }} | tee "$RUNNER_TEMP/anc-matched-target-context.json"
@@ -55,6 +61,6 @@ jobs:
           cat "$RUNNER_TEMP/anc-matched-target-context.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: anc-fresh-equal-time-metrics-${{ matrix.seed }}
+          name: anc-pinned-main-equal-time-metrics-${{ matrix.seed }}
           path: ${{ runner.temp }}/anc-matched-target-context.json
           if-no-files-found: error
