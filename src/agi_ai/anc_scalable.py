@@ -3,6 +3,7 @@ import torch
 from torch import nn
 
 from agi_ai.anc_stable_memory import StableMemory
+from agi_ai.anc_omega import tree_adjoint_scan
 
 
 class ANCBlock(nn.Module):
@@ -10,6 +11,7 @@ class ANCBlock(nn.Module):
         super().__init__()
         self.groups = width // group_dim
         self.group_dim = group_dim
+        self.serial_adjoint = False
         self.norm = nn.LayerNorm(width)
         self.input = nn.Linear(width, width)
         self.recurrent = nn.Parameter(torch.randn(self.groups, group_dim, group_dim) * 0.08)
@@ -24,11 +26,16 @@ class ANCBlock(nn.Module):
         if not t:
             return x, (h, mem)
         u = self.input(self.norm(x)).reshape(b, t, self.groups, self.group_dim)
-        rows = []
-        for token in u.unbind(1):
-            h = torch.tanh(token + torch.einsum("gij,bgj->bgi", self.recurrent, h))
-            rows.append(h)
-        y = self.output(torch.stack(rows, 1).reshape(b, t, width))
+        if self.serial_adjoint:
+            states, h = tree_adjoint_scan(u, self.recurrent, h,
+                                          newton=False, serial_backward=True)
+        else:
+            rows = []
+            for token in u.unbind(1):
+                h = torch.tanh(token + torch.einsum("gij,bgj->bgi", self.recurrent, h))
+                rows.append(h)
+            states = torch.stack(rows, 1)
+        y = self.output(states.reshape(b, t, width))
         if self.memory is not None:
             m, mem = self.memory(y, mem)
             y = y + m
@@ -44,6 +51,11 @@ class ScalableANC(nn.Module):
         self.blocks = nn.ModuleList(ANCBlock(width, group_dim, memory_dim) for _ in range(layers))
         self.norm = nn.LayerNorm(width)
         self.head = nn.Linear(width, vocab, bias=False)
+
+    def use_serial_adjoint(self, enabled=True):
+        for block in self.blocks:
+            block.serial_adjoint = enabled
+        return self
 
     def forward(self, input_ids, state=None):
         if state is not None and len(state) != len(self.blocks):
