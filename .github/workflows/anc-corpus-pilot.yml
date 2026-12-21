@@ -38,6 +38,13 @@ jobs:
               cat "evidence/ablation/${name}.json"
             done
           done
+      - name: Parameter matched memory history control
+        run: |
+          for seed in 17 29 43; do
+            name="stateless-seed-${seed}"
+            python -m scripts.train_anc_local --text corpus.txt --checkpoint "evidence/ablation/${name}.pt" --architecture scalable --backend serial-adjoint --width 32 --layers 2 --group-dim 8 --memory-dim 8 --stateless-memory --steps 300 --length 64 --batch 2 --seed "$seed" > "evidence/ablation/${name}.json"
+            cat "evidence/ablation/${name}.json"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
