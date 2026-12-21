@@ -155,8 +155,13 @@ def main():
         save_checkpoint()
     print(json.dumps({"step": step, "architecture": args.architecture,
                       "backend": args.backend, "stateless_memory": args.stateless_memory,
-                      "parameters": sum(p.numel() for p in model.parameters()), "validation_initial_nats": initial,
-                      "validation_final_nats": final, "validation_final_bits_per_byte": final / math.log(2),
+                      "parameters": sum(p.numel() for p in model.parameters()),
+                      # Explicit names disambiguate the start of a resumed run.
+                      "validation_before_run_nats": initial,
+                      "validation_after_run_nats": final,
+                      "validation_initial_nats": initial,
+                      "validation_final_nats": final,
+                      "validation_final_bits_per_byte": final / math.log(2),
                       "training_bytes_per_second": args.steps * args.batch * args.length / max(elapsed, 1e-9),
                       "corpus_sha256": digest}))
 
