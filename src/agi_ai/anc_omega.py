@@ -160,6 +160,33 @@ def multiscale_memory_scan(
         return fast_trace, slow_trace, fast, slow
 
 
+def parallel_multiscale_memory_scan(
+    states: Tensor, fast0: Tensor, slow0: Tensor,
+) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+    """Opt-in affine prefix scan: O(log(T)) depth, O(T log(T)) eager work.
+
+    Uses only decaying powers, never their reciprocals. Reassociation changes
+    roundoff; checkpoints should not switch strategies mid-run.
+    """
+    if states.shape[1] == 0:
+        return multiscale_memory_scan(states, fast0, slow0)
+    with torch.autocast(device_type=states.device.type, enabled=False):
+        values = states.to(_state_dtype(fast0.dtype))
+
+        def trace(carry: Tensor, decay: float) -> Tensor:
+            out = values * (1.0 - decay)
+            out = torch.cat((out[:, :1] + decay * carry.to(values.dtype).unsqueeze(1), out[:, 1:]), dim=1)
+            stride = 1
+            while stride < out.shape[1]:
+                out = torch.cat((out[:, :stride], out[:, stride:] + (decay ** stride) * out[:, :-stride]), dim=1)
+                stride *= 2
+            return out
+
+        fast = trace(fast0, FAST_MEMORY_DECAY)
+        slow = trace(slow0, SLOW_MEMORY_DECAY)
+        return fast, slow, fast[:, -1].clone(), slow[:, -1].clone()
+
+
 def _prefix(a, b):
     """Inclusive affine scan on time axis zero with zero initial carry."""
     if len(b) == 1:
@@ -245,9 +272,10 @@ class _RMSNorm(nn.Module):
 
 
 class _ANCOmegaBlock(nn.Module):
-    def __init__(self, config: ANCOmegaConfig) -> None:
+    def __init__(self, config: ANCOmegaConfig, *, parallel_memory_scan: bool = False) -> None:
         super().__init__()
         self.config = config
+        self.parallel_memory_scan = parallel_memory_scan
         self.tree_adjoint = False
         self.newton = False
         d, f, p = config.hidden_width, config.feed_forward_width, config.group_dim
@@ -278,7 +306,8 @@ class _ANCOmegaBlock(nn.Module):
             h, state = tree_adjoint_scan(x, w, state, newton=self.newton)
         else:
             h, state = grouped_tanh_scan(x, w, state)
-        fast_trace, slow_trace, fast_memory, slow_memory = multiscale_memory_scan(
+        scan = parallel_multiscale_memory_scan if self.parallel_memory_scan else multiscale_memory_scan
+        fast_trace, slow_trace, fast_memory, slow_memory = scan(
             h, fast_memory, slow_memory,
         )
         memory_augmented = (
@@ -296,6 +325,7 @@ class ANCOmegaModel(nn.Module):
 
     def __init__(
         self, candidate: dict[str, Any], *, activation_checkpoint_chunk_size: int | None = 64,
+        parallel_memory_scan: bool = False,
     ) -> None:
         super().__init__()
         if activation_checkpoint_chunk_size is not None and activation_checkpoint_chunk_size < 1:
@@ -306,7 +336,7 @@ class ANCOmegaModel(nn.Module):
         self.embedding = nn.Embedding(VOCAB_SIZE, d)
         nn.init.normal_(self.embedding.weight, mean=0.0, std=0.02)
         self.blocks = nn.ModuleList(
-            _ANCOmegaBlock(self.config) for _ in range(self.config.layer_count)
+            _ANCOmegaBlock(self.config, parallel_memory_scan=parallel_memory_scan) for _ in range(self.config.layer_count)
         )
         self.output_norm = _RMSNorm(d, affine_bias=True)
         if self.count_parameters() != anc_omega_parameter_count(self.config):
@@ -383,6 +413,7 @@ class ANCOmegaModel(nn.Module):
             "multi_timescale_memory": {
                 "enabled": True,
                 "decays": [FAST_MEMORY_DECAY, SLOW_MEMORY_DECAY],
+                "scan_strategy": "affine_prefix" if self.blocks[0].parallel_memory_scan else "serial",
                 "gains": [FAST_MEMORY_GAIN, SLOW_MEMORY_GAIN],
                 "trainable_parameters": 0,
                 "update": "causal_exponential_trace_of_recurrent_state",
