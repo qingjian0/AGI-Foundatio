@@ -1,7 +1,7 @@
 name: ANC unified contract
 on:
   push:
-    branches: [research/anc-stable-memory-reference-v1]
+    branches: [research/anc-stable-memory-reference-v1, research/anc-feature-readout-dedup-v1]
   workflow_dispatch:
 permissions:
   contents: read
