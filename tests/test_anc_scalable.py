@@ -29,3 +29,32 @@ def test_scalable_streaming_and_training():
             before = model.embed.weight.detach().clone()
             optimizer.step()
             assert not torch.equal(before, model.embed.weight)
+
+
+def test_scalable_serial_adjoint_parity():
+    import copy
+
+    for seed in (17, 29, 43):
+        torch.manual_seed(seed)
+        ref = ScalableANC(width=32, layers=2, group_dim=8,
+                          memory_dim=8).double()
+        opt = copy.deepcopy(ref).use_serial_adjoint()
+        ids = torch.randint(256, (2, 13))
+        optimizers = [torch.optim.AdamW(m.parameters(), lr=0.001)
+                      for m in (ref, opt)]
+        for _ in range(2):
+            outputs = []
+            for model, optimizer in zip((ref, opt), optimizers):
+                optimizer.zero_grad()
+                a, state = model(ids[:, :5])
+                b, _ = model(ids[:, 5:], state)
+                out = torch.cat((a, b), dim=1)
+                out.square().mean().backward()
+                outputs.append(out.detach())
+            torch.testing.assert_close(*outputs, atol=1e-10, rtol=1e-9)
+            for a, b in zip(ref.parameters(), opt.parameters()):
+                torch.testing.assert_close(a.grad, b.grad, atol=1e-10, rtol=1e-9)
+            for optimizer in optimizers:
+                optimizer.step()
+            for a, b in zip(ref.parameters(), opt.parameters()):
+                torch.testing.assert_close(a, b, atol=1e-10, rtol=1e-9)
