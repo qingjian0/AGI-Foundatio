@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: dcdd02aee4fdf3f961008163745b4e2ed2e72e4d
+          ref: 15d601640c10418f1443a72a5e49afdfd6c254e0
           path: .anc-main
           persist-credentials: false
       - uses: actions/setup-python@v5

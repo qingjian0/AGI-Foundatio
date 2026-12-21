@@ -16,7 +16,7 @@ from scripts import study_anc_omega_cpython_byte as pilot
 from scripts.study_anc_byte_context128_time import DEV
 from scripts.study_anc_pinned_main import load_main
 
-MAIN = "dcdd02aee4fdf3f961008163745b4e2ed2e72e4d"
+MAIN = "15d601640c10418f1443a72a5e49afdfd6c254e0"
 LENGTH = 128
 STEPS = 8
 WARMUP = 2
@@ -47,6 +47,7 @@ def main():
     inputs = [torch.tensor(list(b), dtype=torch.long)[None] for b in batches]
     result = {}
     with tempfile.TemporaryDirectory() as tmp:
+        first_logits = None
         for serial in (True, False) if args.serial_first else (False, True):
             torch.manual_seed(SEED)
             kwargs = {"serial_backward": True} if serial else {}
@@ -68,9 +69,27 @@ def main():
             mode = "serial" if serial else "default"
             with torch.no_grad():
                 heldout = pilot.evaluator._score_bytes(model.eval(), dev, LENGTH, torch.device("cpu"))
+            logits_windows, chunk_deltas = [], []
+            with torch.no_grad():
+                for start in range(0, len(dev) - 1, LENGTH):
+                    window = dev[start:min(start + LENGTH, len(dev) - 1)]
+                    ids = torch.tensor(list(window), dtype=torch.long)[None]
+                    full = model(ids)
+                    boundary = len(window) // 2
+                    _, prior = model(ids[:, :boundary], return_state=True)
+                    suffix, _ = model(ids[:, boundary:], state=prior, return_state=True)
+                    if not torch.isfinite(full).all() or not torch.isfinite(suffix).all():
+                        raise ValueError("nonfinite real-text logits")
+                    chunk_deltas.append(float((full[:, -1] - suffix[:, -1]).abs().max()))
+                    logits_windows.append(full)
+            joined_logits = torch.cat(logits_windows, dim=1)
+            if first_logits is None:
+                first_logits = joined_logits
+            else:
+                max_logit_diff = float((first_logits - joined_logits).abs().max())
             result[mode] = {"seconds": seconds, "losses": losses,
                             "warm_median_seconds": statistics.median(seconds[WARMUP:]),
-                            "heldout": heldout}
+                            "heldout": heldout, "max_chunk_last_logit_diff": max(chunk_deltas)}
             state = model.state_dict()
             if len(result) == 1:
                 torch.save(state, Path(tmp) / "first.pt")
@@ -85,10 +104,14 @@ def main():
             gc.collect()
     max_loss = max(abs(a-b) for a,b in zip(result["serial"]["losses"], result["default"]["losses"], strict=True))
     bpb_gap = abs(result["serial"]["heldout"]["bits_per_byte"] - result["default"]["heldout"]["bits_per_byte"])
+    assert max_logit_diff <= MAX_ERROR, max_logit_diff
+    assert all(r["max_chunk_last_logit_diff"] <= MAX_ERROR for r in result.values()), result
     assert max(max_loss, max_weight, bpb_gap) <= MAX_ERROR, (max_loss, max_weight, bpb_gap)
     print(json.dumps({"pinned_main": MAIN, "blobs": blobs, "seed": SEED, "input_length": LENGTH, "steps": STEPS,
                       "target_bytes": STEPS*LENGTH, "target_sha256": hashlib.sha256(b"".join(b[1:] for b in batches)).hexdigest(),
                       "warmup_excluded": WARMUP, "serial_first": args.serial_first, "results": result,
+                      "heldout_offsets": [512, 1537], "heldout_input_positions": len(dev) - 1,
+                      "max_backend_logit_diff": max_logit_diff,
                       "max_weight_diff": max_weight, "max_loss_diff": max_loss, "heldout_diff": bpb_gap,
                       "tolerance": MAX_ERROR, "formal_release": False}, allow_nan=False))
 
