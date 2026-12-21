@@ -17,13 +17,13 @@ from scripts.stage_anc_runtime_capture import checkpoint_runtime_contract
 
 EVAL = ("Doc/tutorial/datastructures.rst", "73f17adeea72decc1f8167bcd37b842b7e9dc80b")
 CONTEXT = 32
-SUPPORTED_STEPS = (8, 24, 128)
+SUPPORTED_STEPS = (8, 24, 128, 160)
 SCHEMA = "anc-byte-staging-handoff-v2"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("initial", "resume", "evaluate", "control"))
+    parser.add_argument("phase", choices=("initial", "resume", "extend", "evaluate", "control"))
     parser.add_argument("train", type=Path)
     parser.add_argument("eval", type=Path)
     parser.add_argument("output", type=Path)
@@ -32,6 +32,10 @@ def main():
     parser.add_argument("--steps", choices=SUPPORTED_STEPS, default=8, type=int)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     args = parser.parse_args()
+    if args.phase == "extend" and args.steps != 160:
+        parser.error("extend supports the completed 128-step profile to 160 steps")
+    if args.input is not None and args.phase != "evaluate" and args.input.resolve() == args.output.resolve():
+        parser.error("checkpoint input and output must differ")
     cuda = args.device == "cuda"
     if cuda and not torch.cuda.is_available():
         parser.error("CUDA requested but unavailable; no CPU fallback")
@@ -43,8 +47,8 @@ def main():
         torch.backends.cuda.matmul.allow_tf32 = False
         torch.backends.cudnn.allow_tf32 = False
     split = args.steps // 2
-    context = 64 if args.steps == 128 else CONTEXT
-    stride = context + 1 if args.steps == 128 else 192
+    context = 64 if args.steps >= 128 else CONTEXT
+    stride = context + 1 if args.steps >= 128 else 192
     offsets = tuple(128 + stride * i for i in range(args.steps))
     train = pilot.pinned(args.train, pilot.TRAIN)
     heldout = pilot.pinned(args.eval, EVAL)
@@ -70,12 +74,18 @@ def main():
     if args.steps != 8:
         contract["steps"] = args.steps
     checkpoint = None
-    if args.phase in ("resume", "evaluate"):
+    if args.phase in ("resume", "extend", "evaluate"):
         if args.input is None or ev._digest(args.sha256 or "") != sha(args.input):
             raise ValueError("checkpoint digest differs")
         checkpoint = torch.load(args.input, map_location="cpu", weights_only=True)
         expected_step = split if args.phase == "resume" else args.steps
-        if (checkpoint.get("schema") != SCHEMA or checkpoint.get("contract") != contract
+        expected_contract = contract
+        if args.phase == "extend":
+            expected_step = 128
+            expected_contract = {**contract, "steps": expected_step,
+                                 "offsets": contract["offsets"][:expected_step],
+                                 "targets": contract["targets"][:expected_step]}
+        if (checkpoint.get("schema") != SCHEMA or checkpoint.get("contract") != expected_contract
                 or checkpoint.get("step") != expected_step):
             raise ValueError("staging checkpoint contract differs")
         validate_resume_runtime(checkpoint, runtime, "float32")
@@ -114,7 +124,7 @@ def main():
                 raise ValueError("staging checkpoint optimizer parameter coverage differs")
             for i, param in enumerate(live_parameters):
                 record = saved_optimizer["state"][i]
-                if set(record) != {"step", "exp_avg", "exp_avg_sq"} or record["step"].item() != split:
+                if set(record) != {"step", "exp_avg", "exp_avg_sq"} or record["step"].item() != expected_step:
                     raise ValueError("staging checkpoint optimizer cursor differs")
                 for key in ("exp_avg", "exp_avg_sq"):
                     value = record[key]
@@ -179,7 +189,7 @@ def main():
                  "weights": model.state_dict(), "optimizer": opt.state_dict(),
                  "rng": torch.get_rng_state(), "runtime_contract": runtime,
                  "cuda_rng_state": torch.cuda.get_rng_state_all() if cuda else None, "scaler_state_dict": {}, "elapsed_seconds": 0.0}
-        torch.save(state, args.output)
+        ev.trainer._atomic_torch_save(args.output, state)
         data.update(losses=losses, step=end, output_checkpoint_sha256=sha(args.output),
                     score=ev._score_bytes(model.eval(), panel, context, device))
     print(json.dumps(data, allow_nan=False, sort_keys=True))
