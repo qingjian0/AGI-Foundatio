@@ -1,12 +1,5 @@
 name: ANC retention ablation
 on:
-  push:
-    branches: [research/anc-fused-native-memory-v1]
-    paths:
-      - 'scripts/experiment_anc_retention.py'
-      - 'src/agi_ai/anc_stable_memory.py'
-      - 'src/agi_ai/anc_scalable.py'
-      - '.github/workflows/anc-retention-ablation.yml'
   workflow_dispatch:
 permissions:
   contents: read
