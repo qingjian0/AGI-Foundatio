@@ -26,6 +26,7 @@ class StableMemory(torch.nn.Module):
         super().__init__()
         if min(width, key_dim, value_dim) < 1:
             raise ValueError("dimensions must be positive")
+        self.stateless_control = False
         self.key_dim = key_dim
         self.value_dim = value_dim
         self.project = torch.nn.Linear(width, 3 * key_dim + 2 * value_dim + 1)
@@ -52,6 +53,8 @@ class StableMemory(torch.nn.Module):
         for kt, qt, dt, wt, bt in zip(
             k.unbind(1), q.unbind(1), d.unbind(1), w.unbind(1), b.unbind(1)
         ):
+            if self.stateless_control:
+                state = torch.zeros_like(state)
             state = state * dt.unsqueeze(-1)
             read = torch.bmm(kt.unsqueeze(1), state).squeeze(1)
             state = state + kt.unsqueeze(-1) * (wt - bt * read).unsqueeze(-2)
