@@ -32,4 +32,8 @@ def grouped_error_bounds(x, w, h0, h, g, dx):
     ep = torch.cat((torch.zeros_like(eh[:, None]), eh[:, None].expand(-1, h.size(1)-1, -1)), dim=1)
     ew = (ed[:, None] * prev.abs().amax(-1) +
           (dx.abs().sum(-1) + ed[:, None]) * ep).sum(dim=(0, 1))
-    return eh, ed, ew, q_adjoint * ed
+    # Invalid certificates must fail closed, including zero times infinity.
+    ew = torch.where(valid_d.all(dim=0) & torch.isfinite(ew), ew, float("inf"))
+    eh0 = q_adjoint * ed
+    eh0 = torch.where(valid_d & torch.isfinite(eh0), eh0, float("inf"))
+    return eh, ed, ew, eh0
