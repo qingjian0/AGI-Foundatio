@@ -52,6 +52,13 @@ class ScalableANC(nn.Module):
         self.norm = nn.LayerNorm(width)
         self.head = nn.Linear(width, vocab, bias=False)
 
+    def initialize_memory_retention(self, min_half_life=2.0, max_half_life=1024.0):
+        """Initialize all native memory layers before training; opt-in only."""
+        for block in self.blocks:
+            if block.memory is not None:
+                block.memory.initialize_retention(min_half_life, max_half_life)
+        return self
+
     def use_serial_adjoint(self, enabled=True):
         for block in self.blocks:
             block.serial_adjoint = enabled
