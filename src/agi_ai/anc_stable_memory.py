@@ -49,12 +49,15 @@ class StableMemory(torch.nn.Module):
         d = d.sigmoid()
         w = w.sigmoid() * v
         b = b.sigmoid()
+        if self.stateless_control:
+            # Zero history makes erase and decay irrelevant. Evaluate all tokens together.
+            states = k.unsqueeze(-1) * w.unsqueeze(-2)
+            reads = (q * k).sum(-1, keepdim=True) * w
+            return self.output(reads), states[:, -1]
         reads = []
         for kt, qt, dt, wt, bt in zip(
             k.unbind(1), q.unbind(1), d.unbind(1), w.unbind(1), b.unbind(1)
         ):
-            if self.stateless_control:
-                state = torch.zeros_like(state)
             state = state * dt.unsqueeze(-1)
             read = torch.bmm(kt.unsqueeze(1), state).squeeze(1)
             state = state + kt.unsqueeze(-1) * (wt - bt * read).unsqueeze(-2)
