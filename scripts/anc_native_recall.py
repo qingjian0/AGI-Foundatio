@@ -21,12 +21,14 @@ def main():
     args = p.parse_args()
     torch.set_num_threads(1)
     for seed in (17, 29, 43):
-        for control in (False, True):
+        for mode in ("none", "stateless", "full"):
+            control = mode == "stateless"
             torch.manual_seed(seed)
             rng = torch.Generator().manual_seed(seed)
-            model = ScalableANC(32, 2, 8, 8).use_serial_adjoint().to(args.device)
+            model = ScalableANC(32, 2, 8, 0 if mode == "none" else 8).use_serial_adjoint().to(args.device)
             for block in model.blocks:
-                block.memory.stateless_control = control
+                if block.memory is not None:
+                    block.memory.stateless_control = control
             opt = torch.optim.AdamW(model.parameters(), lr=0.003)
             for _ in range(args.steps):
                 x, y = sample(rng, 16, 4)
@@ -45,7 +47,7 @@ def main():
                         x, y = sample(val, 32, facts)
                         logits, _ = model(x.to(args.device))
                         correct += int((logits[:, -1].argmax(-1).cpu() == y).sum())
-                    print(json.dumps({"seed": seed, "stateless": control,
+                    print(json.dumps({"seed": seed, "mode": mode, "stateless": control,
                                       "facts": facts, "correct": correct, "total": 256,
                                       "steps": args.steps}), flush=True)
 
