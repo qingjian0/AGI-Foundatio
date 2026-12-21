@@ -19,3 +19,23 @@ def affine_prefix(q, r):
         )
         step *= 2
     return b
+
+
+def affine_prefix_linear(q, r):
+    """Work-efficient pair reduction and recursive prefix expansion.
+
+    O(T) arithmetic work, O(log T) parallel depth, no rounding enclosure.
+    """
+    if q.shape != r.shape or r.ndim < 2 or r.shape[1] == 0:
+        raise ValueError("matching nonempty time-axis tensors required")
+    n = r.shape[1]
+    if n == 1:
+        return r
+    m = n // 2
+    qa, qb = q[:, :2*m:2], q[:, 1:2*m:2]
+    ra, rb = r[:, :2*m:2], r[:, 1:2*m:2]
+    odd = affine_prefix_linear(qb*qa, rb+qb*ra)
+    prior = torch.cat((torch.zeros_like(odd[:, :1]), odd), dim=1)
+    even = r[:, ::2] + q[:, ::2]*prior[:, : (n+1)//2]
+    out = torch.stack((even[:, :m], odd), dim=2).flatten(1, 2)
+    return torch.cat((out, even[:, m:]), dim=1) if n % 2 else out
