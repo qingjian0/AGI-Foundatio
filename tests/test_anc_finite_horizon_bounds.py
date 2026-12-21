@@ -3,6 +3,7 @@ import pytest
 import torch
 from agi_ai.anc_finite_horizon_bounds import finite_horizon_bounds
 from agi_ai.anc_error_bounds import grouped_error_bounds
+from agi_ai.anc_local_state_bounds import local_bidirectional_bounds
 
 
 @pytest.mark.parametrize("parallel", [False, True])
@@ -32,6 +33,11 @@ def test_finite_horizon_exact(seed, scale, parallel):
               (dx-d).abs().sum(-1).amax(1),
               (dw-torch.einsum("btgi,btgj->gij",d,prev)).abs().amax((1,2)),
               (dh0-torch.einsum("gji,bgj->bgi",w,d[:,0])).abs().sum(-1))
+    local = local_bidirectional_bounds(x,w,h0,h,g,d)
+    for error,bound,global_bound in zip(errors,local,bounds):
+        assert torch.isfinite(bound).all()
+        assert (error <= bound+1e-12).all()
+        assert (bound <= global_bound+1e-12).all()
     for error,bound in zip(errors,bounds):
         assert torch.isfinite(bound).all()
         assert (error <= bound+1e-12).all()
