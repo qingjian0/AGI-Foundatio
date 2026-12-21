@@ -23,3 +23,9 @@ jobs:
       - run: python -m pip install pytest
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pytest -q tests/test_anc_chunked_integration.py tests/test_anc_chunked_model_training.py tests/test_anc_chunked_zero_decay.py
+      - run: python scripts/benchmark_anc_memory_backends.py --device cpu --lengths 128 512 2048 --repeats 3 > anc-backend-benchmark.jsonl
+      - run: cat anc-backend-benchmark.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anc-backend-benchmark
+          path: anc-backend-benchmark.jsonl
