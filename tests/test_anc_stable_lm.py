@@ -34,3 +34,21 @@ def test_stable_lm_training_and_streaming():
         before = model.model.memory.project.weight.detach().clone()
         optimizer.step()
         assert not torch.equal(before, model.model.memory.project.weight)
+
+
+def test_readout_projection_once():
+    from scripts.anc_tree_lm import LM, IntegralCIMLM, AffineControlLM, StableMemoryLM
+
+    for cls in (LM, IntegralCIMLM, AffineControlLM, StableMemoryLM):
+        model = cls().double()
+        calls = []
+        hook = model.head.register_forward_hook(lambda *args: calls.append(1))
+        try:
+            for length in (0, 1, 12):
+                calls.clear()
+                tokens = torch.randint(0, 256, (length, 2))
+                logits, _, _, _ = model(tokens, False)
+                assert logits.shape == (length, 2, 256)
+                assert len(calls) == 1
+        finally:
+            hook.remove()
