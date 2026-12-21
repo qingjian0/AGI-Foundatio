@@ -22,7 +22,7 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install pytest
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: python -m pytest -q tests/test_anc_chunked_integration.py tests/test_anc_chunked_model_training.py tests/test_anc_chunked_zero_decay.py tests/test_anc_retention_init.py
+      - run: python -m pytest -q tests/test_anc_chunked_integration.py tests/test_anc_chunked_model_training.py tests/test_anc_chunked_zero_decay.py tests/test_anc_retention_init.py tests/test_anc_recurrent_bmm.py
       - run: python scripts/benchmark_anc_memory_backends.py --device cpu --lengths 128 512 2048 --repeats 3 > anc-backend-benchmark.jsonl
       - run: python scripts/benchmark_anc_memory_backends.py --device cpu --width 128 --memory 32 --lengths 512 2048 --repeats 3 >> anc-backend-benchmark.jsonl
       - run: cat anc-backend-benchmark.jsonl
