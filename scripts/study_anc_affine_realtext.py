@@ -50,6 +50,7 @@ def worker(train_path, eval_path, profile, action, snapshot):
         for field, value in entry.items():
             flat[f"adamw/{i}/{field}"] = value
     error = None
+    failures = []
     if action == "save":
         torch.save(flat, snapshot)
     else:
@@ -58,12 +59,18 @@ def worker(train_path, eval_path, profile, action, snapshot):
         error = {"weights": 0.0, "adamw": 0.0}
         for key, value in flat.items():
             # Bounded comparison workspace, avoiding two live models.
-            for actual, expected in zip(value.flatten().split(262144), saved[key].flatten().split(262144), strict=True):
-                torch.testing.assert_close(actual, expected, rtol=3e-5, atol=3e-6)
+            assert value.shape == saved[key].shape and value.dtype == saved[key].dtype
+            for chunk, (actual, expected) in enumerate(zip(
+                value.flatten().split(262144), saved[key].flatten().split(262144), strict=True,
+            )):
+                wrong = ~torch.isclose(actual, expected, rtol=3e-5, atol=3e-6)
+                if wrong.any():
+                    failures.append(dict(tensor=key, chunk=chunk, elements=int(wrong.sum()),
+                                         max_violation=float((actual[wrong] - expected[wrong]).abs().max())))
                 group = "adamw" if key.startswith("adamw/") else "weights"
                 error[group] = max(error[group], float((actual - expected).abs().max()))
     return dict(profile=profile, step_seconds=elapsed, losses=losses, score=score,
-                parameter_count=model.count_parameters(), max_abs_error=error, tensor_count=len(flat),
+                parameter_count=model.count_parameters(), max_abs_error=error, tensor_count=len(flat), failures=failures,
                 train_sha256=hashlib.sha256(train).hexdigest(), panel_sha256=hashlib.sha256(panel).hexdigest())
 
 
@@ -83,14 +90,17 @@ def main():
         a, b = rows
         for key in ("train_sha256", "panel_sha256", "parameter_count", "tensor_count"):
             assert a[key] == b[key]
-        for x, y in zip(a["losses"], b["losses"], strict=True):
-            assert abs(x - y) <= 1e-5
-        assert abs(a["score"]["bits_per_byte"] - b["score"]["bits_per_byte"]) <= 1e-5
+        b["max_loss_delta"] = max(abs(x-y) for x,y in zip(a["losses"], b["losses"], strict=True))
+        b["bpb_delta"] = abs(a["score"]["bits_per_byte"] - b["score"]["bits_per_byte"])
         pairs.append(rows)
     print(json.dumps(dict(study_only=True, formal_release=False, hardware="CPU", threads=2,
                           scope="zero_grad, forward, cross-entropy, backward, AdamW; excludes data, gradient checks, I/O and evaluation",
                           context=CONTEXT, seed=pilot.SEED, offsets=OFFSETS,
-                          cold_step_index=0, warm_step_indices=[1, 2], pairs=pairs), allow_nan=False))
+                          cold_step_index=0, warm_step_indices=[1, 2], pairs=pairs), allow_nan=False), flush=True)
+    if any(pair[1]["max_loss_delta"] > 1e-5 or pair[1]["bpb_delta"] > 1e-5 for pair in pairs):
+        raise SystemExit("Original loss or held-out score gate failed; diagnostics above")
+    if any(row["failures"] for pair in pairs for row in pair):
+        raise SystemExit("Original tensor parity gate failed; diagnostics above")
 
 
 if __name__ == "__main__":
