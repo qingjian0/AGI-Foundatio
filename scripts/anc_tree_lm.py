@@ -117,15 +117,16 @@ def loss(model, data, tree):
 
 
 def train_from_init(initial, seed, device):
-    """Compare full and width-7 updates from identical untrained FP64 weights."""
+    """Compare full, width-7 and norm-routed updates from identical untrained FP64 weights."""
     from statistics import median
     from time import perf_counter
 
-    nets = [copy.deepcopy(initial) for _ in range(2)]
+    nets = [copy.deepcopy(initial) for _ in range(3)]
     opts = [torch.optim.AdamW(net.parameters(), lr=.01) for net in nets]
-    samples = [[], []]
-    direct = [0, 0]
-    calls = [0, 0]
+    samples = [[], [], []]
+    widths = {}
+    direct = [0, 0, 0]
+    calls = [0, 0, 0]
     peaks = {"loss": 0., "weight": 0., "grad": 0., "moment": 0.}
 
     def check(name, left, right):
@@ -135,11 +136,18 @@ def train_from_init(initial, seed, device):
 
     def predict(i, data):
         state, outputs, hits = None, [], 0
-        for part in data[:-1].split(7 if i else len(data)-1):
+        width = 7 if i else len(data)-1
+        if i == 2:
+            # Routing heuristic only. Every chunk still requires Tree certification.
+            bound = nets[i].w.detach().abs().sum(-1).amax().item()
+            width = len(data)-1 if bound <= 1.05 else (13 if bound <= 1.6 else 9)
+            if torch.is_grad_enabled():
+                widths[width] = widths.get(width, 0) + 1
+        for part in data[:-1].split(width):
             out, flag, state, _ = nets[i](part, True, state)
             outputs.append(out)
             hits += flag
-        logits = torch.cat(outputs) if i else outputs[0]
+        logits = torch.cat(outputs) if len(outputs) > 1 else outputs[0]
         objective = nn.functional.cross_entropy(logits.flatten(0, 1), data[1:].flatten())
         return objective, hits, len(outputs)
 
@@ -150,8 +158,9 @@ def train_from_init(initial, seed, device):
 
     for step in range(96):
         data = batch(8*step, device=device)
-        losses = [None, None]
-        for i in ((0, 1) if step % 2 == 0 else (1, 0)):
+        losses = [None] * 3
+        for offset in range(3):
+            i = (step + offset) % 3
             start = clock()
             opts[i].zero_grad(set_to_none=True)
             objective, hits, count = predict(i, data)
@@ -163,23 +172,29 @@ def train_from_init(initial, seed, device):
             losses[i] = objective.detach()
             calls[i] += count
             direct[i] += hits
-        check("loss", *losses)
-        for a, b in zip(nets[0].parameters(), nets[1].parameters()):
-            check("grad", a.grad, b.grad)
-            check("weight", a, b)
-            for key in ("exp_avg", "exp_avg_sq"):
-                check("moment", opts[0].state[a][key], opts[1].state[b][key])
+        for i in (1, 2):
+            check("loss", losses[0], losses[i])
+            for a, b in zip(nets[0].parameters(), nets[i].parameters()):
+                check("grad", a.grad, b.grad)
+                check("weight", a, b)
+                for key in ("exp_avg", "exp_avg_sq"):
+                    check("moment", opts[0].state[a][key], opts[i].state[b][key])
     with torch.no_grad():
         val = batch(9000, device=device)
         ref, _ = loss(nets[0], val, False)
         score, hits, count = predict(1, val)
         check("loss", score, ref)
+        adaptive, ok, total = predict(2, val)
+        check("loss", adaptive, ref)
     assert direct[1] == calls[1] > 0 and hits == count
     print({"from_init_seed": seed, "device": device, "steps": 96,
            "train_direct": direct, "train_calls": calls, "val_chunks": hits,
            "bpb": score.item()/math.log(2), "errors": peaks,
            "timed_steps": len(samples[0]), "full_ms": median(samples[0]),
-           "width7_ms": median(samples[1])}, flush=True)
+           "width7_ms": median(samples[1]), "adaptive_ms": median(samples[2]),
+           "adaptive_bpb": adaptive.item()/math.log(2), "widths": widths,
+           "adaptive_val": [ok, total]}, flush=True)
+    assert sum(widths.values()) == 96 and direct[2] == calls[2] and ok == total
 
 
 def run(seed, device="cpu"):
