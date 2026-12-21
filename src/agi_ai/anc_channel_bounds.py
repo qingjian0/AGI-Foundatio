@@ -1,10 +1,10 @@
 """Componentwise finite-horizon bounds in real arithmetic."""
 import torch
 from .anc_matrix_scan import matrix_prefix
-from .anc_local_state_bounds import local_bidirectional_bounds, local_state_bounds
+from .anc_local_state_bounds import local_bidirectional_bounds, local_state_bounds, local_state_bounds
 
 @torch.no_grad()
-def channel_bounds(x,w,h0,h,g,dx, *, intersect=True, parallel=False, forward_parallel=False):
+def channel_bounds(x,w,h0,h,g,dx, *, intersect=True, parallel=False, forward_parallel=False, forward_parallel=False):
     prev=torch.cat((h0[:,None],h[:,:-1]),1)
     z=x+torch.einsum("gij,btgj->btgi",w,prev)
     r=(z.tanh()-h).abs()
@@ -20,17 +20,28 @@ def channel_bounds(x,w,h0,h,g,dx, *, intersect=True, parallel=False, forward_par
         radius=torch.einsum("gij,btgj->btgi",m,ep)
         slope=1-(z.abs()-radius).clamp_min(0).tanh().square()
     else:
+        if forward_parallel:
+        eh=local_state_bounds(x,w,h0,h)[...,None].expand_as(h)
+        for _ in range(2):
+            ep=torch.cat((torch.zeros_like(eh[:,:1]),eh[:,:-1]),1)
+            radius=torch.einsum("gij,btgj->btgi",m,ep)
+            slope=1-(z.abs()-radius).clamp_min(0).tanh().square()
+            eh=torch.minimum(eh,matrix_prefix(slope.unsqueeze(-1)*m,r))
+        ep=torch.cat((torch.zeros_like(eh[:,:1]),eh[:,:-1]),1)
+        radius=torch.einsum("gij,btgj->btgi",m,ep)
+        slope=1-(z.abs()-radius).clamp_min(0).tanh().square()
+    else:
         e=torch.zeros_like(h0)
-        es=[]
-        slopes=[]
-        for t in range(h.shape[1]):
-            radius=torch.einsum("gij,bgj->bgi",m,e)
-            slope=1-(z[:,t].abs()-radius).clamp_min(0).tanh().square()
-            e=r[:,t]+slope*radius
-            es.append(e)
-            slopes.append(slope)
-        eh=torch.stack(es,1)
-        slope=torch.stack(slopes,1)
+            es=[]
+            slopes=[]
+            for t in range(h.shape[1]):
+                radius=torch.einsum("gij,bgj->bgi",m,e)
+                slope=1-(z[:,t].abs()-radius).clamp_min(0).tanh().square()
+                e=r[:,t]+slope*radius
+                es.append(e)
+                slopes.append(slope)
+            eh=torch.stack(es,1)
+            slope=torch.stack(slopes,1)
     nxt=torch.cat((dx[:,1:],torch.zeros_like(dx[:,:1])),1)
     a=g+torch.einsum("gji,btgj->btgi",w,nxt)
     rd=(dx-(1-h.square())*a).abs()
