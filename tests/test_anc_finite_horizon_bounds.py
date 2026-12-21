@@ -1,5 +1,6 @@
 """Finite horizon certificate regression against exact autograd."""
 import pytest
+from agi_ai.anc_channel_bounds import channel_bounds
 import torch
 from agi_ai.anc_finite_horizon_bounds import finite_horizon_bounds
 from agi_ai.anc_error_bounds import grouped_error_bounds
@@ -40,6 +41,12 @@ def test_finite_horizon_exact(seed, scale, parallel):
         assert torch.isfinite(bound).all()
         assert (error <= bound+1e-12).all()
         assert (bound <= global_bound+1e-12).all()
+    channel = channel_bounds(x,w,h0,h,g,d)
+    print('channel/global worst ratios:', [(a/b.clamp_min(1e-300)).amax().item() for a,b in zip(channel,bounds)])
+    for error,bound,old in zip(errors,channel,local):
+        assert torch.isfinite(bound).all()
+        assert (error <= bound+1e-12).all()
+        assert (bound <= old+1e-12).all()
     for error,bound in zip(errors,bounds):
         assert torch.isfinite(bound).all()
         assert (error <= bound+1e-12).all()
