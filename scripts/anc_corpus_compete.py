@@ -11,6 +11,8 @@ def main():
     p.add_argument("--text", required=True)
     p.add_argument("--output", required=True)
     p.add_argument("--device", default="cpu")
+    p.add_argument("--architecture", choices=("base", "integral", "affine", "stable"))
+    p.add_argument("--seed", type=int, choices=(17, 29, 43))
     p.add_argument("--steps", type=int, default=100)
     p.add_argument("--length", type=int, default=128)
     p.add_argument("--batch", type=int, default=4)
@@ -18,8 +20,8 @@ def main():
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=False)
     results = []
-    for seed in (17, 29, 43):
-        for arch in ("base", "integral", "affine", "stable"):
+    for seed in ((args.seed,) if args.seed is not None else (17, 29, 43)):
+        for arch in ((args.architecture,) if args.architecture else ("base", "integral", "affine", "stable")):
             checkpoint = out / f"{arch}-{seed}.pt"
             cmd = [sys.executable, "-m", "scripts.train_anc_local",
                    "--text", args.text, "--checkpoint", str(checkpoint),
