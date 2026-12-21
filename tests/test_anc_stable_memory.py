@@ -81,3 +81,32 @@ def test_parameter_matched_stateless_control():
         assert torch.count_nonzero(grad[:, -1]) > 0
         historical = full(x)[0]
         assert not torch.allclose(historical[:, -1], y[:, -1])
+
+
+def test_affine_memory_scan_gradient_parity():
+    from agi_ai.anc_stable_memory import affine_memory_scan
+    for seed in (17, 29, 43):
+        rng = torch.Generator().manual_seed(seed)
+        for length in (1, 3, 16, 33):
+            args = [torch.randn(shape, generator=rng, dtype=torch.double).requires_grad_()
+                    for shape in ((2,length,4),(2,length,4),(2,length,4),
+                                  (2,length,3),(2,length,1),(2,4,3))]
+            k,q,d,w,b,initial = args
+            k,q = [torch.nn.functional.normalize(x, dim=-1) for x in (k,q)]
+            d,b = d.sigmoid(),b.sigmoid()
+            state = initial
+            reads = []
+            for t in range(length):
+                kt,qt,dt,wt,bt = [x[:,t] for x in (k,q,d,w,b)]
+                state = state * dt.unsqueeze(-1)
+                residual = wt - bt * (kt.unsqueeze(-2) @ state).squeeze(-2)
+                state = state + kt.unsqueeze(-1)*residual.unsqueeze(-2)
+                reads.append((qt.unsqueeze(-2) @ state).squeeze(-2))
+            ref = torch.stack(reads, dim=1)
+            actual, final = affine_memory_scan(k,q,d,w,b,initial)
+            torch.testing.assert_close(actual,ref,atol=1e-10,rtol=1e-9)
+            torch.testing.assert_close(final,state,atol=1e-10,rtol=1e-9)
+            expected = torch.autograd.grad(ref.square().sum()+state.square().sum(),args,retain_graph=True)
+            obtained = torch.autograd.grad(actual.square().sum()+final.square().sum(),args)
+            for x,y in zip(expected,obtained):
+                torch.testing.assert_close(x,y,atol=1e-10,rtol=1e-9)
