@@ -31,8 +31,12 @@ class ANCBlock(nn.Module):
                                           newton=False, serial_backward=True)
         else:
             rows = []
-            for token in u.unbind(1):
-                h = torch.tanh(token + torch.einsum("gij,bgj->bgi", self.recurrent, h))
+            # Keep group-major state throughout the recurrent loop.
+            hg = h.transpose(0, 1).contiguous()
+            wt = self.recurrent.transpose(1, 2)
+            for token in u.transpose(1, 2).permute(2, 1, 0, 3).unbind(0):
+                hg = torch.tanh(token + torch.bmm(hg, wt))
+                h = hg.transpose(0, 1)
                 rows.append(h)
             states = torch.stack(rows, 1)
         y = self.output(states.reshape(b, t, width))
