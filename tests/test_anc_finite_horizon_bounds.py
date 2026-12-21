@@ -5,9 +5,10 @@ from agi_ai.anc_finite_horizon_bounds import finite_horizon_bounds
 from agi_ai.anc_error_bounds import grouped_error_bounds
 
 
+@pytest.mark.parametrize("parallel", [False, True])
 @pytest.mark.parametrize("seed", [17, 29, 43])
 @pytest.mark.parametrize("scale", [0.2, 0.8, 0.98, 1.1])
-def test_finite_horizon_exact(seed, scale):
+def test_finite_horizon_exact(seed, scale, parallel):
     rng = torch.Generator().manual_seed(seed)
     w = torch.randn(2, 4, 4, generator=rng, dtype=torch.float64)
     w = (scale*w/w.abs().sum(-1).amax(-1)[:, None, None]).requires_grad_()
@@ -23,7 +24,9 @@ def test_finite_horizon_exact(seed, scale):
     dx, dw, dh0 = torch.autograd.grad((exact*g).sum(), (x,w,h0))
     h = (exact.detach()+0.001).clamp(-1,1)
     d = dx+0.001
-    bounds = finite_horizon_bounds(x,w,h0,h,g,d)
+    bounds = finite_horizon_bounds(x,w,h0,h,g,d,parallel=parallel)
+    for new, serial in zip(bounds, finite_horizon_bounds(x,w,h0,h,g,d)):
+        torch.testing.assert_close(new, serial, rtol=1e-12, atol=1e-12)
     prev = torch.cat((h0[:,None],h[:,:-1]),1)
     errors = ((exact-h).abs().amax((1,3)),
               (dx-d).abs().sum(-1).amax(1),
