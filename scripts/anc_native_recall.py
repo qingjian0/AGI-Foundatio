@@ -19,6 +19,7 @@ def main():
     p.add_argument("--steps", type=int, default=300)
     p.add_argument("--device", default="cpu")
     p.add_argument("--curriculum", action="store_true")
+    p.add_argument("--max-facts", type=int, choices=(4,8,16), default=4)
     args = p.parse_args()
     torch.set_num_threads(1)
     for seed in (17, 29, 43):
@@ -32,7 +33,8 @@ def main():
                     block.memory.stateless_control = control
             opt = torch.optim.AdamW(model.parameters(), lr=0.003)
             for step in range(args.steps):
-                facts = (1 if step < args.steps // 3 else 2 if step < 2 * args.steps // 3 else 4) if args.curriculum else 4
+                levels = [n for n in (1,2,4,8,16) if n <= args.max_facts]
+                facts = levels[min(len(levels)-1, step * len(levels) // args.steps)] if args.curriculum else args.max_facts
                 x, y = sample(rng, 16, facts)
                 opt.zero_grad()
                 logits, _ = model(x.to(args.device))
@@ -51,7 +53,7 @@ def main():
                         correct += int((logits[:, -1].argmax(-1).cpu() == y).sum())
                     print(json.dumps({"seed": seed, "mode": mode, "stateless": control,
                                       "facts": facts, "correct": correct, "total": 256,
-                                      "steps": args.steps, "curriculum": args.curriculum}), flush=True)
+                                      "steps": args.steps, "curriculum": args.curriculum, "max_facts": args.max_facts}), flush=True)
 
 
 if __name__ == "__main__":
