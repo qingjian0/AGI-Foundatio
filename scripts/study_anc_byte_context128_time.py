@@ -171,6 +171,63 @@ def fresh_panel(doc, training):
     raise ValueError("no complete disjoint fresh panel")
 
 
+
+CLASSES = ("Doc/tutorial/classes.rst", "492568961d8a513d25b03b0312606e825b3ba370")
+CONTINUATIONS = (b"Complex", b"Dog", b"add_trick", b"Warehouse", b"Employee", b"reverse")
+
+
+def genuine_cases(doc, training):
+    cases = {}
+    for line in re.finditer(rb"^ +>>> (.+)$", doc, re.MULTILINE):
+        if line[1].startswith((b"class ", b"def ")):
+            continue
+        for match in re.finditer(rb"\b([A-Za-z_][A-Za-z_0-9]*)\(", line[1]):
+            name = match[1]
+            start = line.start(1) + match.start(1)
+            if name not in CONTINUATIONS or name in cases or start < 256:
+                continue
+            prior = doc[start-256:start-32]
+            declared = re.findall(rb"\b(?:class|def) ([A-Za-z_][A-Za-z_0-9]*)\b", prior)
+            if name not in declared:
+                continue
+            prompt = doc[start-256:start]
+            span = prompt + name
+            if any(span[i:i+32] in chapter for chapter in training for i in range(len(span)-31)):
+                continue
+            alternatives = sorted({x for x in declared if x != name and len(x) == len(name)})
+            cases[name] = (start, prompt, alternatives[0] if alternatives else None)
+    if tuple(cases) != CONTINUATIONS:
+        raise ValueError(f"frozen Classes case coverage differs: {tuple(cases)}")
+    return cases
+
+
+@torch.inference_mode()
+def score_genuine(model, cases):
+    model.eval()
+    scores = []
+    for name, (offset, full, alternative) in cases.items():
+        record = {"target": name.decode(), "offset": offset,
+                  "prefix_sha256": hashlib.sha256(full).hexdigest(),
+                  "alternative": alternative.decode() if alternative else None}
+        for label, prefix in (("full", full), ("local", full[-32:])):
+            guess = prefix
+            for _ in name:
+                logits = model(torch.tensor(list(guess), dtype=torch.long)[None])[0, -1]
+                if not torch.isfinite(logits).all():
+                    raise ValueError("nonfinite greedy logits")
+                guess += bytes([int(logits.argmax())])
+            row = {"exact": guess[len(prefix):] == name}
+            if alternative:
+                def nll(value):
+                    inp = torch.tensor(list(prefix + value[:-1]), dtype=torch.long)[None]
+                    logits = model(inp)[0, -len(value):]
+                    return float(F.cross_entropy(logits, torch.tensor(list(value)), reduction="sum"))
+                row["candidate_margin_nats"] = nll(alternative) - nll(name)
+            record[label] = row
+        scores.append(record)
+    return scores
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for label in ("train", "dev", "holdout", "julia_arrays", "rust_enums", "modules", "errors"):
@@ -180,6 +237,7 @@ def main():
     p.add_argument("--prefix-probes", nargs=2, type=Path)
     p.add_argument("--fresh-docs", nargs=2, type=Path)
     p.add_argument("--equal-time", action="store_true")
+    p.add_argument("--classes-continuations", type=Path)
     args = p.parse_args()
     if args.equal_time and not args.fresh_docs:
         p.error("--equal-time requires --fresh-docs")
@@ -192,6 +250,8 @@ def main():
         name: pilot.pinned(getattr(args, name), identity)
         for name, identity in TRAIN_EXPANSION.items()
     }
+    genuine = (genuine_cases(pilot.pinned(args.classes_continuations, CLASSES), training.values())
+               if args.classes_continuations else {})
     probes = {
         name: prefix_windows(pilot.pinned(file, identity), training.values())
         for (name, identity), file in zip(PREFIX_SOURCES.items(), args.prefix_probes or ())
@@ -329,6 +389,7 @@ def main():
             assert crossing is not None, f"{arm}: cap not crossed in {len(trajectory)} updates"
         results.append({
             "arm": arm, "parameters": expected, "lr": lr, "initial_bpb": initial,
+            "classes_continuations": score_genuine(model, genuine),
             "prefix_probe": score_prefix(model, probes),
             "dependency_probe": score_dependency(model, cases),
             "trajectory": trajectory, "time_crossing": crossing,
