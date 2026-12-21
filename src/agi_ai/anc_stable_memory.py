@@ -1,6 +1,7 @@
 """Reference ANC memory candidate; not a fused training kernel."""
 import torch
 import torch.nn.functional as F
+from .anc_chunked_memory import chunked_memory_scan
 
 
 def stable_memory_step(state, key, value, erase, write, decay):
@@ -28,6 +29,8 @@ class StableMemory(torch.nn.Module):
             raise ValueError("dimensions must be positive")
         self.stateless_control = False
         self.parallel_scan = False
+        self.chunked_scan = False
+        self.chunk_size = 32
         self.key_dim = key_dim
         self.value_dim = value_dim
         self.project = torch.nn.Linear(width, 3 * key_dim + 2 * value_dim + 1)
@@ -54,6 +57,9 @@ class StableMemory(torch.nn.Module):
             # Zero history makes erase and decay irrelevant. Evaluate all tokens together.
             reads = (q * k).sum(-1, keepdim=True) * w
             return self.output(reads), k[:, -1].unsqueeze(-1) * w[:, -1].unsqueeze(-2)
+        if self.chunked_scan:
+            reads, state = chunked_memory_scan(k, q, d, w, b, state, block=self.chunk_size)
+            return self.output(reads), state
         if self.parallel_scan:
             reads, state = affine_memory_scan(k, q, d, w, b, state)
             return self.output(reads), state
