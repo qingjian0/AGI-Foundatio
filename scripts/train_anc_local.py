@@ -23,7 +23,11 @@ def main():
     parser.add_argument("--batch", type=int, default=4)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--device", default="cpu")
-    parser.add_argument("--architecture", choices=("base", "integral", "affine", "stable"), default="base")
+    parser.add_argument("--architecture", choices=("base", "integral", "affine", "stable", "scalable"), default="base")
+    parser.add_argument("--width", type=int, default=128)
+    parser.add_argument("--layers", type=int, default=4)
+    parser.add_argument("--group-dim", type=int, default=8)
+    parser.add_argument("--memory-dim", type=int, default=8)
     parser.add_argument("--lr", type=float, default=0.0003)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--checkpoint-every", type=int, default=50)
@@ -50,9 +54,15 @@ def main():
                 dtype=torch.long,
             )
         rng = torch.Generator().manual_seed(args.seed)
-        model = ANCTaskAdapter(integral_memory=args.architecture == "integral",
-                               affine_control=args.architecture == "affine",
-                               stable_memory=args.architecture == "stable").to(args.device)
+        if args.architecture == "scalable":
+            from agi_ai.anc_scalable import ScalableANC
+
+            model = ScalableANC(args.width, args.layers, args.group_dim,
+                                args.memory_dim).to(args.device)
+        else:
+            model = ANCTaskAdapter(integral_memory=args.architecture == "integral",
+                                   affine_control=args.architecture == "affine",
+                                   stable_memory=args.architecture == "stable").to(args.device)
         optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
         contract = (digest, args.length, args.batch, args.seed, args.device, args.architecture, args.lr,
                     str(torch.__version__), tuple((k, tuple(v.shape), str(v.dtype))
