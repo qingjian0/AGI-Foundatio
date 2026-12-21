@@ -2,6 +2,8 @@
 import argparse
 import hashlib
 import json
+import mmap
+import os
 
 import torch
 from torch.nn import functional as F
@@ -23,15 +25,21 @@ def main():
     if min(args.steps, args.length, args.batch) < 1:
         parser.error("steps, length and batch must be positive")
     with open(args.text, "rb") as stream:
-        raw = stream.read()
-    digest = hashlib.sha256(raw).hexdigest()
-    split = int(len(raw) * 0.9)
-    if min(split, len(raw) - split) <= args.length:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        size = os.fstat(stream.fileno()).st_size
+    split = int(size * 0.9)
+    if min(split, size - split) <= args.length:
         parser.error("corpus too short for separate train and validation windows")
     torch.set_num_threads(1)
     torch.manual_seed(args.seed)
-    data = torch.tensor(list(raw), dtype=torch.long)
-    train, valid = data[:split], data[split:]
+    stream = open(args.text, "rb")
+    data = mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ)
+
+    def windows(starts):
+        return torch.tensor(
+            [list(data[int(s):int(s) + args.length + 1]) for s in starts],
+            dtype=torch.long,
+        )
     rng = torch.Generator().manual_seed(args.seed)
     model = ANCTaskAdapter().to(args.device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.0003)
@@ -50,15 +58,15 @@ def main():
         logits, _ = model(tokens[:, :-1].to(args.device))
         return F.cross_entropy(logits.reshape(-1, 256), tokens[:, 1:].reshape(-1).to(args.device))
 
-    offsets = torch.arange(args.length + 1)
-    validation = valid[offsets].unsqueeze(0)
+    validation_starts = torch.linspace(split, size - args.length - 1, 16).long()
+    validation = windows(validation_starts)
     model.eval()
     with torch.no_grad():
         initial = float(loss_for(validation))
     model.train()
     for _ in range(args.steps):
-        starts = torch.randint(len(train) - args.length, (args.batch,), generator=rng)
-        tokens = train[starts[:, None] + offsets]
+        starts = torch.randint(split - args.length, (args.batch,), generator=rng)
+        tokens = windows(starts)
         optimizer.zero_grad(set_to_none=True)
         loss = loss_for(tokens)
         loss.backward()
@@ -70,6 +78,8 @@ def main():
         final = float(loss_for(validation))
     torch.save({"contract": contract, "step": step, "model": model.state_dict(),
                 "optimizer": optimizer.state_dict(), "rng": rng.get_state()}, args.checkpoint)
+    data.close()
+    stream.close()
     print(json.dumps({"step": step, "validation_initial_nats": initial,
                       "validation_final_nats": final, "corpus_sha256": digest}))
 
