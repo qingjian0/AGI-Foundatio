@@ -16,7 +16,7 @@ def counterfactual_pairs(seed, count):
         a, b = rng.sample(range(6), 2)
         template = templates[i % len(templates)]
 
-        def render(vals, key):
+        def render(vals, key, keys=keys, template=template):
             facts = " | ".join(f"{k}:{v}" for k, v in zip(keys, vals))
             return template.format(facts=facts, key=key)
 
