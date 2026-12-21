@@ -84,11 +84,27 @@ def main():
             logits, _ = model(tokens[:, :-1].to(args.device))
             return F.cross_entropy(logits.reshape(-1, 256), tokens[:, 1:].reshape(-1).to(args.device))
 
-        validation_starts = torch.linspace(split, size - args.length - 1, 16).long()
+        validation_starts = [split + (size - args.length - 1 - split) * i // 15
+                             for i in range(16)]
         validation = windows(validation_starts)
-        model.eval()
-        with torch.no_grad():
-            initial = float(loss_for(validation))
+        def evaluate():
+            was_training = model.training
+            cpu_rng = torch.get_rng_state()
+            cuda_rng = torch.cuda.get_rng_state_all() if torch.device(args.device).type == "cuda" else []
+            try:
+                model.eval()
+                with torch.no_grad():
+                    result = float(loss_for(validation))
+                if not math.isfinite(result):
+                    raise FloatingPointError("nonfinite validation loss")
+                return result
+            finally:
+                torch.set_rng_state(cpu_rng)
+                if cuda_rng:
+                    torch.cuda.set_rng_state_all(cuda_rng)
+                model.train(was_training)
+
+        initial = evaluate()
         model.train()
         started = time.perf_counter()
         for _ in range(args.steps):
@@ -105,9 +121,7 @@ def main():
             if step % args.checkpoint_every == 0:
                 save_checkpoint()
         elapsed = time.perf_counter() - started
-        model.eval()
-        with torch.no_grad():
-            final = float(loss_for(validation))
+        final = evaluate()
         save_checkpoint()
     print(json.dumps({"step": step, "validation_initial_nats": initial,
                       "validation_final_nats": final, "validation_final_bits_per_byte": final / math.log(2),
