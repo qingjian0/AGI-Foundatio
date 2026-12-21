@@ -10,6 +10,7 @@ def main():
     p.add_argument("--steps",type=int,default=300)
     p.add_argument("--seeds",nargs="+",type=int,default=[0,1,2])
     p.add_argument("--facts",nargs="+",type=int,default=[4,16,32])
+    p.add_argument("--curriculum",action="store_true")
     a=p.parse_args()
     torch.set_num_threads(1)
     def batch(g,n,b=16):
@@ -31,8 +32,9 @@ def main():
                     model.initialize_memory_retention(2,1024)
                 opt=torch.optim.AdamW(model.parameters(),lr=0.003)
                 g=torch.Generator().manual_seed(seed+1000)
-                for _ in range(a.steps):
-                    x,y=batch(g,n)
+                for step in range(a.steps):
+                    stage=min(n, 2**min(5, (step*6)//max(1,a.steps))) if a.curriculum else n
+                    x,y=batch(g,stage)
                     opt.zero_grad(set_to_none=True)
                     logits,_=model(x)
                     loss=torch.nn.functional.cross_entropy(logits[:,-1],y)
@@ -45,6 +47,6 @@ def main():
                         x,y=batch(g,n)
                         logits,_=model(x)
                         correct+=(logits[:,-1].argmax(-1)==y).sum().item()
-                print(json.dumps(dict(seed=seed,facts=n,mode=mode,steps=a.steps,accuracy=correct/256)),flush=True)
+                print(json.dumps(dict(seed=seed,facts=n,mode=mode,steps=a.steps,curriculum=a.curriculum,accuracy=correct/256)),flush=True)
 if __name__=="__main__":
     main()
