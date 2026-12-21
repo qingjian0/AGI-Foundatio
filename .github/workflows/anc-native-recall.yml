@@ -9,7 +9,11 @@ permissions:
 jobs:
   recall:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        curriculum: ['', '--curriculum']
     env:
       PYTHONPATH: src:.
       OMP_NUM_THREADS: '1'
@@ -21,9 +25,9 @@ jobs:
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: |
           set -o pipefail
-          python -m scripts.anc_native_recall --steps 300 | tee recall.jsonl
+          python -m scripts.anc_native_recall --steps 3000 ${{ matrix.curriculum }} | tee recall.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-recall
+          name: native-recall-${{ strategy.job-index }}
           path: recall.jsonl
