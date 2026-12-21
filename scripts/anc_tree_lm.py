@@ -209,6 +209,24 @@ def run(seed, device="cpu"):
                                       control_opt.param_groups[0]["params"]))
     assert control_opt.param_groups[0]["lr"] == 0.01
     control_fallbacks = []
+    audit = dict(chunks=0, direct=0, batches=0, logits=0., grad=0., loss=0.)
+
+    def streamed_control(data):
+        state = None
+        outputs = []
+        for part in data[:-1].split(7):
+            out, flag, state, _ = control(part, True, state)
+            outputs.append(out)
+            audit["chunks"] += 1
+            audit["direct"] += flag
+        logits = torch.cat(outputs)
+        with torch.no_grad():
+            serial_logits, _, terminal, _ = control(data[:-1], False)
+            torch.testing.assert_close(logits, serial_logits, atol=1e-9, rtol=0)
+            torch.testing.assert_close(state, terminal, atol=1e-9, rtol=0)
+            audit["logits"] = max(audit["logits"], (logits-serial_logits).abs().max().item())
+        return nn.functional.cross_entropy(logits.flatten(0, 1), data[1:].flatten())
+
     # Keep the original step-32 regression, then continue the same optimizers.
     # Matched lower LR for the extension only. Preserve the original 32 updates.
     for opt in opts:
@@ -217,13 +235,22 @@ def run(seed, device="cpu"):
     for step in range(32, 96):
         paired_step(step)
         control_opt.zero_grad(set_to_none=True)
-        objective, ok = loss(control, batch(8*step, device=device), True)
+        sample = batch(8*step, device=device)
+        objective, ok = loss(control, sample, True)
+        streamed_loss = streamed_control(sample)
+        torch.testing.assert_close(streamed_loss, objective, atol=1e-9, rtol=0)
+        audit["loss"] = max(audit["loss"], abs(streamed_loss.item() - objective.item()))
+        probe_grads = torch.autograd.grad(streamed_loss, tuple(control.parameters()))
         if not ok:
             control_fallbacks.append(step + 1)
         assert torch.isfinite(objective)
         objective.backward()
         assert all(p.grad is not None and torch.isfinite(p.grad).all()
                    for p in control.parameters())
+        for param, grad in zip(control.parameters(), probe_grads):
+            torch.testing.assert_close(param.grad, grad, atol=1e-8, rtol=0)
+            audit["grad"] = max(audit["grad"], (param.grad-grad).abs().max().item())
+        audit["batches"] += 1
         control_opt.step()
     with torch.no_grad():
         serial, _ = loss(a, val, False)
@@ -234,6 +261,11 @@ def run(seed, device="cpu"):
         unchanged_ref, _ = loss(control, val, False)
         assert torch.isfinite(unchanged)
         torch.testing.assert_close(unchanged, unchanged_ref, atol=1e-8, rtol=0)
+        streamed_val = streamed_control(val)
+        torch.testing.assert_close(streamed_val, unchanged_ref, atol=1e-9, rtol=0)
+        print({"seed": seed, "width7_audit": audit, "full_fallbacks": len(control_fallbacks),
+               "streamed_validation_bpb": streamed_val.item()/math.log(2)}, flush=True)
+        assert audit["batches"] == 64 and audit["direct"] == audit["chunks"] > 0
         control_bpb = unchanged.item() / math.log(2)
         print({"seed": seed, "fork_step": 32, "control_lr": 0.01,
                "control_fallback_steps": control_fallbacks,
