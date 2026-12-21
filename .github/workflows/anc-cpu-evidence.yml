@@ -1,0 +1,57 @@
+name: ANC archived CPU evidence verifier
+on:
+  push:
+    branches: [integration/anc-omega-byte-eval-v1]
+    paths: [scripts/verify_anc_cpu_evidence.py, .github/workflows/anc-cpu-evidence.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read archived reports without rerunning training
+        shell: bash
+        run: |
+          set -euo pipefail
+          run=50735883814
+          output="$RUNNER_TEMP/archived"
+          mkdir -p "$output"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" > "$output/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" > "$output/artifacts.json"
+          gh run download "$run" -R "$GITHUB_REPOSITORY" --pattern 'adjoint-realtext-*' -D "$output"
+          python scripts/verify_anc_cpu_evidence.py "$output" | tee "$RUNNER_TEMP/anc-cpu-evidence.json"
+          python - "$output" <<'PY'
+          import copy
+          from pathlib import Path
+          import sys
+          from scripts.verify_anc_cpu_evidence import read, verify
+
+          original = read(Path(sys.argv[1]) / "adjoint-realtext-default-first" / "adjoint-realtext.json")
+          for reject in ("model", "counts", "infinite", "order"):
+              report = copy.deepcopy(original)
+              if reject == "model":
+                  report["blobs"]["engine"] = "wrong"
+              elif reject == "counts":
+                  report["first_batch_gradient_parity"]["parameters"]["compared"] = 46
+              elif reject == "infinite":
+                  report["results"]["serial"]["max_chunk_last_logit_diff"] = float("nan")
+              else:
+                  report["serial_first"] = True
+              try:
+                  verify(report, False)
+              except ValueError:
+                  continue
+              raise AssertionError(reject + " verifier-only mutation was not rejected")
+          print("PASS 4 verifier-only mutations rejected")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anc-archived-cpu-evidence
+          path: ${{ runner.temp }}/anc-cpu-evidence.json
+          if-no-files-found: error
