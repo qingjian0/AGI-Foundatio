@@ -211,7 +211,16 @@ def run(seed, device="cpu"):
     control_fallbacks = []
     audit = {"chunks": 0, "direct": 0, "batches": 0, "logits": 0., "grad": 0., "loss": 0.}
 
-    def streamed_control(data):
+    candidate, candidate_opt = copy.deepcopy((control, control_opt))
+    trajectory = {"chunks": 0, "direct": 0, "logits": 0., "updates": 0,
+                  "weight": 0., "moment": 0., "gradient": 0.}
+
+    def compare_track(key, left, right):
+        torch.testing.assert_close(left, right, atol=1e-8, rtol=0)
+        error = (left.detach() - right.detach()).abs().max().item()
+        trajectory[key] = max(trajectory[key], error)
+
+    def streamed_control(data, control=control, audit=audit):
         state = None
         outputs = []
         for part in data[:-1].split(7):
@@ -251,7 +260,22 @@ def run(seed, device="cpu"):
             torch.testing.assert_close(param.grad, grad, atol=1e-8, rtol=0)
             audit["grad"] = max(audit["grad"], (param.grad-grad).abs().max().item())
         audit["batches"] += 1
+        candidate_opt.zero_grad(set_to_none=True)
+        independent = streamed_control(sample, candidate, trajectory)
+        torch.testing.assert_close(independent, objective, atol=1e-9, rtol=0)
+        independent.backward()
+        for left, right in zip(control.parameters(), candidate.parameters()):
+            compare_track("gradient", left.grad, right.grad)
         control_opt.step()
+        candidate_opt.step()
+        trajectory["updates"] += 1
+        for left, right in zip(control.parameters(), candidate.parameters()):
+            compare_track("weight", left, right)
+            original = control_opt.state[left]
+            chunked = candidate_opt.state[right]
+            assert original["step"].item() == chunked["step"].item() == step + 1
+            for name in ("exp_avg", "exp_avg_sq"):
+                compare_track("moment", original[name], chunked[name])
     with torch.no_grad():
         serial, _ = loss(a, val, False)
         final, final_direct = loss(b, val, True)
@@ -261,6 +285,12 @@ def run(seed, device="cpu"):
         unchanged_ref, _ = loss(control, val, False)
         assert torch.isfinite(unchanged)
         torch.testing.assert_close(unchanged, unchanged_ref, atol=1e-8, rtol=0)
+        candidate_val = streamed_control(val, candidate, trajectory)
+        torch.testing.assert_close(candidate_val, unchanged_ref, atol=1e-9, rtol=0)
+        assert trajectory["updates"] == 64
+        assert trajectory["direct"] == trajectory["chunks"] > 0
+        print({"seed": seed, "independent_adamw": trajectory,
+               "candidate_bpb": candidate_val.item()/math.log(2)}, flush=True)
         streamed_val = streamed_control(val)
         torch.testing.assert_close(streamed_val, unchanged_ref, atol=1e-9, rtol=0)
         print({"seed": seed, "width7_audit": audit, "full_fallbacks": len(control_fallbacks),
