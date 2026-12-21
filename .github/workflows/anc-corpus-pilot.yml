@@ -28,6 +28,16 @@ jobs:
             python -m scripts.train_anc_local --text corpus.txt --checkpoint "evidence/scalable/${backend}.pt" --architecture scalable --backend "$backend" --width 32 --layers 2 --group-dim 8 --memory-dim 8 --steps 50 --length 32 --batch 2 --seed 17 > "evidence/scalable/${backend}.json"
             cat "evidence/scalable/${backend}.json"
           done
+      - name: Native memory ablation on real text
+        run: |
+          mkdir -p evidence/ablation
+          for seed in 17 29 43; do
+            for memory in 0 8; do
+              name="memory-${memory}-seed-${seed}"
+              python -m scripts.train_anc_local --text corpus.txt --checkpoint "evidence/ablation/${name}.pt" --architecture scalable --backend serial-adjoint --width 32 --layers 2 --group-dim 8 --memory-dim "$memory" --steps 300 --length 64 --batch 2 --seed "$seed" > "evidence/ablation/${name}.json"
+              cat "evidence/ablation/${name}.json"
+            done
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
