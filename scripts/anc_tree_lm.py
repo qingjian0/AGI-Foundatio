@@ -209,7 +209,7 @@ def run(seed, device="cpu"):
                                       control_opt.param_groups[0]["params"]))
     assert control_opt.param_groups[0]["lr"] == 0.01
     control_fallbacks = []
-    audit = dict(chunks=0, direct=0, batches=0, logits=0., grad=0., loss=0.)
+    audit = {"chunks": 0, "direct": 0, "batches": 0, "logits": 0., "grad": 0., "loss": 0.}
 
     def streamed_control(data):
         state = None
