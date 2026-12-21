@@ -6,8 +6,8 @@ import pytest
 torch = pytest.importorskip("torch")
 
 
-@pytest.mark.parametrize("architecture", ["base", "integral", "affine", "stable"])
-def test_local_training_resume(tmp_path, monkeypatch, architecture):
+@pytest.mark.parametrize("architecture,backend", [("base", "autograd"), ("integral", "autograd"), ("affine", "autograd"), ("stable", "autograd"), ("scalable", "autograd"), ("scalable", "serial-adjoint")])
+def test_local_training_resume(tmp_path, monkeypatch, architecture, backend):
     from scripts.train_anc_local import main
 
     corpus = tmp_path / "corpus.txt"
@@ -18,7 +18,8 @@ def test_local_training_resume(tmp_path, monkeypatch, architecture):
     def run(path, steps, resume=False):
         args = ["train_anc_local", "--text", str(corpus), "--checkpoint", str(path),
                 "--steps", str(steps), "--length", "8", "--batch", "2",
-                "--checkpoint-every", "1", "--architecture", architecture]
+                "--checkpoint-every", "1", "--architecture", architecture,
+                "--backend", backend, "--width", "32", "--layers", "2"]
         if resume:
             args.append("--resume")
         monkeypatch.setattr(sys, "argv", args)
