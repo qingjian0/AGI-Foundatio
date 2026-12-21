@@ -32,54 +32,53 @@ def main():
         parser.error("corpus too short for separate train and validation windows")
     torch.set_num_threads(1)
     torch.manual_seed(args.seed)
-    stream = open(args.text, "rb")
-    data = mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ)
+    with open(args.text, "rb") as stream, mmap.mmap(
+        stream.fileno(), 0, access=mmap.ACCESS_READ
+    ) as data:
 
-    def windows(starts):
-        return torch.tensor(
-            [list(data[int(s):int(s) + args.length + 1]) for s in starts],
-            dtype=torch.long,
-        )
-    rng = torch.Generator().manual_seed(args.seed)
-    model = ANCTaskAdapter().to(args.device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=0.0003)
-    contract = (digest, args.length, args.batch, args.seed, args.device)
-    step = 0
-    if args.resume:
-        ck = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-        if ck["contract"] != contract:
-            raise ValueError("checkpoint corpus or configuration mismatch")
-        model.load_state_dict(ck["model"])
-        optimizer.load_state_dict(ck["optimizer"])
-        rng.set_state(ck["rng"])
-        step = ck["step"]
+        def windows(starts):
+            return torch.tensor(
+                [list(data[int(s):int(s) + args.length + 1]) for s in starts],
+                dtype=torch.long,
+            )
+        rng = torch.Generator().manual_seed(args.seed)
+        model = ANCTaskAdapter().to(args.device)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=0.0003)
+        contract = (digest, args.length, args.batch, args.seed, args.device)
+        step = 0
+        if args.resume:
+            ck = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
+            if ck["contract"] != contract:
+                raise ValueError("checkpoint corpus or configuration mismatch")
+            model.load_state_dict(ck["model"])
+            optimizer.load_state_dict(ck["optimizer"])
+            rng.set_state(ck["rng"])
+            step = ck["step"]
 
-    def loss_for(tokens):
-        logits, _ = model(tokens[:, :-1].to(args.device))
-        return F.cross_entropy(logits.reshape(-1, 256), tokens[:, 1:].reshape(-1).to(args.device))
+        def loss_for(tokens):
+            logits, _ = model(tokens[:, :-1].to(args.device))
+            return F.cross_entropy(logits.reshape(-1, 256), tokens[:, 1:].reshape(-1).to(args.device))
 
-    validation_starts = torch.linspace(split, size - args.length - 1, 16).long()
-    validation = windows(validation_starts)
-    model.eval()
-    with torch.no_grad():
-        initial = float(loss_for(validation))
-    model.train()
-    for _ in range(args.steps):
-        starts = torch.randint(split - args.length, (args.batch,), generator=rng)
-        tokens = windows(starts)
-        optimizer.zero_grad(set_to_none=True)
-        loss = loss_for(tokens)
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        optimizer.step()
-        step += 1
-    model.eval()
-    with torch.no_grad():
-        final = float(loss_for(validation))
-    torch.save({"contract": contract, "step": step, "model": model.state_dict(),
-                "optimizer": optimizer.state_dict(), "rng": rng.get_state()}, args.checkpoint)
-    data.close()
-    stream.close()
+        validation_starts = torch.linspace(split, size - args.length - 1, 16).long()
+        validation = windows(validation_starts)
+        model.eval()
+        with torch.no_grad():
+            initial = float(loss_for(validation))
+        model.train()
+        for _ in range(args.steps):
+            starts = torch.randint(split - args.length, (args.batch,), generator=rng)
+            tokens = windows(starts)
+            optimizer.zero_grad(set_to_none=True)
+            loss = loss_for(tokens)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+            step += 1
+        model.eval()
+        with torch.no_grad():
+            final = float(loss_for(validation))
+        torch.save({"contract": contract, "step": step, "model": model.state_dict(),
+                    "optimizer": optimizer.state_dict(), "rng": rng.get_state()}, args.checkpoint)
     print(json.dumps({"step": step, "validation_initial_nats": initial,
                       "validation_final_nats": final, "corpus_sha256": digest}))
 
