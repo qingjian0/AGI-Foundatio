@@ -32,7 +32,7 @@ jobs:
           for chapter in introduction datastructures; do
             curl -fsS --retry 2 "$base/Doc/tutorial/$chapter.rst" -o "$stage/$chapter.rst"
           done
-          run() { python -m scripts.stage_anc_byte_checkpoint_handoff "$1" "$stage/introduction.rst" "$stage/datastructures.rst" "${@:2}" --steps 24; }
+          run() { python -m scripts.stage_anc_byte_checkpoint_handoff "$1" "$stage/introduction.rst" "$stage/datastructures.rst" "${@:2}" --steps 128; }
           run initial "$stage/initial.pt" > "$stage/initial.json"
           if run resume "$stage/rejected.pt" --input "$stage/initial.pt" --sha256 "$(printf '%064d' 0)" > "$stage/rejected.log" 2>&1; then exit 1; fi
           grep -q 'checkpoint digest differs' "$stage/rejected.log"
@@ -72,10 +72,13 @@ jobs:
               if isinstance(x, (tuple, list)):
                   return len(x) == len(y) and all(equal(i,j) for i,j in zip(x,y))
               return x == y
-          assert equal(a, b) and r["losses"] == c["losses"] and r["step"] == c["step"] == 24
+          assert equal(a, b) and r["losses"] == c["losses"] and r["step"] == c["step"] == 128
+          assert a["contract"]["context"] == 64
+          offsets = a["contract"]["offsets"]
+          assert len(offsets) == 128 and all(y-x >= 65 for x,y in zip(offsets, offsets[1:]))
           assert r["score"] == c["score"] == e["score"] and e["score"]["scored_bytes"] == 1024
           assert e["input_checkpoint_sha256"] == r["output_checkpoint_sha256"]
-          print(json.dumps({"study_only": True, "split": [12,12], "weight_tensors_exact": len(a["weights"]),
+          print(json.dumps({"study_only": True, "split": [64,64], "training_target_bytes": 8192, "weight_tensors_exact": len(a["weights"]),
                             "optimizer_states_exact": len(a["optimizer"]["state"]), "rng_exact": True,
                             "reject_bad_digest": True, "reject_unavailable_cuda_without_fallback": True, "reject_runtime_mismatch_with_valid_digest": True, "phases": phases}, allow_nan=False))
           PY

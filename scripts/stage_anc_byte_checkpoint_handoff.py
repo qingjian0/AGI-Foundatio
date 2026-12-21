@@ -17,7 +17,7 @@ from scripts.stage_anc_runtime_capture import checkpoint_runtime_contract
 
 EVAL = ("Doc/tutorial/datastructures.rst", "73f17adeea72decc1f8167bcd37b842b7e9dc80b")
 CONTEXT = 32
-SUPPORTED_STEPS = (8, 24)
+SUPPORTED_STEPS = (8, 24, 128)
 SCHEMA = "anc-byte-staging-handoff-v2"
 
 
@@ -43,7 +43,9 @@ def main():
         torch.backends.cuda.matmul.allow_tf32 = False
         torch.backends.cudnn.allow_tf32 = False
     split = args.steps // 2
-    offsets = tuple(128 + 192 * i for i in range(args.steps))
+    context = 64 if args.steps == 128 else CONTEXT
+    stride = context + 1 if args.steps == 128 else 192
+    offsets = tuple(128 + stride * i for i in range(args.steps))
     train = pilot.pinned(args.train, pilot.TRAIN)
     heldout = pilot.pinned(args.eval, EVAL)
     starts = [i for i in range(1024, len(heldout)-1024, 1025)
@@ -52,8 +54,8 @@ def main():
         raise ValueError("no nonoverlapping held-out window")
     start = starts[0]
     panel = heldout[start:start+1025]
-    batches = [train[i:i+CONTEXT+1] for i in offsets]
-    if any(len(x) != CONTEXT+1 for x in batches):
+    batches = [train[i:i+context+1] for i in offsets]
+    if any(len(x) != context+1 for x in batches):
         raise ValueError("incomplete training window")
     ev = pilot.evaluator
     sha = ev.trainer.corpus_sha256
@@ -64,7 +66,7 @@ def main():
     contract = {"train_sha256": digest(train), "eval_sha256": digest(heldout),
                 "manifest_fingerprint": manifest_fingerprint, "formal_release": False, "offsets": list(offsets),
                 "targets": [digest(x[1:]) for x in batches],
-                "context": CONTEXT, "seed": pilot.SEED, "lr": 3e-5}
+                "context": context, "seed": pilot.SEED, "lr": 3e-5}
     if args.steps != 8:
         contract["steps"] = args.steps
     checkpoint = None
@@ -86,7 +88,7 @@ def main():
     if cuda:
         torch.cuda.manual_seed_all(pilot.SEED)
     _, candidate = ev.trainer.load_model_candidate(ev.MANIFEST)
-    model = ev.trainer.build_training_model(candidate, activation_checkpoint_chunk_size=CONTEXT).to(device)
+    model = ev.trainer.build_training_model(candidate, activation_checkpoint_chunk_size=context).to(device)
     if model.count_parameters() != 99_807_776:
         raise ValueError("model parameter count differs")
     if checkpoint is not None:
@@ -98,7 +100,7 @@ def main():
         data["cuda_device"] = torch.cuda.get_device_name(device)
     if args.phase == "evaluate":
         del checkpoint
-        data["score"] = ev._score_bytes(model.eval(), panel, CONTEXT, device)
+        data["score"] = ev._score_bytes(model.eval(), panel, context, device)
         data["input_checkpoint_sha256"] = args.sha256
     else:
         opt = torch.optim.AdamW(model.parameters(), lr=contract["lr"], foreach=False)
@@ -125,7 +127,7 @@ def main():
             losses.extend(checkpoint["losses"])
             del checkpoint
         if args.phase in ("initial", "control"):
-            data["initial_eval"] = ev._score_bytes(model.eval(), panel, CONTEXT, device)
+            data["initial_eval"] = ev._score_bytes(model.eval(), panel, context, device)
         end = split if args.phase == "initial" else args.steps
         model.train()
         update_count = end - len(losses)
@@ -165,8 +167,8 @@ def main():
         if cuda:
             data["cuda_training"] = {
                 "scope": "updates including gradient validation; excludes setup, transfers and evaluation",
-                "updates": update_count, "target_bytes": update_count * CONTEXT,
-                "seconds": seconds, "target_bytes_per_second": update_count * CONTEXT / seconds,
+                "updates": update_count, "target_bytes": update_count * context,
+                "seconds": seconds, "target_bytes_per_second": update_count * context / seconds,
                 "baseline_allocated_bytes": baseline_allocated, "baseline_reserved_bytes": baseline_reserved,
                 "peak_allocated_bytes": torch.cuda.max_memory_allocated(device),
                 "peak_reserved_bytes": torch.cuda.max_memory_reserved(device),
@@ -179,7 +181,7 @@ def main():
                  "cuda_rng_state": torch.cuda.get_rng_state_all() if cuda else None, "scaler_state_dict": {}, "elapsed_seconds": 0.0}
         torch.save(state, args.output)
         data.update(losses=losses, step=end, output_checkpoint_sha256=sha(args.output),
-                    score=ev._score_bytes(model.eval(), panel, CONTEXT, device))
+                    score=ev._score_bytes(model.eval(), panel, context, device))
     print(json.dumps(data, allow_nan=False, sort_keys=True))
 
 
