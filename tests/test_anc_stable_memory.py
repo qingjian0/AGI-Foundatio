@@ -1,5 +1,5 @@
 import torch
-from agi_ai.anc_stable_memory import stable_memory_step
+from agi_ai.anc_stable_memory import StableMemory, stable_memory_step
 
 
 def test_matrix_reference_and_gradients():
@@ -29,3 +29,31 @@ def test_no_write_nonexpansion():
             new = stable_memory_step(s, k, v, b, v, a)
             assert (new.norm(dim=(-2,-1)) <= s.norm(dim=(-2,-1)) + 1e-12).all()
             s = new
+
+
+def test_streaming_causality_and_gradients():
+    torch.manual_seed(17)
+    model = StableMemory(12, 5, 7).double()
+    x = torch.randn(2, 19, 12, dtype=torch.float64, requires_grad=True)
+    full, final = model(x)
+    probe = torch.randn_like(full)
+    params = (x, *model.parameters())
+    reference = torch.autograd.grad((full * probe).sum() + final.square().sum(), params)
+    for width in (1, 3, 8, 32):
+        state = None
+        outputs = []
+        for chunk in x.split(width, dim=1):
+            y, state = model(chunk, state)
+            outputs.append(y)
+        joined = torch.cat(outputs, dim=1)
+        torch.testing.assert_close(joined, full)
+        torch.testing.assert_close(state, final)
+        grads = torch.autograd.grad((joined * probe).sum() + state.square().sum(), params)
+        for a, b in zip(grads, reference):
+            torch.testing.assert_close(a, b)
+    altered = x.detach().clone()
+    altered[:, 9:] += 10
+    torch.testing.assert_close(model(altered)[0][:, :9], full[:, :9])
+    empty, carried = model(x[:, :0], final)
+    assert empty.shape == (2, 0, 12)
+    assert carried is final
