@@ -36,9 +36,9 @@ class ANCBlock(nn.Module):
             wt = self.recurrent.transpose(1, 2)
             for token in u.transpose(1, 2).permute(2, 1, 0, 3).unbind(0):
                 hg = torch.tanh(token + torch.bmm(hg, wt))
-                h = hg.transpose(0, 1)
-                rows.append(h)
-            states = torch.stack(rows, 1)
+                rows.append(hg)
+            h = hg.transpose(0, 1)
+            states = torch.stack(rows, 0).permute(2, 0, 1, 3).contiguous()
         y = self.output(states.reshape(b, t, width))
         if self.memory is not None:
             m, mem = self.memory(y, mem)
