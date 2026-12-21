@@ -2,7 +2,7 @@ name: ANC parallel corpus pilot
 on:
   push:
     branches: [research/anc-stable-memory-reference-v1]
-    paths: ['.github/workflows/anc-parallel-pilot.yml']
+    paths: ['.github/workflows/anc-parallel-pilot.yml', 'src/agi_ai/anc_stable_memory.py']
 permissions:
   contents: read
 jobs:
