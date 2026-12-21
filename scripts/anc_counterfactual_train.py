@@ -55,7 +55,7 @@ def run(seed):
         after = float(nn.functional.cross_entropy(model(x), y))
         held = list(counterfactual_pairs(seed + 10000, 256))
         result = score_pairs(held, model.predict)
-    return dict(seed=seed, initial_loss=before, final_loss=after, **result)
+    return {"seed": seed, "initial_loss": before, "final_loss": after, **result}
 
 
 if __name__ == "__main__":
