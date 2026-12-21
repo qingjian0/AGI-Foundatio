@@ -34,6 +34,8 @@ def test_finite_horizon_exact(seed, scale, parallel):
               (dw-torch.einsum("btgi,btgj->gij",d,prev)).abs().amax((1,2)),
               (dh0-torch.einsum("gji,bgj->bgi",w,d[:,0])).abs().sum(-1))
     local = local_bidirectional_bounds(x,w,h0,h,g,d)
+    ratios = [(new / old.clamp_min(1e-300)).amax().item() for new,old in zip(local,bounds)]
+    print(f'local/global worst ratios seed={seed} scale={scale} parallel={parallel}: {ratios}')
     for error,bound,global_bound in zip(errors,local,bounds):
         assert torch.isfinite(bound).all()
         assert (error <= bound+1e-12).all()
