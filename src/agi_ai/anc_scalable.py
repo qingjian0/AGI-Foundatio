@@ -57,6 +57,19 @@ class ScalableANC(nn.Module):
             block.serial_adjoint = enabled
         return self
 
+    def use_memory_backend(self, backend="serial", block_size=32):
+        """Select a shared-weight memory execution backend for every layer."""
+        if backend not in ("serial", "affine", "chunked"):
+            raise ValueError("unknown memory backend")
+        if not isinstance(block_size, int) or block_size < 1:
+            raise ValueError("invalid block size")
+        for block in self.blocks:
+            if block.memory is not None:
+                block.memory.parallel_scan = backend == "affine"
+                block.memory.chunked_scan = backend == "chunked"
+                block.memory.chunk_size = block_size
+        return self
+
     def forward(self, input_ids, state=None):
         if state is not None and len(state) != len(self.blocks):
             raise ValueError("incorrect layer state count")
