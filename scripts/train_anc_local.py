@@ -23,11 +23,15 @@ def main():
     parser.add_argument("--batch", type=int, default=4)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--architecture", choices=("base", "integral", "affine"), default="base")
+    parser.add_argument("--lr", type=float, default=0.0003)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--checkpoint-every", type=int, default=50)
     args = parser.parse_args()
     if min(args.steps, args.length, args.batch, args.checkpoint_every) < 1:
         parser.error("steps, length and batch must be positive")
+    if not math.isfinite(args.lr) or args.lr <= 0:
+        parser.error("lr must be finite and positive")
     with open(args.text, "rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
         size = os.fstat(stream.fileno()).st_size
@@ -46,9 +50,10 @@ def main():
                 dtype=torch.long,
             )
         rng = torch.Generator().manual_seed(args.seed)
-        model = ANCTaskAdapter().to(args.device)
-        optimizer = torch.optim.AdamW(model.parameters(), lr=0.0003)
-        contract = (digest, args.length, args.batch, args.seed, args.device,
+        model = ANCTaskAdapter(integral_memory=args.architecture == "integral",
+                               affine_control=args.architecture == "affine").to(args.device)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
+        contract = (digest, args.length, args.batch, args.seed, args.device, args.architecture, args.lr,
                     str(torch.__version__), tuple((k, tuple(v.shape), str(v.dtype))
                     for k, v in model.state_dict().items()))
         step = 0
@@ -123,7 +128,8 @@ def main():
         elapsed = time.perf_counter() - started
         final = evaluate()
         save_checkpoint()
-    print(json.dumps({"step": step, "validation_initial_nats": initial,
+    print(json.dumps({"step": step, "architecture": args.architecture,
+                      "parameters": sum(p.numel() for p in model.parameters()), "validation_initial_nats": initial,
                       "validation_final_nats": final, "validation_final_bits_per_byte": final / math.log(2),
                       "training_bytes_per_second": args.steps * args.batch * args.length / max(elapsed, 1e-9),
                       "corpus_sha256": digest}))
