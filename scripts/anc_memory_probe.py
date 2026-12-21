@@ -686,6 +686,8 @@ def run(seed):
             accepted = 0
             full_direct = 0
             peak_chunk_logit_error = 0.0
+            retained_keys_checked = 0
+            untouched_slots_checked = 0
             for _ in range(8):
                 k,v,q,u = draw(r,32,n)
                 rows = torch.arange(len(q))
@@ -736,6 +738,18 @@ def run(seed):
                 assert (m.read_slots(carried,u).argmax(-1)+128 == kept).all()
                 assert (m.read_slots(variable,q).argmax(-1)+128 == new).all()
                 assert (m.read_slots(variable,u).argmax(-1)+128 == kept).all()
+                # Audit every untouched-by-overwrite key, not just the selected u.
+                # All keys other than q occur exactly once in this table.
+                unique_write = k != q[:, None]
+                expected_values = v[unique_write] - 128
+                for slots in (carried, variable):
+                    reads = slots.gather(1, (k - 65).unsqueeze(-1).expand(-1, -1, 32))
+                    assert torch.equal(reads.argmax(-1)[unique_write], expected_values)
+                    addressed = torch.zeros_like(slots[:, :, 0], dtype=torch.bool)
+                    addressed.scatter_(1, k - 65, True)
+                    assert torch.count_nonzero(slots[~addressed]).item() == 0
+                retained_keys_checked += int(unique_write.sum())
+                untouched_slots_checked += int((~addressed).sum())
                 p = predict(v,q)
                 hit = p==new
                 totals += torch.stack([hit,p==old,hit & (predict(swap,q)==old),
@@ -746,9 +760,13 @@ def run(seed):
                        "all_chunks_direct_denominator": 40,
                        "full_direct": full_direct,"full_direct_denominator": 40,
                        "peak_chunk_logit_error": peak_chunk_logit_error,
+                       "all_retained_keys_checked": retained_keys_checked,
+                       "unwritten_slots_checked": untouched_slots_checked,
                        "counts": dict(zip(('new','stale','both_orders','retain','off','rotate'),
                                        totals.tolist()))},flush=True)
             assert direct == 80 and accepted == 40
+            assert retained_keys_checked == 256 * (n - 1)
+            assert untouched_slots_checked == 256 * (32 - n)
             assert peak_chunk_logit_error <= 1e-9
             assert totals[:4].tolist() == [256,0,256,256]
             assert totals[4] <= 25 and totals[5] == 0
