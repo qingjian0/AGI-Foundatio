@@ -152,6 +152,8 @@ def run(seed, device="cpu"):
             opt.zero_grad(set_to_none=True)
         left, _ = loss(a, data, False)
         right, ok = loss(b, data, True)
+        if not ok and direct == step:
+            print({'seed': seed, 'first_fallback_step': step + 1}, flush=True)
         direct += ok
         check('loss', left, right)
         left.backward()
@@ -202,6 +204,10 @@ def run(seed, device="cpu"):
                 stream_grad_error, (full - chunked).abs().max().item())
     assert direct == 32 and accepted and after < before
     # Keep the original step-32 regression, then continue the same optimizers.
+    # Matched lower LR for the extension only. Preserve the original 32 updates.
+    for opt in opts:
+        for group in opt.param_groups:
+            group['lr'] = 0.001
     for step in range(32, 96):
         paired_step(step)
     with torch.no_grad():
@@ -209,7 +215,12 @@ def run(seed, device="cpu"):
         final, final_direct = loss(b, val, True)
         check("loss", serial, final)
         final_bpb = final.item() / math.log(2)
-        assert direct == 96 and final_direct and final_bpb < before
+        print({"seed": seed, "train_direct": direct, "validation_direct": final_direct,
+               "initial_bpb": before, "step32_bpb": after, "step96_bpb": final_bpb,
+               "extension_lr": 0.001, "peak": peak}, flush=True)
+        assert direct == 96, (seed, "training direct", direct)
+        assert final_direct == 1, (seed, "validation fallback")
+        assert final_bpb < before, (seed, "heldout BPB", before, final_bpb)
         # Compare irregular streaming boundaries against the serial oracle.
         oracle, _, terminal, _ = a(tokens, False)
         state = None
