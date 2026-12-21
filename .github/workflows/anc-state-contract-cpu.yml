@@ -55,6 +55,10 @@ jobs:
         run: |
           set -o pipefail
           python scripts/anc_memory_probe.py | tee anc-contract-logs/memory.txt
+      - name: Counterfactual structured pointer training
+        run: |
+          set -o pipefail
+          python -m scripts.anc_counterfactual_train | tee anc-contract-logs/counterfactual.txt
       - name: Preserve complete numerical evidence
         if: always()
         uses: actions/upload-artifact@v4
