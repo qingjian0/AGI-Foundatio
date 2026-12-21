@@ -1,0 +1,22 @@
+name: ANC unified contract
+on:
+  push:
+    branches: [research/anc-stable-memory-reference-v1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pytest -q tests/test_anc_stable_memory.py tests/test_anc_stable_lm.py tests/test_anc_local_replay.py
+        env:
+          PYTHONPATH: src:.
+          OMP_NUM_THREADS: '1'
