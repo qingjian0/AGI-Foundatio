@@ -18,9 +18,9 @@ def git(root, *args):
     return subprocess.check_output(("git", "-C", str(root), *args), text=True).strip()
 
 
-def main():
-    root = Path(sys.argv.pop(1)).resolve()
-    if git(root, "rev-parse", "HEAD") != MAIN_SHA:
+def load_main(root, expected_sha=MAIN_SHA):
+    root = Path(root).resolve()
+    if git(root, "rev-parse", "HEAD") != expected_sha:
         raise ValueError("pinned main checkout does not match")
     locations = {
         "engine": root / "src/agi_ai/anc_omega.py",
@@ -46,6 +46,11 @@ def main():
         raise ValueError("pinned main factory did not bind the pinned engine")
     if blobs["baseline"] != "8d411061fd2965e139037d113e4b4a7f8b93fa38":
         raise ValueError("Transformer implementation changed from the staged comparison")
+    return trainer, locations, blobs
+
+
+def main():
+    trainer, locations, blobs = load_main(sys.argv.pop(1))
     study.pilot.evaluator.trainer = trainer
     study.pilot.evaluator.MANIFEST = locations["manifest"]
     output = io.StringIO()

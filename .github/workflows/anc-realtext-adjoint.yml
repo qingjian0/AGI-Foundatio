@@ -1,0 +1,47 @@
+name: ANC pinned main real-text serial adjoint CPU
+on:
+  push:
+    branches: [integration/anc-omega-byte-eval-v1]
+    paths:
+      - .github/workflows/anc-realtext-adjoint.yml
+      - scripts/study_anc_serial_realtext.py
+permissions:
+  contents: read
+jobs:
+  paired:
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [default-first, serial-first]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: dcdd02aee4fdf3f961008163745b4e2ed2e72e4d
+          path: .anc-main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install "torch==2.7.1" --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e .
+      - name: Compare real-text AdamW updates
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://raw.githubusercontent.com/python/cpython/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7
+          for chapter in introduction controlflow; do
+            curl -fsS --retry 2 "$base/Doc/tutorial/$chapter.rst" -o "$RUNNER_TEMP/$chapter.rst"
+          done
+          args=()
+          if [ "${{ matrix.order }}" = serial-first ]; then args+=(--serial-first); fi
+          PYTHONPATH="$GITHUB_WORKSPACE/.anc-main/src" python -m scripts.study_anc_serial_realtext .anc-main "$RUNNER_TEMP/introduction.rst" "$RUNNER_TEMP/controlflow.rst" "${args[@]}" | tee "$RUNNER_TEMP/adjoint-realtext.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adjoint-realtext-${{ matrix.order }}
+          path: ${{ runner.temp }}/adjoint-realtext.json
+          if-no-files-found: error
