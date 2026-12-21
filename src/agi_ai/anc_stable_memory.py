@@ -27,6 +27,7 @@ class StableMemory(torch.nn.Module):
         if min(width, key_dim, value_dim) < 1:
             raise ValueError("dimensions must be positive")
         self.stateless_control = False
+        self.parallel_scan = False
         self.key_dim = key_dim
         self.value_dim = value_dim
         self.project = torch.nn.Linear(width, 3 * key_dim + 2 * value_dim + 1)
@@ -53,6 +54,9 @@ class StableMemory(torch.nn.Module):
             # Zero history makes erase and decay irrelevant. Evaluate all tokens together.
             reads = (q * k).sum(-1, keepdim=True) * w
             return self.output(reads), k[:, -1].unsqueeze(-1) * w[:, -1].unsqueeze(-2)
+        if self.parallel_scan:
+            reads, state = affine_memory_scan(k, q, d, w, b, state)
+            return self.output(reads), state
         reads = []
         for kt, qt, dt, wt, bt in zip(
             k.unbind(1), q.unbind(1), d.unbind(1), w.unbind(1), b.unbind(1)
