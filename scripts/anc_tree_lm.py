@@ -85,14 +85,35 @@ class AffineControlLM(LM):
         return logits, accepted, next_state, hidden
 
 
+class StableMemoryLM(LM):
+    """Unified ANC fast recurrence and stable associative readout."""
+
+    def __init__(self):
+        super().__init__()
+        from agi_ai.anc_stable_memory import StableMemory
+
+        self.memory = StableMemory(32, 8, 8)
+        self.memory_mix = nn.Parameter(torch.full((32,), -2.0))
+
+    def forward(self, tokens, tree, state=None):
+        fast, memory = (None, None) if state is None else state
+        _, accepted, next_fast, hidden = super().forward(tokens, tree, fast)
+        hidden = hidden.flatten(2)
+        read, next_memory = self.memory(hidden.transpose(0, 1), memory)
+        logits = self.head(hidden + self.memory_mix.sigmoid() * read.transpose(0, 1))
+        return logits, accepted, (next_fast, next_memory), hidden
+
+
 class ANCTaskAdapter(nn.Module):
     """Adapt ANC time-major recurrence to the shared batch-major task API."""
 
-    def __init__(self, integral_memory=False, affine_control=False):
+    def __init__(self, integral_memory=False, affine_control=False, stable_memory=False):
         super().__init__()
-        if integral_memory and affine_control:
-            raise ValueError("integral memory and affine control are exclusive")
-        if integral_memory:
+        if sum(map(bool, (integral_memory, affine_control, stable_memory))) > 1:
+            raise ValueError("memory candidates and controls are exclusive")
+        if stable_memory:
+            model = StableMemoryLM()
+        elif integral_memory:
             model = IntegralCIMLM()
         elif affine_control:
             model = AffineControlLM()
