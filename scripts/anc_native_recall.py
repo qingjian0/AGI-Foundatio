@@ -1,0 +1,54 @@
+"""Controlled native associative recall, random initialization, no slot oracle."""
+import argparse
+import json
+import torch
+from agi_ai.anc_scalable import ScalableANC
+
+
+def sample(rng, batch, facts):
+    keys = torch.rand(batch, 32, generator=rng).argsort(dim=1)[:, :facts] + 1
+    values = torch.randint(64, 96, (batch, facts), generator=rng)
+    query = torch.randint(facts, (batch, 1), generator=rng)
+    seq = torch.cat((torch.stack((keys, values), dim=-1).flatten(1),
+                     torch.full((batch, 1), 127), keys.gather(1, query)), dim=1)
+    return seq, values.gather(1, query).squeeze(1)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--steps", type=int, default=300)
+    p.add_argument("--device", default="cpu")
+    args = p.parse_args()
+    torch.set_num_threads(1)
+    for seed in (17, 29, 43):
+        for control in (False, True):
+            torch.manual_seed(seed)
+            rng = torch.Generator().manual_seed(seed)
+            model = ScalableANC(32, 2, 8, 8).use_serial_adjoint().to(args.device)
+            for block in model.blocks:
+                block.memory.stateless_control = control
+            opt = torch.optim.AdamW(model.parameters(), lr=0.003)
+            for _ in range(args.steps):
+                x, y = sample(rng, 16, 4)
+                opt.zero_grad()
+                logits, _ = model(x.to(args.device))
+                loss = torch.nn.functional.cross_entropy(logits[:, -1], y.to(args.device))
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
+                opt.step()
+            model.eval()
+            with torch.no_grad():
+                for facts in (4, 8, 16):
+                    val = torch.Generator().manual_seed(10000 + seed)
+                    correct = 0
+                    for _ in range(8):
+                        x, y = sample(val, 32, facts)
+                        logits, _ = model(x.to(args.device))
+                        correct += int((logits[:, -1].argmax(-1).cpu() == y).sum())
+                    print(json.dumps({"seed": seed, "stateless": control,
+                                      "facts": facts, "correct": correct, "total": 256,
+                                      "steps": args.steps}), flush=True)
+
+
+if __name__ == "__main__":
+    main()
