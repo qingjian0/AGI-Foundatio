@@ -24,6 +24,49 @@ SEED = 211
 MAX_ERROR = 5e-5
 
 
+def gradient_snapshot(model, ids):
+    """FP32 CE gradients at identical initialization; byte IDs are discrete."""
+    state = model.initial_state(ids.size(0))
+    leaves = {}
+    groups = []
+    for field in ("layers", "fast_memory", "slow_memory"):
+        stream = tuple(v.detach().requires_grad_(True) for v in getattr(state, field))
+        groups.append(stream)
+        leaves.update({f"state.{field}.{i}": g for i, g in enumerate(stream)})
+    state = type(state)(*groups)
+    logits = model(ids[:, :-1], state=state)
+    loss = F.cross_entropy(logits.reshape(-1, 256), ids[:, 1:].reshape(-1))
+    loss.backward()
+    checks = {f"param.{n}": p for n, p in model.named_parameters() if p.requires_grad}
+    checks.update(leaves)
+    report = {n: None if p.grad is None else p.grad.detach().cpu() for n, p in checks.items()}
+    if any(p is None for n, p in report.items() if n.startswith(("param.", "state.layers."))):
+        raise ValueError("missing trainable parameter or recurrent-layer gradient")
+    if any(not torch.isfinite(g).all() for g in report.values() if g is not None):
+        raise ValueError("nonfinite first-batch gradient")
+    return report
+
+
+def compare_gradients(first, other):
+    if first.keys() != other.keys():
+        raise ValueError("gradient coverage differs between backends")
+    result = {}
+    for name, a in first.items():
+        b = other[name]
+        if (a is None) != (b is None):
+            raise ValueError(f"backend-dependent unused gradient: {name}")
+        group = name.split(".")[1] if name.startswith("state.") else "parameters"
+        row = result.setdefault(group, {"max_abs": 0.0, "compared": 0, "unused": 0})
+        if a is None:
+            row["unused"] += 1
+            continue
+        if a.shape != b.shape or a.dtype != b.dtype:
+            raise ValueError(f"gradient shape/dtype mismatch: {name}")
+        row["compared"] += 1
+        row["max_abs"] = max(row["max_abs"], float((a - b).abs().max()))
+    return result
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("checkout", type=Path)
@@ -57,6 +100,18 @@ def main():
             if model.count_parameters() != 99_807_776:
                 raise ValueError("unexpected model size")
             opt = torch.optim.AdamW(model.parameters(), lr=3e-5, foreach=False)
+            gradient_file = Path(tmp) / "first_grads.pt"
+            snapshot = gradient_snapshot(model, inputs[0])
+            if len(result) == 0:
+                torch.save(snapshot, gradient_file)
+            else:
+                gradient_report = compare_gradients(
+                    torch.load(gradient_file, weights_only=True, map_location="cpu"), snapshot,
+                )
+                if any(row["max_abs"] > MAX_ERROR for row in gradient_report.values()):
+                    raise ValueError(f"gradient parity exceeded absolute tolerance: {gradient_report}")
+            model.zero_grad(set_to_none=True)
+            del snapshot
             seconds, losses = [], []
             for ids in inputs:
                 start = time.perf_counter()
@@ -112,6 +167,7 @@ def main():
                       "warmup_excluded": WARMUP, "serial_first": args.serial_first, "results": result,
                       "heldout_offsets": [512, 1537], "heldout_input_positions": len(dev) - 1,
                       "max_backend_logit_diff": max_logit_diff,
+                      "first_batch_gradient_parity": gradient_report,
                       "max_weight_diff": max_weight, "max_loss_diff": max_loss, "heldout_diff": bpb_gap,
                       "tolerance": MAX_ERROR, "formal_release": False}, allow_nan=False))
 
