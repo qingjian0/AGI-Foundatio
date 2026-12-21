@@ -57,3 +57,27 @@ def test_streaming_causality_and_gradients():
     empty, carried = model(x[:, :0], final)
     assert empty.shape == (2, 0, 12)
     assert carried is final
+
+
+def test_parameter_matched_stateless_control():
+    import copy
+
+    for seed in (17, 29, 43):
+        torch.manual_seed(seed)
+        full = StableMemory(12, 5, 7).double()
+        control = copy.deepcopy(full)
+        control.stateless_control = True
+        x = torch.randn(2, 19, 12, dtype=torch.float64, requires_grad=True)
+        initial = torch.randn(2, 5, 7, dtype=x.dtype)
+        y, state = control(x, initial)
+        isolated = torch.cat([full(token)[0] for token in x.split(1, dim=1)], dim=1)
+        torch.testing.assert_close(y, isolated)
+        torch.testing.assert_close(state, full(x[:, -1:])[1])
+        torch.testing.assert_close(control(x)[0], y)
+        assert sum(p.numel() for p in full.parameters()) == sum(
+            p.numel() for p in control.parameters())
+        grad = torch.autograd.grad(y[:, -1].square().sum(), x)[0]
+        assert torch.count_nonzero(grad[:, :-1]) == 0
+        assert torch.count_nonzero(grad[:, -1]) > 0
+        historical = full(x)[0]
+        assert not torch.allclose(historical[:, -1], y[:, -1])
