@@ -62,3 +62,21 @@ class StableMemory(torch.nn.Module):
             state = state + kt.unsqueeze(-1) * (wt - bt * read).unsqueeze(-2)
             reads.append(torch.bmm(qt.unsqueeze(1), state).squeeze(1))
         return self.output(torch.stack(reads, dim=1)), state
+
+
+def affine_memory_scan(k, q, d, w, b, initial):
+    """Exact associative affine prefix reference; dense K² cost, not default."""
+    if k.shape[1] == 0:
+        return w, initial
+    eye = torch.eye(k.shape[-1], dtype=k.dtype, device=k.device)
+    a = (eye - b.unsqueeze(-1) * k.unsqueeze(-1) * k.unsqueeze(-2)) * d.unsqueeze(-2)
+    z = k.unsqueeze(-1) * w.unsqueeze(-2)
+    stride = 1
+    while stride < k.shape[1]:
+        right = a[:, stride:]
+        z = torch.cat((z[:, :stride], right @ z[:, :-stride] + z[:, stride:]), dim=1)
+        a = torch.cat((a[:, :stride], right @ a[:, :-stride]), dim=1)
+        stride *= 2
+    states = a @ initial.unsqueeze(1) + z
+    reads = (q.unsqueeze(-2) @ states).squeeze(-2)
+    return reads, states[:, -1]
