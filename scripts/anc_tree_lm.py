@@ -18,7 +18,7 @@ class LM(nn.Module):
         self.w = nn.Parameter(torch.randn(8, 4, 4) * .08)
         self.head = nn.Linear(32, 256)
 
-    def forward(self, tokens, tree, state=None):
+    def forward_features(self, tokens, tree, state=None):
         if tokens.ndim != 2:
             raise ValueError("tokens must have shape [time, batch]")
         if tokens.dtype != torch.long:
@@ -32,10 +32,13 @@ class LM(nn.Module):
             raise ValueError(
                 f"state must have shape {(b, 8, 4)} and match token device and model dtype")
         if t == 0:
-            empty_logits = self.head(x.flatten(2))
-            return empty_logits, 0, state, x
+            return x, 0, state
         y, ok = Tree.apply(x, w, state, 9) if tree else (reference(x, w, state), 0)
-        return self.head(y.flatten(2)), int(ok), y[-1], y
+        return y, int(ok), y[-1]
+
+    def forward(self, tokens, tree, state=None):
+        y, accepted, next_state = self.forward_features(tokens, tree, state)
+        return self.head(y.flatten(2)), accepted, next_state, y
 
 
 class IntegralCIMLM(LM):
@@ -49,7 +52,7 @@ class IntegralCIMLM(LM):
     def forward(self, tokens, tree, state=None):
         fast_state = None if state is None else state[0]
         slow_state = None if state is None else state[1]
-        _, accepted, next_fast, hidden = super().forward(tokens, tree, fast_state)
+        hidden, accepted, next_fast = self.forward_features(tokens, tree, fast_state)
         hidden = hidden.flatten(2)
         batch_size = tokens.shape[1]
         if slow_state is None:
@@ -79,7 +82,7 @@ class AffineControlLM(LM):
         self.read_bias = nn.Parameter(torch.zeros(32))
 
     def forward(self, tokens, tree, state=None):
-        _, accepted, next_state, hidden = super().forward(tokens, tree, state)
+        hidden, accepted, next_state = self.forward_features(tokens, tree, state)
         hidden = hidden.flatten(2)
         logits = self.head(hidden * self.read_scale + self.read_bias)
         return logits, accepted, next_state, hidden
@@ -97,7 +100,7 @@ class StableMemoryLM(LM):
 
     def forward(self, tokens, tree, state=None):
         fast, memory = (None, None) if state is None else state
-        _, accepted, next_fast, hidden = super().forward(tokens, tree, fast)
+        hidden, accepted, next_fast = self.forward_features(tokens, tree, fast)
         hidden = hidden.flatten(2)
         read, next_memory = self.memory(hidden.transpose(0, 1), memory)
         logits = self.head(hidden + self.memory_mix.sigmoid() * read.transpose(0, 1))
