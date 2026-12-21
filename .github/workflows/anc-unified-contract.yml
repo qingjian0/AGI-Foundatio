@@ -22,3 +22,6 @@ jobs:
           OMP_NUM_THREADS: '1'
       - name: Paired memory performance certification
         run: python -m scripts.bench_anc_stable_memory --device cpu
+        env:
+          PYTHONPATH: src:.
+          OMP_NUM_THREADS: '1'
