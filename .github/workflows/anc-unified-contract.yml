@@ -25,3 +25,8 @@ jobs:
         env:
           PYTHONPATH: src:.
           OMP_NUM_THREADS: '1'
+      - name: Paired parallel memory training benchmark
+        run: python -m scripts.bench_anc_parallel_memory --device cpu
+        env:
+          PYTHONPATH: src:.
+          OMP_NUM_THREADS: '1'
