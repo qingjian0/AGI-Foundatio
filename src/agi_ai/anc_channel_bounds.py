@@ -1,9 +1,10 @@
 """Componentwise finite-horizon bounds in real arithmetic."""
 import torch
+from .anc_matrix_scan import matrix_prefix
 from .anc_local_state_bounds import local_bidirectional_bounds
 
 @torch.no_grad()
-def channel_bounds(x,w,h0,h,g,dx, *, intersect=True):
+def channel_bounds(x,w,h0,h,g,dx, *, intersect=True, parallel=False):
     prev=torch.cat((h0[:,None],h[:,:-1]),1)
     z=x+torch.einsum("gij,btgj->btgi",w,prev)
     r=(z.tanh()-h).abs()
@@ -22,12 +23,16 @@ def channel_bounds(x,w,h0,h,g,dx, *, intersect=True):
     nxt=torch.cat((dx[:,1:],torch.zeros_like(dx[:,:1])),1)
     a=g+torch.einsum("gji,btgj->btgi",w,nxt)
     rd=(dx-(1-h.square())*a).abs()
-    d=torch.zeros_like(h0)
-    ds=[]
-    for t in reversed(range(h.shape[1])):
-        d=rd[:,t]+2*eh[:,t]*a[:,t].abs()+slope[:,t]*torch.einsum("gji,bgj->bgi",m,d)
-        ds.append(d)
-    ed=torch.stack(ds[::-1],1)
+    if parallel:
+        matrix=slope.unsqueeze(-1)*m.transpose(-1,-2)
+        ed=matrix_prefix(matrix.flip(1),(rd+2*eh*a.abs()).flip(1)).flip(1)
+    else:
+        d=torch.zeros_like(h0)
+        ds=[]
+        for t in reversed(range(h.shape[1])):
+            d=rd[:,t]+2*eh[:,t]*a[:,t].abs()+slope[:,t]*torch.einsum("gji,bgj->bgi",m,d)
+            ds.append(d)
+        ed=torch.stack(ds[::-1],1)
     ep=torch.cat((torch.zeros_like(eh[:,:1]),eh[:,:-1]),1)
     ew=(torch.einsum("btgi,btgj->gij",ed,prev.abs())+
         torch.einsum("btgi,btgj->gij",dx.abs()+ed,ep)).amax((-1,-2))
