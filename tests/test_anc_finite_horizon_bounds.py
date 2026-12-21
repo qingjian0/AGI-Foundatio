@@ -41,12 +41,14 @@ def test_finite_horizon_exact(seed, scale, parallel):
         assert torch.isfinite(bound).all()
         assert (error <= bound+1e-12).all()
         assert (bound <= global_bound+1e-12).all()
-    raw = channel_bounds(x,w,h0,h,g,d,intersect=False)
+    raw = channel_bounds(x,w,h0,h,g,d,intersect=False,parallel=parallel)
+    for actual,reference in zip(raw,channel_bounds(x,w,h0,h,g,d,intersect=False)):
+        torch.testing.assert_close(actual,reference,rtol=1e-12,atol=1e-12)
     for error,bound in zip(errors,raw):
         assert torch.isfinite(bound).all()
         assert (error <= bound+1e-12).all()
     print('raw channel/local ratios:', [(a/b.clamp_min(1e-300)).amax().item() for a,b in zip(raw,local)])
-    channel = channel_bounds(x,w,h0,h,g,d)
+    channel = channel_bounds(x,w,h0,h,g,d,parallel=parallel)
     print('channel/global worst ratios:', [(a/b.clamp_min(1e-300)).amax().item() for a,b in zip(channel,bounds)])
     for error,bound,old in zip(errors,channel,local):
         assert torch.isfinite(bound).all()
