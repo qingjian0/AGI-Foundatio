@@ -1,4 +1,5 @@
 """Reference ANC memory candidate; not a fused training kernel."""
+import math
 import torch
 import torch.nn.functional as F
 from .anc_chunked_memory import chunked_memory_scan
@@ -35,6 +36,22 @@ class StableMemory(torch.nn.Module):
         self.value_dim = value_dim
         self.project = torch.nn.Linear(width, 3 * key_dim + 2 * value_dim + 1)
         self.output = torch.nn.Linear(value_dim, width, bias=False)
+
+    @torch.no_grad()
+    def initialize_retention(self, min_half_life=2.0, max_half_life=1024.0):
+        """Optional log-spaced decay initialization; existing defaults unchanged."""
+        if not (math.isfinite(min_half_life) and math.isfinite(max_half_life)
+                and 0 < min_half_life <= max_half_life):
+            raise ValueError("invalid half-life range")
+        half = torch.linspace(math.log(min_half_life), math.log(max_half_life),
+                              self.key_dim, device=self.project.bias.device,
+                              dtype=torch.float64).exp()
+        logits = -torch.expm1(-math.log(2.0) / half)
+        logits = torch.log1p(-logits) - torch.log(logits)
+        start = 2 * self.key_dim
+        self.project.weight[start:start+self.key_dim].zero_()
+        self.project.bias[start:start+self.key_dim].copy_(logits)
+        return self
 
     def forward(self, x, state=None):
         if x.ndim != 3:
