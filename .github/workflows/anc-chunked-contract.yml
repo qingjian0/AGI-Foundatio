@@ -28,9 +28,13 @@ jobs:
       - run: cat anc-backend-benchmark.jsonl
       - run: python scripts/summarize_anc_backend_benchmark.py anc-backend-benchmark.jsonl > anc-backend-selection.jsonl
       - run: cat anc-backend-selection.jsonl
+      - run: python scripts/profile_anc_training.py --device cpu --width 128 --memory 32 --length 512 > anc-profile.txt
+      - run: cat anc-profile.txt
       - uses: actions/upload-artifact@v4
         with:
           name: anc-backend-benchmark
           path: |
             anc-backend-benchmark.jsonl
             anc-backend-selection.jsonl
+            anc-profile.txt
+            anc-training-trace.json
