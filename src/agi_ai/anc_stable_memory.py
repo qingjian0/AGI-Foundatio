@@ -43,10 +43,17 @@ class StableMemory(torch.nn.Module):
             return x, state
         k, q, d, v, w, b = self.project(x).split(
             (self.key_dim, self.key_dim, self.key_dim, self.value_dim, self.value_dim, 1), dim=-1)
+        k = F.normalize(k, dim=-1)
+        q = F.normalize(q, dim=-1)
+        d = d.sigmoid()
+        w = w.sigmoid() * v
+        b = b.sigmoid()
         reads = []
-        for kt, qt, dt, vt, wt, bt in zip(
-            k.unbind(1), q.unbind(1), d.unbind(1), v.unbind(1), w.unbind(1), b.unbind(1)
+        for kt, qt, dt, wt, bt in zip(
+            k.unbind(1), q.unbind(1), d.unbind(1), w.unbind(1), b.unbind(1)
         ):
-            state = stable_memory_step(state, kt, vt, bt, wt, dt)
-            reads.append(torch.einsum("bk,bkv->bv", F.normalize(qt, dim=-1), state))
+            state = state * dt.unsqueeze(-1)
+            read = torch.bmm(kt.unsqueeze(1), state).squeeze(1)
+            state = state + kt.unsqueeze(-1) * (wt - bt * read).unsqueeze(-2)
+            reads.append(torch.bmm(qt.unsqueeze(1), state).squeeze(1))
         return self.output(torch.stack(reads, dim=1)), state
