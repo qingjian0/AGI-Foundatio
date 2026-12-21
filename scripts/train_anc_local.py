@@ -24,6 +24,7 @@ def main():
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--architecture", choices=("base", "integral", "affine", "stable", "scalable"), default="base")
+    parser.add_argument("--backend", choices=("autograd", "serial-adjoint"), default="autograd")
     parser.add_argument("--width", type=int, default=128)
     parser.add_argument("--layers", type=int, default=4)
     parser.add_argument("--group-dim", type=int, default=8)
@@ -36,6 +37,8 @@ def main():
         parser.error("steps, length and batch must be positive")
     if not math.isfinite(args.lr) or args.lr <= 0:
         parser.error("lr must be finite and positive")
+    if args.backend == "serial-adjoint" and args.architecture != "scalable":
+        parser.error("serial-adjoint requires scalable architecture")
     with open(args.text, "rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
         size = os.fstat(stream.fileno()).st_size
@@ -59,6 +62,7 @@ def main():
 
             model = ScalableANC(args.width, args.layers, args.group_dim,
                                 args.memory_dim).to(args.device)
+            model.use_serial_adjoint(args.backend == "serial-adjoint")
         else:
             model = ANCTaskAdapter(integral_memory=args.architecture == "integral",
                                    affine_control=args.architecture == "affine",
@@ -67,6 +71,8 @@ def main():
         contract = (digest, args.length, args.batch, args.seed, args.device, args.architecture, args.lr,
                     str(torch.__version__), tuple((k, tuple(v.shape), str(v.dtype))
                     for k, v in model.state_dict().items()))
+        if args.backend != "autograd":
+            contract += (args.backend,)
         step = 0
         if args.resume:
             ck = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
@@ -140,6 +146,7 @@ def main():
         final = evaluate()
         save_checkpoint()
     print(json.dumps({"step": step, "architecture": args.architecture,
+                      "backend": args.backend,
                       "parameters": sum(p.numel() for p in model.parameters()), "validation_initial_nats": initial,
                       "validation_final_nats": final, "validation_final_bits_per_byte": final / math.log(2),
                       "training_bytes_per_second": args.steps * args.batch * args.length / max(elapsed, 1e-9),
