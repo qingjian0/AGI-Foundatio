@@ -1,5 +1,6 @@
 """Componentwise finite-horizon bounds in real arithmetic."""
 import torch
+from .anc_local_state_bounds import local_bidirectional_bounds
 
 @torch.no_grad()
 def channel_bounds(x,w,h0,h,g,dx):
@@ -29,10 +30,14 @@ def channel_bounds(x,w,h0,h,g,dx):
     ed=torch.stack(ds[::-1],1)
     ep=torch.cat((torch.zeros_like(eh[:,:1]),eh[:,:-1]),1)
     ew=(torch.einsum("btgi,btgj->gij",ed,prev.abs())+
-        torch.einsum("btgi,btgj->gij",dx.abs()+ed,ep)).sum((-1,-2))
+        torch.einsum("btgi,btgj->gij",dx.abs()+ed,ep)).amax((-1,-2))
     eh0=torch.einsum("gji,bgj->bgi",m,ed[:,0]).abs().sum(-1)
     valid=torch.isfinite(eh).all((1,3))&torch.isfinite(ed).all((1,3))&(h.abs().amax((1,3))<=1)
-    return (torch.where(valid,eh.amax((1,3)),float("inf")),
+    raw = (torch.where(valid,eh.amax((1,3)),float("inf")),
             torch.where(valid,ed.sum(-1).amax(1),float("inf")),
             torch.where(valid.all(0)&torch.isfinite(ew),ew,float("inf")),
             torch.where(valid&torch.isfinite(eh0),eh0,float("inf")))
+
+    # Both independently valid certificates bound the same norms.
+    scalar = local_bidirectional_bounds(x,w,h0,h,g,dx)
+    return tuple(torch.minimum(a,b) for a,b in zip(raw,scalar))
