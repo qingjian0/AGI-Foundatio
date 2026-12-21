@@ -4,6 +4,9 @@ import hashlib
 import json
 import mmap
 import os
+import math
+import tempfile
+import time
 
 import torch
 from torch.nn import functional as F
@@ -21,8 +24,9 @@ def main():
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--checkpoint-every", type=int, default=50)
     args = parser.parse_args()
-    if min(args.steps, args.length, args.batch) < 1:
+    if min(args.steps, args.length, args.batch, args.checkpoint_every) < 1:
         parser.error("steps, length and batch must be positive")
     with open(args.text, "rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -44,7 +48,9 @@ def main():
         rng = torch.Generator().manual_seed(args.seed)
         model = ANCTaskAdapter().to(args.device)
         optimizer = torch.optim.AdamW(model.parameters(), lr=0.0003)
-        contract = (digest, args.length, args.batch, args.seed, args.device)
+        contract = (digest, args.length, args.batch, args.seed, args.device,
+                    str(torch.__version__), tuple((k, tuple(v.shape), str(v.dtype))
+                    for k, v in model.state_dict().items()))
         step = 0
         if args.resume:
             ck = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
@@ -54,6 +60,25 @@ def main():
             optimizer.load_state_dict(ck["optimizer"])
             rng.set_state(ck["rng"])
             step = ck["step"]
+            torch.set_rng_state(ck["torch_rng"])
+            if torch.device(args.device).type == "cuda":
+                torch.cuda.set_rng_state_all(ck["cuda_rng"])
+
+        def save_checkpoint():
+            directory = os.path.dirname(os.path.abspath(args.checkpoint))
+            fd, temporary = tempfile.mkstemp(dir=directory, suffix=".pt")
+            try:
+                with os.fdopen(fd, "wb") as stream:
+                    torch.save({"contract": contract, "step": step,
+                                "model": model.state_dict(), "optimizer": optimizer.state_dict(),
+                                "rng": rng.get_state(), "torch_rng": torch.get_rng_state(),
+                                "cuda_rng": torch.cuda.get_rng_state_all() if torch.device(args.device).type == "cuda" else []}, stream)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temporary, args.checkpoint)
+            finally:
+                if os.path.exists(temporary):
+                    os.unlink(temporary)
 
         def loss_for(tokens):
             logits, _ = model(tokens[:, :-1].to(args.device))
@@ -65,22 +90,29 @@ def main():
         with torch.no_grad():
             initial = float(loss_for(validation))
         model.train()
+        started = time.perf_counter()
         for _ in range(args.steps):
             starts = torch.randint(split - args.length, (args.batch,), generator=rng)
             tokens = windows(starts)
             optimizer.zero_grad(set_to_none=True)
             loss = loss_for(tokens)
+            if not torch.isfinite(loss):
+                raise FloatingPointError("nonfinite training loss")
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
             optimizer.step()
             step += 1
+            if step % args.checkpoint_every == 0:
+                save_checkpoint()
+        elapsed = time.perf_counter() - started
         model.eval()
         with torch.no_grad():
             final = float(loss_for(validation))
-        torch.save({"contract": contract, "step": step, "model": model.state_dict(),
-                    "optimizer": optimizer.state_dict(), "rng": rng.get_state()}, args.checkpoint)
+        save_checkpoint()
     print(json.dumps({"step": step, "validation_initial_nats": initial,
-                      "validation_final_nats": final, "corpus_sha256": digest}))
+                      "validation_final_nats": final, "validation_final_bits_per_byte": final / math.log(2),
+                      "training_bytes_per_second": args.steps * args.batch * args.length / max(elapsed, 1e-9),
+                      "corpus_sha256": digest}))
 
 
 if __name__ == "__main__":
