@@ -1,7 +1,7 @@
 name: ANC real corpus pilot
 on:
   push:
-    branches: [research/anc-stable-memory-reference-v1]
+    branches: [research/anc-stable-memory-reference-v1, research/anc-unified-adjoint-v1]
     paths: ['.github/workflows/anc-corpus-pilot.yml']
 permissions:
   contents: read
@@ -20,6 +20,14 @@ jobs:
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: curl --fail --location --retry 3 https://www.gutenberg.org/cache/epub/1342/pg1342.txt -o corpus.txt
       - run: python -m scripts.anc_corpus_compete --text corpus.txt --output evidence --steps 20 --length 32 --batch 2
+      - name: Matched scalable ANC backend pilot
+        run: |
+          mkdir -p evidence/scalable
+          sha256sum corpus.txt > evidence/scalable/corpus.sha256
+          for backend in autograd serial-adjoint; do
+            python -m scripts.train_anc_local --text corpus.txt --checkpoint "evidence/scalable/${backend}.pt" --architecture scalable --backend "$backend" --width 32 --layers 2 --group-dim 8 --memory-dim 8 --steps 50 --length 32 --batch 2 --seed 17 > "evidence/scalable/${backend}.json"
+            cat "evidence/scalable/${backend}.json"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
