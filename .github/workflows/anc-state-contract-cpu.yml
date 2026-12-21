@@ -59,6 +59,10 @@ jobs:
         run: |
           set -o pipefail
           python -m scripts.anc_counterfactual_train | tee anc-contract-logs/counterfactual.txt
+      - name: ANC next-byte checkpoint replay
+        run: |
+          set -o pipefail
+          python -m scripts.anc_next_byte_smoke | tee anc-contract-logs/next-byte.txt
       - name: Preserve complete numerical evidence
         if: always()
         uses: actions/upload-artifact@v4
