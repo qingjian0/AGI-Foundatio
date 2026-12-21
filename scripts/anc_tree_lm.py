@@ -145,7 +145,8 @@ def run(seed, device="cpu"):
         torch.testing.assert_close(u, v, atol=1e-8, rtol=0)
         peak[key] = max(peak[key], (u-v).detach().abs().max().item())
 
-    for step in range(32):
+    def paired_step(step):
+        nonlocal direct
         data = batch(8*step, device=device)
         for opt in opts:
             opt.zero_grad(set_to_none=True)
@@ -161,6 +162,8 @@ def run(seed, device="cpu"):
             opt.step()
         for p,q in zip(a.parameters(), b.parameters()):
             check('weight', p, q)
+    for step in range(32):
+        paired_step(step)
     with torch.no_grad():
         ref, _ = loss(a, val, False)
         result, accepted = loss(b, val, True)
@@ -198,8 +201,31 @@ def run(seed, device="cpu"):
             stream_grad_error = max(
                 stream_grad_error, (full - chunked).abs().max().item())
     assert direct == 32 and accepted and after < before
-    print({"seed": seed, "params": sum(p.numel() for p in a.parameters()),
-           "direct": direct, "initial_bpb": before, "final_bpb": after,
+    # Keep the original step-32 regression, then continue the same optimizers.
+    for step in range(32, 96):
+        paired_step(step)
+    with torch.no_grad():
+        serial, _ = loss(a, val, False)
+        final, final_direct = loss(b, val, True)
+        check("loss", serial, final)
+        final_bpb = final.item() / math.log(2)
+        assert direct == 96 and final_direct and final_bpb < before
+        # Compare irregular streaming boundaries against the serial oracle.
+        oracle, _, terminal, _ = a(tokens, False)
+        state = None
+        pieces = []
+        for part in tokens.split([1, 3, 0, 11, len(tokens) - 15]):
+            out, flag, state, _ = b(part, True, state)
+            assert flag == int(len(part) > 0)
+            pieces.append(out)
+        streamed = torch.cat(pieces)
+        torch.testing.assert_close(streamed, oracle, atol=1e-9, rtol=0)
+        torch.testing.assert_close(state, terminal, atol=1e-9, rtol=0)
+        stream_error = (streamed - oracle).abs().max().item()
+    print({"seed": seed, "paired_steps": 96, "step32_bpb": after,
+           "step96_stream_error": stream_error,
+           "params": sum(p.numel() for p in a.parameters()),
+           "direct": direct, "initial_bpb": before, "final_bpb": final_bpb,
            "stream_grad_error": stream_grad_error, "peak": peak})
 
 
