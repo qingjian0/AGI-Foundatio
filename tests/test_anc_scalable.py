@@ -58,3 +58,35 @@ def test_scalable_serial_adjoint_parity():
                 optimizer.step()
             for a, b in zip(ref.parameters(), opt.parameters()):
                 torch.testing.assert_close(a, b, atol=1e-10, rtol=1e-9)
+
+
+def test_parallel_memory_model_training_parity():
+    import copy
+    import torch
+    from agi_ai.anc_scalable import ScalableANC
+    for seed in (17, 29, 43):
+        torch.manual_seed(seed)
+        reference = ScalableANC(32, 2, 8, 8).double()
+        candidate = copy.deepcopy(reference)
+        for block in candidate.blocks:
+            block.memory.parallel_scan = True
+        tokens = torch.randint(256, (2, 17))
+        target = torch.randint(256, (2, 17))
+        opts = [torch.optim.AdamW(m.parameters(), lr=0.001) for m in (reference,candidate)]
+        for _ in range(2):
+            outputs = []
+            for model,opt in zip((reference,candidate),opts):
+                opt.zero_grad()
+                logits,state = model(tokens[:,:7])
+                tail,state = model(tokens[:,7:],state)
+                logits = torch.cat((logits,tail),dim=1)
+                loss = torch.nn.functional.cross_entropy(logits.flatten(0,1),target.flatten())
+                loss.backward()
+                outputs.append(logits.detach())
+            torch.testing.assert_close(*outputs,atol=1e-10,rtol=1e-9)
+            for a,b in zip(reference.parameters(),candidate.parameters()):
+                torch.testing.assert_close(a.grad,b.grad,atol=1e-10,rtol=1e-9)
+            for opt in opts:
+                opt.step()
+            for a,b in zip(reference.parameters(),candidate.parameters()):
+                torch.testing.assert_close(a,b,atol=1e-10,rtol=1e-9)
