@@ -1,6 +1,8 @@
 """Run ANC competition on an explicitly provisioned CUDA notebook."""
 import argparse
 import json
+import math
+import statistics
 import subprocess
 import sys
 from pathlib import Path
@@ -43,6 +45,27 @@ def main():
                                     "--device", "cuda:0", "--steps", str(args.steps),
                                     "--seed", str(seed), "--length", "128", "--batch", "4"],
                                    stdout=report, check=True)
+        pairs = []
+        for seed in (17, 29, 43):
+            a, b = [json.loads((out / f"{backend}-{seed}.json").read_text())
+                    for backend in ("autograd", "serial-adjoint")]
+            for key in ("step", "parameters", "corpus_sha256"):
+                if a[key] != b[key]:
+                    raise ValueError(f"unmatched comparison: {key}")
+            for report in (a, b):
+                if not all(math.isfinite(report[k]) for k in
+                           ("validation_final_bits_per_byte", "training_bytes_per_second")):
+                    raise ValueError("nonfinite comparison")
+                if report["training_bytes_per_second"] <= 0:
+                    raise ValueError("invalid throughput")
+            pairs.append({"seed": seed,
+                          "bpb_delta": b["validation_final_bits_per_byte"] - a["validation_final_bits_per_byte"],
+                          "speedup": b["training_bytes_per_second"] / a["training_bytes_per_second"]})
+        summary = {"pairs": pairs,
+                   "median_speedup": statistics.median(p["speedup"] for p in pairs),
+                   "max_abs_bpb_delta": max(abs(p["bpb_delta"]) for p in pairs)}
+        (out / "summary.json").write_text(json.dumps(summary, indent=2))
+        print(json.dumps(summary), flush=True)
         return
     subprocess.run([sys.executable, "-m", "scripts.anc_corpus_compete",
                     "--text", args.text, "--output", str(out),
