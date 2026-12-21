@@ -3,7 +3,7 @@ import torch
 from .anc_local_state_bounds import local_bidirectional_bounds
 
 @torch.no_grad()
-def channel_bounds(x,w,h0,h,g,dx):
+def channel_bounds(x,w,h0,h,g,dx, *, intersect=True):
     prev=torch.cat((h0[:,None],h[:,:-1]),1)
     z=x+torch.einsum("gij,btgj->btgi",w,prev)
     r=(z.tanh()-h).abs()
@@ -39,5 +39,7 @@ def channel_bounds(x,w,h0,h,g,dx):
             torch.where(valid&torch.isfinite(eh0),eh0,float("inf")))
 
     # Both independently valid certificates bound the same norms.
+    if not intersect:
+        return raw
     scalar = local_bidirectional_bounds(x,w,h0,h,g,dx)
     return tuple(torch.minimum(a,b) for a,b in zip(raw,scalar))
