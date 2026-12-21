@@ -9,11 +9,11 @@ def grouped_error_bounds(x, w, h0, h, g, dx):
     Shapes match ANC grouped scan. Weight bound is aggregated across batch
     and time. Floating point roundoff is not enclosed. The forward-state
     contraction uses the maximum row sum of W; the reverse adjoint uses the
-    maximum row sum of W.T (equivalently, the maximum column sum of W).
+    induced L1 norm of W.T (equivalently, the maximum row sum of W).
     """
     abs_w = w.abs()
     q_state = abs_w.sum(-1).amax(-1)
-    q_adjoint = abs_w.sum(-2).amax(-1)
+    q_adjoint = q_state  # ||W.T||_1 = ||W||_inf
     valid_state = q_state < 1
     valid_adjoint = q_adjoint < 1
     den_state = torch.where(valid_state, 1 - q_state, 1)
