@@ -203,6 +203,12 @@ def run(seed, device="cpu"):
             stream_grad_error = max(
                 stream_grad_error, (full - chunked).abs().max().item())
     assert direct == 32 and accepted and after < before
+    # Fork the trained model and AdamW moments together, keeping parameter identity.
+    control, control_opt = copy.deepcopy((b, opts[1]))
+    assert all(u is v for u, v in zip(control.parameters(),
+                                      control_opt.param_groups[0]["params"]))
+    assert control_opt.param_groups[0]["lr"] == 0.01
+    control_fallbacks = []
     # Keep the original step-32 regression, then continue the same optimizers.
     # Matched lower LR for the extension only. Preserve the original 32 updates.
     for opt in opts:
@@ -210,11 +216,31 @@ def run(seed, device="cpu"):
             group['lr'] = 0.001
     for step in range(32, 96):
         paired_step(step)
+        control_opt.zero_grad(set_to_none=True)
+        objective, ok = loss(control, batch(8*step, device=device), True)
+        if not ok:
+            control_fallbacks.append(step + 1)
+        assert torch.isfinite(objective)
+        objective.backward()
+        assert all(p.grad is not None and torch.isfinite(p.grad).all()
+                   for p in control.parameters())
+        control_opt.step()
     with torch.no_grad():
         serial, _ = loss(a, val, False)
         final, final_direct = loss(b, val, True)
         check("loss", serial, final)
         final_bpb = final.item() / math.log(2)
+        unchanged, control_direct = loss(control, val, True)
+        unchanged_ref, _ = loss(control, val, False)
+        assert torch.isfinite(unchanged)
+        torch.testing.assert_close(unchanged, unchanged_ref, atol=1e-8, rtol=0)
+        control_bpb = unchanged.item() / math.log(2)
+        print({"seed": seed, "fork_step": 32, "control_lr": 0.01,
+               "control_fallback_steps": control_fallbacks,
+               "control_validation_direct": control_direct,
+               "control_bpb": control_bpb, "decayed_minus_control_bpb": final_bpb - control_bpb,
+               "control_passes_original_gate": bool(not control_fallbacks and control_direct
+                                                    and control_bpb < before)}, flush=True)
         print({"seed": seed, "train_direct": direct, "validation_direct": final_direct,
                "initial_bpb": before, "step32_bpb": after, "step96_bpb": final_bpb,
                "extension_lr": 0.001, "peak": peak}, flush=True)
