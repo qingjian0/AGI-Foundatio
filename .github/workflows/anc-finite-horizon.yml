@@ -47,13 +47,13 @@ jobs:
       - run: |
           python -c "from pathlib import Path; Path('/tmp/anc-smoke.txt').write_text('The recurrent model learns from text. Memory preserves context. ' * 100)"
           export PYTHONPATH=src:.
-          for mode in serial chunked; do
+          for mode in serial chunked rls diagonal diagonal-chunked; do
             python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/$mode.pt --architecture scalable --width 16 --layers 2 --group-dim 4 --memory-dim 4 --memory-backend $mode --memory-block-size 4 --length 16 --batch 2 --steps 2
             python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/$mode.pt --architecture scalable --width 16 --layers 2 --group-dim 4 --memory-dim 4 --memory-backend $mode --memory-block-size 4 --length 16 --batch 2 --steps 2 --resume
           done
       - run: |
           export PYTHONPATH=src:.
-          for mode in serial chunked; do
+          for mode in serial chunked rls diagonal diagonal-chunked; do
             python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/$mode-full.pt --architecture scalable --width 16 --layers 2 --group-dim 4 --memory-dim 4 --memory-backend $mode --memory-block-size 4 --length 16 --batch 2 --steps 4
           done
           python - <<'PY'
@@ -69,7 +69,7 @@ jobs:
                   for x,y in zip(a,b): compare(x,y)
               else:
                   assert a==b
-          for mode in ('serial','chunked'):
+          for mode in ('serial','chunked','rls','diagonal','diagonal-chunked'):
               a=torch.load('/tmp/'+mode+'.pt',weights_only=True)
               b=torch.load('/tmp/'+mode+'-full.pt',weights_only=True)
               assert a['step']==b['step']==4
