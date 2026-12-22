@@ -17,6 +17,7 @@ from scripts.anc_tree_lm import ANCTaskAdapter
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--text", required=True)
+    parser.add_argument("--eval-text", help="independent held-out document")
     parser.add_argument("--checkpoint", required=True)
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--length", type=int, default=128)
@@ -101,6 +102,14 @@ def main():
             contract += ("stateless-memory",)
         if args.memory_backend != "serial":
             contract += ("memory-backend", args.memory_backend, args.memory_block_size)
+        eval_digest = None
+        if args.eval_text:
+            with open(args.eval_text, "rb") as heldout:
+                eval_raw = heldout.read()
+            eval_digest = hashlib.sha256(eval_raw).hexdigest()
+            if eval_digest == digest or len(eval_raw) <= args.length:
+                parser.error("independent evaluation text must differ and exceed context length")
+            contract += ("eval-text", eval_digest)
         step = 0
         if args.resume:
             ck = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
@@ -137,6 +146,9 @@ def main():
         validation_starts = [split + (size - args.length - 1 - split) * i // 15
                              for i in range(16)]
         validation = windows(validation_starts)
+        if args.eval_text:
+            validation = torch.tensor([list(eval_raw[s:s + args.length + 1])
+                for s in [(len(eval_raw) - args.length - 1) * i // 15 for i in range(16)]], dtype=torch.long)
         def evaluate():
             was_training = model.training
             cpu_rng = torch.get_rng_state()
@@ -179,7 +191,7 @@ def main():
                       "parameters": sum(p.numel() for p in model.parameters()), "validation_initial_nats": initial,
                       "validation_final_nats": final, "validation_final_bits_per_byte": final / math.log(2),
                       "training_bytes_per_second": args.steps * args.batch * args.length / max(elapsed, 1e-9),
-                      "corpus_sha256": digest}))
+                      "corpus_sha256": digest, "eval_sha256": eval_digest}))
 
 
 if __name__ == "__main__":
