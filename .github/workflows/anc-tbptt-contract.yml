@@ -17,3 +17,29 @@ jobs:
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install pytest
       - run: PYTHONPATH=src python -m pytest -v tests/test_anc_tbptt.py tests/test_anc_tbptt_resume.py
+      - name: Verify production streaming trainer resume
+        run: |
+          python -c "from pathlib import Path; Path('corpus.txt').write_bytes(b'Native recurrent memory learns from sequential text. ' * 100)"
+          export PYTHONPATH=src:.
+          args=(--text corpus.txt --architecture scalable --streaming --width 16 --layers 2 --group-dim 4 --memory-dim 4 --length 8 --batch 2 --checkpoint-every 2)
+          python scripts/train_anc_local.py "${args[@]}" --steps 6 --checkpoint full.pt
+          python scripts/train_anc_local.py "${args[@]}" --steps 3 --checkpoint resumed.pt
+          python scripts/train_anc_local.py "${args[@]}" --steps 3 --checkpoint resumed.pt --resume
+          python - <<'PY'
+          import torch
+          a = torch.load("full.pt", weights_only=True)
+          b = torch.load("resumed.pt", weights_only=True)
+          def equal(x, y):
+              if isinstance(x, torch.Tensor):
+                  torch.testing.assert_close(x, y, rtol=0, atol=0)
+              elif isinstance(x, dict):
+                  assert x.keys() == y.keys()
+                  for k in x: equal(x[k], y[k])
+              elif isinstance(x, (tuple, list)):
+                  assert len(x) == len(y)
+                  for u, v in zip(x, y): equal(u, v)
+              else:
+                  assert x == y
+          equal(a, b)
+          print("Production streaming resume: exact checkpoint parity")
+          PY
