@@ -71,6 +71,15 @@ def main():
                 if block.memory is not None:
                     block.memory.stateless_control = control
                     block.memory.rls_memory = args.memory_kind == 'rls' and mode == 'full'
+            with torch.no_grad():
+                _, probe = model(torch.zeros(1, 2, dtype=torch.long, device=args.device))
+                for block, (_, mem) in zip(model.blocks, probe, strict=True):
+                    if mode == 'none':
+                        assert mem is None
+                    elif args.memory_kind == 'rls' and mode == 'full':
+                        assert mem.shape == (1, 8, 16) and mem.dtype == torch.float64
+                    else:
+                        assert mem.shape == (1, 8, 8) and mem.dtype == torch.float32
             opt = torch.optim.AdamW(model.parameters(), lr=0.003)
             supervised = processed = sampled_tables = 0
             if args.device.startswith("cuda"):
