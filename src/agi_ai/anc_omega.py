@@ -184,18 +184,20 @@ def newton_states(x, w, h0, budget=5, *, local_certificate=False):
     with torch.autocast(device_type=x.device.type, enabled=False):
         dtype = _state_dtype(h0.dtype)
         x, w = x.to(dtype), w.to(dtype)
-        rho = w.abs().sum(-1).amax()
+        row = w.abs().sum(-1)
+        rho = row.amax()
         tolerance = 1e-11 if dtype == torch.float64 else 1e-5
         h = torch.tanh(x)
         for iteration in range(budget + 1):
             prev = torch.cat((h0[:, None], h[:, :-1]), 1)
-            f = torch.tanh(x + torch.einsum("gij,btgj->btgi", w, prev))
+            z = x + torch.einsum("gij,btgj->btgi", w, prev)
+            f = torch.tanh(z)
             residual = f - h
             if bool((rho < 1) & (residual.abs().amax() <= tolerance * (1 - rho))):
                 return h, True
             if local_certificate:
-                from .anc_local_state_bounds import local_state_bounds
-                bound = local_state_bounds(x, w, h0, h)
+                from .anc_local_state_bounds import _state_geometry
+                bound = _state_geometry(x, w, h0, h, geometry=(prev, z, row, residual.abs().amax(-1)))[0]
                 if bool(torch.isfinite(bound).all() & (bound.amax() <= tolerance)):
                     return h, True
             if iteration < budget:
