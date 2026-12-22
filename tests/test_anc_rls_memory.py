@@ -82,3 +82,24 @@ def test_integrated_rls_stream(seed,length):
     for a,b in zip(g,h):
         assert torch.isfinite(a).all()
         torch.testing.assert_close(a,b,atol=1e-9,rtol=0)
+
+
+@pytest.mark.parametrize("seed",[17,29,43])
+@pytest.mark.parametrize("queries",[2,4,16])
+def test_rls_shared_prefix(seed,queries):
+    from agi_ai.anc_scalable import ScalableANC
+    from scripts.anc_native_recall import shared_query_logits
+    torch.manual_seed(seed)
+    model=ScalableANC(16,2,4,4).double().use_serial_adjoint()
+    for block in model.blocks:
+        block.memory.rls_memory=True
+    prefix=torch.randint(0,256,(2,1,33)).expand(-1,queries,-1)
+    x=torch.cat((prefix,torch.randint(0,256,(2,queries,1))),-1).flatten(0,1)
+    a=model(x)[0][:,-1]
+    b=shared_query_logits(model,x,queries)
+    torch.testing.assert_close(a,b,atol=1e-9,rtol=0)
+    params=tuple(model.parameters())
+    ga=torch.autograd.grad(a.square().mean(),params)
+    gb=torch.autograd.grad(b.square().mean(),params)
+    for u,v in zip(ga,gb):
+        torch.testing.assert_close(u,v,atol=1e-9,rtol=0)
