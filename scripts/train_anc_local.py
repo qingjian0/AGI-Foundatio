@@ -24,7 +24,7 @@ def main():
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--architecture", choices=("base", "integral", "affine", "stable", "scalable"), default="base")
-    parser.add_argument("--backend", choices=("autograd", "serial-adjoint"), default="autograd")
+    parser.add_argument("--backend", choices=("autograd", "serial-adjoint", "certified-adjoint"), default="autograd")
     parser.add_argument("--width", type=int, default=128)
     parser.add_argument("--layers", type=int, default=4)
     parser.add_argument("--group-dim", type=int, default=8)
@@ -40,8 +40,8 @@ def main():
         parser.error("steps, length and batch must be positive")
     if not math.isfinite(args.lr) or args.lr <= 0:
         parser.error("lr must be finite and positive")
-    if args.backend == "serial-adjoint" and args.architecture != "scalable":
-        parser.error("serial-adjoint requires scalable architecture")
+    if args.backend != "autograd" and args.architecture != "scalable":
+        parser.error("custom adjoint requires scalable architecture")
     if args.memory_block_size < 1:
         parser.error("memory block size must be positive")
     if args.memory_backend != "serial" and (args.architecture != "scalable" or args.memory_dim < 1):
@@ -72,6 +72,8 @@ def main():
             model = ScalableANC(args.width, args.layers, args.group_dim,
                                 args.memory_dim).to(args.device)
             model.use_serial_adjoint(args.backend == "serial-adjoint")
+            if args.backend == "certified-adjoint":
+                model.use_certified_adjoint()
             model.use_memory_backend(args.memory_backend, args.memory_block_size)
             for block in model.blocks:
                 if block.memory is not None:
