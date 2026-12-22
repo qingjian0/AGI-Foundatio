@@ -1,7 +1,7 @@
 name: ANC finite horizon certificate
 on:
   push:
-    branches: [research/anc-stage-acceptance-20261222]
+    branches: [research/anc-stage-acceptance-20261222, integration/anc-omega-unified-v2]
     paths:
       - 'src/agi_ai/anc*error_bounds.py'
       - 'src/agi_ai/anc_finite_horizon_bounds.py'
