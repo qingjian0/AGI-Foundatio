@@ -29,6 +29,8 @@ def main():
     parser.add_argument("--layers", type=int, default=4)
     parser.add_argument("--group-dim", type=int, default=8)
     parser.add_argument("--memory-dim", type=int, default=8)
+    parser.add_argument("--memory-backend", choices=("serial", "affine", "chunked"), default="serial")
+    parser.add_argument("--memory-block-size", type=int, default=32)
     parser.add_argument("--stateless-memory", action="store_true")
     parser.add_argument("--lr", type=float, default=0.0003)
     parser.add_argument("--resume", action="store_true")
@@ -40,6 +42,10 @@ def main():
         parser.error("lr must be finite and positive")
     if args.backend == "serial-adjoint" and args.architecture != "scalable":
         parser.error("serial-adjoint requires scalable architecture")
+    if args.memory_block_size < 1:
+        parser.error("memory block size must be positive")
+    if args.memory_backend != "serial" and (args.architecture != "scalable" or args.memory_dim < 1):
+        parser.error("parallel memory requires scalable architecture with memory")
     if args.stateless_memory and (args.architecture != "scalable" or args.memory_dim < 1):
         parser.error("stateless memory requires scalable architecture with memory")
     with open(args.text, "rb") as stream:
@@ -66,6 +72,7 @@ def main():
             model = ScalableANC(args.width, args.layers, args.group_dim,
                                 args.memory_dim).to(args.device)
             model.use_serial_adjoint(args.backend == "serial-adjoint")
+            model.use_memory_backend(args.memory_backend, args.memory_block_size)
             for block in model.blocks:
                 if block.memory is not None:
                     block.memory.stateless_control = args.stateless_memory
@@ -81,6 +88,8 @@ def main():
             contract += (args.backend,)
         if args.stateless_memory:
             contract += ("stateless-memory",)
+        if args.memory_backend != "serial":
+            contract += ("memory-backend", args.memory_backend, args.memory_block_size)
         step = 0
         if args.resume:
             ck = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
@@ -154,7 +163,8 @@ def main():
         final = evaluate()
         save_checkpoint()
     print(json.dumps({"step": step, "architecture": args.architecture,
-                      "backend": args.backend, "stateless_memory": args.stateless_memory,
+                      "backend": args.backend, "memory_backend": args.memory_backend,
+                      "memory_block_size": args.memory_block_size, "stateless_memory": args.stateless_memory,
                       "parameters": sum(p.numel() for p in model.parameters()), "validation_initial_nats": initial,
                       "validation_final_nats": final, "validation_final_bits_per_byte": final / math.log(2),
                       "training_bytes_per_second": args.steps * args.batch * args.length / max(elapsed, 1e-9),
