@@ -151,3 +151,25 @@ def test_residual_backend_parity(seed,backend):
     gb=torch.autograd.grad(z.square().mean()+v.square().mean(),(x,s,*b.parameters()))
     for p,q in zip(ga,gb):
         torch.testing.assert_close(p,q,atol=1e-9,rtol=0)
+
+@pytest.mark.parametrize("seed", [17,29,43])
+@pytest.mark.parametrize("length", [1,33,129])
+def test_diagonal_ridge_reference(seed,length):
+    from agi_ai.anc_rls_memory import diagonal_ridge_scan
+    torch.manual_seed(seed)
+    k = torch.randn(2,length,8,dtype=torch.float64,requires_grad=True)
+    v = torch.randn(2,length,5,dtype=torch.float64,requires_grad=True)
+    q = torch.randn(2,length,8,dtype=torch.float64,requires_grad=True)
+    a,state = diagonal_ridge_scan(k,v,q)
+    d = .1+k.square().cumsum(1)
+    h = (k.unsqueeze(-1)*v.unsqueeze(-2)).cumsum(1)
+    b = ((q/d).unsqueeze(-2) @ h).squeeze(-2)
+    torch.testing.assert_close(a,b,atol=1e-10,rtol=0)
+    for x,y in zip(torch.autograd.grad(a.square().sum(),(k,v,q)),torch.autograd.grad(b.square().sum(),(k,v,q)),strict=True):
+        torch.testing.assert_close(x,y,atol=1e-9,rtol=0)
+    split=length//2
+    first,mid=diagonal_ridge_scan(k[:,:split],v[:,:split],q[:,:split])
+    last,end=diagonal_ridge_scan(k[:,split:],v[:,split:],q[:,split:],mid)
+    torch.testing.assert_close(torch.cat((first,last),1),a,atol=1e-10,rtol=0)
+    for x,y in zip(state,end,strict=True):
+        torch.testing.assert_close(x,y,atol=1e-10,rtol=0)
