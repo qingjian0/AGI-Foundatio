@@ -40,6 +40,7 @@ jobs:
           import json
           rows=[json.loads(line) for line in open('recall.jsonl')]
           assert len(rows)==45
+          assert all(r['memory_kind']==('${{ matrix.memory }}' if r['mode']=='full' else r['mode']) for r in rows)
           assert len({(r['seed'],r['mode'],r['facts']) for r in rows})==45
           for r in rows:
               assert r['exhaustive_total']==32*r['facts']
