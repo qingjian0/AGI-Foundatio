@@ -34,6 +34,7 @@ def main():
     parser.add_argument("--memory-block-size", type=int, default=32)
     parser.add_argument("--stateless-memory", action="store_true")
     parser.add_argument("--lr", type=float, default=0.0003)
+    parser.add_argument("--streaming", action="store_true")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--checkpoint-every", type=int, default=50)
     args = parser.parse_args()
@@ -110,6 +111,12 @@ def main():
             if eval_digest == digest or len(eval_raw) <= args.length:
                 parser.error("independent evaluation text must differ and exceed context length")
             contract += ("eval-text", eval_digest)
+        if args.streaming and args.architecture != "scalable":
+            parser.error("streaming requires scalable architecture")
+        if args.streaming:
+            contract += ("streaming-v1",)
+        state = None
+        cursor = 0
         step = 0
         if args.resume:
             ck = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
@@ -119,6 +126,11 @@ def main():
             optimizer.load_state_dict(ck["optimizer"])
             rng.set_state(ck["rng"])
             step = ck["step"]
+            if args.streaming:
+                cursor = ck["cursor"]
+                def move(s):
+                    return tuple(move(x) for x in s) if isinstance(s, tuple) else s.to(args.device) if isinstance(s, torch.Tensor) else s
+                state = move(ck["state"])
             torch.set_rng_state(ck["torch_rng"])
             if torch.device(args.device).type == "cuda":
                 torch.cuda.set_rng_state_all(ck["cuda_rng"])
@@ -130,6 +142,7 @@ def main():
                 with os.fdopen(fd, "wb") as stream:
                     torch.save({"contract": contract, "step": step,
                                 "model": model.state_dict(), "optimizer": optimizer.state_dict(),
+                                "state": state, "cursor": cursor,
                                 "rng": rng.get_state(), "torch_rng": torch.get_rng_state(),
                                 "cuda_rng": torch.cuda.get_rng_state_all() if torch.device(args.device).type == "cuda" else []}, stream)
                     stream.flush()
@@ -170,10 +183,24 @@ def main():
         model.train()
         started = time.perf_counter()
         for _ in range(args.steps):
-            starts = torch.randint(split - args.length, (args.batch,), generator=rng)
-            tokens = windows(starts)
             optimizer.zero_grad(set_to_none=True)
-            loss = loss_for(tokens)
+            if args.streaming:
+                from agi_ai.anc_tbptt import detach_state
+                lane = split // args.batch
+                if lane <= args.length:
+                    raise ValueError("streaming lanes too short")
+                if cursor + args.length >= lane:
+                    cursor = 0
+                    state = None
+                tokens = windows([i * lane + cursor for i in range(args.batch)]).to(args.device)
+                logits, state = model(tokens[:, :-1], state)
+                loss = F.cross_entropy(logits.flatten(0, 1), tokens[:, 1:].reshape(-1))
+                state = detach_state(state)
+                cursor += args.length
+            else:
+                starts = torch.randint(split - args.length, (args.batch,), generator=rng)
+                tokens = windows(starts)
+                loss = loss_for(tokens)
             if not torch.isfinite(loss):
                 raise FloatingPointError("nonfinite training loss")
             loss.backward()
