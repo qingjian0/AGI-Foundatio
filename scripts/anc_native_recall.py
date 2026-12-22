@@ -57,10 +57,10 @@ def main():
     p.add_argument("--shared-prefix", action="store_true")
     p.add_argument("--fixed-tables", action="store_true", help="Preserve 16 independent tables per update")
     p.add_argument("--queries", type=int, default=1, help="Queries per independently sampled table; fixed total queries per update")
-    p.add_argument("--max-facts", type=int, choices=(4,8,16), default=4)
+    p.add_argument("--max-facts", type=int, choices=(4,8,16,32), default=4)
     args = p.parse_args()
-    if args.queries not in (1,2,4,8,16):
-        p.error("--queries must divide 16")
+    if args.queries not in (1,2,4,8,16,32) or (args.queries == 32 and not args.fixed_tables):
+        p.error("--queries must divide 16, or be 32 with --fixed-tables")
     torch.set_num_threads(1)
     for seed in (17, 29, 43):
         for mode in ("none", "stateless", "full"):
@@ -88,7 +88,7 @@ def main():
                 torch.cuda.synchronize()
             started = time.perf_counter()
             for step in range(args.steps):
-                levels = [n for n in (1,2,4,8,16) if n <= args.max_facts]
+                levels = [n for n in (1,2,4,8,16,32) if n <= args.max_facts]
                 facts = levels[min(len(levels)-1, step * len(levels) // args.steps)] if args.curriculum else args.max_facts
                 q = min(args.queries, facts)
                 if q == 1:
@@ -115,7 +115,7 @@ def main():
             elapsed = time.perf_counter() - started
             model.eval()
             with torch.no_grad():
-                for facts in (1, 2, 4, 8, 16):
+                for facts in ((1, 2, 4, 8, 16, 32) if args.max_facts == 32 else (1, 2, 4, 8, 16)):
                     val = torch.Generator().manual_seed(10000 + seed)
                     correct = 0
                     for _ in range(8):
