@@ -35,11 +35,23 @@ def exhaustive_recall(model, seed, facts, device, tables=32):
             "position_correct": hits.sum(0).tolist()}
 
 
+def shared_query_logits(model, x, q):
+    """Compute each table prefix once; gradients sum through expanded states."""
+    if q == 1:
+        return model(x)[0][:, -1]
+    tables = x.shape[0] // q
+    _, state = model(x.reshape(tables, q, -1)[:, 0, :-1])
+    expanded = tuple(tuple(None if v is None else v.repeat_interleave(q, dim=0)
+                           for v in layer) for layer in state)
+    return model(x[:, -1:], expanded)[0][:, -1]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--steps", type=int, default=300)
     p.add_argument("--device", default="cpu")
     p.add_argument("--curriculum", action="store_true")
+    p.add_argument("--shared-prefix", action="store_true")
     p.add_argument("--queries", type=int, default=1, help="Queries per independently sampled table; fixed total queries per update")
     p.add_argument("--max-facts", type=int, choices=(4,8,16), default=4)
     args = p.parse_args()
@@ -71,8 +83,8 @@ def main():
                     x = torch.cat((prefix[:, None, :].expand(-1, q, -1), keys.gather(1, indices).unsqueeze(-1)), -1).flatten(0, 1)
                     y = values.gather(1, indices).flatten()
                 opt.zero_grad()
-                logits, _ = model(x.to(args.device))
-                loss = torch.nn.functional.cross_entropy(logits[:, -1], y.to(args.device))
+                logits = shared_query_logits(model, x.to(args.device), q if args.shared_prefix else 1)
+                loss = torch.nn.functional.cross_entropy(logits, y.to(args.device))
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
                 opt.step()
@@ -87,7 +99,7 @@ def main():
                         correct += int((logits[:, -1].argmax(-1).cpu() == y).sum())
                     print(json.dumps({"seed": seed, "mode": mode, "stateless": control,
                                       "facts": facts, "correct": correct, "total": 256,
-                                      "steps": args.steps, "curriculum": args.curriculum, "max_facts": args.max_facts, "queries": args.queries,
+                                      "steps": args.steps, "curriculum": args.curriculum, "max_facts": args.max_facts, "queries": args.queries, "shared_prefix": args.shared_prefix,
                                       **exhaustive_recall(model, seed, facts, args.device)}), flush=True)
 
 
