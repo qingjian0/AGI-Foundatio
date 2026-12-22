@@ -4,6 +4,7 @@ on:
     branches: [research/anc-stage-acceptance-20261222, integration/anc-unified-20261222]
     paths:
       - 'scripts/train_anc_local.py'
+      - 'scripts/anc_corpus_compete.py'
       - 'src/agi_ai/anc*.py'
       - 'tests/test_anc*.py'
       - 'src/agi_ai/anc*error_bounds.py'
@@ -83,3 +84,27 @@ jobs:
               done
             done
           done
+
+      - run: |
+          export PYTHONPATH=src:.
+          python -m scripts.anc_corpus_compete --unified --text /tmp/anc-smoke.txt --output /tmp/anc-unified --width 16 --layers 2 --group-dim 4 --memory-dim 4 --length 16 --batch 2 --steps 2
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path('/tmp/anc-unified')
+          rows = json.loads((root/'results.json').read_text())
+          summary = json.loads((root/'summary.json').read_text())
+          assert len(rows) == 12 and len(summary) == 4
+          assert len({(r['backend'],r['memory_backend'],r['seed']) for r in rows}) == 12
+          assert len({r['corpus_sha256'] for r in rows}) == 1
+          assert len({r['parameters'] for r in rows}) == 1
+          assert all(r['training_tokens'] == 64 and r['step'] == 2 for r in rows)
+          assert all(Path(r['checkpoint']).is_file() for r in rows)
+          assert all(sorted(v['seeds']) == [17,29,43] for v in summary.values())
+          print('matched-budget competition evidence PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anc-unified-smoke-evidence
+          path: /tmp/anc-unified/
+          retention-days: 7
