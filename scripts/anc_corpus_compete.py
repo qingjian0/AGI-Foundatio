@@ -35,7 +35,7 @@ def main():
     for seed in ((args.seed,) if args.seed is not None else (17, 29, 43)):
         variants = [( "scalable", b, m) for b in ("autograd", "certified-adjoint") for m in ("serial", "chunked")] if args.unified else [(a,"autograd","serial") for a in ((args.architecture,) if args.architecture else ("base","integral","affine","stable"))]
         if args.ridge_competition:
-            variants = [("scalable", "autograd", m) for m in ("serial", "rls", "diagonal", "diagonal-chunked")]
+            variants = [("scalable", "autograd", m) for m in ("serial", "chunked", "rls", "diagonal", "diagonal-chunked")]
         for arch, backend, memory in variants:
             checkpoint = out / f"{arch}-{backend}-{memory}-{seed}.pt"
             cmd = [sys.executable, "-m", "scripts.train_anc_local",
