@@ -49,6 +49,7 @@ def shared_query_logits(model, x, q):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--memory-dim", type=int, default=8)
     p.add_argument("--memory-kind", choices=("stable","rls"), default="stable")
     p.add_argument("--steps", type=int, default=300)
     p.add_argument("--device", default="cpu")
@@ -66,7 +67,7 @@ def main():
             control = mode == "stateless"
             torch.manual_seed(seed)
             rng = torch.Generator().manual_seed(seed)
-            model = ScalableANC(32, 2, 8, 0 if mode == "none" else 8).use_serial_adjoint().to(args.device)
+            model = ScalableANC(32, 2, 8, 0 if mode == "none" else args.memory_dim).use_serial_adjoint().to(args.device)
             for block in model.blocks:
                 if block.memory is not None:
                     block.memory.stateless_control = control
@@ -77,9 +78,9 @@ def main():
                     if mode == 'none':
                         assert mem is None
                     elif args.memory_kind == 'rls' and mode == 'full':
-                        assert mem.shape == (1, 8, 16) and mem.dtype == torch.float64
+                        assert mem.shape == (1, args.memory_dim, 2 * args.memory_dim) and mem.dtype == torch.float64
                     else:
-                        assert mem.shape == (1, 8, 8) and mem.dtype == torch.float32
+                        assert mem.shape == (1, args.memory_dim, args.memory_dim) and mem.dtype == torch.float32
             opt = torch.optim.AdamW(model.parameters(), lr=0.003)
             supervised = processed = sampled_tables = 0
             if args.device.startswith("cuda"):
@@ -121,6 +122,9 @@ def main():
                         logits, _ = model(x.to(args.device))
                         correct += int((logits[:, -1].argmax(-1).cpu() == y).sum())
                     print(json.dumps({"seed": seed, "mode": mode, "memory_kind": args.memory_kind if mode == "full" else mode, "stateless": control,
+                                      "memory_dim": args.memory_dim if mode != "none" else 0,
+                                      "parameters": sum(p.numel() for p in model.parameters()),
+                                      "state_bytes": sum(m.numel()*m.element_size() for _,m in probe if m is not None),
                                       "facts": facts, "correct": correct, "total": 256,
                                       "steps": args.steps, "curriculum": args.curriculum, "max_facts": args.max_facts, "queries": args.queries, "shared_prefix": args.shared_prefix,
                                       "fixed_tables": args.fixed_tables, "supervised_queries": supervised,
