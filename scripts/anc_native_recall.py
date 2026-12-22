@@ -1,6 +1,7 @@
 """Controlled native associative recall, random initialization, no slot oracle."""
 import argparse
 import json
+import time
 import torch
 from agi_ai.anc_scalable import ScalableANC
 
@@ -52,6 +53,7 @@ def main():
     p.add_argument("--device", default="cpu")
     p.add_argument("--curriculum", action="store_true")
     p.add_argument("--shared-prefix", action="store_true")
+    p.add_argument("--fixed-tables", action="store_true", help="Preserve 16 independent tables per update")
     p.add_argument("--queries", type=int, default=1, help="Queries per independently sampled table; fixed total queries per update")
     p.add_argument("--max-facts", type=int, choices=(4,8,16), default=4)
     args = p.parse_args()
@@ -68,6 +70,10 @@ def main():
                 if block.memory is not None:
                     block.memory.stateless_control = control
             opt = torch.optim.AdamW(model.parameters(), lr=0.003)
+            supervised = processed = sampled_tables = 0
+            if args.device.startswith("cuda"):
+                torch.cuda.synchronize()
+            started = time.perf_counter()
             for step in range(args.steps):
                 levels = [n for n in (1,2,4,8,16) if n <= args.max_facts]
                 facts = levels[min(len(levels)-1, step * len(levels) // args.steps)] if args.curriculum else args.max_facts
@@ -75,19 +81,25 @@ def main():
                 if q == 1:
                     x, y = sample(rng, 16, facts)
                 else:
-                    tables = 16 // q
+                    tables = 16 if args.fixed_tables else 16 // q
                     keys = torch.rand(tables, 32, generator=rng).argsort(dim=1)[:, :facts] + 1
                     values = torch.randint(64, 96, (tables, facts), generator=rng)
                     indices = torch.rand(tables, facts, generator=rng).argsort(dim=1)[:, :q]
                     prefix = torch.cat((torch.stack((keys, values), -1).flatten(1), torch.full((tables, 1), 127)), 1)
                     x = torch.cat((prefix[:, None, :].expand(-1, q, -1), keys.gather(1, indices).unsqueeze(-1)), -1).flatten(0, 1)
                     y = values.gather(1, indices).flatten()
+                supervised += x.shape[0]
+                sampled_tables += x.shape[0] // q
+                processed += (x.shape[0] // q) * (x.shape[1] - 1) + x.shape[0] if args.shared_prefix else x.numel()
                 opt.zero_grad()
                 logits = shared_query_logits(model, x.to(args.device), q if args.shared_prefix else 1)
                 loss = torch.nn.functional.cross_entropy(logits, y.to(args.device))
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
                 opt.step()
+            if args.device.startswith("cuda"):
+                torch.cuda.synchronize()
+            elapsed = time.perf_counter() - started
             model.eval()
             with torch.no_grad():
                 for facts in (1, 2, 4, 8, 16):
@@ -100,6 +112,9 @@ def main():
                     print(json.dumps({"seed": seed, "mode": mode, "stateless": control,
                                       "facts": facts, "correct": correct, "total": 256,
                                       "steps": args.steps, "curriculum": args.curriculum, "max_facts": args.max_facts, "queries": args.queries, "shared_prefix": args.shared_prefix,
+                                      "fixed_tables": args.fixed_tables, "supervised_queries": supervised,
+                                      "sampled_tables": sampled_tables, "processed_tokens": processed,
+                                      "training_seconds": elapsed,
                                       **exhaustive_recall(model, seed, facts, args.device)}), flush=True)
 
 
