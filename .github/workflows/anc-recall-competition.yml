@@ -1,0 +1,50 @@
+name: ANC native recall competition
+on:
+  push:
+    branches: [integration/anc-unified-20261222]
+    paths: ['.github/workflows/anc-recall-competition.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recall:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        strategy: [single, shared, dense]
+    env:
+      PYTHONPATH: src:.
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+      - run: |
+          set -o pipefail
+          case "${{ matrix.strategy }}" in
+            single) flags="--queries 1";;
+            shared) flags="--queries 16 --shared-prefix";;
+            dense) flags="--queries 16 --shared-prefix --fixed-tables";;
+          esac
+          python -m scripts.anc_native_recall --steps 300 --max-facts 16 $flags | tee recall.jsonl
+          python - <<'PY'
+          import json
+          rows=[json.loads(line) for line in open('recall.jsonl')]
+          assert len(rows)==45
+          assert len({(r['seed'],r['mode'],r['facts']) for r in rows})==45
+          for r in rows:
+              assert r['exhaustive_total']==32*r['facts']
+              assert sum(r['position_correct'])==r['exhaustive_correct']
+              assert 0<=r['perfect_tables']<=32
+              assert r['training_seconds']>0
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recall-${{ matrix.strategy }}
+          path: recall.jsonl
+          retention-days: 7
