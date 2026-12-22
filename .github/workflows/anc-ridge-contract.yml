@@ -16,4 +16,4 @@ jobs:
           python-version: '3.11'
       - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
       - run: pip install pytest
-      - run: PYTHONPATH=src OMP_NUM_THREADS=1 python -m pytest -q tests/test_anc_ridge_model.py
+      - run: PYTHONPATH=src OMP_NUM_THREADS=1 python -m pytest -q tests/test_anc_ridge_model.py tests/test_anc_gdn2_equivalence.py
