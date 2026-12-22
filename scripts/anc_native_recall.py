@@ -121,7 +121,8 @@ def main():
                 temporary = target.with_suffix(".tmp")
                 torch.save({"model": model.state_dict(), "optimizer": opt.state_dict(),
                             "seed": seed, "mode": mode, "step": args.steps,
-                            "config": vars(args), "rng": rng.get_state(),
+                            "config": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
+                            "rng": rng.get_state(),
                             "torch_rng": torch.get_rng_state(),
                             "cuda_rng": torch.cuda.get_rng_state_all() if args.device.startswith("cuda") else None}, temporary)
                 temporary.replace(target)
