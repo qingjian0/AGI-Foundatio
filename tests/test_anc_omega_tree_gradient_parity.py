@@ -131,3 +131,27 @@ def test_serial_adjoint_input_weight_and_initial_gradients(length, dtype, newton
             assert got is None
         else:
             torch.testing.assert_close(got, want, rtol=2e-5, atol=2e-6)
+
+
+@pytest.mark.parametrize("seed", [17, 29, 43])
+def test_certified_optimizer_96_steps(seed):
+    torch.set_num_threads(1)
+    torch.manual_seed(seed)
+    reference = ANCOmegaModel(_candidate(), activation_checkpoint_chunk_size=None).double()
+    candidate = copy.deepcopy(reference).use_tree_adjoint(
+        True, newton=True, certified=True)
+    optimizers = [torch.optim.AdamW(m.parameters(), lr=1e-3) for m in (reference,candidate)]
+    for step in range(96):
+        tokens = torch.randint(0,256,(2,7))
+        targets = torch.randint(0,256,(2,7))
+        losses = []
+        for model, optimizer in zip((reference,candidate),optimizers):
+            optimizer.zero_grad(set_to_none=True)
+            logits = model(tokens)
+            loss = F.cross_entropy(logits.reshape(-1,256),targets.flatten())
+            loss.backward()
+            optimizer.step()
+            losses.append(loss.detach())
+        torch.testing.assert_close(losses[0],losses[1],rtol=0,atol=1e-9)
+        for a,b in zip(reference.parameters(),candidate.parameters(),strict=True):
+            torch.testing.assert_close(a,b,rtol=0,atol=1e-9)
