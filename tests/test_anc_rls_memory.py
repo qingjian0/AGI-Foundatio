@@ -58,3 +58,27 @@ def test_rls_correlated_long_stream(dtype,ridge,noise):
     tol=2e-3 if dtype==torch.float32 else 1e-9
     torch.testing.assert_close(m.double(),expected,atol=tol,rtol=0)
     torch.testing.assert_close(p.double(),inverse,atol=tol,rtol=0)
+
+
+@pytest.mark.parametrize("seed",[17,29,43])
+@pytest.mark.parametrize("length",[7,33])
+def test_integrated_rls_stream(seed,length):
+    from agi_ai.anc_scalable import ScalableANC
+    torch.manual_seed(seed)
+    model=ScalableANC(16,2,4,4).double().use_serial_adjoint()
+    for block in model.blocks:
+        block.memory.rls_memory=True
+    x=torch.randint(0,256,(2,length))
+    full,state=model(x)
+    first,s=model(x[:,:3])
+    second,end=model(x[:,3:],s)
+    torch.testing.assert_close(torch.cat((first,second),1),full,atol=1e-9,rtol=0)
+    for a,b in zip(state,end):
+        for u,v in zip(a,b):
+            torch.testing.assert_close(u,v,atol=1e-9,rtol=0)
+    params=tuple(model.parameters())
+    g=torch.autograd.grad(full.square().mean(),params)
+    h=torch.autograd.grad(torch.cat((first,second),1).square().mean(),params)
+    for a,b in zip(g,h):
+        assert torch.isfinite(a).all()
+        torch.testing.assert_close(a,b,atol=1e-9,rtol=0)
