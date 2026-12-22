@@ -23,10 +23,10 @@ def exhaustive_recall(model, seed, facts, device, tables=32):
     values = torch.randint(64, 96, (tables, facts), generator=rng)
     prefix = torch.cat((torch.stack((keys, values), -1).flatten(1),
                         torch.full((tables, 1), 127)), 1)
+    _, state = model(prefix.to(device))
     correct = []
     for i in range(facts):
-        seq = torch.cat((prefix, keys[:, i:i+1]), 1)
-        logits, _ = model(seq.to(device))
+        logits, _ = model(keys[:, i:i+1].to(device), state)
         correct.append(logits[:, -1].argmax(-1).cpu() == values[:, i])
     hits = torch.stack(correct, 1)
     return {"exhaustive_correct": int(hits.sum()),
