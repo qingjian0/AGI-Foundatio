@@ -52,7 +52,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--checkpoint-dir", type=Path, default=None)
     p.add_argument("--memory-dim", type=int, default=8)
-    p.add_argument("--memory-kind", choices=("stable","rls","residual"), default="stable")
+    p.add_argument("--memory-kind", choices=("stable","rls","residual","diagonal"), default="stable")
     p.add_argument("--steps", type=int, default=300)
     p.add_argument("--device", default="cpu")
     p.add_argument("--curriculum", action="store_true")
@@ -74,12 +74,15 @@ def main():
                 if block.memory is not None:
                     block.memory.stateless_control = control
                     block.memory.rls_memory = args.memory_kind == 'rls' and mode == 'full'
+                    block.memory.diagonal_memory = args.memory_kind == 'diagonal' and mode == 'full'
                     block.memory.residual_write = args.memory_kind == 'residual' and mode == 'full'
             with torch.no_grad():
                 _, probe = model(torch.zeros(1, 2, dtype=torch.long, device=args.device))
                 for block, (_, mem) in zip(model.blocks, probe, strict=True):
                     if mode == 'none':
                         assert mem is None
+                    elif args.memory_kind == 'diagonal' and mode == 'full':
+                        assert mem.shape == (1, args.memory_dim, args.memory_dim + 1) and mem.dtype == torch.float64
                     elif args.memory_kind == 'rls' and mode == 'full':
                         assert mem.shape == (1, args.memory_dim, 2 * args.memory_dim) and mem.dtype == torch.float64
                     else:
