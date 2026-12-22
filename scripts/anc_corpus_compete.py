@@ -16,6 +16,7 @@ def main():
     p.add_argument("--architecture", choices=("base", "integral", "affine", "stable", "scalable"))
     p.add_argument("--unified", action="store_true")
     p.add_argument("--ridge-competition", action="store_true")
+    p.add_argument("--frontier-competition", action="store_true")
     p.add_argument("--width", type=int, default=128)
     p.add_argument("--layers", type=int, default=4)
     p.add_argument("--group-dim", type=int, default=8)
@@ -25,9 +26,9 @@ def main():
     p.add_argument("--length", type=int, default=128)
     p.add_argument("--batch", type=int, default=4)
     args = p.parse_args()
-    if args.unified and args.ridge_competition:
+    if sum((args.unified, args.ridge_competition, args.frontier_competition)) > 1:
         p.error("select one competition suite")
-    if (args.unified or args.ridge_competition) and args.architecture not in (None, "scalable"):
+    if (args.unified or args.ridge_competition or args.frontier_competition) and args.architecture not in (None, "scalable"):
         p.error("--unified requires scalable architecture")
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=False)
@@ -36,6 +37,8 @@ def main():
         variants = [( "scalable", b, m) for b in ("autograd", "certified-adjoint") for m in ("serial", "chunked")] if args.unified else [(a,"autograd","serial") for a in ((args.architecture,) if args.architecture else ("base","integral","affine","stable"))]
         if args.ridge_competition:
             variants = [("scalable", "autograd", m) for m in ("serial", "chunked", "rls", "diagonal", "diagonal-chunked")]
+        if args.frontier_competition:
+            variants = [("scalable", b, m) for b in ("autograd", "certified-adjoint") for m in ("chunked", "diagonal-chunked")]
         for arch, backend, memory in variants:
             checkpoint = out / f"{arch}-{backend}-{memory}-{seed}.pt"
             cmd = [sys.executable, "-m", "scripts.train_anc_local",
