@@ -114,7 +114,7 @@ def main():
         if args.streaming and args.architecture != "scalable":
             parser.error("streaming requires scalable architecture")
         if args.streaming:
-            contract += ("streaming-v1",)
+            contract += ("streaming-v2",)
         state = None
         cursor = 0
         step = 0
@@ -182,6 +182,7 @@ def main():
         initial = evaluate()
         model.train()
         started = time.perf_counter()
+        trained_bytes = 0
         for _ in range(args.steps):
             optimizer.zero_grad(set_to_none=True)
             if args.streaming:
@@ -189,20 +190,22 @@ def main():
                 lane = split // args.batch
                 if lane <= args.length:
                     raise ValueError("streaming lanes too short")
-                if cursor + args.length >= lane:
+                if cursor >= lane - 1:
                     cursor = 0
                     state = None
-                tokens = windows([i * lane + cursor for i in range(args.batch)]).to(args.device)
+                span = min(args.length, lane - 1 - cursor)
+                tokens = torch.tensor([list(data[i * lane + cursor:i * lane + cursor + span + 1]) for i in range(args.batch)], dtype=torch.long, device=args.device)
                 logits, state = model(tokens[:, :-1], state)
                 loss = F.cross_entropy(logits.flatten(0, 1), tokens[:, 1:].reshape(-1))
                 state = detach_state(state)
-                cursor += args.length
+                cursor += span
             else:
                 starts = torch.randint(split - args.length, (args.batch,), generator=rng)
                 tokens = windows(starts)
                 loss = loss_for(tokens)
             if not torch.isfinite(loss):
                 raise FloatingPointError("nonfinite training loss")
+            trained_bytes += tokens[:, 1:].numel()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
             optimizer.step()
@@ -217,7 +220,7 @@ def main():
                       "memory_block_size": args.memory_block_size, "stateless_memory": args.stateless_memory,
                       "parameters": sum(p.numel() for p in model.parameters()), "validation_initial_nats": initial,
                       "validation_final_nats": final, "validation_final_bits_per_byte": final / math.log(2),
-                      "training_bytes_per_second": args.steps * args.batch * args.length / max(elapsed, 1e-9),
+                      "training_bytes_per_second": trained_bytes / max(elapsed, 1e-9),
                       "corpus_sha256": digest, "eval_sha256": eval_digest}))
 
 
