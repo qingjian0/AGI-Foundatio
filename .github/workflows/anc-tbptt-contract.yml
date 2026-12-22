@@ -16,4 +16,4 @@ jobs:
           python-version: '3.11'
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install pytest
-      - run: PYTHONPATH=src python -m pytest -v tests/test_anc_tbptt.py
+      - run: PYTHONPATH=src python -m pytest -v tests/test_anc_tbptt.py tests/test_anc_tbptt_resume.py
