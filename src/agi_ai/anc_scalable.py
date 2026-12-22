@@ -12,6 +12,7 @@ class ANCBlock(nn.Module):
         self.groups = width // group_dim
         self.group_dim = group_dim
         self.serial_adjoint = False
+        self.certified_adjoint = False
         self.norm = nn.LayerNorm(width)
         self.input = nn.Linear(width, width)
         self.recurrent = nn.Parameter(torch.randn(self.groups, group_dim, group_dim) * 0.08)
@@ -26,7 +27,10 @@ class ANCBlock(nn.Module):
         if not t:
             return x, (h, mem)
         u = self.input(self.norm(x)).reshape(b, t, self.groups, self.group_dim)
-        if self.serial_adjoint:
+        if self.certified_adjoint:
+            states, h = tree_adjoint_scan(u, self.recurrent, h,
+                                          newton=True, certified=True)
+        elif self.serial_adjoint:
             states, h = tree_adjoint_scan(u, self.recurrent, h,
                                           newton=False, serial_backward=True)
         else:
@@ -66,6 +70,13 @@ class ScalableANC(nn.Module):
     def use_serial_adjoint(self, enabled=True):
         for block in self.blocks:
             block.serial_adjoint = enabled
+            block.certified_adjoint = False
+        return self
+
+    def use_certified_adjoint(self, enabled=True):
+        for block in self.blocks:
+            block.certified_adjoint = enabled
+            block.serial_adjoint = False
         return self
 
     def use_memory_backend(self, backend="serial", block_size=32):
