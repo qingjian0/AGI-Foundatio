@@ -127,3 +127,27 @@ def test_rls_random_boundaries(seed):
     params=(x,*model.parameters())
     for a,b in zip(torch.autograd.grad(y.square().mean(),params),torch.autograd.grad(joined.square().mean(),params)):
         torch.testing.assert_close(a,b,atol=1e-9,rtol=0)
+
+
+@pytest.mark.parametrize("seed",[17,29,43])
+@pytest.mark.parametrize("backend",["affine","chunked"])
+def test_residual_backend_parity(seed,backend):
+    import copy
+    from agi_ai.anc_stable_memory import StableMemory
+    torch.manual_seed(seed)
+    a=StableMemory(16,8,5).double()
+    a.residual_write=True
+    b=copy.deepcopy(a)
+    b.parallel_scan=backend=="affine"
+    b.chunked_scan=backend=="chunked"
+    b.chunk_size=4
+    x=torch.randn(2,33,16,dtype=torch.float64,requires_grad=True)
+    s=torch.randn(2,8,5,dtype=torch.float64,requires_grad=True)
+    y,u=a(x,s)
+    z,v=b(x,s)
+    torch.testing.assert_close(y,z,atol=1e-9,rtol=0)
+    torch.testing.assert_close(u,v,atol=1e-9,rtol=0)
+    ga=torch.autograd.grad(y.square().mean()+u.square().mean(),(x,s,*a.parameters()))
+    gb=torch.autograd.grad(z.square().mean()+v.square().mean(),(x,s,*b.parameters()))
+    for p,q in zip(ga,gb):
+        torch.testing.assert_close(p,q,atol=1e-9,rtol=0)
