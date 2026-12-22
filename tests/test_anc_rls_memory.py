@@ -30,3 +30,23 @@ def test_rls_exact(seed,length):
     torch.testing.assert_close(torch.cat((first,second),1),reads,atol=1e-9,rtol=0)
     for a,b in zip(state,(m,p),strict=True):
         torch.testing.assert_close(a,b,atol=1e-9,rtol=0)
+
+
+@pytest.mark.parametrize("dtype", [torch.float32,torch.float64])
+@pytest.mark.parametrize("ridge", [0.1,1.0])
+@pytest.mark.parametrize("noise", [0.0,1e-4,0.1])
+def test_rls_correlated_long_stream(dtype,ridge,noise):
+    rng=torch.Generator().manual_seed(71)
+    base=torch.randn(2,1,8,generator=rng,dtype=dtype)
+    k=base+noise*torch.randn(2,1024,8,generator=rng,dtype=dtype)
+    v=torch.randn(2,1024,5,generator=rng,dtype=dtype)
+    q=torch.randn(2,1024,8,generator=rng,dtype=dtype)
+    reads,(m,p)=rls_scan(k,v,q,ridge=ridge)
+    a=k.double()
+    c=ridge*torch.eye(8,dtype=torch.float64)+a.transpose(-1,-2)@a
+    expected=torch.linalg.solve(c,a.transpose(-1,-2)@v.double())
+    assert torch.isfinite(reads).all()
+    assert torch.linalg.eigvalsh(p.double()).min()>0
+    tol=2e-3 if dtype==torch.float32 else 1e-9
+    torch.testing.assert_close(m.double(),expected,atol=tol,rtol=0)
+    torch.testing.assert_close(p.double(),torch.linalg.inv(c),atol=tol,rtol=0)
