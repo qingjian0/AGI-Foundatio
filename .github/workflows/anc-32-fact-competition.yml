@@ -1,0 +1,60 @@
+name: ANC 32 fact competition
+on:
+  push:
+    branches: [integration/anc-unified-20261222]
+    paths: ['.github/workflows/anc-32-fact-competition.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recall:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        strategy: [dense]
+        memory: [stable, rls]
+        dim: [32]
+        steps: [10000]
+        curriculum: [staged]
+    env:
+      PYTHONPATH: src:.
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+      - run: |
+          set -o pipefail
+          case "${{ matrix.strategy }}" in
+            single) flags="--queries 1";;
+            shared) flags="--queries 16 --shared-prefix";;
+            dense) flags="--queries 32 --shared-prefix --fixed-tables";;
+          esac
+          if [ "${{ matrix.curriculum }}" = staged ]; then flags="$flags --curriculum"; fi
+          python -m scripts.anc_native_recall --steps ${{ matrix.steps }} --max-facts 32 --memory-kind ${{ matrix.memory }} --memory-dim ${{ matrix.dim }} $flags | tee recall.jsonl
+          python - <<'PY'
+          import json
+          rows=[json.loads(line) for line in open('recall.jsonl')]
+          assert len(rows)==54
+          assert all(r['memory_dim']==(0 if r['mode']=='none' else ${{ matrix.dim }}) for r in rows)
+          for r in rows:
+              if r['mode']=='full' and r['facts']==32:
+                  print('PERFECT_RECALL_GATE',r['seed'],r['exhaustive_correct']==r['exhaustive_total'] and r['perfect_tables']==r['tables'])
+          assert all(r['memory_kind']==('${{ matrix.memory }}' if r['mode']=='full' else r['mode']) for r in rows)
+          assert len({(r['seed'],r['mode'],r['facts']) for r in rows})==54
+          for r in rows:
+              assert r['exhaustive_total']==32*r['facts']
+              assert sum(r['position_correct'])==r['exhaustive_correct']
+              assert 0<=r['perfect_tables']<=32
+              assert r['training_seconds']>0
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recall-${{ matrix.dim }}-${{ matrix.memory }}-${{ matrix.strategy }}-${{ matrix.curriculum }}
+          path: recall.jsonl
+          retention-days: 7
