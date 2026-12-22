@@ -173,7 +173,7 @@ def _prefix(a, b):
 
 
 @torch.no_grad()
-def newton_states(x, w, h0, budget=5):
+def newton_states(x, w, h0, budget=5, *, local_certificate=False):
     """Bound state error by residual/(1-rho) in real arithmetic only.
 
     Per-chunk first-order training approximation. Dense Jacobians require
@@ -193,6 +193,11 @@ def newton_states(x, w, h0, budget=5):
             residual = f - h
             if bool((rho < 1) & (residual.abs().amax() <= tolerance * (1 - rho))):
                 return h, True
+            if local_certificate:
+                from .anc_local_state_bounds import local_state_bounds
+                bound = local_state_bounds(x, w, h0, h)
+                if bool(torch.isfinite(bound).all() & (bound.amax() <= tolerance)):
+                    return h, True
             if iteration < budget:
                 jac = (1 - f.square()).unsqueeze(-1) * w
                 delta = _prefix(jac.transpose(0, 1), residual.transpose(0, 1).unsqueeze(-1))
