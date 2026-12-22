@@ -26,6 +26,7 @@ def main():
     p.add_argument("--length", type=int, default=128)
     p.add_argument("--batch", type=int, default=4)
     p.add_argument("--memory-block-size", type=int, default=32)
+    p.add_argument("--memory-filter", choices=("serial", "chunked", "rls", "diagonal", "diagonal-chunked"))
     p.add_argument("--backend-filter", choices=("autograd", "certified-adjoint", "serial-adjoint"))
     args = p.parse_args()
     if sum((args.unified, args.ridge_competition, args.frontier_competition)) > 1:
@@ -45,6 +46,10 @@ def main():
             variants = [v for v in variants if v[1] == args.backend_filter]
             if not variants:
                 p.error("backend filter matches no candidate")
+        if args.memory_filter:
+            variants = [v for v in variants if v[2] == args.memory_filter]
+            if not variants:
+                p.error("memory filter matches no candidate")
         for arch, backend, memory in variants:
             checkpoint = out / f"{arch}-{backend}-{memory}-{seed}.pt"
             cmd = [sys.executable, "-m", "scripts.train_anc_local",
