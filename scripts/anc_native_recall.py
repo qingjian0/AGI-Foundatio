@@ -126,6 +126,13 @@ def main():
                             "torch_rng": torch.get_rng_state(),
                             "cuda_rng": torch.cuda.get_rng_state_all() if args.device.startswith("cuda") else None}, temporary)
                 temporary.replace(target)
+                restored = torch.load(target, map_location="cpu", weights_only=True)
+                assert restored["step"] == args.steps
+                assert restored["seed"] == seed and restored["mode"] == mode
+                for name, tensor in model.state_dict().items():
+                    assert torch.equal(tensor.detach().cpu(), restored["model"][name]), name
+                assert torch.equal(restored["rng"], rng.get_state())
+                del restored
             model.eval()
             with torch.no_grad():
                 for facts in ((1, 2, 4, 8, 16, 32) if args.max_facts == 32 else (1, 2, 4, 8, 16)):
