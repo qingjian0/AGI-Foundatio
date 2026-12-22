@@ -173,3 +173,26 @@ def test_diagonal_ridge_reference(seed,length):
     torch.testing.assert_close(torch.cat((first,last),1),a,atol=1e-10,rtol=0)
     for x,y in zip(state,end,strict=True):
         torch.testing.assert_close(x,y,atol=1e-10,rtol=0)
+
+@pytest.mark.parametrize("seed", [17,29,43])
+@pytest.mark.parametrize("length", [1,33,129])
+def test_diagonal_chunk_parity(seed,length):
+    from agi_ai.anc_rls_memory import diagonal_ridge_scan, diagonal_ridge_chunk
+    torch.manual_seed(seed)
+    k,v,q = [torch.randn(2,length,d,dtype=torch.float64,requires_grad=True) for d in (8,5,8)]
+    h = torch.randn(2,8,5,dtype=torch.float64,requires_grad=True)
+    d = torch.rand(2,8,dtype=torch.float64,requires_grad=True)+.1
+    a,sa = diagonal_ridge_scan(k,v,q,(h,d))
+    chunks=[]
+    sb=(h,d)
+    for start in range(0,length,16):
+        b,sb=diagonal_ridge_chunk(k[:,start:start+16],v[:,start:start+16],q[:,start:start+16],sb)
+        chunks.append(b)
+    b=torch.cat(chunks,1)
+    torch.testing.assert_close(a,b,atol=1e-10,rtol=0)
+    for x,y in zip(sa,sb,strict=True):
+        torch.testing.assert_close(x,y,atol=1e-10,rtol=0)
+    la=a.square().sum()+sum(x.square().sum() for x in sa)
+    lb=b.square().sum()+sum(x.square().sum() for x in sb)
+    for x,y in zip(torch.autograd.grad(la,(k,v,q,h,d)),torch.autograd.grad(lb,(k,v,q,h,d)),strict=True):
+        torch.testing.assert_close(x,y,atol=1e-8,rtol=1e-10)
