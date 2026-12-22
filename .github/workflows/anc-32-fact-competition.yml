@@ -36,10 +36,12 @@ jobs:
             dense) flags="--queries 32 --shared-prefix --fixed-tables";;
           esac
           if [ "${{ matrix.curriculum }}" = staged ]; then flags="$flags --curriculum"; fi
-          python -m scripts.anc_native_recall --steps ${{ matrix.steps }} --max-facts 32 --memory-kind ${{ matrix.memory }} --memory-dim ${{ matrix.dim }} $flags | tee recall.jsonl
+          python -m scripts.anc_native_recall --steps ${{ matrix.steps }} --max-facts 32 --memory-kind ${{ matrix.memory }} --memory-dim ${{ matrix.dim }} $flags --checkpoint-dir checkpoints | tee recall.jsonl
           python - <<'PY'
           import json
           rows=[json.loads(line) for line in open('recall.jsonl')]
+          from pathlib import Path
+          assert len(list(Path('checkpoints').glob('*.pt')))==9
           assert len(rows)==54
           assert all(r['memory_dim']==(0 if r['mode']=='none' else ${{ matrix.dim }}) for r in rows)
           for r in rows:
@@ -56,5 +58,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: recall-${{ matrix.dim }}-${{ matrix.memory }}-${{ matrix.strategy }}-${{ matrix.curriculum }}
-          path: recall.jsonl
+          path: |
+            recall.jsonl
+            checkpoints/
           retention-days: 7
