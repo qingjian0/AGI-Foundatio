@@ -49,3 +49,21 @@ def diagonal_ridge_scan(keys, values, queries, state=None, ridge=0.1):
         cross = cross + k.unsqueeze(-1)*v.unsqueeze(-2)
         reads.append(((q/diagonal).unsqueeze(-2) @ cross).squeeze(-2).to(values.dtype))
     return (torch.stack(reads,1) if reads else values[:,:0]), (cross,diagonal)
+
+def diagonal_ridge_chunk(keys, values, queries, state=None, ridge=0.1):
+    """Associative sufficient statistics; vectorized causal chunk reference."""
+    if ridge <= 0:
+        raise ValueError("ridge must be positive")
+    b,t,d = keys.shape
+    if state is None:
+        cross = keys.new_zeros(b,d,values.shape[-1],dtype=torch.float64)
+        diagonal = keys.new_full((b,d),ridge,dtype=torch.float64)
+    else:
+        cross,diagonal = state
+    if t == 0:
+        return values[:,:0], (cross,diagonal)
+    k,v,q = keys.double(),values.double(),queries.double()
+    ds = diagonal[:,None] + k.square().cumsum(1)
+    hs = cross[:,None] + (k.unsqueeze(-1)*v.unsqueeze(-2)).cumsum(1)
+    reads = ((q/ds).unsqueeze(-2) @ hs).squeeze(-2).to(values.dtype)
+    return reads,(hs[:,-1],ds[:,-1])
