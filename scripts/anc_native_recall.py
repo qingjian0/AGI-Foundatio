@@ -2,6 +2,7 @@
 import argparse
 import json
 import time
+from pathlib import Path
 import torch
 from agi_ai.anc_scalable import ScalableANC
 
@@ -49,6 +50,7 @@ def shared_query_logits(model, x, q):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--checkpoint-dir", type=Path, default=None)
     p.add_argument("--memory-dim", type=int, default=8)
     p.add_argument("--memory-kind", choices=("stable","rls","residual"), default="stable")
     p.add_argument("--steps", type=int, default=300)
@@ -113,6 +115,16 @@ def main():
             if args.device.startswith("cuda"):
                 torch.cuda.synchronize()
             elapsed = time.perf_counter() - started
+            if args.checkpoint_dir is not None:
+                args.checkpoint_dir.mkdir(parents=True, exist_ok=True)
+                target = args.checkpoint_dir / f"{args.memory_kind}-{args.memory_dim}-{seed}-{mode}.pt"
+                temporary = target.with_suffix(".tmp")
+                torch.save({"model": model.state_dict(), "optimizer": opt.state_dict(),
+                            "seed": seed, "mode": mode, "step": args.steps,
+                            "config": vars(args), "rng": rng.get_state(),
+                            "torch_rng": torch.get_rng_state(),
+                            "cuda_rng": torch.cuda.get_rng_state_all() if args.device.startswith("cuda") else None}, temporary)
+                temporary.replace(target)
             model.eval()
             with torch.no_grad():
                 for facts in ((1, 2, 4, 8, 16, 32) if args.max_facts == 32 else (1, 2, 4, 8, 16)):
