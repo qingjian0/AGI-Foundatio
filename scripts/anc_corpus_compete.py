@@ -11,21 +11,32 @@ def main():
     p.add_argument("--text", required=True)
     p.add_argument("--output", required=True)
     p.add_argument("--device", default="cpu")
-    p.add_argument("--architecture", choices=("base", "integral", "affine", "stable"))
+    p.add_argument("--architecture", choices=("base", "integral", "affine", "stable", "scalable"))
+    p.add_argument("--unified", action="store_true")
+    p.add_argument("--width", type=int, default=128)
+    p.add_argument("--layers", type=int, default=4)
+    p.add_argument("--group-dim", type=int, default=8)
+    p.add_argument("--memory-dim", type=int, default=8)
     p.add_argument("--seed", type=int, choices=(17, 29, 43))
     p.add_argument("--steps", type=int, default=100)
     p.add_argument("--length", type=int, default=128)
     p.add_argument("--batch", type=int, default=4)
     args = p.parse_args()
+    if args.unified and args.architecture not in (None, "scalable"):
+        p.error("--unified requires scalable architecture")
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=False)
     results = []
     for seed in ((args.seed,) if args.seed is not None else (17, 29, 43)):
-        for arch in ((args.architecture,) if args.architecture else ("base", "integral", "affine", "stable")):
-            checkpoint = out / f"{arch}-{seed}.pt"
+        variants = [( "scalable", b, m) for b in ("autograd", "certified-adjoint") for m in ("serial", "chunked")] if args.unified else [(a,"autograd","serial") for a in ((args.architecture,) if args.architecture else ("base","integral","affine","stable"))]
+        for arch, backend, memory in variants:
+            checkpoint = out / f"{arch}-{backend}-{memory}-{seed}.pt"
             cmd = [sys.executable, "-m", "scripts.train_anc_local",
                    "--text", args.text, "--checkpoint", str(checkpoint),
                    "--architecture", arch, "--seed", str(seed),
+                   "--backend", backend, "--memory-backend", memory,
+                   "--width", str(args.width), "--layers", str(args.layers),
+                   "--group-dim", str(args.group_dim), "--memory-dim", str(args.memory_dim),
                    "--device", args.device, "--steps", str(args.steps),
                    "--length", str(args.length), "--batch", str(args.batch)]
             run = subprocess.run(cmd, check=True, capture_output=True, text=True)
