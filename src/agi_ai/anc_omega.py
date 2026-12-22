@@ -207,16 +207,17 @@ def newton_states(x, w, h0, budget=5, *, local_certificate=False):
 
 class _TreeAdjoint(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, x, w, h0, newton, serial_backward):
-        h, _ = newton_states(x, w, h0) if newton else grouped_tanh_scan(x, w, h0)
+    def forward(ctx, x, w, h0, newton, serial_backward, certified):
+        h, _ = newton_states(x, w, h0, local_certificate=certified) if newton else grouped_tanh_scan(x, w, h0)
         ctx.serial_backward = serial_backward
-        ctx.save_for_backward(h, w, h0)
+        ctx.certified = certified
+        ctx.save_for_backward(h, w, h0, x) 
         return h
 
     @staticmethod
     @torch.autograd.function.once_differentiable
     def backward(ctx, grad):
-        h, w, h0 = ctx.saved_tensors
+        h, w, h0, x = ctx.saved_tensors
         with torch.autocast(device_type=h.device.type, enabled=False):
             # dx[t] = D[t] (grad[t] + W.T dx[t+1]); shared W across B,T.
             wt = w.to(h.dtype).transpose(-1, -2)
@@ -234,17 +235,29 @@ class _TreeAdjoint(torch.autograd.Function):
                 d = (1 - h.square()).transpose(0, 1).flip(0).unsqueeze(-1)
                 b = d * grad.transpose(0, 1).flip(0).unsqueeze(-1)
                 dx = _prefix(d * wt, b).squeeze(-1).flip(0).transpose(0, 1)
+            if ctx.certified:
+                from .anc_local_state_bounds import local_bidirectional_bounds
+                tol = 1e-11 if h.dtype == torch.float64 else 1e-5
+                bounds = local_bidirectional_bounds(x.to(h.dtype), w.to(h.dtype), h0.to(h.dtype), h, grad.to(h.dtype), dx)
+                if not all(bool(torch.isfinite(v).all() & (v.amax() <= tol)) for v in bounds):
+                    h, _ = grouped_tanh_scan(x, w, h0)
+                    carry = torch.zeros_like(h[:, 0])
+                    rows = []
+                    for state, upstream in zip(reversed(h.unbind(1)), reversed(grad.unbind(1)), strict=True):
+                        carry = (1-state.square()) * (upstream + torch.einsum("gij,bgj->bgi", wt, carry))
+                        rows.append(carry)
+                    dx = torch.stack(rows[::-1], 1)
             prev = torch.cat((h0.to(h.dtype)[:, None], h[:, :-1]), dim=1)
             dw = torch.einsum("btgi,btgj->gij", dx, prev)
             dh0 = torch.einsum("gij,bgj->bgi", wt, dx[:, 0])
-            return dx, dw, dh0, None, None
+            return dx, dw, dh0, None, None, None
 
 
-def tree_adjoint_scan(x, w, h0, *, newton=False, serial_backward=False):
+def tree_adjoint_scan(x, w, h0, *, newton=False, serial_backward=False, certified=False):
     """Serial or bounded Newton forward with a first-order recurrent VJP."""
     if x.size(1) == 0:
         return grouped_tanh_scan(x, w, h0)
-    h = _TreeAdjoint.apply(x, w, h0, newton, serial_backward)
+    h = _TreeAdjoint.apply(x, w, h0, newton, serial_backward, certified)
     return h, h[:, -1]
 
 
