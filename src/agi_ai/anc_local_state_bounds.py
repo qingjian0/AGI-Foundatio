@@ -4,13 +4,16 @@ from .anc_affine_error_scan import affine_prefix_linear
 
 
 @torch.no_grad()
-def _state_geometry(x, w, h0, h, refinements=2):
+def _state_geometry(x, w, h0, h, refinements=2, *, geometry=None):
     if refinements < 0:
         raise ValueError("refinements must be nonnegative")
-    prev = torch.cat((h0[:, None], h[:, :-1]), 1)
-    z = x + torch.einsum("gij,btgj->btgi", w, prev)
-    row = w.abs().sum(-1)
-    residual = (z.tanh()-h).abs().amax(-1)
+    if geometry is None:
+        prev = torch.cat((h0[:, None], h[:, :-1]), 1)
+        z = x + torch.einsum("gij,btgj->btgi", w, prev)
+        row = w.abs().sum(-1)
+        residual = (z.tanh()-h).abs().amax(-1)
+    else:
+        prev, z, row, residual = geometry
     q = row.amax(-1).expand_as(residual)
     e = affine_prefix_linear(q, residual)
     for _ in range(refinements):
