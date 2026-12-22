@@ -25,7 +25,7 @@ def test_shared_query_gradient(seed,q,memory):
         torch.testing.assert_close(p.grad,r.grad,atol=1e-9,rtol=0,msg=name)
 
 @pytest.mark.parametrize("seed", [17,29,43])
-@pytest.mark.parametrize("kind", ["none","stable","stateless","residual","rls"])
+@pytest.mark.parametrize("kind", ["none","stable","stateless","residual","rls","diagonal"])
 @torch.no_grad()
 def test_exhaustive_prefix_reuse(seed,kind):
     from scripts.anc_native_recall import exhaustive_recall
@@ -36,6 +36,7 @@ def test_exhaustive_prefix_reuse(seed,kind):
             block.memory.stateless_control = kind=="stateless"
             block.memory.residual_write = kind=="residual"
             block.memory.rls_memory = kind=="rls"
+            block.memory.diagonal_memory = kind=="diagonal"
     rng = torch.Generator().manual_seed(90000+seed)
     facts, tables = 32, 3
     keys = torch.rand(tables,32,generator=rng).argsort(dim=1)+1
