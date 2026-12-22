@@ -10,9 +10,10 @@ def rls_step(memory, precision, key, value):
     gain = p / denominator
     residual = value - (key.unsqueeze(-2) @ memory).squeeze(-2)
     memory = memory + gain.unsqueeze(-1) * residual.unsqueeze(-2)
-    eye = torch.eye(key.shape[-1], dtype=precision.dtype, device=key.device)
-    a = eye - gain.unsqueeze(-1) * key.unsqueeze(-2)
-    precision = a @ precision @ a.transpose(-1, -2) + gain.unsqueeze(-1) * gain.unsqueeze(-2)
+    # Expand Joseph form using rank-one products instead of dense matmuls.
+    precision = (precision - gain.unsqueeze(-1) * p.unsqueeze(-2)
+                 - p.unsqueeze(-1) * gain.unsqueeze(-2)
+                 + denominator.unsqueeze(-1) * gain.unsqueeze(-1) * gain.unsqueeze(-2))
     precision = (precision + precision.transpose(-1,-2)) * 0.5
     return memory, precision
 
