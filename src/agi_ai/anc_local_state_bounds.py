@@ -4,7 +4,7 @@ from .anc_affine_error_scan import affine_prefix_linear
 
 
 @torch.no_grad()
-def local_state_bounds(x, w, h0, h, refinements=2):
+def _state_geometry(x, w, h0, h, refinements=2):
     if refinements < 0:
         raise ValueError("refinements must be nonnegative")
     prev = torch.cat((h0[:, None], h[:, :-1]), 1)
@@ -21,19 +21,21 @@ def local_state_bounds(x, w, h0, h, refinements=2):
         local_q = (slope*row).amax(-1)
         e = torch.minimum(e, affine_prefix_linear(local_q, residual))
     valid = torch.isfinite(e).all(1) & (h.abs().amax((1,3)) <= 1)
-    return torch.where(valid[:, None], e, float("inf"))
+    return torch.where(valid[:, None], e, float("inf")), prev, z, row
+
+
+@torch.no_grad()
+def local_state_bounds(x, w, h0, h, refinements=2):
+    return _state_geometry(x, w, h0, h, refinements)[0]
 
 
 @torch.no_grad()
 def local_bidirectional_bounds(x, w, h0, h, g, dx, refinements=2):
-    eh = local_state_bounds(x,w,h0,h,refinements)
-    prev = torch.cat((h0[:,None],h[:,:-1]),1)
+    eh, prev, z, row = _state_geometry(x,w,h0,h,refinements)
     nxt = torch.cat((dx[:,1:],torch.zeros_like(dx[:,:1])),1)
     a = g + torch.einsum("gji,btgj->btgi",w,nxt)
     rd = (dx-(1-h.square())*a).abs().sum(-1)
     ep = torch.cat((torch.zeros_like(eh[:,:1]),eh[:,:-1]),1)
-    row = w.abs().sum(-1)
-    z = x + torch.einsum("gij,btgj->btgi",w,prev)
     slope = 1-(z.abs()-ep[...,None]*row).clamp_min(0).tanh().square()
     # Induced L1 norm of diag(slope) W.T: maximum column sum.
     q = torch.einsum("btgi,gji->btgj",slope,w.abs()).amax(-1)
