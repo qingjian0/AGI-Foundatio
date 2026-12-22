@@ -49,6 +49,7 @@ def shared_query_logits(model, x, q):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--memory-kind", choices=("stable","rls"), default="stable")
     p.add_argument("--steps", type=int, default=300)
     p.add_argument("--device", default="cpu")
     p.add_argument("--curriculum", action="store_true")
