@@ -74,3 +74,12 @@ jobs:
               compare(a,b)
               print(mode, 'checkpoint exact replay PASS')
           PY
+      - run: |
+          export PYTHONPATH=src:.
+          for length in 32 128 256; do
+            for backend in autograd certified-adjoint; do
+              for memory in serial chunked; do
+                python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/competition.pt --architecture scalable --width 32 --layers 2 --group-dim 4 --memory-dim 4 --backend "$backend" --memory-backend "$memory" --memory-block-size 16 --length "$length" --batch 2 --steps 8
+              done
+            done
+          done
