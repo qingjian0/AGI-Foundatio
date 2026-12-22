@@ -31,3 +31,21 @@ def rls_scan(keys, values, queries, state=None, ridge=0.1):
         memory,precision = rls_step(memory,precision,key,value)
         reads.append((query.to(memory.dtype).unsqueeze(-2) @ memory).squeeze(-2).to(values.dtype))
     return (torch.stack(reads,1) if reads else values[:, :0]), (memory,precision)
+
+def diagonal_ridge_scan(keys, values, queries, state=None, ridge=0.1):
+    """Differentiable diagonal covariance baseline; exact for diagonal Gram."""
+    if ridge <= 0:
+        raise ValueError("ridge must be positive")
+    if state is None:
+        b, _, d = keys.shape
+        cross = keys.new_zeros(b,d,values.shape[-1],dtype=torch.float64)
+        diagonal = keys.new_full((b,d),ridge,dtype=torch.float64)
+    else:
+        cross, diagonal = state
+    reads = []
+    for k,v,q in zip(keys.unbind(1),values.unbind(1),queries.unbind(1),strict=True):
+        k,v,q = k.double(),v.double(),q.double()
+        diagonal = diagonal + k.square()
+        cross = cross + k.unsqueeze(-1)*v.unsqueeze(-2)
+        reads.append(((q/diagonal).unsqueeze(-2) @ cross).squeeze(-2).to(values.dtype))
+    return (torch.stack(reads,1) if reads else values[:,:0]), (cross,diagonal)
