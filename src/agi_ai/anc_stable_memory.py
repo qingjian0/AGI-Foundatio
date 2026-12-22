@@ -3,7 +3,7 @@ import math
 import torch
 import torch.nn.functional as F
 from .anc_chunked_memory import chunked_memory_scan
-from .anc_rls_memory import rls_scan
+from .anc_rls_memory import rls_scan, diagonal_ridge_scan
 
 
 def stable_memory_step(state, key, value, erase, write, decay):
@@ -31,6 +31,7 @@ class StableMemory(torch.nn.Module):
             raise ValueError("dimensions must be positive")
         self.stateless_control = False
         self.rls_memory = False
+        self.diagonal_memory = False
         self.residual_write = False
         self.parallel_scan = False
         self.chunked_scan = False
@@ -59,7 +60,9 @@ class StableMemory(torch.nn.Module):
     def forward(self, x, state=None):
         if x.ndim != 3:
             raise ValueError("expected batch-major [batch, time, width]")
-        if self.rls_memory:
+        if self.rls_memory or self.diagonal_memory:
+            if self.rls_memory and self.diagonal_memory:
+                raise ValueError('select one ridge backend')
             if self.stateless_control or self.parallel_scan or self.chunked_scan:
                 raise ValueError('RLS requires serial historical memory')
             k, q, d, v, w, b = self.project(x).split(
@@ -69,9 +72,14 @@ class StableMemory(torch.nn.Module):
             q = F.normalize(q, dim=-1)
             w = w.sigmoid() * v * weight
             if state is not None:
-                if state.shape != (x.shape[0], self.key_dim, self.value_dim + self.key_dim) or state.dtype != torch.float64 or state.device != x.device:
+                if state.shape != (x.shape[0], self.key_dim, self.value_dim + (1 if self.diagonal_memory else self.key_dim)) or state.dtype != torch.float64 or state.device != x.device:
                     raise ValueError('incompatible RLS streaming state')
                 state = (state[..., :self.value_dim], state[..., self.value_dim:])
+            if self.diagonal_memory:
+                if state is not None:
+                    state = (state[0], state[1].squeeze(-1))
+                reads, (memory, diagonal) = diagonal_ridge_scan(k, w, q, state)
+                return self.output(reads), torch.cat((memory, diagonal.unsqueeze(-1)), dim=-1)
             reads, (memory, precision) = rls_scan(k, w, q, state)
             return self.output(reads), torch.cat((memory, precision), dim=-1)
         shape = (x.shape[0], self.key_dim, self.value_dim)
