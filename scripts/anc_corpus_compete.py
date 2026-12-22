@@ -1,6 +1,7 @@
 """Run matched-token ANC corpus training; retain checkpoints and JSON evidence."""
 import argparse
 import json
+import statistics
 import subprocess
 import sys
 from pathlib import Path
@@ -45,6 +46,18 @@ def main():
                           training_tokens=args.steps * args.length * args.batch)
             results.append(record)
             (out / "results.json").write_text(json.dumps(results, indent=2))
+            groups = {}
+            for item in results:
+                key = "/".join((item["architecture"], item["backend"], item["memory_backend"]))
+                groups.setdefault(key, []).append(item)
+            summary = {key: {"seeds": [r["seed"] for r in rows],
+                             "median_bpb": statistics.median(r["validation_final_bits_per_byte"] for r in rows),
+                             "median_bytes_per_second": statistics.median(r["training_bytes_per_second"] for r in rows),
+                             "parameters": rows[0]["parameters"],
+                             "corpus_sha256": rows[0]["corpus_sha256"],
+                             "training_bytes_per_seed": rows[0]["training_tokens"]}
+                       for key, rows in groups.items()}
+            (out / "summary.json").write_text(json.dumps(summary, indent=2))
             print(json.dumps(record), flush=True)
 
 
