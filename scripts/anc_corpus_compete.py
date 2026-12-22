@@ -26,6 +26,7 @@ def main():
     p.add_argument("--length", type=int, default=128)
     p.add_argument("--batch", type=int, default=4)
     p.add_argument("--memory-block-size", type=int, default=32)
+    p.add_argument("--backend-filter", choices=("autograd", "certified-adjoint", "serial-adjoint"))
     args = p.parse_args()
     if sum((args.unified, args.ridge_competition, args.frontier_competition)) > 1:
         p.error("select one competition suite")
@@ -40,6 +41,10 @@ def main():
             variants = [("scalable", "autograd", m) for m in ("serial", "chunked", "rls", "diagonal", "diagonal-chunked")]
         if args.frontier_competition:
             variants = [("scalable", b, m) for b in ("autograd", "certified-adjoint") for m in ("chunked", "diagonal-chunked")]
+        if args.backend_filter:
+            variants = [v for v in variants if v[1] == args.backend_filter]
+            if not variants:
+                p.error("backend filter matches no candidate")
         for arch, backend, memory in variants:
             checkpoint = out / f"{arch}-{backend}-{memory}-{seed}.pt"
             cmd = [sys.executable, "-m", "scripts.train_anc_local",
