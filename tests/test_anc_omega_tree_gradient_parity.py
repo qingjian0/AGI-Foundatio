@@ -155,3 +155,26 @@ def test_certified_optimizer_96_steps(seed):
         torch.testing.assert_close(losses[0],losses[1],rtol=0,atol=1e-9)
         for a,b in zip(reference.parameters(),candidate.parameters(),strict=True):
             torch.testing.assert_close(a,b,rtol=0,atol=1e-9)
+
+
+@pytest.mark.parametrize("seed", [17,29,43])
+@pytest.mark.parametrize("length", [7,33])
+def test_unified_native_memory_certified(seed,length):
+    from agi_ai.anc_scalable import ScalableANC
+    torch.manual_seed(seed)
+    baseline = ScalableANC(16,2,4,4).double()
+    candidate = copy.deepcopy(baseline).use_certified_adjoint().use_memory_backend("chunked",4)
+    tokens = torch.randint(0,256,(2,length))
+    targets = torch.randint(0,256,(2,length))
+    expected,_ = baseline(tokens)
+    actual,_ = candidate(tokens)
+    torch.testing.assert_close(actual,expected,rtol=0,atol=1e-9)
+    for logits in (expected,actual):
+        F.cross_entropy(logits.reshape(-1,256),targets.flatten()).backward()
+    for a,b in zip(baseline.parameters(),candidate.parameters(),strict=True):
+        assert a.grad is not None and b.grad is not None
+        torch.testing.assert_close(a.grad,b.grad,rtol=0,atol=1e-9)
+    with torch.no_grad():
+        first,state = candidate(tokens[:,:3])
+        second,_ = candidate(tokens[:,3:],state)
+        torch.testing.assert_close(torch.cat((first,second),1),actual,rtol=0,atol=1e-9)
