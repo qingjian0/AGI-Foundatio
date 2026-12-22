@@ -10,6 +10,7 @@ from pathlib import Path
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--text", required=True)
+    p.add_argument("--eval-text")
     p.add_argument("--output", required=True)
     p.add_argument("--device", default="cpu")
     p.add_argument("--architecture", choices=("base", "integral", "affine", "stable", "scalable"))
@@ -45,6 +46,8 @@ def main():
                    "--group-dim", str(args.group_dim), "--memory-dim", str(args.memory_dim),
                    "--device", args.device, "--steps", str(args.steps),
                    "--length", str(args.length), "--batch", str(args.batch)]
+            if args.eval_text:
+                cmd.extend(["--eval-text", args.eval_text])
             run = subprocess.run(cmd, check=True, capture_output=True, text=True)
             record = json.loads(run.stdout.strip().splitlines()[-1])
             record.update(seed=seed, checkpoint=str(checkpoint),
@@ -60,6 +63,7 @@ def main():
                              "median_bytes_per_second": statistics.median(r["training_bytes_per_second"] for r in rows),
                              "parameters": rows[0]["parameters"],
                              "corpus_sha256": rows[0]["corpus_sha256"],
+                             "eval_sha256": rows[0].get("eval_sha256"),
                              "training_bytes_per_seed": rows[0]["training_tokens"]}
                        for key, rows in groups.items()}
             (out / "summary.json").write_text(json.dumps(summary, indent=2))
