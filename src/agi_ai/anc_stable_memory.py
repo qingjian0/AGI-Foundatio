@@ -31,6 +31,7 @@ class StableMemory(torch.nn.Module):
             raise ValueError("dimensions must be positive")
         self.stateless_control = False
         self.rls_memory = False
+        self.residual_write = False
         self.parallel_scan = False
         self.chunked_scan = False
         self.chunk_size = 32
@@ -87,6 +88,8 @@ class StableMemory(torch.nn.Module):
         d = d.sigmoid()
         w = w.sigmoid() * v
         b = b.sigmoid()
+        if self.residual_write:
+            w = b * w
         if self.stateless_control:
             # Zero history makes erase and decay irrelevant. Evaluate all tokens together.
             reads = (q * k).sum(-1, keepdim=True) * w
