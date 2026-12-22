@@ -3,7 +3,7 @@ import math
 import torch
 import torch.nn.functional as F
 from .anc_chunked_memory import chunked_memory_scan
-from .anc_rls_memory import rls_scan, diagonal_ridge_scan
+from .anc_rls_memory import rls_scan, diagonal_ridge_scan, diagonal_ridge_chunk
 
 
 def stable_memory_step(state, key, value, erase, write, decay):
@@ -32,6 +32,7 @@ class StableMemory(torch.nn.Module):
         self.stateless_control = False
         self.rls_memory = False
         self.diagonal_memory = False
+        self.diagonal_chunked = False
         self.residual_write = False
         self.parallel_scan = False
         self.chunked_scan = False
@@ -78,7 +79,18 @@ class StableMemory(torch.nn.Module):
             if self.diagonal_memory:
                 if state is not None:
                     state = (state[0], state[1].squeeze(-1))
-                reads, (memory, diagonal) = diagonal_ridge_scan(k, w, q, state)
+                if self.diagonal_chunked and k.shape[1]:
+                    if self.chunk_size < 1:
+                        raise ValueError('chunk size must be positive')
+                    parts = []
+                    for start in range(0, k.shape[1], self.chunk_size):
+                        end = start + self.chunk_size
+                        part, state = diagonal_ridge_chunk(k[:, start:end], w[:, start:end], q[:, start:end], state)
+                        parts.append(part)
+                    reads = torch.cat(parts, dim=1)
+                    memory, diagonal = state
+                else:
+                    reads, (memory, diagonal) = diagonal_ridge_scan(k, w, q, state)
                 return self.output(reads), torch.cat((memory, diagonal.unsqueeze(-1)), dim=-1)
             reads, (memory, precision) = rls_scan(k, w, q, state)
             return self.output(reads), torch.cat((memory, precision), dim=-1)
