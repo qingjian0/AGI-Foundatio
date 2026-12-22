@@ -49,3 +49,28 @@ jobs:
             python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/$mode.pt --architecture scalable --width 16 --layers 2 --group-dim 4 --memory-dim 4 --memory-backend $mode --memory-block-size 4 --length 16 --batch 2 --steps 2
             python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/$mode.pt --architecture scalable --width 16 --layers 2 --group-dim 4 --memory-dim 4 --memory-backend $mode --memory-block-size 4 --length 16 --batch 2 --steps 2 --resume
           done
+      - run: |
+          export PYTHONPATH=src:.
+          for mode in serial chunked; do
+            python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/$mode-full.pt --architecture scalable --width 16 --layers 2 --group-dim 4 --memory-dim 4 --memory-backend $mode --memory-block-size 4 --length 16 --batch 2 --steps 4
+          done
+          python - <<'PY'
+          import torch
+          def compare(a,b):
+              if isinstance(a,torch.Tensor):
+                  assert torch.equal(a,b)
+              elif isinstance(a,dict):
+                  assert a.keys()==b.keys()
+                  for k in a: compare(a[k],b[k])
+              elif isinstance(a,(tuple,list)):
+                  assert len(a)==len(b)
+                  for x,y in zip(a,b): compare(x,y)
+              else:
+                  assert a==b
+          for mode in ('serial','chunked'):
+              a=torch.load('/tmp/'+mode+'.pt',weights_only=True)
+              b=torch.load('/tmp/'+mode+'-full.pt',weights_only=True)
+              assert a['step']==b['step']==4
+              compare(a,b)
+              print(mode, 'checkpoint exact replay PASS')
+          PY
