@@ -281,6 +281,7 @@ class _ANCOmegaBlock(nn.Module):
         self.tree_adjoint = False
         self.newton = False
         self.serial_backward = False
+        self.certified_adjoint = False
         d, f, p = config.hidden_width, config.feed_forward_width, config.group_dim
         self.recurrent_norm = _RMSNorm(d)
         self.input_projection = nn.Linear(d, d)
@@ -308,6 +309,7 @@ class _ANCOmegaBlock(nn.Module):
         if self.tree_adjoint:
             h, state = tree_adjoint_scan(
                 x, w, state, newton=self.newton, serial_backward=self.serial_backward,
+                certified=self.certified_adjoint,
             )
         else:
             h, state = grouped_tanh_scan(x, w, state)
@@ -345,12 +347,13 @@ class ANCOmegaModel(nn.Module):
         if self.count_parameters() != anc_omega_parameter_count(self.config):
             raise RuntimeError("ANC-Omega instantiated parameters disagree with the formula")
 
-    def use_tree_adjoint(self, enabled=True, *, newton=False, serial_backward=False):
+    def use_tree_adjoint(self, enabled=True, *, newton=False, serial_backward=False, certified=False):
         """Select the experimental first-order VJP before forward."""
         for block in self.blocks:
             block.tree_adjoint = enabled
             block.newton = enabled and newton
             block.serial_backward = enabled and serial_backward
+            block.certified_adjoint = enabled and certified
         return self
 
     def count_parameters(self) -> int:
