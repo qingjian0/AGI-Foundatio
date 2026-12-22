@@ -70,6 +70,7 @@ def main():
             for block in model.blocks:
                 if block.memory is not None:
                     block.memory.stateless_control = control
+                    block.memory.rls_memory = args.memory_kind == 'rls' and mode == 'full'
             opt = torch.optim.AdamW(model.parameters(), lr=0.003)
             supervised = processed = sampled_tables = 0
             if args.device.startswith("cuda"):
@@ -110,7 +111,7 @@ def main():
                         x, y = sample(val, 32, facts)
                         logits, _ = model(x.to(args.device))
                         correct += int((logits[:, -1].argmax(-1).cpu() == y).sum())
-                    print(json.dumps({"seed": seed, "mode": mode, "stateless": control,
+                    print(json.dumps({"seed": seed, "mode": mode, "memory_kind": args.memory_kind if mode == "full" else mode, "stateless": control,
                                       "facts": facts, "correct": correct, "total": 256,
                                       "steps": args.steps, "curriculum": args.curriculum, "max_facts": args.max_facts, "queries": args.queries, "shared_prefix": args.shared_prefix,
                                       "fixed_tables": args.fixed_tables, "supervised_queries": supervised,
