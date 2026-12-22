@@ -6,6 +6,10 @@ Research program for a native, general-purpose intelligence architecture, built 
 
 Build toward a system that can learn from experience, form and revise internal representations, reason causally and logically, plan, use language, transfer knowledge across domains, maintain memory, and improve through controlled self-experimentation. The target is local-first execution. No architecture, parameter count, fluent output, unit test, or narrow benchmark is treated as evidence of AGI by itself.
 
+## Unified research map
+
+See [the unified AGI research map](docs/research/AGI-RESEARCH-MAP.md) for the consolidated research program, capability definitions, existing experimental evidence, negative results, open hypotheses, and next falsifiable milestones. It distinguishes merged work from open pull requests and unexecuted proposals.
+
 ## Version ladder
 
 | Version | Role | Release rule |
@@ -15,22 +19,22 @@ Build toward a system that can learn from experience, form and revise internal r
 | **General** | Cross-domain learning, transfer, continual adaptation, and autonomous task acquisition | Held-out domains and task families pass preregistered thresholds |
 | **Complete** | Integrated learning, reasoning, planning, language, memory, and self-improvement | Independent, reproducible evaluation; no single benchmark substitutes for generality |
 
-The 129,600 figure is the exact trainable-parameter budget of Foundation, not a claim that a trained model already exists.
+The 129,600 figure is the exact trainable-parameter budget of the Foundation baseline, not a universal AGI parameter limit and not a claim that a trained model already exists.
 
 ## Foundation research candidates
 
-Two executable parameterizations now satisfy the same exact scalar budget:
+Two executable parameterizations satisfy the same exact scalar budget:
 
 - [Candidate A](docs/foundation-candidate-a.md): 360-dimensional recurrent state, tied 256-byte embedding/output table, rank-52 recurrent update.
 - [Candidate B](docs/foundation-candidate-b.md): 240-dimensional recurrent state, tied 256-byte embedding/output table, full-rank recurrent transition, and content-addressed episodic state memory.
 
-Neither candidate is selected or validated as generally intelligent. The first research decision is an empirical A/B comparison under matched data, compute, seeds, and baselines. Candidate A/B are byte-level research models, not complete multimodal systems.
+Neither candidate is selected or validated as generally intelligent. They are competing research hypotheses, not architectural commitments. Candidate A/B are byte-level research models, not complete multimodal systems.
 
 See [parameter accounting and promotion contract](docs/foundation-129600.md).
 
-## Cognitive benchmark scaffold
+## Cognitive benchmark and training
 
-[Benchmark V0](docs/cognitive-benchmark-v0.md) adds deterministic prompt/completion generators for delayed retrieval, held-out Boolean composition, explicit causal interventions, grid path planning, and selective unknown answers. It is a synthetic task scaffold only; no model has yet been trained or scored on it. The current byte-LM trainer is not a task-conditioned supervised trainer.
+[Benchmark V0](docs/cognitive-benchmark-v0.md) defines deterministic synthetic tasks for delayed retrieval, Boolean composition, explicit causal interventions, grid planning, and selective unknown answers. The task-conditioned trainer and evaluation harness are implemented; the matched-seed experiment and follow-up diagnostic work are tracked in [PR #3](https://github.com/qingjian0/AGI-Foundatio/pull/3). Its reported negative and narrow positive results are summarized in the [unified research map](docs/research/AGI-RESEARCH-MAP.md).
 
 ## Research continuity
 
@@ -59,4 +63,4 @@ Install a PyTorch build appropriate for your OS and accelerator first. For CPU-o
 
 ## Current status
 
-Candidate A and B have runnable PyTorch forward paths, exact-budget assertions, and initial contract tests. The local byte-LM harness, first synthetic benchmark scaffold, and task-conditioned supervised training/evaluation harness are implemented. CI smoke tests exercise both task-training paths; these are pipeline checks, not trained capability results. No benchmark performance or AGI capability is claimed.
+Candidate A and B have runnable PyTorch forward paths, exact-budget assertions, and initial contract tests. The local byte-LM harness, synthetic benchmark scaffold, and task-conditioned supervised training/evaluation harness are implemented. CI smoke tests are pipeline checks, not trained capability results. No benchmark score or AGI capability is claimed without an exact, reproducible experiment record.
