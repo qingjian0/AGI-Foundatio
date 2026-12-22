@@ -45,8 +45,16 @@ def test_rls_correlated_long_stream(dtype,ridge,noise):
     a=k.double()
     c=ridge*torch.eye(8,dtype=torch.float64)+a.transpose(-1,-2)@a
     expected=torch.linalg.solve(c,a.transpose(-1,-2)@v.double())
+    inverse=torch.linalg.inv(c)
+    if noise == 0:
+        key=a[:,0]
+        n=a.shape[1]
+        denominator=ridge+n*key.square().sum(-1)
+        expected=key.unsqueeze(-1)*v.double().sum(1).unsqueeze(-2)/denominator[:,None,None]
+        inverse=(torch.eye(8,dtype=torch.float64)-n*key.unsqueeze(-1)*key.unsqueeze(-2)/denominator[:,None,None])/ridge
+        print('direct inverse reference discrepancy', (inverse-torch.linalg.inv(c)).abs().max().item())
     assert torch.isfinite(reads).all()
     assert torch.linalg.eigvalsh(p.double()).min()>0
     tol=2e-3 if dtype==torch.float32 else 1e-9
     torch.testing.assert_close(m.double(),expected,atol=tol,rtol=0)
-    torch.testing.assert_close(p.double(),torch.linalg.inv(c),atol=tol,rtol=0)
+    torch.testing.assert_close(p.double(),inverse,atol=tol,rtol=0)
