@@ -3,6 +3,7 @@ import math
 import torch
 import torch.nn.functional as F
 from .anc_chunked_memory import chunked_memory_scan
+from .anc_rls_memory import rls_scan
 
 
 def stable_memory_step(state, key, value, erase, write, decay):
@@ -29,6 +30,7 @@ class StableMemory(torch.nn.Module):
         if min(width, key_dim, value_dim) < 1:
             raise ValueError("dimensions must be positive")
         self.stateless_control = False
+        self.rls_memory = False
         self.parallel_scan = False
         self.chunked_scan = False
         self.chunk_size = 32
@@ -56,6 +58,21 @@ class StableMemory(torch.nn.Module):
     def forward(self, x, state=None):
         if x.ndim != 3:
             raise ValueError("expected batch-major [batch, time, width]")
+        if self.rls_memory:
+            if self.stateless_control or self.parallel_scan or self.chunked_scan:
+                raise ValueError('RLS requires serial historical memory')
+            k, q, d, v, w, b = self.project(x).split(
+                (self.key_dim, self.key_dim, self.key_dim, self.value_dim, self.value_dim, 1), dim=-1)
+            weight = b.sigmoid().sqrt()
+            k = F.normalize(k, dim=-1) * weight
+            q = F.normalize(q, dim=-1)
+            w = w.sigmoid() * v * weight
+            if state is not None:
+                if state.shape != (x.shape[0], self.key_dim, self.value_dim + self.key_dim) or state.dtype != torch.float64 or state.device != x.device:
+                    raise ValueError('incompatible RLS streaming state')
+                state = (state[..., :self.value_dim], state[..., self.value_dim:])
+            reads, (memory, precision) = rls_scan(k, w, q, state)
+            return self.output(reads), torch.cat((memory, precision), dim=-1)
         shape = (x.shape[0], self.key_dim, self.value_dim)
         if state is None:
             state = x.new_zeros(shape)
