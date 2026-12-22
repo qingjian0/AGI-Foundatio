@@ -211,7 +211,7 @@ class _TreeAdjoint(torch.autograd.Function):
         h, _ = newton_states(x, w, h0, local_certificate=certified) if newton else grouped_tanh_scan(x, w, h0)
         ctx.serial_backward = serial_backward
         ctx.certified = certified
-        ctx.save_for_backward(h, w, h0, x) 
+        ctx.save_for_backward(h, w, h0, x if certified else None)
         return h
 
     @staticmethod
@@ -239,7 +239,7 @@ class _TreeAdjoint(torch.autograd.Function):
                 from .anc_local_state_bounds import local_bidirectional_bounds
                 tol = 1e-11 if h.dtype == torch.float64 else 1e-5
                 bounds = local_bidirectional_bounds(x.to(h.dtype), w.to(h.dtype), h0.to(h.dtype), h, grad.to(h.dtype), dx)
-                if not all(bool(torch.isfinite(v).all() & (v.amax() <= tol)) for v in bounds):
+                if not bool(torch.stack([torch.isfinite(v).all() & (v.amax() <= tol) for v in bounds]).all()):
                     h, _ = grouped_tanh_scan(x, w, h0)
                     carry = torch.zeros_like(h[:, 0])
                     rows = []
