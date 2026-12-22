@@ -60,6 +60,8 @@ def main():
                 run.check_returncode()
             record = json.loads(run.stdout.strip().splitlines()[-1])
             record.update(seed=seed, checkpoint=str(checkpoint),
+                          width=args.width, layers=args.layers, group_dim=args.group_dim,
+                          memory_dim=args.memory_dim, context_length=args.length, batch=args.batch,
                           training_tokens=args.steps * args.length * args.batch)
             results.append(record)
             (out / "results.json").write_text(json.dumps(results, indent=2))
