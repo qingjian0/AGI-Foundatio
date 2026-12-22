@@ -9,11 +9,13 @@ permissions:
 jobs:
   recall:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         strategy: [single, shared, dense]
+        steps: [3000]
+        curriculum: [direct, staged]
     env:
       PYTHONPATH: src:.
       OMP_NUM_THREADS: '1'
@@ -31,7 +33,8 @@ jobs:
             shared) flags="--queries 16 --shared-prefix";;
             dense) flags="--queries 16 --shared-prefix --fixed-tables";;
           esac
-          python -m scripts.anc_native_recall --steps 300 --max-facts 16 $flags | tee recall.jsonl
+          if [ "${{ matrix.curriculum }}" = staged ]; then flags="$flags --curriculum"; fi
+          python -m scripts.anc_native_recall --steps ${{ matrix.steps }} --max-facts 16 $flags | tee recall.jsonl
           python - <<'PY'
           import json
           rows=[json.loads(line) for line in open('recall.jsonl')]
@@ -45,6 +48,6 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: recall-${{ matrix.strategy }}
+          name: recall-${{ matrix.strategy }}-${{ matrix.curriculum }}
           path: recall.jsonl
           retention-days: 7
