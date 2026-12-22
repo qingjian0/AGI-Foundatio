@@ -74,5 +74,42 @@ jobs:
               else:
                   raise AssertionError(f"mutation accepted: {keys}")
           print(f"PASS CUDA evidence gate: one valid fixture, {len(mutations)} rejected mutations; no CUDA executed")
+          import hashlib, os, shutil, tempfile
+          helpers = {"file_sha", "handoff_settings", "save_private_handoff", "load_private_handoff"}
+          funcs = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in helpers]
+          ns = dict(hashlib=hashlib, os=os, shutil=shutil, tempfile=tempfile, json=json, re=re, Path=Path)
+          exec(compile(ast.Module(body=funcs, type_ignores=[]), "<notebook-handoff>", "exec"), ns)
+          assert assigns["HANDOFF_MODE"] == "same_session"
+          assert assigns["PRIVATE_HANDOFF_DIR"] is assigns["EXPECTED_HALF_SHA256"] is None
+          settings, save, load = (ns[k] for k in ("handoff_settings", "save_private_handoff", "load_private_handoff"))
+          def must_fail(error, fn, *args):
+              try:
+                  fn(*args)
+              except error:
+                  return
+              raise AssertionError(f"Expected {error}")
+          with tempfile.TemporaryDirectory() as d:
+              d = Path(d)
+              source, target, local = d/"source", d/"private", d/"local"
+              source.write_bytes(b"fixture-not-weights")
+              sha = ns["file_sha"](source)
+              initial = {"phase": "initial", "step": 4, "output_checkpoint_sha256": sha}
+              settings("same_session", None, None)
+              settings("initial_only", target, None)
+              settings("resume_only", target, sha)
+              for case in (("same_session", target, None), ("resume_only", target, None),
+                           ("initial_only", target, sha), ("resume_only", target, "wrong")):
+                  must_fail(ValueError, settings, *case)
+              assert save(target, source, initial, "pin") == sha
+              must_fail(FileExistsError, save, target, source, initial, "pin")
+              assert load(target, local, sha, "pin") == initial and local.read_bytes() == source.read_bytes()
+              must_fail(FileExistsError, load, target, local, sha, "pin")
+              must_fail(ValueError, load, target, d/"bad-sha", "0"*64, "pin")
+              must_fail(ValueError, load, target, d/"bad-pin", sha, "other")
+              (target/"half.pt").write_bytes(b"tampered")
+              must_fail(ValueError, load, target, d/"tampered", sha, "pin")
+              (target/"handoff.json").unlink()
+              must_fail(FileNotFoundError, load, target, d/"incomplete", sha, "pin")
+          print("PASS manual private handoff settings, no-overwrite, pin, digest and incomplete metadata; no CUDA executed")
           print("PASS notebook AST, private opt-in defaults, pinned ANC CUDA runner and three phases; no GPU executed")
           PY
