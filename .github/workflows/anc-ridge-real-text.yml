@@ -9,11 +9,12 @@ permissions:
 jobs:
   pilot:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         seed: [17, 29, 43]
+        width: [32, 64]
     env:
       PYTHONPATH: src:.
       OMP_NUM_THREADS: '1'
@@ -40,10 +41,20 @@ jobs:
           e.decode('utf-8')
           PY
       - run: |
-          python -m scripts.anc_corpus_compete --ridge-competition --text train.rst --eval-text eval.rst --output evidence --seed ${{ matrix.seed }} --width 32 --layers 2 --group-dim 8 --memory-dim 8 --length 64 --batch 2 --steps 1000
+          python -m scripts.anc_corpus_compete --ridge-competition --text train.rst --eval-text eval.rst --output evidence --seed ${{ matrix.seed }} --width ${{ matrix.width }} --layers 2 --group-dim 8 --memory-dim 8 --length 64 --batch 2 --steps 1000
           cp PSF-LICENSE evidence/
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows=json.loads(Path('evidence/results.json').read_text())
+          assert len(rows)==5
+          assert {r['memory_backend'] for r in rows}=={'serial','chunked','rls','diagonal','diagonal-chunked'}
+          assert len({r['parameters'] for r in rows})==1
+          assert len({r['eval_sha256'] for r in rows})==1 and rows[0]['eval_sha256']
+          assert all(r['step']==1000 and r['training_tokens']==128000 and Path(r['checkpoint']).is_file() for r in rows)
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: ridge-real-text-${{ matrix.seed }}
+          name: ridge-real-text-${{ matrix.width }}-${{ matrix.seed }}
           path: evidence/
           retention-days: 7
