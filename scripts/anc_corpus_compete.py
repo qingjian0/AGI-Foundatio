@@ -25,6 +25,7 @@ def main():
     p.add_argument("--steps", type=int, default=100)
     p.add_argument("--length", type=int, default=128)
     p.add_argument("--batch", type=int, default=4)
+    p.add_argument("--memory-block-size", type=int, default=32)
     args = p.parse_args()
     if sum((args.unified, args.ridge_competition, args.frontier_competition)) > 1:
         p.error("select one competition suite")
@@ -48,6 +49,7 @@ def main():
                    "--width", str(args.width), "--layers", str(args.layers),
                    "--group-dim", str(args.group_dim), "--memory-dim", str(args.memory_dim),
                    "--device", args.device, "--steps", str(args.steps),
+                   "--memory-block-size", str(args.memory_block_size),
                    "--length", str(args.length), "--batch", str(args.batch)]
             if args.eval_text:
                 cmd.extend(["--eval-text", args.eval_text])
