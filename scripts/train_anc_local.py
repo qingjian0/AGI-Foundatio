@@ -29,7 +29,7 @@ def main():
     parser.add_argument("--layers", type=int, default=4)
     parser.add_argument("--group-dim", type=int, default=8)
     parser.add_argument("--memory-dim", type=int, default=8)
-    parser.add_argument("--memory-backend", choices=("serial", "affine", "chunked"), default="serial")
+    parser.add_argument("--memory-backend", choices=("serial", "affine", "chunked", "rls", "diagonal", "diagonal-chunked"), default="serial")
     parser.add_argument("--memory-block-size", type=int, default=32)
     parser.add_argument("--stateless-memory", action="store_true")
     parser.add_argument("--lr", type=float, default=0.0003)
@@ -74,7 +74,16 @@ def main():
             model.use_serial_adjoint(args.backend == "serial-adjoint")
             if args.backend == "certified-adjoint":
                 model.use_certified_adjoint()
-            model.use_memory_backend(args.memory_backend, args.memory_block_size)
+            if args.memory_backend in ("rls", "diagonal", "diagonal-chunked"):
+                if args.stateless_memory:
+                    parser.error("ridge memory requires historical state")
+                for block in model.blocks:
+                    block.memory.rls_memory = args.memory_backend == "rls"
+                    block.memory.diagonal_memory = args.memory_backend != "rls"
+                    block.memory.diagonal_chunked = args.memory_backend == "diagonal-chunked"
+                    block.memory.chunk_size = args.memory_block_size
+            else:
+                model.use_memory_backend(args.memory_backend, args.memory_block_size)
             for block in model.blocks:
                 if block.memory is not None:
                     block.memory.stateless_control = args.stateless_memory
