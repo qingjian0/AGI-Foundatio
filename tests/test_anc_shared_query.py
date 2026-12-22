@@ -59,3 +59,28 @@ def test_exhaustive_prefix_reuse(seed,kind):
     assert result["exhaustive_correct"] == int(hits.sum())
     assert result["perfect_tables"] == int(hits.all(1).sum())
     assert result["position_correct"] == hits.sum(0).tolist()
+
+
+@pytest.mark.parametrize("seed", [17,29,43])
+@pytest.mark.parametrize("length", [7,33,129])
+def test_diagonal_chunked_full_model(seed,length):
+    torch.manual_seed(seed)
+    serial = ScalableANC(16,2,4,4).double()
+    for block in serial.blocks:
+        block.memory.diagonal_memory = True
+    chunked = copy.deepcopy(serial)
+    for block in chunked.blocks:
+        block.memory.diagonal_chunked = True
+        block.memory.chunk_size = 16
+    tokens = torch.randint(0,256,(2,length))
+    a, sa = serial(tokens)
+    b, sb = chunked(tokens)
+    torch.testing.assert_close(a,b,atol=1e-9,rtol=1e-9)
+    for left,right in zip(sa,sb,strict=True):
+        for u,v in zip(left,right,strict=True):
+            torch.testing.assert_close(u,v,atol=1e-9,rtol=1e-9)
+    (a.square().mean()+sum(v.square().mean() for layer in sa for v in layer)).backward()
+    (b.square().mean()+sum(v.square().mean() for layer in sb for v in layer)).backward()
+    for (name,p),(other,q) in zip(serial.named_parameters(),chunked.named_parameters(),strict=True):
+        assert name == other
+        torch.testing.assert_close(p.grad,q.grad,atol=1e-8,rtol=1e-8,msg=name)
