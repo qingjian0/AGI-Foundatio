@@ -103,3 +103,27 @@ def test_rls_shared_prefix(seed,queries):
     gb=torch.autograd.grad(b.square().mean(),params)
     for u,v in zip(ga,gb):
         torch.testing.assert_close(u,v,atol=1e-9,rtol=0)
+
+
+@pytest.mark.parametrize("seed",[17,29,43])
+def test_rls_random_boundaries(seed):
+    from agi_ai.anc_stable_memory import StableMemory
+    torch.manual_seed(seed)
+    model=StableMemory(16,8,5).double()
+    model.rls_memory=True
+    x=torch.randn(2,65,16,dtype=torch.float64,requires_grad=True)
+    y,state=model(x)
+    boundaries=sorted(torch.randperm(64)[:12].add(1).tolist())
+    parts=[]
+    s=None
+    start=0
+    for stop in [0,*boundaries,65,65]:
+        z,s=model(x[:,start:stop],s)
+        parts.append(z)
+        start=stop
+    joined=torch.cat(parts,1)
+    torch.testing.assert_close(joined,y,atol=1e-9,rtol=0)
+    torch.testing.assert_close(s,state,atol=1e-9,rtol=0)
+    params=(x,*model.parameters())
+    for a,b in zip(torch.autograd.grad(y.square().mean(),params),torch.autograd.grad(joined.square().mean(),params)):
+        torch.testing.assert_close(a,b,atol=1e-9,rtol=0)
