@@ -3,6 +3,7 @@ on:
   push:
     branches: [research/anc-stage-acceptance-20261222, integration/anc-unified-20261222]
     paths:
+      - 'scripts/train_anc_local.py'
       - 'src/agi_ai/anc*.py'
       - 'tests/test_anc*.py'
       - 'src/agi_ai/anc*error_bounds.py'
@@ -41,3 +42,10 @@ jobs:
       - run: python -m pytest -q tests/test_anc_chunked_integration.py tests/test_anc_chunked_model_training.py tests/test_anc_chunked_zero_decay.py tests/test_anc_retention_init.py tests/test_anc_recurrent_bmm.py tests/test_anc_stable_lm.py tests/test_anc_stable_memory.py tests/test_anc_local_replay.py
 
       - run: python -m pytest -o addopts='' -q tests/test_anc_omega_tree_gradient_parity.py
+      - run: |
+          python -c "from pathlib import Path; Path('/tmp/anc-smoke.txt').write_text('The recurrent model learns from text. Memory preserves context. ' * 100)"
+          export PYTHONPATH=src:.
+          for mode in serial chunked; do
+            python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/$mode.pt --architecture scalable --width 16 --layers 2 --group-dim 4 --memory-dim 4 --memory-backend $mode --memory-block-size 4 --length 16 --batch 2 --steps 2
+            python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/$mode.pt --architecture scalable --width 16 --layers 2 --group-dim 4 --memory-dim 4 --memory-backend $mode --memory-block-size 4 --length 16 --batch 2 --steps 2 --resume
+          done
