@@ -14,6 +14,27 @@ def sample(rng, batch, facts):
     return seq, values.gather(1, query).squeeze(1)
 
 
+@torch.no_grad()
+def exhaustive_recall(model, seed, facts, device, tables=32):
+    """Query every key independently from identical prefixes."""
+    rng = torch.Generator().manual_seed(90000 + seed)
+    keys = torch.rand(tables, 32, generator=rng).argsort(dim=1)[:, :facts] + 1
+    values = torch.randint(64, 96, (tables, facts), generator=rng)
+    prefix = torch.cat((torch.stack((keys, values), -1).flatten(1),
+                        torch.full((tables, 1), 127)), 1)
+    correct = []
+    for i in range(facts):
+        seq = torch.cat((prefix, keys[:, i:i+1]), 1)
+        logits, _ = model(seq.to(device))
+        correct.append(logits[:, -1].argmax(-1).cpu() == values[:, i])
+    hits = torch.stack(correct, 1)
+    return {"exhaustive_correct": int(hits.sum()),
+            "exhaustive_total": hits.numel(),
+            "perfect_tables": int(hits.all(1).sum()),
+            "tables": tables,
+            "position_correct": hits.sum(0).tolist()}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--steps", type=int, default=300)
@@ -53,7 +74,8 @@ def main():
                         correct += int((logits[:, -1].argmax(-1).cpu() == y).sum())
                     print(json.dumps({"seed": seed, "mode": mode, "stateless": control,
                                       "facts": facts, "correct": correct, "total": 256,
-                                      "steps": args.steps, "curriculum": args.curriculum, "max_facts": args.max_facts}), flush=True)
+                                      "steps": args.steps, "curriculum": args.curriculum, "max_facts": args.max_facts,
+                                      **exhaustive_recall(model, seed, facts, args.device)}), flush=True)
 
 
 if __name__ == "__main__":
