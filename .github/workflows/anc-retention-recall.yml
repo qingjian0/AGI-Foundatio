@@ -1,0 +1,31 @@
+name: ANC retention delayed recall
+on:
+  push:
+    branches: [research/anc-retention-language-20261223]
+    paths: ['scripts/anc_retention_recall.py', '.github/workflows/anc-retention-recall.yml']
+permissions:
+  contents: read
+jobs:
+  recall:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [17, 29, 43]
+    env:
+      PYTHONPATH: src:.
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+      - run: |
+          python -m scripts.anc_retention_recall --seed ${{ matrix.seed }} --steps 1000 > recall.json
+          cat recall.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recall-${{ matrix.seed }}
+          path: recall.json
