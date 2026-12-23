@@ -1,0 +1,102 @@
+name: ANC adaptive ridge CPU
+
+on:
+  push:
+    branches: [integration/anc-unified-20261222]
+    paths:
+      - '.github/workflows/anc-adaptive-ridge.yml'
+      - 'src/agi_ai/anc_adaptive_ridge.py'
+      - 'src/agi_ai/anc_adaptive_ridge_model.py'
+      - 'tests/test_anc_adaptive_ridge.py'
+      - 'scripts/anc_adaptive_ridge_compete.py'
+  pull_request:
+    branches: [integration/anc-unified-20261222]
+    paths:
+      - '.github/workflows/anc-adaptive-ridge.yml'
+      - 'src/agi_ai/anc_adaptive_ridge.py'
+      - 'src/agi_ai/anc_adaptive_ridge_model.py'
+      - 'tests/test_anc_adaptive_ridge.py'
+      - 'scripts/anc_adaptive_ridge_compete.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anc-adaptive-ridge-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: src:.
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned CPU dependencies
+        run: |
+          python -m pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install pytest
+      - name: Run adaptive-ridge contracts
+        run: python -m pytest -q tests/test_anc_adaptive_ridge.py
+
+  compete:
+    needs: contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [17, 29, 53]
+    env:
+      PYTHONPATH: src:.
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned CPU PyTorch
+        run: python -m pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+      - name: Fetch frozen CPython train and held-out documents
+        run: |
+          base=https://raw.githubusercontent.com/python/cpython/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7
+          curl -fsS --retry 2 "$base/Doc/tutorial/introduction.rst" -o train.txt
+          curl -fsS --retry 2 "$base/Doc/tutorial/controlflow.rst" -o heldout.txt
+      - name: Run matched fixed/adaptive competition
+        run: |
+          set -o pipefail
+          python scripts/anc_adaptive_ridge_compete.py --train train.txt --heldout heldout.txt --seed \${{ matrix.seed }} | tee adaptive-ridge-\${{ matrix.seed }}.jsonl
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows=[json.loads(line) for line in Path('adaptive-ridge-\${{ matrix.seed }}.jsonl').read_text().splitlines()]
+          assert len(rows)==3
+          fixed,adaptive,summary=rows
+          assert fixed['model']=='fixed' and adaptive['model']=='adaptive'
+          assert fixed['parameters']==adaptive['parameters']==24530
+          assert fixed['training_bytes']==adaptive['training_bytes']==32000
+          assert fixed['train_hash']==adaptive['train_hash']
+          assert fixed['eval_hash']==adaptive['eval_hash']
+          assert fixed['train_hash']=='63064d9dbec912a6d0e89089b16544e5488fbdc06293be4fa8df3c64d37739f0'
+          assert fixed['eval_hash']=='e5da06f2db7559a6539f9a8f48f3ceaa4395f82800160f48f8c4208f4be57c27'
+          assert summary['adaptive_minus_fixed_bpb']==adaptive['heldout_bpb']-fixed['heldout_bpb']
+          for row in rows[:2]:
+              assert row['seconds']>0 and row['eval_bytes']>0
+              for gate in row['heldout_decay']:
+                  assert 0.9-1e-12 <= gate['minimum'] <= gate['maximum'] <= 0.9999+1e-12
+          assert fixed['heldout_decay'][0]['minimum']==fixed['heldout_decay'][0]['maximum']==0.98
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anc-adaptive-ridge-\${{ matrix.seed }}
+          path: adaptive-ridge-\${{ matrix.seed }}.jsonl
+          retention-days: 14
