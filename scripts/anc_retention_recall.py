@@ -23,6 +23,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seed", type=int, required=True)
     p.add_argument("--steps", type=int, default=500)
+    p.add_argument("--curriculum", action="store_true")
     args = p.parse_args()
     torch.set_num_threads(1)
     rows = []
@@ -41,7 +42,9 @@ def main():
         opt = torch.optim.AdamW(model.parameters(), lr=0.001)
         start = time.perf_counter()
         for step in range(args.steps):
-            x, y = batch(rng, 16, 4, (0, 8, 32)[step % 3])
+            facts = 4 if not args.curriculum else (2, 4, 8)[min(2, 3 * step // args.steps)]
+            delays = (0, 8, 32) if not args.curriculum else (0, 8, 32, 128)
+            x, y = batch(rng, 16, facts, delays[step % len(delays)])
             logits, _ = model(x)
             loss = F.cross_entropy(logits[:, -1], y)
             opt.zero_grad(set_to_none=True)
@@ -63,7 +66,7 @@ def main():
                     scores[f"{facts}:{delay}"] = correct / 256
         rows.append({"mode": mode, "seed": args.seed, "steps": args.steps,
                      "parameters": sum(p.numel() for p in model.parameters()),
-                     "seconds": elapsed, "accuracy": scores})
+                     "seconds": elapsed, "curriculum": args.curriculum, "accuracy": scores})
     print(json.dumps(rows, indent=2))
 
 
