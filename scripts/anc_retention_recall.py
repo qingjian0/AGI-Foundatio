@@ -29,7 +29,11 @@ def main():
         "Fixed matched-mixture diagnostic: keep evaluation on --seed and "
         "swap initialization or order, or shift data to a disjoint seed range."
     ))
+    p.add_argument("--fresh-arm", choices=("data", "data_init"),
+                   help="Only run the selected disjoint-data arm of the matched diagnostic")
     args = p.parse_args()
+    if args.fresh_arm and args.swap_seed is None:
+        p.error("--fresh-arm requires --swap-seed")
     if args.swap_seed is not None and (not args.matched_mixture or args.swap_seed == args.seed):
         p.error("--swap-seed requires --matched-mixture and a distinct seed")
     if args.curriculum and args.matched_mixture:
@@ -50,6 +54,10 @@ def main():
             ("fixed", (32, 32), "data", seed, seed + args.steps + 12000 + abs(alt - seed), seed),
             ("fixed", (32, 32), "order", seed, seed, alt),
         ]
+        if args.fresh_arm:
+            fresh = seed + args.steps + 12000 + abs(alt - seed)
+            init = alt if args.fresh_arm == "data_init" else seed
+            runs = [("fixed", (32, 32), args.fresh_arm, init, fresh, seed)]
     for mode, half, arm, init_seed, data_seed, order_seed in runs:
         torch.manual_seed(init_seed)
         rng = torch.Generator().manual_seed(data_seed + 1000)
@@ -105,7 +113,8 @@ def main():
                             order_seed=order_seed, eval_seed=seed)
             mean = sum(scores.values()) / len(scores)
             rows[-1]["macro_accuracy"] = mean
-            rows[-1]["delta_vs_control_pp"] = 100 * (mean - rows[0]["macro_accuracy"])
+            if not args.fresh_arm:
+                rows[-1]["delta_vs_control_pp"] = 100 * (mean - rows[0]["macro_accuracy"])
     print(json.dumps(rows, indent=2))
 
 
