@@ -6,6 +6,7 @@ import time
 import torch
 from torch.nn import functional as F
 from agi_ai.anc_scalable import ScalableANC
+from agi_ai.anc_split_retention import SplitRetentionMemory
 
 
 def batch(rng, n, facts, delay):
@@ -25,10 +26,16 @@ def main():
     args = p.parse_args()
     torch.set_num_threads(1)
     rows = []
-    for mode, half in (("default", None), ("fixed", (32, 32)), ("multiscale", (2, 512))):
+    for mode, half in (("default", None), ("fixed", (32, 32)), ("multiscale", (2, 512)), ("split", (2, 512))):
         torch.manual_seed(args.seed)
         rng = torch.Generator().manual_seed(args.seed + 1000)
         model = ScalableANC(64, 2, 8, 8, vocab=96).use_memory_backend("chunked")
+        if mode == "split":
+            for block in model.blocks:
+                old = block.memory
+                new = SplitRetentionMemory(64, 8, 8)
+                new.load_state_dict(old.state_dict())
+                block.memory = new
         if half:
             model.initialize_memory_retention(*half)
         opt = torch.optim.AdamW(model.parameters(), lr=0.001)
