@@ -1,0 +1,37 @@
+name: ANC Fixed seed isolation
+on:
+  push:
+    branches: [research/anc-recall-audit-51357982473]
+    paths: ['.github/workflows/anc-seed-isolation.yml']
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONPATH: src:.
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+      - name: Train control and three single-factor variants
+        run: |
+          python -m scripts.anc_retention_recall --seed 43 --swap-seed 29 --matched-mixture --steps 3000 > recall.json
+          cat recall.json
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          print('| Arm | Accuracy | Delta (pp) | Positions |')
+          print('|---|---:|---:|---:|')
+          for r in json.load(open('recall.json')):
+              print(f"| {r['arm']} | {r['macro_accuracy']:.2%} | {r['delta_vs_control_pp']:+.2f} | {r['training_positions']} |")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixed-43-swap-29
+          path: recall.json
