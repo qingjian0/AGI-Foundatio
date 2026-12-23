@@ -27,7 +27,7 @@ def main():
     p.add_argument("--matched-mixture", action="store_true")
     p.add_argument("--swap-seed", type=int, help=(
         "Fixed matched-mixture diagnostic: keep evaluation on --seed and "
-        "replace initialization, data or order one at a time."
+        "swap initialization or order, or shift data to a disjoint seed range."
     ))
     args = p.parse_args()
     if args.swap_seed is not None and (not args.matched_mixture or args.swap_seed == args.seed):
@@ -45,7 +45,9 @@ def main():
         runs = [
             ("fixed", (32, 32), "control", seed, seed, seed),
             ("fixed", (32, 32), "init", alt, seed, seed),
-            ("fixed", (32, 32), "data", seed, alt, seed),
+            # Each example batch uses data_seed + 1000 + index. Offset the
+            # alternate range past both the original run and evaluation.
+            ("fixed", (32, 32), "data", seed, seed + args.steps + 12000 + abs(alt - seed), seed),
             ("fixed", (32, 32), "order", seed, seed, alt),
         ]
     for mode, half, arm, init_seed, data_seed, order_seed in runs:
