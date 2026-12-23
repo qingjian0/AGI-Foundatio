@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - research/anc-memory-stability-contract-20261223
-      - research/anc-memory-state-adjoint-20261223
   pull_request:
     branches:
       - research/anc-memory-stability-contract-20261223
