@@ -24,7 +24,10 @@ def main():
     p.add_argument("--seed", type=int, required=True)
     p.add_argument("--steps", type=int, default=500)
     p.add_argument("--curriculum", action="store_true")
+    p.add_argument("--matched-mixture", action="store_true")
     args = p.parse_args()
+    if args.steps < 1:
+        p.error("--steps must be positive")
     torch.set_num_threads(1)
     rows = []
     for mode, half in (("default", None), ("fixed", (32, 32)), ("multiscale", (2, 512)), ("split", (2, 512))):
@@ -41,10 +44,16 @@ def main():
             model.initialize_memory_retention(*half)
         opt = torch.optim.AdamW(model.parameters(), lr=0.001)
         start = time.perf_counter()
+        positions = 0
+        schedule = torch.arange(args.steps)
+        if args.matched_mixture:
+            schedule = schedule[torch.randperm(args.steps, generator=torch.Generator().manual_seed(args.seed + 2000))]
         for step in range(args.steps):
-            facts = 4 if not args.curriculum else (2, 4, 8)[min(2, 3 * step // args.steps)]
-            delays = (0, 8, 32) if not args.curriculum else (0, 8, 32, 128)
-            x, y = batch(rng, 16, facts, delays[step % len(delays)])
+            index = int(schedule[step])
+            facts = 4 if not (args.curriculum or args.matched_mixture) else (2, 4, 8)[min(2, 3 * index // args.steps)]
+            delays = (0, 8, 32) if not (args.curriculum or args.matched_mixture) else (0, 8, 32, 128)
+            x, y = batch(rng, 16, facts, delays[index % len(delays)])
+            positions += x.numel()
             logits, _ = model(x)
             loss = F.cross_entropy(logits[:, -1], y)
             opt.zero_grad(set_to_none=True)
@@ -66,7 +75,8 @@ def main():
                     scores[f"{facts}:{delay}"] = correct / 256
         rows.append({"mode": mode, "seed": args.seed, "steps": args.steps,
                      "parameters": sum(p.numel() for p in model.parameters()),
-                     "seconds": elapsed, "curriculum": args.curriculum, "accuracy": scores})
+                     "seconds": elapsed, "curriculum": args.curriculum, "matched_mixture": args.matched_mixture,
+                     "training_positions": positions, "accuracy": scores})
     print(json.dumps(rows, indent=2))
 
 
