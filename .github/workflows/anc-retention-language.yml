@@ -42,16 +42,17 @@ jobs:
       - run: |
           mkdir evidence
           cp LICENSE.txt evidence/
-          for mode in default fixed multiscale; do
+          for mode in default fixed multiscale split; do
             extra=()
             if [ "$mode" = fixed ]; then extra=(--retention-half-lives 32 32); fi
             if [ "$mode" = multiscale ]; then extra=(--retention-half-lives 2 512); fi
+            if [ "$mode" = split ]; then extra=(--split-retention --retention-half-lives 2 512); fi
             python -m scripts.train_anc_local --architecture scalable --width 64 --layers 2 --group-dim 8 --memory-dim 8 --memory-backend chunked --length ${{ matrix.context }} --batch 1 --steps $((128000 / ${{ matrix.context }})) --seed ${{ matrix.seed }} --text train.rst --eval-text eval.rst --checkpoint "evidence/$mode.pt" "${extra[@]}" > "evidence/$mode.json"
           done
           python - <<'PY'
           import json, math
           from pathlib import Path
-          rows={m:json.loads(Path(f'evidence/{m}.json').read_text()) for m in ('default','fixed','multiscale')}
+          rows={m:json.loads(Path(f'evidence/{m}.json').read_text()) for m in ('default','fixed','multiscale','split')}
           for key in ('parameters','training_bytes','corpus_sha256','eval_sha256','step'):
               assert len({r[key] for r in rows.values()})==1
           assert all(math.isfinite(r['validation_final_bits_per_byte']) for r in rows.values())
