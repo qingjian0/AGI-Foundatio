@@ -4,6 +4,9 @@ on:
   push:
     branches: [research/anc-retention-language-20261223]
     paths: ['scripts/anc_retention_recall.py', 'scripts/train_anc_local.py', 'src/agi_ai/**', 'tests/test_anc_split_retention.py', '.github/workflows/anc-retention-recall.yml']
+concurrency:
+  group: anc-retention-recall-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
