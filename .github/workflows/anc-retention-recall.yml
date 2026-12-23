@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         seed: [17, 29, 43]
-        curriculum: [baseline, progressive]
+        curriculum: [baseline, progressive, matched-mixture]
     env:
       PYTHONPATH: src:.
       OMP_NUM_THREADS: '1'
@@ -28,6 +28,7 @@ jobs:
           python tests/test_anc_split_retention.py
           extra=()
           if [ '${{ matrix.curriculum }}' = progressive ]; then extra+=(--curriculum); fi
+          if [ '${{ matrix.curriculum }}' = matched-mixture ]; then extra+=(--matched-mixture); fi
           python -m scripts.anc_retention_recall --seed ${{ matrix.seed }} --steps 3000 "${extra[@]}" > recall.json
           cat recall.json
       - uses: actions/upload-artifact@v4
