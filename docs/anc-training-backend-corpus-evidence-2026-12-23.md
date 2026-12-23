@@ -76,18 +76,18 @@ Mean across the three seeds:
 
 | Width | Backend | Memory | BPB | Training bytes/s |
 |---:|---|---|---:|---:|
-| 128 | autograd | chunked | 3.55467 | 5,503 |
-| 128 | certified-adjoint | chunked | 3.55467 | 2,457 |
-| 128 | autograd | diagonal-chunked | 3.63882 | 7,492 |
-| 128 | certified-adjoint | diagonal-chunked | 3.63882 | 2,771 |
-| 256 | autograd | chunked | 3.53554 | 4,619 |
-| 256 | certified-adjoint | chunked | 3.53554 | 1,920 |
-| 256 | autograd | diagonal-chunked | 3.57800 | 5,888 |
-| 256 | certified-adjoint | diagonal-chunked | 3.57800 | 2,031 |
+| 128 | autograd | chunked | 3.55467 | 6,051 |
+| 128 | certified-adjoint | chunked | 3.55467 | 2,684 |
+| 128 | autograd | diagonal-chunked | 3.63882 | 8,363 |
+| 128 | certified-adjoint | diagonal-chunked | 3.63882 | 2,990 |
+| 256 | autograd | chunked | 3.53554 | 3,606 |
+| 256 | certified-adjoint | chunked | 3.53554 | 1,423 |
+| 256 | autograd | diagonal-chunked | 3.57800 | 4,663 |
+| 256 | certified-adjoint | diagonal-chunked | 3.57799 | 1,477 |
 
 Interpretation:
 - Certified-adjoint matches autograd BPB to displayed precision for both memory paths and widths.
-- For chunked memory, certified-adjoint throughput is 2.24x slower at width 128 and 2.41x slower at width 256.
+- In the latest repeated integration run, certified-adjoint chunked throughput is 2.25x slower at width 128 and 2.53x slower at width 256. Runner load changes absolute bytes/s between repetitions, so throughput ratios and same-run matched comparisons are more meaningful than cross-run absolute rates.
 - Diagonal-chunked improves throughput over chunked in these CPU measurements, but worsens BPB by approximately 0.0842 at width 128 and 0.0425 at width 256.
 - The certified path currently demonstrates quality parity, not a training-speed win. A fused or otherwise optimized certified backward implementation is the next efficiency target.
 - This experiment tests models with 252,996 and 767,812 parameters, not the formal 100M model.
@@ -210,3 +210,37 @@ The dedicated evidence-metric workflow passed 7/7 tests on the PR head, covering
 https://github.com/qingjian0/AGI-Foundatio/actions/runs/51277082516
 
 The metadata changes do not alter training tokens, optimizer updates, model parameters, or checkpoints.
+
+
+## 11. Repeated integration validation after evidence-schema integration
+
+The following workflows were rerun on integration code commit `68dccb972a5d491bb839756e8c42bb82a9cb68f6`. The subsequent PR #113 only added tests and a workflow; it did not change model or training code.
+
+- [Ridge real-text pilot](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51277262982) — 6/6 jobs succeeded.
+- [Corpus-budget scaling](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51277262971) — 6/6 jobs succeeded.
+- [Frontier scaling](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51277263241) — 6/6 jobs succeeded, 24 model records.
+- [Finite-horizon certificate](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51277263072) — success.
+- [Evidence-metric contracts](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51277263091) — success.
+
+The repeated ridge run reproduced the earlier three-seed mean BPB values:
+- Width 32: serial/chunked 4.132992; RLS 4.175324; diagonal/diagonal-chunked 4.212057.
+- Width 64: serial/chunked 3.820031; RLS 3.907077; diagonal/diagonal-chunked 3.926482.
+- Chunked matches serial validation quality to the reported precision. Absolute CPU throughput varied by runner load; chunked remained faster in every matched width/seed set.
+
+The repeated corpus run again used the same held-out evaluation hash and three seeds:
+- Single-document train SHA `63064d9dbec912a6d0e89089b16544e5488fbdc06293be4fa8df3c64d37739f0`: mean BPB 3.961693.
+- Six-document expansion train SHA `2d95aa41314e318a03de14380c330243357193e8641cc269b5b9efbca37cba23`: mean BPB 2.661716.
+- Both conditions used 252,996 parameters and a matched 640,000 byte-token training budget per seed.
+
+## 12. Integration memory-stability and adjoint contract acceptance
+
+PR #113 added only two test modules and one workflow. No StableMemory or ChunkedMemory source implementation was copied or changed.
+
+[Post-merge integration workflow](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51278091736) passed all 48 tests under Python 3.12 and PyTorch 2.6.0 CPU:
+- 9 homogeneous contraction cases.
+- 3 retention half-life initialization cases.
+- 3 nonzero-initial-state streaming parity cases.
+- 6 state-adjoint/parameter-gradient parity cases.
+- 27 chunked all-input-gradient cases (3 seeds × 3 block sizes × 3 retention regimes).
+
+The suite verifies current integration implementations, not only the older research branch version.
