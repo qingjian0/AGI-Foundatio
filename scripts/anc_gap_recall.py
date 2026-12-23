@@ -9,13 +9,16 @@ from agi_ai.anc_scalable import ScalableANC
 from scripts.anc_retention_recall import lag_key_projection
 
 
-def adaptive(_module, _inputs, projected):
+def adaptive(_module, _inputs, projected, *, recent=False):
     # Score the previous eight projected keys by energy. No token-type labels.
     k = projected[..., :8]
     t = k.size(1)
     history = F.pad(k, (0, 0, 8, 0)).unfold(1, 8, 1)[:, :t]
     scores = history.square().mean(2).clamp_min(1e-8).log()
-    weights = (2 * scores).softmax(-1)
+    logits = 2 * scores
+    if recent:
+        logits = logits + 0.5 * projected.new_tensor(range(8))
+    weights = logits.softmax(-1)
     delayed = (history * weights.unsqueeze(2)).sum(-1)
     return torch.cat((delayed, projected[..., 8:]), -1)
 
@@ -42,10 +45,44 @@ def sample(g, n, facts, delay, gap=None, paired=False):
                       keys.gather(1, idx).reshape(-1, 1)), 1), values.gather(1, idx).flatten()
 
 
+def recent_hook(module, inputs, projected):
+    return adaptive(module, inputs, projected, recent=True)
+
+
+@torch.no_grad()
+def interference(model, seed):
+    # Every 12-token record ends in a value. The last key before it is the
+    # true key. Move two unused keys from lags 10/9 to 8/7 by swapping fillers.
+    scores = {}
+    for gap in (1, 4):
+        for near in (0, 1, 2):
+            g = torch.Generator().manual_seed(9000000 + seed)
+            hits = both = 0
+            for _ in range(12):
+                keys = torch.rand(32, 32, generator=g).argsort(1)[:, :24].reshape(32, 8, 3)
+                vals = torch.rand(32, 32, generator=g).argsort(1)[:, :8] + 32
+                records = torch.randint(64, 96, (32, 8, 12), generator=g)
+                records[:, :, -1] = vals
+                records[:, :, -2-gap] = keys[:, :, 0]
+                records[:, :, 1:3] = keys[:, :, 1:]
+                for j in range(near):
+                    records[:, :, [1+j, 3+j]] = records[:, :, [3+j, 1+j]]
+                idx = torch.rand(32, 8, generator=g).argsort(1)[:, :2]
+                query = keys[:, :, 0].gather(1, idx).reshape(-1, 1)
+                target = vals.gather(1, idx)
+                prefix = records.flatten(1).repeat_interleave(2, dim=0)
+                logits, _ = model(torch.cat((prefix, query), dim=1))
+                ok = logits[:, -1].argmax(-1).view(-1, 2) == target
+                hits += int(ok.sum())
+                both += int(ok.all(1).sum())
+            scores[f"{gap}/{near}"] = [hits, both]
+    return scores
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--seed", required=True, type=int)
-    p.add_argument("--arm", required=True, choices=["control", "lag1", "adaptive"])
+    p.add_argument("--arm", required=True, choices=["control", "lag1", "adaptive", "recent"])
     a = p.parse_args()
     torch.set_num_threads(1)
     torch.manual_seed(a.seed)
@@ -53,7 +90,7 @@ def main():
     model.initialize_memory_retention(32, 32)
     if a.arm != "control":
         for block in model.blocks:
-            hook = adaptive if a.arm == "adaptive" else lag_key_projection(8, 1)
+            hook = {"adaptive": adaptive, "recent": recent_hook, "lag1": lag_key_projection(8, 1)}[a.arm]
             block.memory.project.register_forward_hook(hook)
     opt = torch.optim.AdamW(model.parameters(), lr=0.001)
     g = torch.Generator().manual_seed(a.seed + 1000000)
@@ -81,7 +118,7 @@ def main():
                         hits += int(ok.sum())
                         both += int(ok.all(1).sum())
                     scores[f"{gap}/{facts}/{delay}"] = [hits, both]
-    print(json.dumps(dict(seed=a.seed, arm=a.arm, positions=positions,
+    print(json.dumps(dict(seed=a.seed, arm=a.arm, positions=positions, interference=interference(model, a.seed),
                           parameters=sum(p.numel() for p in model.parameters()), scores=scores)))
 
 
