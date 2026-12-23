@@ -51,11 +51,14 @@ def recent_hook(module, inputs, projected):
 
 @torch.no_grad()
 def interference(model, seed):
-    # Every 12-token record ends in a value. The last key before it is the
-    # true key. Move two unused keys from lags 10/9 to 8/7 by swapping fillers.
+    # True key fixed at lag 4 or 5. Mirror decoys around it by
+    # swapping the same two unused keys with fillers. No positional cue
+    # marks the true key, so this probes binding under distribution shift.
     scores = {}
-    for gap in (1, 4):
-        for near in (0, 1, 2):
+    for gap in (3, 4):
+        for near, offsets in {"outside": (), "older": (-2, -1),
+                              "split": (-2, 1), "split2": (-1, 2),
+                              "newer": (2, 1)}.items():
             g = torch.Generator().manual_seed(9000000 + seed)
             hits = both = 0
             for _ in range(12):
@@ -65,8 +68,10 @@ def interference(model, seed):
                 records[:, :, -1] = vals
                 records[:, :, -2-gap] = keys[:, :, 0]
                 records[:, :, 1:3] = keys[:, :, 1:]
-                for j in range(near):
-                    records[:, :, [1+j, 3+j]] = records[:, :, [3+j, 1+j]]
+                for j, delta in enumerate(offsets):
+                    pos = 10 - gap + delta
+                    assert 3 <= pos <= 10 and pos != 10 - gap
+                    records[:, :, [1+j, pos]] = records[:, :, [pos, 1+j]]
                 idx = torch.rand(32, 8, generator=g).argsort(1)[:, :2]
                 query = keys[:, :, 0].gather(1, idx).reshape(-1, 1)
                 target = vals.gather(1, idx)
