@@ -52,7 +52,10 @@ def main():
             index = int(schedule[step])
             facts = 4 if not (args.curriculum or args.matched_mixture) else (2, 4, 8)[min(2, 3 * index // args.steps)]
             delays = (0, 8, 32) if not (args.curriculum or args.matched_mixture) else (0, 8, 32, 128)
-            x, y = batch(rng, 16, facts, delays[index % len(delays)])
+            # Bind samples to schedule indices so shuffled and ordered curricula
+            # see exactly the same examples, differing only in presentation order.
+            sample_rng = torch.Generator().manual_seed(args.seed + 1000 + index) if (args.curriculum or args.matched_mixture) else rng
+            x, y = batch(sample_rng, 16, facts, delays[index % len(delays)])
             positions += x.numel()
             logits, _ = model(x)
             loss = F.cross_entropy(logits[:, -1], y)
