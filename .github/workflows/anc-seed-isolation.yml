@@ -9,6 +9,9 @@ jobs:
   paired:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      matrix:
+        arm: [data, data_init]
     env:
       PYTHONPATH: src:.
       OMP_NUM_THREADS: '1'
@@ -20,18 +23,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
-      - name: Train control and three single-factor variants
+      - name: Train fresh-data arm
         run: |
-          python -m scripts.anc_retention_recall --seed 43 --swap-seed 29 --matched-mixture --steps 3000 > recall.json
+          python -m scripts.anc_retention_recall --seed 43 --swap-seed 29 --matched-mixture --steps 3000 --fresh-arm ${{ matrix.arm }} > recall.json
           cat recall.json
-          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json
-          print('| Arm | Accuracy | Delta (pp) | Positions |')
-          print('|---|---:|---:|---:|')
-          for r in json.load(open('recall.json')):
-              print(f"| {r['arm']} | {r['macro_accuracy']:.2%} | {r['delta_vs_control_pp']:+.2f} | {r['training_positions']} |")
-          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: fixed-43-swap-29
+          name: fixed-fresh-${{ matrix.arm }}
           path: recall.json
