@@ -1,5 +1,3 @@
-import pytest
-
 from scripts.anc_corpus_compete import summarize_results
 
 
