@@ -46,6 +46,15 @@ def sample(g, n, facts, delay, gap=None, paired=False):
                       keys.gather(1, idx).reshape(-1, 1)), 1), values.gather(1, idx).flatten()
 
 
+def gated_hook(module, inputs, projected, *, bias_only=False):
+    # Per-token slope from the current causal key. Zero init matches recent.
+    theta = module.recency_theta
+    z = theta[8]
+    if not bias_only:
+        z = z + F.linear(projected[..., :8], theta[:8].view(1, 8))
+    return adaptive(module, inputs, projected, recent=True, slope=z.sigmoid())
+
+
 def recent_hook(module, inputs, projected):
     return adaptive(module, inputs, projected, recent=True)
 
@@ -88,7 +97,7 @@ def interference(model, seed):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--seed", required=True, type=int)
-    p.add_argument("--arm", required=True, choices=["control", "lag1", "adaptive", "recent"])
+    p.add_argument("--arm", required=True, choices=["control", "lag1", "adaptive", "recent", "gated"])
     p.add_argument("--sweep", action="store_true")
     a = p.parse_args()
     if a.sweep and a.arm not in ("recent", "adaptive"):
@@ -100,7 +109,10 @@ def main():
     model.initialize_memory_retention(32, 32)
     if a.arm != "control":
         for block in model.blocks:
-            hook = {"adaptive": adaptive, "recent": recent_hook, "lag1": lag_key_projection(8, 1)}[a.arm]
+            if a.arm == "gated":
+                block.memory.project.register_parameter(
+                    "recency_theta", torch.nn.Parameter(torch.zeros(9)))
+            hook = {"gated": gated_hook, "adaptive": adaptive, "recent": recent_hook, "lag1": lag_key_projection(8, 1)}[a.arm]
             handles.append(block.memory.project.register_forward_hook(hook))
     opt = torch.optim.AdamW(model.parameters(), lr=0.001)
     g = torch.Generator().manual_seed(a.seed + 1000000)
@@ -114,6 +126,16 @@ def main():
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
         opt.step()
     model.eval()
+    if a.arm == "gated":
+        result = evaluate(model, a, positions)
+        result["theta"] = [b.memory.project.recency_theta.detach().tolist() for b in model.blocks]
+        for handle in handles:
+            handle.remove()
+        for block in model.blocks:
+            block.memory.project.register_forward_hook(partial(gated_hook, bias_only=True))
+        result["bias_only"] = evaluate(model, a, positions)
+        print(json.dumps(result))
+        return
     if not a.sweep:
         print(json.dumps(evaluate(model, a, positions)))
         return
