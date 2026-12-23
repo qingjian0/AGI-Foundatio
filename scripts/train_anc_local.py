@@ -33,6 +33,8 @@ def main():
     parser.add_argument("--memory-backend", choices=("serial", "affine", "chunked", "rls", "diagonal", "diagonal-chunked"), default="serial")
     parser.add_argument("--memory-block-size", type=int, default=32)
     parser.add_argument("--stateless-memory", action="store_true")
+    parser.add_argument("--split-retention", action="store_true")
+    parser.add_argument("--retention-half-lives", nargs=2, type=float, metavar=("MIN", "MAX"))
     parser.add_argument("--lr", type=float, default=0.0003)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--checkpoint-every", type=int, default=50)
@@ -49,6 +51,15 @@ def main():
         parser.error("parallel memory requires scalable architecture with memory")
     if args.stateless_memory and (args.architecture != "scalable" or args.memory_dim < 1):
         parser.error("stateless memory requires scalable architecture with memory")
+    if args.split_retention and (args.architecture != "scalable" or args.memory_dim < 2
+                                 or args.memory_backend != "chunked" or args.stateless_memory):
+        parser.error("split retention requires scalable historical chunked memory")
+    if args.retention_half_lives is not None:
+        lo, hi = args.retention_half_lives
+        if (args.architecture != "scalable" or args.memory_dim < 1
+                or args.stateless_memory or args.memory_backend not in ("serial", "affine", "chunked")
+                or not (math.isfinite(lo) and math.isfinite(hi) and 0 < lo <= hi)):
+            parser.error("retention requires historical stable memory and finite positive half-lives")
     with open(args.text, "rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
         size = os.fstat(stream.fileno()).st_size
@@ -72,6 +83,16 @@ def main():
 
             model = ScalableANC(args.width, args.layers, args.group_dim,
                                 args.memory_dim).to(args.device)
+            if args.split_retention:
+                from agi_ai.anc_split_retention import SplitRetentionMemory
+
+                for block in model.blocks:
+                    old = block.memory
+                    new = SplitRetentionMemory(args.width, args.memory_dim, args.memory_dim).to(args.device)
+                    new.load_state_dict(old.state_dict())
+                    block.memory = new
+            if args.retention_half_lives is not None:
+                model.initialize_memory_retention(*args.retention_half_lives)
             model.use_serial_adjoint(args.backend == "serial-adjoint")
             if args.backend == "certified-adjoint":
                 model.use_certified_adjoint()
@@ -102,6 +123,10 @@ def main():
             contract += ("stateless-memory",)
         if args.memory_backend != "serial":
             contract += ("memory-backend", args.memory_backend, args.memory_block_size)
+        if args.retention_half_lives is not None:
+            contract += ("retention-half-lives", tuple(args.retention_half_lives))
+        if args.split_retention:
+            contract += ("split-retention",)
         eval_digest = None
         if args.eval_text:
             with open(args.eval_text, "rb") as heldout:
@@ -188,6 +213,8 @@ def main():
     print(json.dumps({"step": step, "architecture": args.architecture,
                       "backend": args.backend, "memory_backend": args.memory_backend,
                       "memory_block_size": args.memory_block_size, "stateless_memory": args.stateless_memory,
+                      "split_retention": args.split_retention,
+                      "retention_half_lives": args.retention_half_lives,
                       "parameters": sum(p.numel() for p in model.parameters()),
                       "validation_before_run_nats": initial,
                       "validation_after_run_nats": final,

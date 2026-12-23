@@ -1,0 +1,66 @@
+name: ANC retention language competition
+on:
+  push:
+    branches: [research/anc-retention-language-20261223]
+    paths: ['scripts/train_anc_local.py', 'src/agi_ai/**', '.github/workflows/anc-retention-language.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [17, 29, 43]
+        context: [128, 256]
+    env:
+      PYTHONPATH: src:.
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+      - run: |
+          base=https://raw.githubusercontent.com/python/cpython/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7
+          curl -fsS --retry 2 "$base/Doc/tutorial/introduction.rst" -o train.rst
+          curl -fsS --retry 2 "$base/Doc/tutorial/classes.rst" -o eval.rst
+          curl -fsS --retry 2 "$base/LICENSE" -o LICENSE.txt
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          for name, expected in [('train.rst','054bac59c955d5a960cfffbf5046749c63059be2'),('eval.rst','492568961d8a513d25b03b0312606e825b3ba370')]:
+              b=Path(name).read_bytes()
+              assert hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest()==expected
+          PY
+      - run: |
+          mkdir evidence
+          cp LICENSE.txt evidence/
+          for mode in default fixed multiscale split; do
+            extra=()
+            if [ "$mode" = fixed ]; then extra=(--retention-half-lives 32 32); fi
+            if [ "$mode" = multiscale ]; then extra=(--retention-half-lives 2 512); fi
+            if [ "$mode" = split ]; then extra=(--split-retention --retention-half-lives 2 512); fi
+            python -m scripts.train_anc_local --architecture scalable --width 64 --layers 2 --group-dim 8 --memory-dim 8 --memory-backend chunked --length ${{ matrix.context }} --batch 1 --steps $((128000 / ${{ matrix.context }})) --seed ${{ matrix.seed }} --text train.rst --eval-text eval.rst --checkpoint "evidence/$mode.pt" "${extra[@]}" > "evidence/$mode.json"
+          done
+          python - <<'PY'
+          import json, math
+          from pathlib import Path
+          rows={m:json.loads(Path(f'evidence/{m}.json').read_text()) for m in ('default','fixed','multiscale','split')}
+          for key in ('parameters','training_bytes','corpus_sha256','eval_sha256','step'):
+              assert len({r[key] for r in rows.values()})==1
+          assert all(math.isfinite(r['validation_final_bits_per_byte']) for r in rows.values())
+          print(json.dumps(rows,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retention-context-${{ matrix.context }}-seed-${{ matrix.seed }}
+          path: evidence/
+          retention-days: 7
