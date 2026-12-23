@@ -1,4 +1,4 @@
-name: ANC variable gap competition
+name: ANC matched decoy competition
 on:
   push:
     branches: [research/anc-recall-audit-51357982473]
@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         seed: [10107, 20111, 40123]
-        arm: [control, lag1, adaptive]
+        arm: [adaptive, recent]
     env:
       PYTHONPATH: src:.
       OMP_NUM_THREADS: '1'
