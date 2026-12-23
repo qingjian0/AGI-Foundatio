@@ -31,7 +31,10 @@ def main():
     ))
     p.add_argument("--fresh-arm", choices=("data", "data_init"),
                    help="Only run the selected disjoint-data arm of the matched diagnostic")
+    p.add_argument("--component", choices=("embed", "head", "recurrent", "memory", "projections"))
     args = p.parse_args()
+    if args.component and args.fresh_arm != "data":
+        p.error("--component requires --fresh-arm data")
     if args.fresh_arm and args.swap_seed is None:
         p.error("--fresh-arm requires --swap-seed")
     if args.swap_seed is not None and (not args.matched_mixture or args.swap_seed == args.seed):
@@ -70,6 +73,23 @@ def main():
                 block.memory = new
         if half:
             model.initialize_memory_retention(*half)
+        if args.component:
+            with torch.random.fork_rng(devices=[]), torch.no_grad():
+                torch.manual_seed(alt)
+                donor = ScalableANC(64, 2, 8, 8, vocab=96).use_memory_backend("chunked")
+                donor.initialize_memory_retention(*half)
+                source = dict(donor.named_parameters())
+                copied = []
+                for name, param in model.named_parameters():
+                    parts = name.split(".")
+                    group = parts[2] if parts[0] == "blocks" else parts[0]
+                    if group in ("input", "output"):
+                        group = "projections"
+                    if group == args.component:
+                        param.copy_(source[name])
+                        copied.append(name)
+                if not copied:
+                    raise RuntimeError("empty donor group")
         opt = torch.optim.AdamW(model.parameters(), lr=0.001)
         start = time.perf_counter()
         positions = 0
@@ -111,6 +131,8 @@ def main():
         if alt is not None:
             rows[-1].update(arm=arm, init_seed=init_seed, data_seed=data_seed,
                             order_seed=order_seed, eval_seed=seed)
+            if args.component:
+                rows[-1].update(component=args.component, donor_seed=alt, copied=copied)
             mean = sum(scores.values()) / len(scores)
             rows[-1]["macro_accuracy"] = mean
             if not args.fresh_arm:
