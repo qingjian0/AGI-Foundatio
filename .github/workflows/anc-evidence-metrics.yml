@@ -1,0 +1,42 @@
+name: ANC evidence metric contracts
+
+on:
+  push:
+    branches: [integration/anc-unified-20261222]
+    paths:
+      - '.github/workflows/anc-evidence-metrics.yml'
+      - 'scripts/train_anc_local.py'
+      - 'scripts/anc_corpus_compete.py'
+      - 'tests/test_anc_local_replay.py'
+      - 'tests/test_anc_corpus_compete.py'
+  pull_request:
+    branches: [integration/anc-unified-20261222]
+    paths:
+      - '.github/workflows/anc-evidence-metrics.yml'
+      - 'scripts/train_anc_local.py'
+      - 'scripts/anc_corpus_compete.py'
+      - 'tests/test_anc_local_replay.py'
+      - 'tests/test_anc_corpus_compete.py'
+
+permissions:
+  contents: read
+
+jobs:
+  evidence-metrics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: src:.
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned CPU dependencies
+        run: |
+          python -m pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install pytest
+      - name: Verify byte metrics and replay evidence
+        run: python -m pytest -q tests/test_anc_corpus_compete.py tests/test_anc_local_replay.py
