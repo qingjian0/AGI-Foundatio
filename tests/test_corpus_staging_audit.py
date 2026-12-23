@@ -148,10 +148,10 @@ def test_staging_audit_rejects_lookalike_official_source_hostname(tmp_path: Path
     )
     path = inbox / "commonpile_libretexts_math.jsonl"
     row = json.loads(path.read_text(encoding="utf-8"))
-    lookalike = "https://math.libretexts.org.evil.example/source"
+    lookalike = "https://math.libretexts.org.attacker.com/source"
     row["url"] = lookalike
     row["source_metadata"]["url"] = lookalike
-    path.write_text(json.dumps(row, ensure_ascii=False) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
     report = audit_staging(inbox, registry_path=registry, mixture_path=mixture, approvals_path=approvals)
     result = report["source_results"][0]
     assert report["status"] == "staging_incomplete"

@@ -13,7 +13,7 @@ def test_official_source_accepts_domain_and_subdomain(policy):
 
 
 def test_lookalike_hostname_and_credentials_are_rejected(policy):
-    lookalike=validate_record_url("commonpile_libretexts_math", {"url":"https://math.libretexts.org.evil.example/book"}, policy)
+    lookalike=validate_record_url("commonpile_libretexts_math", {"url":"https://math.libretexts.org.attacker.com/book"}, policy)
     credentials=validate_record_url("commonpile_libretexts_math", {"url":"https://libretexts.org@evil.example/book"}, policy)
     assert lookalike[:2] == (False,"host_not_allowed")
     assert credentials[:2] == (False,"credentials_not_allowed")
