@@ -8,6 +8,9 @@ on:
       - 'src/agi_ai/anc_rls_memory.py'
       - 'src/agi_ai/anc_scalable.py'
       - 'src/agi_ai/anc_stable_memory.py'
+      - 'src/agi_ai/anc_chunked_memory.py'
+      - 'src/agi_ai/anc_omega.py'
+      - 'scripts/anc_native_recall.py'
       - 'tests/test_anc_rls_memory.py'
   workflow_dispatch:
 
