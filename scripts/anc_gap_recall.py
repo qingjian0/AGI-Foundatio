@@ -1,6 +1,7 @@
 """Full-sequence associative recall with equal-length randomized gap maps."""
 import argparse
 import json
+from functools import partial
 
 import torch
 from torch.nn import functional as F
@@ -9,7 +10,7 @@ from agi_ai.anc_scalable import ScalableANC
 from scripts.anc_retention_recall import lag_key_projection
 
 
-def adaptive(_module, _inputs, projected, *, recent=False):
+def adaptive(_module, _inputs, projected, *, recent=False, slope=0.5):
     # Score the previous eight projected keys by energy. No token-type labels.
     k = projected[..., :8]
     t = k.size(1)
@@ -17,7 +18,7 @@ def adaptive(_module, _inputs, projected, *, recent=False):
     scores = history.square().mean(2).clamp_min(1e-8).log()
     logits = 2 * scores
     if recent:
-        logits = logits + 0.5 * projected.new_tensor(range(8))
+        logits = logits + slope * projected.new_tensor(range(8))
     weights = logits.softmax(-1)
     delayed = (history * weights.unsqueeze(2)).sum(-1)
     return torch.cat((delayed, projected[..., 8:]), -1)
@@ -88,7 +89,11 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--seed", required=True, type=int)
     p.add_argument("--arm", required=True, choices=["control", "lag1", "adaptive", "recent"])
+    p.add_argument("--sweep", action="store_true")
     a = p.parse_args()
+    if a.sweep and a.arm not in ("recent", "adaptive"):
+        p.error("--sweep requires recent or adaptive")
+    handles = []
     torch.set_num_threads(1)
     torch.manual_seed(a.seed)
     model = ScalableANC(64, 2, 8, 8, vocab=96).use_memory_backend("chunked")
@@ -96,7 +101,7 @@ def main():
     if a.arm != "control":
         for block in model.blocks:
             hook = {"adaptive": adaptive, "recent": recent_hook, "lag1": lag_key_projection(8, 1)}[a.arm]
-            block.memory.project.register_forward_hook(hook)
+            handles.append(block.memory.project.register_forward_hook(hook))
     opt = torch.optim.AdamW(model.parameters(), lr=0.001)
     g = torch.Generator().manual_seed(a.seed + 1000000)
     positions = 0
@@ -109,6 +114,22 @@ def main():
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
         opt.step()
     model.eval()
+    if not a.sweep:
+        print(json.dumps(evaluate(model, a, positions)))
+        return
+    results = {}
+    for slope in (0.0, 0.125, 0.25, 0.5):
+        for handle in handles:
+            handle.remove()
+        hook = partial(adaptive, recent=True, slope=slope)
+        handles = [block.memory.project.register_forward_hook(hook) for block in model.blocks]
+        results[str(slope)] = evaluate(model, a, positions)
+    print(json.dumps(results))
+
+
+@torch.no_grad()
+def evaluate(model, a, positions):
+    g = torch.Generator()
     scores = {}
     with torch.no_grad():
         for panel, gap in enumerate((None, 0, 4, 7)):
@@ -123,8 +144,8 @@ def main():
                         hits += int(ok.sum())
                         both += int(ok.all(1).sum())
                     scores[f"{gap}/{facts}/{delay}"] = [hits, both]
-    print(json.dumps(dict(seed=a.seed, arm=a.arm, positions=positions, interference=interference(model, a.seed),
-                          parameters=sum(p.numel() for p in model.parameters()), scores=scores)))
+    return dict(seed=a.seed, arm=a.arm, positions=positions, interference=interference(model, a.seed),
+                          parameters=sum(p.numel() for p in model.parameters()), scores=scores)
 
 
 if __name__ == "__main__":
