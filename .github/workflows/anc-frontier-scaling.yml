@@ -2,7 +2,20 @@ name: ANC frontier scaling
 on:
   push:
     branches: [integration/anc-unified-20261222]
-    paths: ['.github/workflows/anc-frontier-scaling.yml']
+    paths:
+      - '.github/workflows/anc-frontier-scaling.yml'
+      - 'scripts/anc_corpus_compete.py'
+      - 'src/agi_ai/anc_scalable.py'
+      - 'src/agi_ai/anc_omega.py'
+      - 'src/agi_ai/anc_stable_memory.py'
+      - 'src/agi_ai/anc_local_state_bounds.py'
+      - 'src/agi_ai/anc_channel_bounds.py'
+      - 'src/agi_ai/anc_finite_horizon_bounds.py'
+      - 'src/agi_ai/anc_affine_error_scan.py'
+      - 'tests/test_anc_omega_tree_gradient_parity.py'
+      - 'tests/test_anc_finite_horizon_bounds.py'
+      - 'tests/test_anc_newton_local_certificate.py'
+      - 'tests/test_anc_scalable.py'
   workflow_dispatch:
 permissions:
   contents: read

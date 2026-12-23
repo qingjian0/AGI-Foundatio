@@ -2,7 +2,14 @@ name: ANC corpus budget scaling
 on:
   push:
     branches: [integration/anc-unified-20261222]
-    paths: ['.github/workflows/anc-corpus-budget.yml']
+    paths:
+      - '.github/workflows/anc-corpus-budget.yml'
+      - 'scripts/anc_corpus_compete.py'
+      - 'src/agi_ai/anc_scalable.py'
+      - 'src/agi_ai/anc_chunked_memory.py'
+      - 'src/agi_ai/anc_stable_memory.py'
+      - 'tests/test_anc_chunked_integration.py'
+      - 'tests/test_anc_scalable.py'
   workflow_dispatch:
 permissions:
   contents: read

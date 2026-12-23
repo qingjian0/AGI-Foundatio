@@ -58,6 +58,53 @@ def test_rls_correlated_long_stream(dtype,ridge,noise):
     tol=2e-3 if dtype==torch.float32 else 1e-9
     torch.testing.assert_close(m.double(),expected,atol=tol,rtol=0)
     torch.testing.assert_close(p.double(),inverse,atol=tol,rtol=0)
+    expected_read=(q[:,-1:].double()@expected).squeeze(1)
+    torch.testing.assert_close(reads[:,-1].double(),expected_read,atol=tol,rtol=0)
+
+
+@pytest.mark.parametrize("seed",[17,29,43])
+@pytest.mark.parametrize("noise",[0.0,1e-3,1e-2])
+def test_rls_correlated_final_read_and_gradient(seed,noise):
+    length=257
+    rng=torch.Generator().manual_seed(seed)
+    base=torch.randn(2,1,8,generator=rng,dtype=torch.float64)
+    k=(base+noise*torch.randn(2,length,8,generator=rng,dtype=torch.float64)).requires_grad_()
+    v=torch.randn(2,length,5,generator=rng,dtype=torch.float64,requires_grad=True)
+    q=torch.randn(2,length,8,generator=rng,dtype=torch.float64,requires_grad=True)
+
+    reads,(memory,precision)=rls_scan(k,v,q,ridge=0.1)
+    gram=0.1*torch.eye(8,dtype=torch.float64)+k.transpose(-1,-2)@k
+    reference_memory=torch.linalg.solve(gram,k.transpose(-1,-2)@v)
+    reference_read=(q[:,-1:]@reference_memory).squeeze(1)
+    actual_read=reads[:,-1]
+
+    torch.testing.assert_close(memory,reference_memory,atol=1e-9,rtol=0)
+    torch.testing.assert_close(actual_read,reference_read,atol=1e-9,rtol=0)
+    assert torch.isfinite(precision).all()
+    assert torch.linalg.eigvalsh(precision).min()>0
+
+    # Carry the exact sufficient state across irregular chunk boundaries.
+    chunks=[]
+    carried=None
+    for start,stop in ((0,31),(31,129),(129,length)):
+        part,carried=rls_scan(k[:,start:stop],v[:,start:stop],q[:,start:stop],
+                              state=carried,ridge=0.1)
+        chunks.append(part)
+    chunked_reads=torch.cat(chunks,dim=1)
+    chunked_memory,chunked_precision=carried
+    torch.testing.assert_close(chunked_reads,reads,atol=1e-12,rtol=0)
+    torch.testing.assert_close(chunked_memory,memory,atol=1e-12,rtol=0)
+    torch.testing.assert_close(chunked_precision,precision,atol=1e-12,rtol=0)
+
+    actual_loss=memory.square().sum()+actual_read.square().sum()
+    chunked_loss=chunked_memory.square().sum()+chunked_reads[:,-1].square().sum()
+    reference_loss=reference_memory.square().sum()+reference_read.square().sum()
+    actual_grads=torch.autograd.grad(actual_loss,(k,v,q),retain_graph=True)
+    chunked_grads=torch.autograd.grad(chunked_loss,(k,v,q),retain_graph=True)
+    reference_grads=torch.autograd.grad(reference_loss,(k,v,q))
+    for actual,chunked,reference in zip(actual_grads,chunked_grads,reference_grads,strict=True):
+        torch.testing.assert_close(actual,chunked,atol=1e-12,rtol=0)
+        torch.testing.assert_close(actual,reference,atol=5e-9,rtol=1e-8)
 
 
 @pytest.mark.parametrize("seed",[17,29,43])
