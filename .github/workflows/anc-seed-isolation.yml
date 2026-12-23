@@ -1,4 +1,4 @@
-name: ANC causal gate comparison
+name: ANC balanced gaps 0-7
 on:
   push:
     branches: [research/anc-recall-audit-51357982473]
@@ -27,7 +27,7 @@ jobs:
       - run: python -m pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
       - name: Train fresh-data arm
         run: |
-          python -m scripts.anc_gap_recall --seed ${{ matrix.seed }} --arm ${{ matrix.arm }} > recall.json
+          python -m scripts.anc_gap_recall --seed ${{ matrix.seed }} --arm ${{ matrix.arm }} --wide > recall.json
           cat recall.json
       - uses: actions/upload-artifact@v4
         with:
