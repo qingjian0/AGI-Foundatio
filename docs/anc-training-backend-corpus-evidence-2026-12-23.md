@@ -163,3 +163,50 @@ A negative result is also important: the ANC-CIM slow-integral readout candidate
 - Certified adjoint: numerical quality parity is established in these tests; CPU training throughput remains substantially slower than autograd.
 - Multi-timescale CIM readout: the current implementation loses to a matched affine control in this small synthetic pilot.
 - The 100M formal ANC-Ω production pretraining milestone remains separate and is not demonstrated by these experiments.
+
+
+## 9. Adaptive discounted-ridge candidate
+
+PR #111 added an opt-in adaptive discounted-ridge memory candidate without changing the ScalableANC default memory backend.
+
+The candidate maintains FP64 sufficient statistics:
+- A' = lambda A + (1-lambda) alpha I + beta k k^T
+- B' = lambda B + beta k u^T
+- read = q^T solve(A', B')
+
+The learned forgetting gate is bounded to [0.9, 0.9999]. The implementation uses a serial Cholesky solve and stores a KxK Gram matrix plus a KxV cross-covariance; it is not a drop-in StableMemory checkpoint state.
+
+Current-integration matched CPU reproduction:
+- 24,530 parameters for fixed and adaptive controls.
+- 500 updates, context 32, batch 2, 32,000 byte-token training positions per run.
+- Same starting parameters, sampled byte windows, and frozen CPython train/evaluation hashes.
+- Seeds 17, 29, 53.
+- Contract suite: 9/9 tests passed.
+- Three-seed competition: 3/3 jobs passed in both PR review and post-merge integration runs.
+
+| Seed | Fixed BPB | Adaptive BPB | Adaptive minus fixed | Fixed seconds | Adaptive seconds |
+|---:|---:|---:|---:|---:|---:|
+| 17 | 4.243603 | 4.239197 | -0.004406 | 9.795 | 11.010 |
+| 29 | 4.089144 | 4.087869 | -0.001275 | 10.588 | 11.699 |
+| 53 | 4.105924 | 4.104043 | -0.001882 | 12.712 | 14.355 |
+| Mean | 4.146224 | 4.143703 | -0.002521 | 11.032 | 12.355 |
+
+The adaptive candidate improves held-out BPB in all three seeds by a small amount, with approximately 12.0% higher training time. Keep it opt-in; these small CPU pilots do not justify replacing default memory, do not establish GPU speed, and are far below 100M pretraining scale.
+
+Validation links:
+- PR CI and 3-seed reproduction: https://github.com/qingjian0/AGI-Foundatio/actions/runs/51276298293
+- Post-merge integration reproduction: https://github.com/qingjian0/AGI-Foundatio/actions/runs/51276823213
+
+## 10. Evidence schema semantics
+
+PR #112 clarified the semantics of training and validation metadata without changing model computation:
+- training_bytes = optimizer_steps × batch_size × context_length, measured as byte-token prediction positions for the current invocation.
+- training_tokens remains as a backwards-compatible alias with the same count.
+- validation_before_run_nats and validation_after_run_nats report validation loss before and after the current invocation. On resume, they do not refer to the first-ever training run.
+- validation_initial_nats and validation_final_nats remain as compatibility aliases.
+- Competition summaries now read the explicit training_bytes field.
+
+The dedicated evidence-metric workflow passed 7/7 tests on the PR head, covering the summary schema and six local trainer architecture/backend replay cases:
+https://github.com/qingjian0/AGI-Foundatio/actions/runs/51277082516
+
+The metadata changes do not alter training tokens, optimizer updates, model parameters, or checkpoints.
