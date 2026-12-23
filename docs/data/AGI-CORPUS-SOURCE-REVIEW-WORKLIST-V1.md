@@ -6,6 +6,13 @@
 **Mixture:** `corpus/mixture-v1.json`  
 **Approval manifest:** `corpus/approvals-v1.json`
 
+## 0. Pinned upstream schema supplement
+
+The current active-source review has a pinned revision/schema supplement at:
+`docs/data/AGI-100M-UPSTREAM-SCHEMA-REVIEW-2026-12-23.md`.
+
+It records the upstream dataset-card statements, available Viewer fields and sample caveats, exact license-filter behavior, and unresolved source-provenance questions. It does not approve any source or replace reviewer decisions.
+
 ## 1. Current gate state
 
 The source registry contains **18 entries**, not 14. Exactly **14 sources are allocated by the current 2,000,000,000-byte mixture**; four additional entries are reserve/quarantine records and are not part of the active mixture.
