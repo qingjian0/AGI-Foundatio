@@ -19,6 +19,74 @@ def batch(rng, n, facts, delay):
     return torch.cat((pairs, filler, query), dim=1), values.gather(1, idx).flatten()
 
 
+def paired_query_scores(model):
+    """Measure correct answers for two queries to the same distinct-value map."""
+    scores = {}
+    for facts in (4, 8, 16):
+        for delay in (0, 128, 256):
+            rng = torch.Generator().manual_seed(90000000 + 1000 * facts + delay)
+            hits = both = changed = 0
+            for _ in range(4):
+                n = 32
+                keys = torch.rand(n, 32, generator=rng).argsort(dim=1)[:, :facts]
+                values = torch.rand(n, 32, generator=rng).argsort(dim=1)[:, :facts] + 32
+                query = torch.rand(n, facts, generator=rng).argsort(dim=1)[:, :2]
+                pairs = torch.stack((keys, values), dim=-1).flatten(1)
+                filler = torch.randint(64, 96, (n, delay), generator=rng)
+                prefix = torch.cat((pairs, filler), dim=1)
+                ids = keys.gather(1, query)
+                target = values.gather(1, query)
+                left = torch.cat((prefix, ids[:, :1]), dim=1)
+                right = torch.cat((prefix, ids[:, 1:]), dim=1)
+                logits, _ = model(torch.cat((left, right), dim=0))
+                pred = logits[:, -1].argmax(-1).reshape(2, n).t()
+                correct = pred == target
+                hits += int(correct.sum())
+                both += int(correct.all(dim=1).sum())
+                changed += int((pred[:, 0] != pred[:, 1]).sum())
+            scores[f"{facts}:{delay}"] = {
+                "queries": 256, "maps": 128, "hits": hits,
+                "both_correct": both, "prediction_changed": changed,
+            }
+    return scores
+
+
+@torch.no_grad()
+def memory_probe(model, half, donor_seed, probe):
+    """Swap parameter groups or apply an initialization rule without added parameters."""
+    copied = []
+    with torch.random.fork_rng(devices=[]):
+        if probe in ("project", "output", "address", "write", "reverse"):
+            torch.manual_seed(donor_seed)
+            donor = ScalableANC(64, 2, 8, 8, vocab=96).use_memory_backend("chunked")
+            donor.initialize_memory_retention(*half)
+        for i, block in enumerate(model.blocks):
+            dst = block.memory
+            k = dst.key_dim
+            if probe in ("project", "reverse"):
+                dst.project.load_state_dict(donor.blocks[i].memory.project.state_dict())
+                copied.extend([f"blocks.{i}.memory.project.weight",
+                               f"blocks.{i}.memory.project.bias"])
+            if probe in ("output", "reverse"):
+                dst.output.load_state_dict(donor.blocks[i].memory.output.state_dict())
+                copied.append(f"blocks.{i}.memory.output.weight")
+            if probe in ("address", "write"):
+                # Retention is initialized identically in both models; keep it fixed.
+                rows = slice(0, 2*k) if probe == "address" else slice(3*k, None)
+                src = donor.blocks[i].memory.project
+                dst.project.weight[rows].copy_(src.weight[rows])
+                dst.project.bias[rows].copy_(src.bias[rows])
+                copied.extend([f"blocks.{i}.memory.project.weight[{rows.start}:{rows.stop}]",
+                               f"blocks.{i}.memory.project.bias[{rows.start}:{rows.stop}]"])
+            if probe == "zero-bias":
+                dst.project.bias[:2*k].zero_()
+            if probe == "aligned":
+                # Equal at initialization only; both projections remain independently trainable.
+                dst.project.weight[k:2*k].copy_(dst.project.weight[:k])
+                dst.project.bias[k:2*k].copy_(dst.project.bias[:k])
+    return copied
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seed", type=int, required=True)
@@ -32,7 +100,11 @@ def main():
     p.add_argument("--fresh-arm", choices=("data", "data_init"),
                    help="Only run the selected disjoint-data arm of the matched diagnostic")
     p.add_argument("--component", choices=("embed", "head", "recurrent", "memory", "projections"))
+    p.add_argument("--memory-probe", choices=("control", "project", "output", "address",
+                                                "write", "reverse", "zero-bias", "aligned"))
     args = p.parse_args()
+    if args.memory_probe and (args.fresh_arm != "data" or args.component):
+        p.error("--memory-probe requires --fresh-arm data without --component")
     if args.component and args.fresh_arm != "data":
         p.error("--component requires --fresh-arm data")
     if args.fresh_arm and args.swap_seed is None:
@@ -59,7 +131,7 @@ def main():
         ]
         if args.fresh_arm:
             fresh = seed + args.steps + 12000 + abs(alt - seed)
-            init = alt if args.fresh_arm == "data_init" else seed
+            init = alt if args.fresh_arm == "data_init" or args.memory_probe == "reverse" else seed
             runs = [("fixed", (32, 32), args.fresh_arm, init, fresh, seed)]
     for mode, half, arm, init_seed, data_seed, order_seed in runs:
         torch.manual_seed(init_seed)
@@ -90,6 +162,10 @@ def main():
                         copied.append(name)
                 if not copied:
                     raise RuntimeError("empty donor group")
+        if args.memory_probe:
+            donor_seed = seed if args.memory_probe == "reverse" else alt
+            memory_copied = memory_probe(model, half, donor_seed, args.memory_probe)
+            curve = []
         opt = torch.optim.AdamW(model.parameters(), lr=0.001)
         start = time.perf_counter()
         positions = 0
@@ -109,8 +185,10 @@ def main():
             loss = F.cross_entropy(logits[:, -1], y)
             opt.zero_grad(set_to_none=True)
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+            grad_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
             opt.step()
+            if args.memory_probe and ((step + 1) % 250 == 0 or step == 0):
+                curve.append({"step": step+1, "loss": float(loss.detach()), "grad_norm": float(grad_norm)})
         elapsed = time.perf_counter() - start
         model.eval()
         scores = {}
@@ -124,10 +202,15 @@ def main():
                         logits, _ = model(x)
                         correct += int((logits[:, -1].argmax(-1) == y).sum())
                     scores[f"{facts}:{delay}"] = correct / 256
+            if args.memory_probe:
+                paired = paired_query_scores(model)
         rows.append({"mode": mode, "seed": args.seed, "steps": args.steps,
                      "parameters": sum(p.numel() for p in model.parameters()),
                      "seconds": elapsed, "curriculum": args.curriculum, "matched_mixture": args.matched_mixture,
                      "training_positions": positions, "accuracy": scores})
+        if args.memory_probe:
+            rows[-1].update(probe=args.memory_probe, donor_seed=donor_seed,
+                            copied=memory_copied, paired_query=paired, curve=curve)
         if alt is not None:
             rows[-1].update(arm=arm, init_seed=init_seed, data_seed=data_seed,
                             order_seed=order_seed, eval_seed=seed)
