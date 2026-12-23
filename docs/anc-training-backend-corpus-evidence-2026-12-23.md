@@ -142,7 +142,24 @@ The dedicated RLS unit workflow passed all 72 tests on the review branch and aga
 - Keep certified-adjoint as a correctness/quality-parity path pending backward-kernel optimization; current CPU evidence does not show a speed advantage over autograd.
 - These are CPU pilots (width 32–256 and at most 767,812 parameters in completed comparisons), not matched 100M-parameter pretraining. They do not establish GPU throughput, long-context language quality, production-scale behavior, or the optimal large-corpus mixture.
 
-## 7. Remaining CI state at record time
+## 7. Main-branch state-contract acceptance
 
-- [Foundation validation](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51273407559) — success.
-- [ANC state contract CPU](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51273407662) — still running at document update time; no final result included here.
+[ANC state contract CPU](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51273407662) completed successfully on main commit `41fe097dd14ac163b68bfb0d02e9feddd0bd808b`. [Foundation validation](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51273407559) also completed successfully.
+
+Highlights from the state-contract job:
+- Legacy task API: 8 tests passed.
+- Explicit serial recurrence VJP: 9 forward/VJP/chunk cases passed.
+- Tree-VJP acceptance: 24 cases, 12 used the certified tree path; maximum reported error was (8.81\\times10^{-13}).
+- Three-seed synthetic next-byte replay: exact forward/gradient parity between serial reference and Tree path; all 32 updates used the direct Tree path per seed; streaming gradient error stayed below (4.58\\times10^{-12}).
+- Sparse slot scan: empty-state, output, and gradient parity covered random, collision, and interleaved patterns through sequence length 1,024. Paired training remained numerically identical to the dense reference across 80 updates per seed.
+- Low-precision sparse slot probe at length 8,193 passed its declared tolerances: FP16 output error (1.16\\times10^{-4}), BF16 output error (1.37\\times10^{-3}).
+
+A negative result is also important: the ANC-CIM slow-integral readout candidate did not beat its parameter-matched affine readout control in the three-seed synthetic next-byte pilot. Mean final BPB was 5.244 for ANC-CIM versus 4.651 for the affine control, a 0.593 BPB disadvantage. This is a short, synthetic pilot, not a general rejection of multi-timescale memory; the current candidate should not be promoted on this evidence.
+
+## 8. Overall research disposition
+
+- Text-model training: chunked remains the current quality/throughput choice.
+- Associative recall: RLS is a stronger specialist than StableMemory in the tested 1–16 fact sweep, with higher time and state costs.
+- Certified adjoint: numerical quality parity is established in these tests; CPU training throughput remains substantially slower than autograd.
+- Multi-timescale CIM readout: the current implementation loses to a matched affine control in this small synthetic pilot.
+- The 100M formal ANC-Ω production pretraining milestone remains separate and is not demonstrated by these experiments.
