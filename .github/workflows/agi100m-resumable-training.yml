@@ -10,6 +10,9 @@ on:
       - 'scripts/train_agi_100m_linear_attention.py'
       - 'scripts/train_agi_10m_candidate.py'
       - 'scripts/prepare_corpus.py'
+      - 'scripts/corpus_url_policy.py'
+      - 'scripts/audit_corpus_staging.py'
+      - 'corpus/source-url-policy-v1.json'
       - 'scripts/validate_corpus_plan.py'
       - 'scripts/validate_source_review_decisions.py'
       - 'tests/test_agi_100m_training.py'
@@ -18,6 +21,9 @@ on:
       - 'notebooks/agi100m_phone_cloud_training.ipynb'
       - 'tests/test_source_review_decisions.py'
       - 'tests/test_prepare_corpus_*.py'
+      - 'tests/test_corpus_url_policy.py'
+      - 'tests/test_corpus_staging_audit.py'
+      - 'tests/test_corpus_pipeline.py'
       - 'src/agi_ai/**'
       - 'experiments/architecture-search/agi-100m-linear-attention-reference-v1.json'
       - 'experiments/architecture-search/agi-100m-anc-omega-reference-v1.json'
@@ -31,6 +37,9 @@ on:
       - 'scripts/train_agi_100m_linear_attention.py'
       - 'scripts/train_agi_10m_candidate.py'
       - 'scripts/prepare_corpus.py'
+      - 'scripts/corpus_url_policy.py'
+      - 'scripts/audit_corpus_staging.py'
+      - 'corpus/source-url-policy-v1.json'
       - 'scripts/validate_corpus_plan.py'
       - 'scripts/validate_source_review_decisions.py'
       - 'tests/test_agi_100m_training.py'
@@ -39,6 +48,9 @@ on:
       - 'notebooks/agi100m_phone_cloud_training.ipynb'
       - 'tests/test_source_review_decisions.py'
       - 'tests/test_prepare_corpus_*.py'
+      - 'tests/test_corpus_url_policy.py'
+      - 'tests/test_corpus_staging_audit.py'
+      - 'tests/test_corpus_pipeline.py'
       - 'src/agi_ai/**'
       - 'experiments/architecture-search/agi-100m-linear-attention-reference-v1.json'
       - 'experiments/architecture-search/agi-100m-anc-omega-reference-v1.json'
@@ -71,6 +83,9 @@ jobs:
           tests/test_source_review_decisions.py
           tests/test_prepare_corpus_licenses.py
           tests/test_prepare_corpus_utf8.py
+          tests/test_corpus_url_policy.py
+          tests/test_corpus_staging_audit.py
+          tests/test_corpus_pipeline.py
           tests/test_agi_100m_training.py
           tests/test_anc_omega.py
       - name: Lint corpus and trainer regression files
@@ -83,5 +98,8 @@ jobs:
           tests/test_source_review_decisions.py
           tests/test_prepare_corpus_licenses.py
           tests/test_prepare_corpus_utf8.py
+          tests/test_corpus_url_policy.py
+          tests/test_corpus_staging_audit.py
+          tests/test_corpus_pipeline.py
           tests/test_agi_100m_training.py
           tests/test_anc_omega.py

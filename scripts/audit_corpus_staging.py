@@ -10,9 +10,11 @@ from typing import Any
 try:
     from scripts.prepare_corpus import canonical_license, normalize_text
     from scripts.validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
+    from scripts.corpus_url_policy import DEFAULT_URL_POLICY_PATH, load_url_policy, validate_record_url
 except ModuleNotFoundError:
     from prepare_corpus import canonical_license, normalize_text
     from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
+    from corpus_url_policy import DEFAULT_URL_POLICY_PATH, load_url_policy, validate_record_url
 
 
 ALLOWED_DOMAIN_LABEL_METHODS = {
@@ -54,7 +56,10 @@ def audit_staging(
     registry_path: Path = REGISTRY,
     mixture_path: Path = MIXTURE,
     approvals_path: Path = APPROVALS,
+
+    url_policy_path: Path = DEFAULT_URL_POLICY_PATH,
 ) -> dict[str, Any]:
+    url_policy, url_policy_sha256 = load_url_policy(url_policy_path)
     registry = load_json(registry_path)
     mixture = load_json(mixture_path)
     approvals = load_json(approvals_path)
@@ -74,6 +79,7 @@ def audit_staging(
                 "source_id": source_id, "category": category, "target_bytes": quota,
                 "status": "not_staged", "records": 0, "text_bytes": 0,
                 "invalid_json": 0, "invalid_records": 0, "missing_fields": {},
+                "url_rejections": 0, "url_rejection_reasons": {},
             })
             continue
         records = 0
@@ -82,6 +88,9 @@ def audit_staging(
         invalid_records = 0
         missing: Counter[str] = Counter()
         license_rejections = 0
+        url_rejections = 0
+        url_rejection_reasons: Counter[str] = Counter()
+        url_host_counts: Counter[str] = Counter()
         domain_rejections = 0
         mapping_rejections = 0
         with path.open("r", encoding="utf-8") as handle:
@@ -97,6 +106,12 @@ def audit_staging(
                     invalid_records += 1
                     continue
                 records += 1
+                url_ok, url_reason, url_host = validate_record_url(source_id, row, url_policy)
+                if not url_ok:
+                    url_rejections += 1
+                    url_rejection_reasons[url_reason] += 1
+                elif url_host:
+                    url_host_counts[url_host] += 1
                 if row.get("source_id") != source_id:
                     missing["source_id"] += 1
                 for field in source.get("required_fields", []):
@@ -144,7 +159,7 @@ def audit_staging(
                         domain_rejections += 1
         missing_count = sum(missing.values())
         issues = (
-            invalid_json + invalid_records + missing_count + license_rejections
+            invalid_json + invalid_records + missing_count + license_rejections + url_rejections
             + domain_rejections + mapping_rejections
         )
         status = "ready_for_quota_assembly" if text_bytes >= quota and issues == 0 else "needs_repair"
@@ -154,7 +169,11 @@ def audit_staging(
             "quota_coverage_pct": round(100.0 * text_bytes / quota, 4) if quota else 0.0,
             "invalid_json": invalid_json, "invalid_records": invalid_records,
             "missing_fields": dict(sorted(missing.items())),
-            "license_rejections": license_rejections, "domain_rejections": domain_rejections,
+            "license_rejections": license_rejections,
+            "url_rejections": url_rejections,
+            "url_rejection_reasons": dict(sorted(url_rejection_reasons.items())),
+            "url_host_counts": dict(sorted(url_host_counts.items())),
+            "domain_rejections": domain_rejections,
             "mapping_rejections": mapping_rejections,
         })
     missing_sources = sum(row["status"] == "not_staged" for row in results)
@@ -170,6 +189,8 @@ def audit_staging(
         "needs_repair_source_count": repair_sources,
         "ready_source_count": ready_sources,
         "plan_status": plan["status"],
+        "source_url_policy_version": url_policy["policy_version"],
+        "source_url_policy_sha256": url_policy_sha256,
         "approval_count": plan["approved_source_count"],
         "pending_approval_count": plan["pending_source_approval_count"],
         "source_results": results,
@@ -181,8 +202,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inbox", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--url-policy", type=Path, default=DEFAULT_URL_POLICY_PATH)
     args = parser.parse_args()
-    report = audit_staging(args.inbox)
+    report = audit_staging(args.inbox, url_policy_path=args.url_policy)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
