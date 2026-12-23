@@ -9,7 +9,7 @@ import torch
 from torch.nn import functional as F
 
 from agi_ai.anc_scalable import ScalableANC
-from scripts.anc_retention_recall import batch
+from scripts.anc_retention_recall import batch, paired_query_scores
 
 
 def main():
@@ -30,11 +30,12 @@ def main():
     valid = torch.tensor([list(heldout[i:i+129])
                           for i in [(len(heldout)-129)*j//15 for j in range(16)]])
     config = dict(width=64, layers=2, group_dim=8, memory_dim=8, vocab=256)
-    for arm, weight in (("language", 0.0), ("joint", 0.1)):
+    for arm, weight in (("language", 0.0), ("joint", 0.1), ("blind", 0.1)):
         torch.manual_seed(args.seed)
         model = ScalableANC(**config).use_memory_backend("chunked")
         opt = torch.optim.AdamW(model.parameters(), lr=3e-4)
         rng = torch.Generator().manual_seed(1000000 + args.seed)
+        blind_rng = torch.Generator().manual_seed(3000000 + args.seed)
         extra = 0
         for step, start in enumerate(starts.tolist()):
             window = torch.tensor([list(train[start:start+129])])
@@ -42,6 +43,11 @@ def main():
             loss = F.cross_entropy(logits.flatten(0, 1), window[:, 1:].flatten())
             if weight:
                 x, y = batch(rng, 8, 4, (0, 8, 32)[step % 3])
+                if arm == "blind":
+                    # Preserve map, label and compute. Resample query independently
+                    # from the four keys (matches original with probability 1/4).
+                    idx = torch.randint(4, (len(x), 1), generator=blind_rng)
+                    x[:, -1] = x[:, :8:2].gather(1, idx).flatten()
                 pred, _ = model(x)
                 loss = loss + weight * F.cross_entropy(pred[:, -1], y)
                 extra += x.numel()
@@ -54,6 +60,7 @@ def main():
         with torch.no_grad():
             logits, _ = model(valid[:, :-1])
             bpb = F.cross_entropy(logits.flatten(0, 1), valid[:, 1:].flatten()).item() / math.log(2)
+            paired = paired_query_scores(model, 12000000)
             for facts in (4, 8, 16):
                 for delay in (0, 32, 256):
                     g = torch.Generator().manual_seed(9000000 + 1000 * facts + delay)
@@ -67,7 +74,7 @@ def main():
                       train_sha256=hashlib.sha256(train).hexdigest(),
                       heldout_sha256=hashlib.sha256(heldout).hexdigest(),
                       text_positions=128*args.steps, extra_recall_positions=extra,
-                      heldout_bpb=bpb, recall=scores, config=config)
+                      heldout_bpb=bpb, recall=scores, paired=paired, config=config)
         print(json.dumps(report, allow_nan=False), flush=True)
         torch.save(dict(model=model.state_dict(), report=report), args.out / f"{arm}.pt")
 
