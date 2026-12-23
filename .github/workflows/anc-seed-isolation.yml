@@ -1,4 +1,4 @@
-name: ANC matched decoy competition
+name: ANC mirrored decoy competition
 on:
   push:
     branches: [research/anc-recall-audit-51357982473]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seed: [10107, 20111, 40123]
+        seed: [51047, 62053, 73063]
         arm: [adaptive, recent]
     env:
       PYTHONPATH: src:.
