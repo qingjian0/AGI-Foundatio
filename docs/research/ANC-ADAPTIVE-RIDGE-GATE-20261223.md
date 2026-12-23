@@ -2,7 +2,7 @@
 
 ## Status
 
-This is a selectable experimental memory module in the ANC integration branch. Existing ScalableANC defaults remain unchanged. It is not the formal 100M ANC-Omega training model and is not selected as the production memory backend.
+This change adds a selectable experimental memory module to the ANC integration branch; default ScalableANC behavior remains unchanged. Existing ScalableANC defaults remain unchanged. It is not the formal 100M ANC-Omega training model and is not selected as the production memory backend.
 
 ## Recurrence
 

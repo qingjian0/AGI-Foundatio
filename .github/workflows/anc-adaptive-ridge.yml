@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: anc-adaptive-ridge-\${{ github.ref }}
+  group: anc-adaptive-ridge-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -73,11 +73,11 @@ jobs:
       - name: Run matched fixed/adaptive competition
         run: |
           set -o pipefail
-          python scripts/anc_adaptive_ridge_compete.py --train train.txt --heldout heldout.txt --seed \${{ matrix.seed }} | tee adaptive-ridge-\${{ matrix.seed }}.jsonl
+          python scripts/anc_adaptive_ridge_compete.py --train train.txt --heldout heldout.txt --seed ${{ matrix.seed }} | tee adaptive-ridge-${{ matrix.seed }}.jsonl
           python - <<'PY'
           import json
           from pathlib import Path
-          rows=[json.loads(line) for line in Path('adaptive-ridge-\${{ matrix.seed }}.jsonl').read_text().splitlines()]
+          rows=[json.loads(line) for line in Path('adaptive-ridge-${{ matrix.seed }}.jsonl').read_text().splitlines()]
           assert len(rows)==3
           fixed,adaptive,summary=rows
           assert fixed['model']=='fixed' and adaptive['model']=='adaptive'
@@ -97,6 +97,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: anc-adaptive-ridge-\${{ matrix.seed }}
-          path: adaptive-ridge-\${{ matrix.seed }}.jsonl
+          name: anc-adaptive-ridge-${{ matrix.seed }}
+          path: adaptive-ridge-${{ matrix.seed }}.jsonl
           retention-days: 14
