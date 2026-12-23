@@ -26,6 +26,8 @@ def main():
     p.add_argument("--curriculum", action="store_true")
     p.add_argument("--matched-mixture", action="store_true")
     args = p.parse_args()
+    if args.curriculum and args.matched_mixture:
+        p.error("curriculum and matched-mixture are mutually exclusive")
     if args.steps < 1:
         p.error("--steps must be positive")
     torch.set_num_threads(1)
@@ -67,8 +69,8 @@ def main():
         model.eval()
         scores = {}
         with torch.no_grad():
-            for facts in (4, 8):
-                for delay in (0, 8, 32, 128):
+            for facts in (4, 8, 16):
+                for delay in (0, 8, 32, 128, 256):
                     g = torch.Generator().manual_seed(args.seed + 9000 + facts * 100 + delay)
                     correct = 0
                     for _ in range(8):
