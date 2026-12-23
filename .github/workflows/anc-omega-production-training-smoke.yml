@@ -2,21 +2,32 @@ name: ANC-100M full-size production trainer smoke
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, integration/anc-unified-20261222]
     paths:
+      - "pyproject.toml"
       - "scripts/train_agi_100m_linear_attention.py"
-      - "src/agi_ai/anc_omega.py"
+      - "scripts/train_agi_10m_candidate.py"
+      - "scripts/checkpoint_runtime_contract.py"
+      - "scripts/corpus_provenance.py"
+      - "src/agi_ai/**"
       - "tests/test_anc_omega.py"
+      - "tests/test_agi_100m_training.py"
       - "experiments/architecture-search/agi-100m-anc-omega-reference-v1.json"
       - ".github/workflows/anc-omega-production-training-smoke.yml"
   push:
     branches:
       - main
+      - integration/anc-unified-20261222
       - research/anc-omega-full-trainer-smoke-v1
     paths:
+      - "pyproject.toml"
       - "scripts/train_agi_100m_linear_attention.py"
-      - "src/agi_ai/anc_omega.py"
+      - "scripts/train_agi_10m_candidate.py"
+      - "scripts/checkpoint_runtime_contract.py"
+      - "scripts/corpus_provenance.py"
+      - "src/agi_ai/**"
       - "tests/test_anc_omega.py"
+      - "tests/test_agi_100m_training.py"
       - "experiments/architecture-search/agi-100m-anc-omega-reference-v1.json"
       - ".github/workflows/anc-omega-production-training-smoke.yml"
 
