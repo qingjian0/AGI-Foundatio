@@ -1,8 +1,9 @@
 name: ANC retention delayed recall
 on:
+  workflow_dispatch:
   push:
     branches: [research/anc-retention-language-20261223]
-    paths: ['scripts/anc_retention_recall.py', 'src/agi_ai/anc_split_retention.py', 'tests/test_anc_split_retention.py', '.github/workflows/anc-retention-recall.yml']
+    paths: ['scripts/anc_retention_recall.py', 'scripts/train_anc_local.py', 'src/agi_ai/**', 'tests/test_anc_split_retention.py', '.github/workflows/anc-retention-recall.yml']
 permissions:
   contents: read
 jobs:
