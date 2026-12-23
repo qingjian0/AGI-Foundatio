@@ -25,16 +25,32 @@ def main():
     p.add_argument("--steps", type=int, default=500)
     p.add_argument("--curriculum", action="store_true")
     p.add_argument("--matched-mixture", action="store_true")
+    p.add_argument("--swap-seed", type=int, help=(
+        "Fixed matched-mixture diagnostic: keep evaluation on --seed and "
+        "replace initialization, data or order one at a time."
+    ))
     args = p.parse_args()
+    if args.swap_seed is not None and (not args.matched_mixture or args.swap_seed == args.seed):
+        p.error("--swap-seed requires --matched-mixture and a distinct seed")
     if args.curriculum and args.matched_mixture:
         p.error("curriculum and matched-mixture are mutually exclusive")
     if args.steps < 1:
         p.error("--steps must be positive")
     torch.set_num_threads(1)
     rows = []
-    for mode, half in (("default", None), ("fixed", (32, 32)), ("multiscale", (2, 512)), ("split", (2, 512))):
-        torch.manual_seed(args.seed)
-        rng = torch.Generator().manual_seed(args.seed + 1000)
+    modes = (("default", None), ("fixed", (32, 32)), ("multiscale", (2, 512)), ("split", (2, 512)))
+    seed, alt = args.seed, args.swap_seed
+    runs = [(mode, half, "original", seed, seed, seed) for mode, half in modes]
+    if alt is not None:
+        runs = [
+            ("fixed", (32, 32), "control", seed, seed, seed),
+            ("fixed", (32, 32), "init", alt, seed, seed),
+            ("fixed", (32, 32), "data", seed, alt, seed),
+            ("fixed", (32, 32), "order", seed, seed, alt),
+        ]
+    for mode, half, arm, init_seed, data_seed, order_seed in runs:
+        torch.manual_seed(init_seed)
+        rng = torch.Generator().manual_seed(data_seed + 1000)
         model = ScalableANC(64, 2, 8, 8, vocab=96).use_memory_backend("chunked")
         if mode == "split":
             for block in model.blocks:
@@ -49,14 +65,14 @@ def main():
         positions = 0
         schedule = torch.arange(args.steps)
         if args.matched_mixture:
-            schedule = schedule[torch.randperm(args.steps, generator=torch.Generator().manual_seed(args.seed + 2000))]
+            schedule = schedule[torch.randperm(args.steps, generator=torch.Generator().manual_seed(order_seed + 2000))]
         for step in range(args.steps):
             index = int(schedule[step])
             facts = 4 if not (args.curriculum or args.matched_mixture) else (2, 4, 8)[min(2, 3 * index // args.steps)]
             delays = (0, 8, 32) if not (args.curriculum or args.matched_mixture) else (0, 8, 32, 128)
             # Bind samples to schedule indices so shuffled and ordered curricula
             # see exactly the same examples, differing only in presentation order.
-            sample_rng = torch.Generator().manual_seed(args.seed + 1000 + index) if (args.curriculum or args.matched_mixture) else rng
+            sample_rng = torch.Generator().manual_seed(data_seed + 1000 + index) if (args.curriculum or args.matched_mixture) else rng
             x, y = batch(sample_rng, 16, facts, delays[index % len(delays)])
             positions += x.numel()
             logits, _ = model(x)
@@ -82,6 +98,12 @@ def main():
                      "parameters": sum(p.numel() for p in model.parameters()),
                      "seconds": elapsed, "curriculum": args.curriculum, "matched_mixture": args.matched_mixture,
                      "training_positions": positions, "accuracy": scores})
+        if alt is not None:
+            rows[-1].update(arm=arm, init_seed=init_seed, data_seed=data_seed,
+                            order_seed=order_seed, eval_seed=seed)
+            mean = sum(scores.values()) / len(scores)
+            rows[-1]["macro_accuracy"] = mean
+            rows[-1]["delta_vs_control_pp"] = 100 * (mean - rows[0]["macro_accuracy"])
     print(json.dumps(rows, indent=2))
 
 
