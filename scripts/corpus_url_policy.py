@@ -1,5 +1,6 @@
 """Fail-closed URL provenance validation for staged corpus records."""
 from __future__ import annotations
+
 import hashlib
 import ipaddress
 import json
@@ -44,7 +45,7 @@ def load_url_policy(path: Path = DEFAULT_URL_POLICY_PATH) -> tuple[dict[str, Any
         raise ValueError("source URL policy must contain source rules")
     for source_id, rule in sources.items():
         if not isinstance(source_id, str) or not isinstance(rule, dict):
-            raise ValueError("invalid source URL policy rule")
+            raise TypeError("invalid source URL policy rule")
         if rule.get("mode") not in _ALLOWED_MODES or not isinstance(rule.get("require_url"), bool):
             raise ValueError(f"{source_id}: invalid URL rule")
         suffixes = rule.get("allowed_host_suffixes", [])
