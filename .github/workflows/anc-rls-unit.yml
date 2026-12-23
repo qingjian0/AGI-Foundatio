@@ -2,7 +2,7 @@ name: ANC RLS unit regression
 
 on:
   push:
-    branches: [integration/anc-unified-20261222]
+    branches: [integration/anc-unified-20261222, fix/anc-experiment-workflow-paths-20261223]
     paths:
       - '.github/workflows/anc-rls-unit.yml'
       - 'src/agi_ai/anc_rls_memory.py'
