@@ -1,4 +1,5 @@
 """End-to-end CPU replay contract for the local corpus trainer."""
+import json
 import sys
 
 import pytest
@@ -7,7 +8,7 @@ torch = pytest.importorskip("torch")
 
 
 @pytest.mark.parametrize("architecture,backend", [("base", "autograd"), ("integral", "autograd"), ("affine", "autograd"), ("stable", "autograd"), ("scalable", "autograd"), ("scalable", "serial-adjoint")])
-def test_local_training_resume(tmp_path, monkeypatch, architecture, backend):
+def test_local_training_resume(tmp_path, monkeypatch, capsys, architecture, backend):
     from scripts.train_anc_local import main
 
     corpus = tmp_path / "corpus.txt"
@@ -24,10 +25,17 @@ def test_local_training_resume(tmp_path, monkeypatch, architecture, backend):
             args.append("--resume")
         monkeypatch.setattr(sys, "argv", args)
         main()
+        output = capsys.readouterr().out.strip().splitlines()
+        return json.loads(output[-1])
 
-    run(full, 4)
-    run(split, 2)
-    run(split, 2, True)
+    full_record = run(full, 4)
+    split_record = run(split, 2)
+    resumed_record = run(split, 2, True)
+    assert full_record["training_bytes"] == 4 * 2 * 8
+    assert split_record["training_bytes"] == resumed_record["training_bytes"] == 2 * 2 * 8
+    for record in (full_record, split_record, resumed_record):
+        assert record["validation_before_run_nats"] == record["validation_initial_nats"]
+        assert record["validation_after_run_nats"] == record["validation_final_nats"]
     a = torch.load(full, weights_only=True)
     b = torch.load(split, weights_only=True)
     assert a["step"] == b["step"] == 4

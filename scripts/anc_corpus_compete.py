@@ -7,6 +7,30 @@ import sys
 from pathlib import Path
 
 
+def summarize_results(results):
+    """Build evidence summaries using explicit byte counts, not legacy token names."""
+    groups = {}
+    for item in results:
+        key = "/".join((item["architecture"], item["backend"], item["memory_backend"]))
+        groups.setdefault(key, []).append(item)
+    return {
+        key: {
+            "seeds": [row["seed"] for row in rows],
+            "median_bpb": statistics.median(
+                row["validation_final_bits_per_byte"] for row in rows
+            ),
+            "median_bytes_per_second": statistics.median(
+                row["training_bytes_per_second"] for row in rows
+            ),
+            "parameters": rows[0]["parameters"],
+            "corpus_sha256": rows[0]["corpus_sha256"],
+            "eval_sha256": rows[0].get("eval_sha256"),
+            "training_bytes_per_seed": rows[0]["training_bytes"],
+        }
+        for key, rows in groups.items()
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--text", required=True)
@@ -69,24 +93,15 @@ def main():
                 print(run.stderr, file=sys.stderr, flush=True)
                 run.check_returncode()
             record = json.loads(run.stdout.strip().splitlines()[-1])
+            training_bytes = args.steps * args.length * args.batch
             record.update(seed=seed, checkpoint=str(checkpoint),
                           width=args.width, layers=args.layers, group_dim=args.group_dim,
                           memory_dim=args.memory_dim, context_length=args.length, batch=args.batch,
-                          training_tokens=args.steps * args.length * args.batch)
+                          training_bytes=training_bytes,
+                          training_tokens=training_bytes)  # legacy byte-token alias
             results.append(record)
             (out / "results.json").write_text(json.dumps(results, indent=2))
-            groups = {}
-            for item in results:
-                key = "/".join((item["architecture"], item["backend"], item["memory_backend"]))
-                groups.setdefault(key, []).append(item)
-            summary = {key: {"seeds": [r["seed"] for r in rows],
-                             "median_bpb": statistics.median(r["validation_final_bits_per_byte"] for r in rows),
-                             "median_bytes_per_second": statistics.median(r["training_bytes_per_second"] for r in rows),
-                             "parameters": rows[0]["parameters"],
-                             "corpus_sha256": rows[0]["corpus_sha256"],
-                             "eval_sha256": rows[0].get("eval_sha256"),
-                             "training_bytes_per_seed": rows[0]["training_tokens"]}
-                       for key, rows in groups.items()}
+            summary = summarize_results(results)
             (out / "summary.json").write_text(json.dumps(summary, indent=2))
             print(json.dumps(record), flush=True)
 
