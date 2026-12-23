@@ -2,6 +2,7 @@ name: ANC retention language competition
 on:
   push:
     branches: [research/anc-retention-language-20261223]
+    paths: ['scripts/train_anc_local.py', 'src/agi_ai/**', '.github/workflows/anc-retention-language.yml']
   workflow_dispatch:
 permissions:
   contents: read
