@@ -1,4 +1,4 @@
-name: ANC paired byte pilot
+name: ANC joint binding control
 on:
   push:
     branches: [research/anc-recall-audit-51357982473]
@@ -9,6 +9,10 @@ jobs:
   train:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [17, 29, 53]
     env:
       PYTHONPATH: src:.
       OMP_NUM_THREADS: '1'
@@ -34,11 +38,11 @@ jobs:
               assert hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest()==expected
           PY
       - run: |
-          python -m scripts.anc_joint_pilot --train train.rst --heldout eval.rst --seed 43 --out evidence | tee metrics.jsonl
+          python -m scripts.anc_joint_pilot --train train.rst --heldout eval.rst --seed ${{ matrix.seed }} --out evidence | tee metrics.jsonl
           cp LICENSE.txt metrics.jsonl evidence/
         shell: bash
       - uses: actions/upload-artifact@v4
         with:
-          name: paired-byte-43
+          name: joint-binding-${{ matrix.seed }}
           path: evidence/
           retention-days: 7
