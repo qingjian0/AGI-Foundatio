@@ -44,13 +44,14 @@ def _single_source_plan(
     approvals_path.write_text(json.dumps(approvals), encoding="utf-8")
     inbox = tmp_path / "inbox"
     inbox.mkdir()
+    source_url = "https://math.libretexts.org/source" if source_id == "commonpile_libretexts_math" else "https://docs.python.org/source"
     row = {
         "source_id": source["source_id"],
         "document_id": "doc-1",
         "text": "语料质量检查。" * 20,
-        "url": "https://example.invalid/source",
+        "url": source_url,
         "license": "CC-BY-4.0",
-        "source_metadata": {"url": "https://example.invalid/source", "license": "CC-BY-4.0"},
+        "source_metadata": {"url": source_url, "license": "CC-BY-4.0"},
     }
     if include_language:
         row["language"] = "cmn"
@@ -138,3 +139,21 @@ def test_staging_audit_rejects_unknown_domain_label_method(
     )
     assert report["status"] == "staging_incomplete"
     assert report["source_results"][0]["domain_rejections"] == 1
+
+
+
+def test_staging_audit_rejects_lookalike_official_source_hostname(tmp_path: Path) -> None:
+    inbox, registry, mixture, approvals = _single_source_plan(
+        tmp_path, source_id="commonpile_libretexts_math"
+    )
+    path = inbox / "commonpile_libretexts_math.jsonl"
+    row = json.loads(path.read_text(encoding="utf-8"))
+    lookalike = "https://math.libretexts.org.evil.example/source"
+    row["url"] = lookalike
+    row["source_metadata"]["url"] = lookalike
+    path.write_text(json.dumps(row, ensure_ascii=False) + "\\n", encoding="utf-8")
+    report = audit_staging(inbox, registry_path=registry, mixture_path=mixture, approvals_path=approvals)
+    result = report["source_results"][0]
+    assert report["status"] == "staging_incomplete"
+    assert result["url_rejections"] == 1
+    assert result["url_rejection_reasons"] == {"host_not_allowed": 1}
