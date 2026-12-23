@@ -1,16 +1,18 @@
-# ANC training backend and corpus evidence — 2026-12-23
+# ANC training backend, frontier, retrieval, and corpus evidence — 2026-12-23
 
 ## Provenance
 
 - Experiment source commit: `499fdd6b72f6af3dcad2d61be4bfcc56e11d5d67`.
-- The later integration ancestry-sync commit `f6d1e4442dc50c995652799b9ebdbbe8837f140f` has the same Git tree as the experiment source commit.
+- The ancestry-sync commit `f6d1e4442dc50c995652799b9ebdbbe8837f140f` retained the experiment commit's exact tree.
 - Runtime: GitHub-hosted Ubuntu CPU runners, Python 3.12, PyTorch 2.6.0+cpu, one OMP/MKL thread.
 - Validation metric: lower `validation_final_bits_per_byte` (BPB) is better.
-- Throughput is the harness-reported training bytes per second; it is CPU- and workload-specific.
+- Throughput and training seconds are harness-reported CPU measurements, specific to these workloads.
 
 Runs:
 - [ANC ridge real-text pilot](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51272940539) — 6/6 matrix jobs succeeded.
 - [ANC corpus-budget scaling](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51272940498) — 6/6 matrix jobs succeeded.
+- [ANC frontier scaling](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51272940565) — 6/6 matrix jobs succeeded.
+- [ANC RLS architecture competition](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51272940549) — both Stable and RLS jobs succeeded.
 - [ANC RLS unit regression](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51272940503) — 72 tests passed.
 - [ANC finite-horizon certificate](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51272940593) — job succeeded.
 
@@ -21,7 +23,7 @@ Design:
 - Widths: 32 and 64; 2 layers; group dimension 8; memory dimension 8.
 - Context length 64; batch 2; 1,000 optimizer steps; 128,000 training tokens per run.
 - Five backends compared at matched parameter count: serial, chunked, RLS, diagonal, diagonal-chunked.
-- Every row used the same pinned training text hash and the same held-out evaluation hash within its seed/width cell.
+- Every row used the same pinned training text hash and same held-out evaluation hash within its seed/width cell.
 
 Mean across the three seeds:
 
@@ -42,7 +44,7 @@ Interpretation:
 - Chunked preserves serial BPB to the displayed precision and raises measured CPU throughput by 1.89x at width 32 and 1.86x at width 64.
 - RLS is 2.81x and 2.72x slower than serial at widths 32 and 64, respectively. It also has worse BPB by 0.0423 and 0.0870.
 - Diagonal-chunked is the fastest measured path in this small CPU run, about 2.83x serial throughput, but loses 0.0791 BPB at width 32 and 0.1065 BPB at width 64.
-- For this language-model training objective and tested budget, chunked is the best quality/throughput trade-off among the five candidates. RLS remains a retrieval-specific candidate; these results do not rule out a benefit on associative-recall tasks.
+- For this language-model training objective and tested budget, chunked is the best quality/throughput trade-off among the five candidates. Retrieval-specific RLS results are reported separately below.
 
 ## 2. Single-document versus expanded-corpus comparison
 
@@ -61,7 +63,67 @@ Design:
 
 The six-document condition reduced mean validation BPB by 32.81% relative to the single-document condition at the same model size and training-token budget. The result supports document diversity for this controlled pilot; it does not establish the globally optimal 2B-token mixture or prove that these source proportions are optimal.
 
-## 3. Mathematical, state, and replay checks
+## 3. Frontier scaling: autograd versus certified adjoint
+
+Design:
+- Seeds: 17, 29, 43.
+- Widths: 128 and 256; 4 layers; group dimension 8; memory dimension 16.
+- Context length 64; batch 2; 1,000 optimizer steps; 128,000 training tokens per run.
+- Matched comparisons: `autograd` and `certified-adjoint`, each paired with `chunked` or `diagonal-chunked`.
+- All runs use the same pinned train and held-out evaluation hashes.
+
+Mean across the three seeds:
+
+| Width | Backend | Memory | BPB | Training bytes/s |
+|---:|---|---|---:|---:|
+| 128 | autograd | chunked | 3.55467 | 5,503 |
+| 128 | certified-adjoint | chunked | 3.55467 | 2,457 |
+| 128 | autograd | diagonal-chunked | 3.63882 | 7,492 |
+| 128 | certified-adjoint | diagonal-chunked | 3.63882 | 2,771 |
+| 256 | autograd | chunked | 3.53554 | 4,619 |
+| 256 | certified-adjoint | chunked | 3.53554 | 1,920 |
+| 256 | autograd | diagonal-chunked | 3.57800 | 5,888 |
+| 256 | certified-adjoint | diagonal-chunked | 3.57800 | 2,031 |
+
+Interpretation:
+- Certified-adjoint matches autograd BPB to displayed precision for both memory paths and widths.
+- For chunked memory, certified-adjoint throughput is 2.24x slower at width 128 and 2.41x slower at width 256.
+- Diagonal-chunked improves throughput over chunked in these CPU measurements, but worsens BPB by approximately 0.0842 at width 128 and 0.0425 at width 256.
+- The certified path currently demonstrates quality parity, not a training-speed win. A fused or otherwise optimized certified backward implementation is the next efficiency target.
+- This experiment tests models with 252,996 and 767,812 parameters, not the formal 100M model.
+
+## 4. Retrieval competition: StableMemory versus RLS
+
+Design:
+- Seeds: 17, 29, 43.
+- ScalableANC with width 32, 2 layers, group dimension 8, memory dimension 8; 24,530 parameters for both full-memory candidates.
+- 3,000 optimizer steps, staged curriculum up to 16 facts, 16 shared-prefix queries, and 32 exhaustive evaluation tables per seed.
+- Exact-recall accuracy below is calculated from exhaustive query results, not from the sampled training-query accuracy.
+- State size is the reported memory state in bytes.
+
+| Facts | StableMemory exact recall | RLS exact recall | RLS gain |
+|---:|---:|---:|---:|
+| 1 | 100.00% | 100.00% | 0.00 pp |
+| 2 | 97.40% | 99.48% | +2.08 pp |
+| 4 | 86.72% | 95.05% | +8.33 pp |
+| 8 | 68.36% | 80.60% | +12.24 pp |
+| 16 | 43.49% | 48.76% | +5.27 pp |
+
+Per-seed training-loop time averaged:
+- StableMemory: 37.14 seconds.
+- RLS: 64.27 seconds, 1.73x StableMemory time.
+
+Reported memory state:
+- StableMemory: 512 bytes.
+- RLS: 2,048 bytes, 4x StableMemory.
+
+Interpretation:
+- RLS wins the exhaustive associative-recall metric at every tested fact count above one, with the largest gain at 8 facts.
+- The gain costs 1.73x training-loop time and 4x memory-state bytes in this configuration.
+- RLS is therefore a stronger specialist retrieval candidate in this test, while chunked remains the better general text-model memory backend under the matched language-model objective above.
+- The result is a synthetic associative-recall experiment, not proof of real-world long-context retrieval, semantic memory, or general reasoning.
+
+## 5. Mathematical, state, and replay checks
 
 The finite-horizon workflow on the experiment source commit completed successfully:
 - 163 passed in the error-bound, finite-horizon, affine-scan, matrix-scan, block-scan, and Newton-local-certificate group.
@@ -70,17 +132,17 @@ The finite-horizon workflow on the experiment source commit completed successful
 - Exact checkpoint replay passed for serial, chunked, RLS, diagonal, and diagonal-chunked.
 - The matched-budget unified competition evidence check passed.
 
-The dedicated RLS unit workflow also passed all 72 tests on the review branch and again on the integration branch.
+The dedicated RLS unit workflow passed all 72 tests on the review branch and again on the integration branch. Main-branch Foundation validation also completed successfully after PR #102 was merged.
 
-## 4. Promotion decisions and limits
+## 6. Promotion decisions and limits
 
 - Keep chunked as the preferred default memory backend for the tested text-model training configuration.
-- Keep RLS available for dedicated retrieval/associative-recall competitions rather than selecting it as the default language-model memory backend on the basis of the current results.
+- Keep RLS as a serious specialist candidate for associative retrieval: it beats StableMemory in the controlled 1–16 fact sweep, while carrying explicit speed and state-size costs.
 - Keep diagonal-chunked as a throughput candidate only; its measured BPB regression needs further work before promotion.
-- These are small CPU pilots (width 32–128 in the completed comparisons), not a matched 100M-parameter pretraining result. They do not establish GPU throughput, long-context quality, or production-scale behavior.
+- Keep certified-adjoint as a correctness/quality-parity path pending backward-kernel optimization; current CPU evidence does not show a speed advantage over autograd.
+- These are CPU pilots (width 32–256 and at most 767,812 parameters in completed comparisons), not matched 100M-parameter pretraining. They do not establish GPU throughput, long-context language quality, production-scale behavior, or the optimal large-corpus mixture.
 
-## 5. Remaining live experiments at record time
+## 7. Remaining CI state at record time
 
-- [ANC RLS architecture competition](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51272940549) — still running; no result recorded here.
-- [ANC frontier scaling](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51272940565) — still running; partial jobs are not used for a final ranking.
-- Main-branch full validation and ANC state-contract checks are separate from these CPU pilot conclusions.
+- [Foundation validation](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51273407559) — success.
+- [ANC state contract CPU](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51273407662) — still running at document update time; no final result included here.
