@@ -2,7 +2,18 @@ name: ANC ridge real text pilot
 on:
   push:
     branches: [integration/anc-unified-20261222]
-    paths: ['.github/workflows/anc-ridge-real-text.yml']
+    paths:
+      - '.github/workflows/anc-ridge-real-text.yml'
+      - 'scripts/anc_corpus_compete.py'
+      - 'src/agi_ai/anc_scalable.py'
+      - 'src/agi_ai/anc_stable_memory.py'
+      - 'src/agi_ai/anc_rls_memory.py'
+      - 'src/agi_ai/anc_chunked_memory.py'
+      - 'tests/test_anc_scalable.py'
+      - 'tests/test_anc_stable_memory.py'
+      - 'tests/test_anc_rls_memory.py'
+      - 'tests/test_anc_chunked_integration.py'
+      - 'tests/test_anc_model_backend.py'
   workflow_dispatch:
 permissions:
   contents: read

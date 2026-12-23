@@ -2,7 +2,15 @@ name: ANC RLS architecture competition
 on:
   push:
     branches: [integration/anc-unified-20261222]
-    paths: ['.github/workflows/anc-rls-competition.yml']
+    paths:
+      - '.github/workflows/anc-rls-competition.yml'
+      - 'scripts/anc_native_recall.py'
+      - 'src/agi_ai/anc_scalable.py'
+      - 'src/agi_ai/anc_stable_memory.py'
+      - 'src/agi_ai/anc_rls_memory.py'
+      - 'tests/test_anc_rls_memory.py'
+      - 'tests/test_anc_scalable.py'
+      - 'tests/test_anc_stable_memory.py'
   workflow_dispatch:
 permissions:
   contents: read
