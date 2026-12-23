@@ -19,12 +19,12 @@ def batch(rng, n, facts, delay):
     return torch.cat((pairs, filler, query), dim=1), values.gather(1, idx).flatten()
 
 
-def paired_query_scores(model):
+def paired_query_scores(model, base_seed):
     """Measure correct answers for two queries to the same distinct-value map."""
     scores = {}
     for facts in (4, 8, 16):
         for delay in (0, 128, 256):
-            rng = torch.Generator().manual_seed(90000000 + 1000 * facts + delay)
+            rng = torch.Generator().manual_seed(base_seed + 1000 * facts + delay)
             hits = both = changed = 0
             for _ in range(4):
                 n = 32
@@ -80,6 +80,16 @@ def memory_probe(model, half, donor_seed, probe):
                                f"blocks.{i}.memory.project.bias[{rows.start}:{rows.stop}]"])
             if probe == "zero-bias":
                 dst.project.bias[:2*k].zero_()
+            if probe == "balanced-write":
+                # Match the approximate default Linear row norm while avoiding
+                # correlated value rows. Give gates input-independent initial
+                # values; gradients remain enabled on every row.
+                start = 3 * k
+                stop = start + dst.value_dim
+                torch.nn.init.orthogonal_(dst.project.weight[start:stop], gain=3**-0.5)
+                dst.project.bias[start:stop].zero_()
+                dst.project.weight[stop:].zero_()
+                dst.project.bias[stop:].zero_()
             if probe == "aligned":
                 # Equal at initialization only; both projections remain independently trainable.
                 dst.project.weight[k:2*k].copy_(dst.project.weight[:k])
@@ -101,7 +111,8 @@ def main():
                    help="Only run the selected disjoint-data arm of the matched diagnostic")
     p.add_argument("--component", choices=("embed", "head", "recurrent", "memory", "projections"))
     p.add_argument("--memory-probe", choices=("control", "project", "output", "address",
-                                                "write", "reverse", "zero-bias", "aligned"))
+                                                "write", "reverse", "zero-bias", "aligned", "balanced-write"))
+    p.add_argument("--paired-eval-seed", type=int, default=90000000)
     args = p.parse_args()
     if args.memory_probe and (args.fresh_arm != "data" or args.component):
         p.error("--memory-probe requires --fresh-arm data without --component")
@@ -203,14 +214,15 @@ def main():
                         correct += int((logits[:, -1].argmax(-1) == y).sum())
                     scores[f"{facts}:{delay}"] = correct / 256
             if args.memory_probe:
-                paired = paired_query_scores(model)
+                paired = paired_query_scores(model, args.paired_eval_seed)
         rows.append({"mode": mode, "seed": args.seed, "steps": args.steps,
                      "parameters": sum(p.numel() for p in model.parameters()),
                      "seconds": elapsed, "curriculum": args.curriculum, "matched_mixture": args.matched_mixture,
                      "training_positions": positions, "accuracy": scores})
         if args.memory_probe:
             rows[-1].update(probe=args.memory_probe, donor_seed=donor_seed,
-                            copied=memory_copied, paired_query=paired, curve=curve)
+                            copied=memory_copied, paired_query=paired, curve=curve,
+                            paired_eval_seed=args.paired_eval_seed)
         if alt is not None:
             rows[-1].update(arm=arm, init_seed=init_seed, data_seed=data_seed,
                             order_seed=order_seed, eval_seed=seed)
