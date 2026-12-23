@@ -24,13 +24,22 @@ def adaptive(_module, _inputs, projected, *, recent=False, slope=0.5):
     return torch.cat((delayed, projected[..., 8:]), -1)
 
 
-def sample(g, n, facts, delay, gap=None, paired=False):
+def sample(g, n, facts, delay, gap=None, paired=False, wide=False):
     keys = torch.rand(n, 32, generator=g).argsort(1)[:, :facts]
     if paired:
         values = torch.rand(n, 32, generator=g).argsort(1)[:, :facts] + 32
     else:
         values = torch.randint(32, 64, (n, facts), generator=g)
-    if gap is None:
+    if wide:
+        # Complementary pairs keep every row the same length. Across
+        # 16 maps each gap occurs equally often, even for two facts.
+        assert gap is None and facts % 2 == 0 and n % 4 == 0
+        low = torch.arange(n * facts // 2) % 4
+        low = low[torch.randperm(low.numel(), generator=g)].view(n, -1)
+        pool = torch.cat((low, 7 - low), dim=1)
+        gaps = pool.gather(1, torch.rand(n, facts, generator=g).argsort(1))
+        extra = 7 * facts // 2
+    elif gap is None:
         # Shuffle a balanced multiset of gaps independently for every map.
         gaps = torch.rand(n, facts, generator=g).argsort(1) % 4
         extra = sum(i % 4 for i in range(facts))
@@ -99,6 +108,7 @@ def main():
     p.add_argument("--seed", required=True, type=int)
     p.add_argument("--arm", required=True, choices=["control", "lag1", "adaptive", "recent", "gated"])
     p.add_argument("--sweep", action="store_true")
+    p.add_argument("--wide", action="store_true")
     a = p.parse_args()
     if a.sweep and a.arm not in ("recent", "adaptive"):
         p.error("--sweep requires recent or adaptive")
@@ -118,7 +128,7 @@ def main():
     g = torch.Generator().manual_seed(a.seed + 1000000)
     positions = 0
     for i in torch.randperm(3000, generator=g).tolist():
-        x, y = sample(g, 16, (2, 4, 8)[i // 1000], (0, 8, 32, 128)[i % 4])
+        x, y = sample(g, 16, (2, 4, 8)[i // 1000], (0, 8, 32, 128)[i % 4], wide=a.wide)
         positions += x.numel()
         opt.zero_grad(set_to_none=True)
         logits, _ = model(x)
@@ -166,7 +176,7 @@ def evaluate(model, a, positions):
                         hits += int(ok.sum())
                         both += int(ok.all(1).sum())
                     scores[f"{gap}/{facts}/{delay}"] = [hits, both]
-    return dict(seed=a.seed, arm=a.arm, positions=positions, interference=interference(model, a.seed),
+    return dict(seed=a.seed, wide=a.wide, arm=a.arm, positions=positions, interference=interference(model, a.seed),
                           parameters=sum(p.numel() for p in model.parameters()), scores=scores)
 
 
