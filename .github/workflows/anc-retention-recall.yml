@@ -2,7 +2,7 @@ name: ANC retention delayed recall
 on:
   push:
     branches: [research/anc-retention-language-20261223]
-    paths: ['scripts/anc_retention_recall.py', '.github/workflows/anc-retention-recall.yml']
+    paths: ['scripts/anc_retention_recall.py', 'src/agi_ai/anc_split_retention.py', 'tests/test_anc_split_retention.py', '.github/workflows/anc-retention-recall.yml']
 permissions:
   contents: read
 jobs:
@@ -23,6 +23,7 @@ jobs:
           python-version: '3.12'
       - run: pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
       - run: |
+          python tests/test_anc_split_retention.py
           python -m scripts.anc_retention_recall --seed ${{ matrix.seed }} --steps 1000 > recall.json
           cat recall.json
       - uses: actions/upload-artifact@v4
