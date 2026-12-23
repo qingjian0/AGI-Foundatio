@@ -37,3 +37,37 @@ def test_streaming_nonzero_initial_state(backend):
     q, end = m(x[:,11:],mid)
     torch.testing.assert_close(y,torch.cat([p,q],1),atol=1e-10,rtol=1e-10)
     torch.testing.assert_close(final,end,atol=1e-10,rtol=1e-10)
+
+
+@pytest.mark.parametrize("seed", [17, 29, 53])
+@pytest.mark.parametrize("backend", ["chunked", "affine"])
+def test_state_adjoint_and_parameter_parity(seed, backend):
+    torch.manual_seed(seed)
+    reference = StableMemory(16, 8, 8).double()
+    reference.initialize_retention(2., 1024.)
+    candidate = StableMemory(16, 8, 8).double()
+    candidate.load_state_dict(reference.state_dict())
+    candidate.chunked_scan = backend == "chunked"
+    candidate.parallel_scan = backend == "affine"
+    candidate.chunk_size = 7
+    x = torch.randn(2, 33, 16, dtype=torch.float64)
+    s = torch.randn(2, 8, 8, dtype=torch.float64)
+    dy = torch.randn_like(x)
+    ds = torch.randn_like(s)
+    def run(model, split):
+        xx = x.clone().requires_grad_()
+        ss = s.clone().requires_grad_()
+        if split:
+            a, mid = model(xx[:, :13], ss)
+            b, end = model(xx[:, 13:], mid)
+            y = torch.cat((a, b), dim=1)
+        else:
+            y, end = model(xx, ss)
+        grads = torch.autograd.grad((y * dy).sum() + (end * ds).sum(),
+                                    (xx, ss, *model.parameters()))
+        return (y, end, *grads)
+    expected = run(reference, False)
+    actual = run(candidate, True)
+    for a, b in zip(actual, expected):
+        assert torch.isfinite(a).all()
+        torch.testing.assert_close(a, b, atol=1e-9, rtol=1e-9)
