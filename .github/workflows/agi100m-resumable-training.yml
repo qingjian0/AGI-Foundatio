@@ -90,6 +90,7 @@ jobs:
           python -m ruff check
           scripts/validate_source_review_decisions.py
           scripts/prepare_corpus.py
+          scripts/corpus_url_policy.py
           scripts/train_agi_100m_linear_attention.py
           src/agi_ai/anc_omega.py
           tests/test_source_review_decisions.py

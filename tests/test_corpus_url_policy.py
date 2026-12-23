@@ -1,5 +1,7 @@
 from __future__ import annotations
+
 import pytest
+
 from scripts.corpus_url_policy import load_url_policy, validate_record_url
 
 
