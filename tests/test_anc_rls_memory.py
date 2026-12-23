@@ -83,11 +83,27 @@ def test_rls_correlated_final_read_and_gradient(seed,noise):
     assert torch.isfinite(precision).all()
     assert torch.linalg.eigvalsh(precision).min()>0
 
+    # Carry the exact sufficient state across irregular chunk boundaries.
+    chunks=[]
+    carried=None
+    for start,stop in ((0,31),(31,129),(129,length)):
+        part,carried=rls_scan(k[:,start:stop],v[:,start:stop],q[:,start:stop],
+                              state=carried,ridge=0.1)
+        chunks.append(part)
+    chunked_reads=torch.cat(chunks,dim=1)
+    chunked_memory,chunked_precision=carried
+    torch.testing.assert_close(chunked_reads,reads,atol=1e-12,rtol=0)
+    torch.testing.assert_close(chunked_memory,memory,atol=1e-12,rtol=0)
+    torch.testing.assert_close(chunked_precision,precision,atol=1e-12,rtol=0)
+
     actual_loss=memory.square().sum()+actual_read.square().sum()
+    chunked_loss=chunked_memory.square().sum()+chunked_reads[:,-1].square().sum()
     reference_loss=reference_memory.square().sum()+reference_read.square().sum()
     actual_grads=torch.autograd.grad(actual_loss,(k,v,q),retain_graph=True)
+    chunked_grads=torch.autograd.grad(chunked_loss,(k,v,q),retain_graph=True)
     reference_grads=torch.autograd.grad(reference_loss,(k,v,q))
-    for actual,reference in zip(actual_grads,reference_grads,strict=True):
+    for actual,chunked,reference in zip(actual_grads,chunked_grads,reference_grads,strict=True):
+        torch.testing.assert_close(actual,chunked,atol=1e-12,rtol=0)
         torch.testing.assert_close(actual,reference,atol=5e-9,rtol=1e-8)
 
 
