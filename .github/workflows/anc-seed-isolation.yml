@@ -10,8 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
-        arm: [embed, head, recurrent, memory, projections]
+        arm: [control, project, output, address, write, reverse, zero-bias, aligned]
     env:
       PYTHONPATH: src:.
       OMP_NUM_THREADS: '1'
@@ -25,9 +26,9 @@ jobs:
       - run: python -m pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
       - name: Train fresh-data arm
         run: |
-          python -m scripts.anc_retention_recall --seed 43 --swap-seed 29 --matched-mixture --steps 3000 --fresh-arm data --component ${{ matrix.arm }} > recall.json
+          python -m scripts.anc_retention_recall --seed 43 --swap-seed 29 --matched-mixture --steps 3000 --fresh-arm data --memory-probe ${{ matrix.arm }} > recall.json
           cat recall.json
       - uses: actions/upload-artifact@v4
         with:
-          name: fixed-fresh-${{ matrix.arm }}
+          name: memory-probe-${{ matrix.arm }}
           path: recall.json
