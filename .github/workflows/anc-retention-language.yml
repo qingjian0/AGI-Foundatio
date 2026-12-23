@@ -13,6 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         seed: [17, 29, 43]
+        context: [128, 256]
     env:
       PYTHONPATH: src:.
       OMP_NUM_THREADS: '1'
@@ -44,7 +45,7 @@ jobs:
             extra=()
             if [ "$mode" = fixed ]; then extra=(--retention-half-lives 32 32); fi
             if [ "$mode" = multiscale ]; then extra=(--retention-half-lives 2 512); fi
-            python -m scripts.train_anc_local --architecture scalable --width 64 --layers 2 --group-dim 8 --memory-dim 8 --memory-backend chunked --length 64 --batch 2 --steps 500 --seed ${{ matrix.seed }} --text train.rst --eval-text eval.rst --checkpoint "evidence/$mode.pt" "${extra[@]}" > "evidence/$mode.json"
+            python -m scripts.train_anc_local --architecture scalable --width 64 --layers 2 --group-dim 8 --memory-dim 8 --memory-backend chunked --length ${{ matrix.context }} --batch 1 --steps $((128000 / ${{ matrix.context }})) --seed ${{ matrix.seed }} --text train.rst --eval-text eval.rst --checkpoint "evidence/$mode.pt" "${extra[@]}" > "evidence/$mode.json"
           done
           python - <<'PY'
           import json, math
@@ -58,6 +59,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: retention-seed-${{ matrix.seed }}
+          name: retention-context-${{ matrix.context }}-seed-${{ matrix.seed }}
           path: evidence/
           retention-days: 7
