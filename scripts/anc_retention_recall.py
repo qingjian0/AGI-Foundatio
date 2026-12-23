@@ -1,0 +1,64 @@
+"""Matched end-to-end delayed associative recall, trained from random initialization."""
+import argparse
+import json
+import time
+
+import torch
+from torch.nn import functional as F
+from agi_ai.anc_scalable import ScalableANC
+
+
+def batch(rng, n, facts, delay):
+    keys = torch.rand(n, 32, generator=rng).argsort(dim=1)[:, :facts]
+    values = torch.randint(32, (n, facts), generator=rng) + 32
+    idx = torch.randint(facts, (n, 1), generator=rng)
+    pairs = torch.stack((keys, values), dim=-1).flatten(1)
+    filler = torch.randint(64, 96, (n, delay), generator=rng)
+    query = keys.gather(1, idx)
+    return torch.cat((pairs, filler, query), dim=1), values.gather(1, idx).flatten()
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--seed", type=int, required=True)
+    p.add_argument("--steps", type=int, default=500)
+    args = p.parse_args()
+    torch.set_num_threads(1)
+    rows = []
+    for mode, half in (("default", None), ("fixed", (32, 32)), ("multiscale", (2, 512))):
+        torch.manual_seed(args.seed)
+        rng = torch.Generator().manual_seed(args.seed + 1000)
+        model = ScalableANC(64, 2, 8, 8, vocab=96).use_memory_backend("chunked")
+        if half:
+            model.initialize_memory_retention(*half)
+        opt = torch.optim.AdamW(model.parameters(), lr=0.001)
+        start = time.perf_counter()
+        for step in range(args.steps):
+            x, y = batch(rng, 16, 4, (0, 8, 32)[step % 3])
+            logits, _ = model(x)
+            loss = F.cross_entropy(logits[:, -1], y)
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+            opt.step()
+        elapsed = time.perf_counter() - start
+        model.eval()
+        scores = {}
+        with torch.no_grad():
+            for facts in (4, 8):
+                for delay in (0, 8, 32, 128):
+                    g = torch.Generator().manual_seed(args.seed + 9000 + facts * 100 + delay)
+                    correct = 0
+                    for _ in range(8):
+                        x, y = batch(g, 32, facts, delay)
+                        logits, _ = model(x)
+                        correct += int((logits[:, -1].argmax(-1) == y).sum())
+                    scores[f"{facts}:{delay}"] = correct / 256
+        rows.append({"mode": mode, "seed": args.seed, "steps": args.steps,
+                     "parameters": sum(p.numel() for p in model.parameters()),
+                     "seconds": elapsed, "accuracy": scores})
+    print(json.dumps(rows, indent=2))
+
+
+if __name__ == "__main__":
+    main()
