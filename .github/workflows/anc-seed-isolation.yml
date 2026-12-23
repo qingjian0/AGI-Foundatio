@@ -1,4 +1,4 @@
-name: ANC unseen seed initialization competition
+name: ANC causal key lag comparison
 on:
   push:
     branches: [research/anc-recall-audit-51357982473]
@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         seed: [10107, 20111, 40123]
-        arm: [control, aligned, balanced-write]
+        arm: [lag1, lag2]
     env:
       PYTHONPATH: src:.
       OMP_NUM_THREADS: '1'
