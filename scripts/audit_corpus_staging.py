@@ -10,11 +10,11 @@ from typing import Any
 try:
     from scripts.prepare_corpus import canonical_license, normalize_text
     from scripts.validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
-    from scripts.corpus_url_policy import DEFAULT_URL_POLICY_PATH, load_url_policy, validate_record_url
+    from scripts.corpus_url_policy import load_url_policy, validate_record_url
 except ModuleNotFoundError:
     from prepare_corpus import canonical_license, normalize_text
     from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
-    from corpus_url_policy import DEFAULT_URL_POLICY_PATH, load_url_policy, validate_record_url
+    from corpus_url_policy import load_url_policy, validate_record_url
 
 
 ALLOWED_DOMAIN_LABEL_METHODS = {

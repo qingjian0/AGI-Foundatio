@@ -25,13 +25,13 @@ try:
     from scripts.validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, validate_plan
     from scripts.validate_source_review_decisions import PACKET as SOURCE_REVIEW_PACKET
     from scripts.validate_source_review_decisions import validate_packet
-    from scripts.corpus_url_policy import DEFAULT_URL_POLICY_PATH, load_url_policy, validate_record_url
+    from scripts.corpus_url_policy import load_url_policy, validate_record_url
 except ModuleNotFoundError:
     from corpus_provenance import read_json_document
     from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, validate_plan
     from validate_source_review_decisions import PACKET as SOURCE_REVIEW_PACKET
     from validate_source_review_decisions import validate_packet
-    from corpus_url_policy import DEFAULT_URL_POLICY_PATH, load_url_policy, validate_record_url
+    from corpus_url_policy import load_url_policy, validate_record_url
 
 
 def canonical_license(value: Any) -> str:
