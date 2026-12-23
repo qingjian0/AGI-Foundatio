@@ -97,6 +97,15 @@ def memory_probe(model, half, donor_seed, probe):
     return copied
 
 
+def lag_key_projection(key_dim, lag):
+    """Full-sequence probe only. Shift before internal chunking, reset at each example."""
+    def shift(_module, _inputs, projected):
+        keys = projected[..., :key_dim]
+        delayed = F.pad(keys, (0, 0, lag, 0))[:, :keys.size(1)]
+        return torch.cat((delayed, projected[..., key_dim:]), dim=-1)
+    return shift
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seed", type=int, required=True)
@@ -111,7 +120,7 @@ def main():
                    help="Only run the selected disjoint-data arm of the matched diagnostic")
     p.add_argument("--component", choices=("embed", "head", "recurrent", "memory", "projections"))
     p.add_argument("--memory-probe", choices=("control", "project", "output", "address",
-                                                "write", "reverse", "zero-bias", "aligned", "balanced-write"))
+                                                "write", "reverse", "zero-bias", "aligned", "balanced-write", "lag1", "lag2"))
     p.add_argument("--paired-eval-seed", type=int, default=90000000)
     args = p.parse_args()
     if args.memory_probe and (args.fresh_arm != "data" or args.component):
@@ -176,6 +185,11 @@ def main():
         if args.memory_probe:
             donor_seed = seed if args.memory_probe == "reverse" else alt
             memory_copied = memory_probe(model, half, donor_seed, args.memory_probe)
+            if args.memory_probe in ("lag1", "lag2"):
+                lag = int(args.memory_probe[-1])
+                for block in model.blocks:
+                    mem = block.memory
+                    mem.project.register_forward_hook(lag_key_projection(mem.key_dim, lag))
             curve = []
         opt = torch.optim.AdamW(model.parameters(), lr=0.001)
         start = time.perf_counter()
