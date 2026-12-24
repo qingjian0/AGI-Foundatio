@@ -45,7 +45,7 @@ def evaluate(model):
             a = h[rows]
             b = F.one_hot(y[rows, cols], 32).double()
             weights.append(torch.linalg.solve(a.T @ a + 0.05*len(rows)*torch.eye(a.size(1)), a.T @ b))
-        scores = (z @ torch.stack(weights).flatten(1).T).view(len(z), 32, 32)
+        scores = (z @ torch.cat(weights, dim=1)).view(len(z), 32, 32)
         pred = scores[torch.arange(len(z))[:, None], keys].argmax(-1)
         x = torch.cat((prefix.repeat_interleave(4, 0), keys.reshape(-1, 1)), 1)
         logits = torch.cat([model(b)[0][:, -1] for b in x.split(64)])
