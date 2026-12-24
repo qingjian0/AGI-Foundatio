@@ -8,7 +8,7 @@ The long-term goal is a system capable of using what is known to reason about wh
 
 The first focus is code and mathematics. The project should demonstrate understanding through unfamiliar problems, transfer, rigorous checks, and reproducible results. Fluent answers, benchmark scores, model size, and passing tests alone are not proof of intelligence.
 
-Read the [project charter](docs/PROJECT-CHARTER.md) for the current goal and research principles. See the [deep repository audit](docs/PROJECT-AUDIT-2026-12-24.md) for the mainline history, evidence status, code and data inventory, open PR structure, and current gaps.
+Read the [project charter](docs/PROJECT-CHARTER.md) for the current goal and research principles. See the [repository index](docs/REPOSITORY-INDEX.md) for navigation, the [deep audit](docs/PROJECT-AUDIT-2026-12-24.md) for current evidence and gaps, and the [maintenance plan](docs/REPOSITORY-MAINTENANCE-PLAN.md) for the non-destructive cleanup sequence.
 
 ## Repository status
 
