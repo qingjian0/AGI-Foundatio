@@ -4,6 +4,22 @@
 
 **[研究路线与首轮实验](docs/RESEARCH_ROADMAP_ZH.md)** · [项目总览与证据](docs/PROJECT_OVERVIEW_ZH.md) · [架构与接口](docs/AGI_UNIFIED_RESEARCH_ARCHITECTURE_ZH.md) · [版本验收标准](versions/README.md)
 
+## 候选排序与迁移
+
+运行 `python scripts/feedback_search_replay.py` 可复现[排序实验](scripts/feedback_search_replay.py)。脚本内置[上轮运行](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51625929025)的两组初答，核对题面顺序后重放。每次只将初答移到首位，其余候选保留原顺序。查询次数不含模型推理。
+
+|排序|36 题全部解出时的公开查询数|每题最多查 6 次时解出|
+|---|---:|---:|
+|原顺序|1053|18|
+|0.6B 初答优先|1053|18|
+|1.7B 初答优先|975|20|
+|数学先试相等数对|162|30|
+|同领域其他题族的公开成功答案按频次优先|126|36|
+
+频次策略需先建库，本次全套建库另耗 1053 次。回放按题族排除本族，每个数学模板仍共享相同的六个有效数对。此处统计复用已有库的查询量，不能作为冷启动收益。
+
+另构造 18 道偏移反例题，要求反驳「若 x+y ≥ 2k+s，则 max(x,y−s) ≥ k+1」，k 取 2 至 7，s 取 1 至 3。唯一解为 (k,k+s)。原顺序、相等优先、旧库频次优先分别耗费 1026、1125、1071 次。该组是针对已知捷径的诊断，未让模型生成新答案。保留原搜索默认值，排序策略仅作可选实验。
+
 ## 均衡开发集与方案选择
 
 [运行记录与逐题文件](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51625929025) · [题集与搜索器](scripts/feedback_balanced.py)
