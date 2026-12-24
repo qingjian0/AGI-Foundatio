@@ -1,62 +1,62 @@
 # AGI-Foundatio
 
-Research program for a native, general-purpose intelligence architecture, built through falsifiable hypotheses and reproducible experiments.
+面向通用智能架构的可证伪、可复现实验研究仓库。
 
-## Objective
+> 当前状态：项目包含 Foundation、10M/100M 架构候选和 ANC-Omega/证据检索研究。仓库有可运行实现、工程 smoke 与局部实验结果；正式大规模预训练仍受语料 release gate 阻塞，已有结果不能证明通用智能。
 
-Build toward a system that can learn from experience, form and revise internal representations, reason causally and logically, plan, use language, transfer knowledge across domains, maintain memory, and improve through controlled self-experimentation. The target is local-first execution. No architecture, parameter count, fluent output, unit test, or narrow benchmark is treated as evidence of AGI by itself.
+## 从这里开始
 
-## Version ladder
+- **[中文项目总览与统一导航](docs/PROJECT_OVERVIEW_ZH.md)**：项目目标、研究路线、训练/语料状态、结果边界和完整文档索引。
+- [研究地图](docs/PROJECT_RESEARCH_MAP_2026-12-24.md)：目录与系统层次梳理。
+- [仓库导航补遗](docs/research/PROJECT_RESEARCH_MAP_SUPPLEMENT_2026-12-24.md)：源码、配置、报告、workflow 分组和残余审计任务。
+- [深挖记录](docs/research/PROJECT_RESEARCH_MAP_DEEP_DIVE_2026-12-24.md)：ANC 机制、训练路径、性能结果与证据边界。
 
-| Version | Role | Release rule |
+## 研究路线
+
+| 方向 | 范围 | 当前解释 |
 |---|---|---|
-| **Foundation** | Exactly 129,600 trainable scalar parameters; complete-core research baseline | Exact parameter audit, executable training path, and capability tests pass |
-| **Extended** | Expand capacity or computational operators where Foundation demonstrates bottlenecks | Improvements survive matched-budget and ablation tests |
-| **General** | Cross-domain learning, transfer, continual adaptation, and autonomous task acquisition | Held-out domains and task families pass preregistered thresholds |
-| **Complete** | Integrated learning, reasoning, planning, language, memory, and self-improvement | Independent, reproducible evaluation; no single benchmark substitutes for generality |
+| Foundation | 129,600 参数 Candidate A/B | 小型字节级循环原型；不是多模态完整系统 |
+| 10M 搜索 | 1,000 个候选规格、25 个家族 | 搜索空间登记不代表都已实现或训练 |
+| 100M 家族 | Transformer、SSM、RWKV、Linear Attention 等 | CPU 可运行/单步更新证据，不是模型质量排名 |
+| ANC-Omega | 约 99.8M 参数 grouped recurrent byte model | 当前较深入工程主线；正式预训练未启动 |
+| 记忆与检索 | ANC evidence bank、INT4 IVF、persistent traversal | 有局部合成结果；自然语言问答收益仍待验证 |
+| Corpus | 14 个来源、目标 2B UTF-8 bytes | source approval/release 是正式训练前置条件 |
 
-The 129,600 figure is the exact trainable-parameter budget of Foundation, not a claim that a trained model already exists.
+## Foundation 设计
 
-## Foundation research candidates
+Foundation 预算是 **129,600 个唯一可训练标量**，不是已训练权重或能力声明。候选 A 使用 360 维状态与 rank-52 更新；候选 B 使用 240 维状态、完整循环矩阵和内容寻址状态记忆。两者是替代候选，均未被证明具备通用智能。
 
-Two executable parameterizations now satisfy the same exact scalar budget:
+- [参数与 promotion 合同](docs/foundation-129600.md)
+- [Candidate A](docs/foundation-candidate-a.md)
+- [Candidate B](docs/foundation-candidate-b.md)
+- [合成认知基准 V0](docs/cognitive-benchmark-v0.md)
 
-- [Candidate A](docs/foundation-candidate-a.md): 360-dimensional recurrent state, tied 256-byte embedding/output table, rank-52 recurrent update.
-- [Candidate B](docs/foundation-candidate-b.md): 240-dimensional recurrent state, tied 256-byte embedding/output table, full-rank recurrent transition, and content-addressed episodic state memory.
+## 状态口径
 
-Neither candidate is selected or validated as generally intelligent. The first research decision is an empirical A/B comparison under matched data, compute, seeds, and baselines. Candidate A/B are byte-level research models, not complete multimodal systems.
+- CI 通过表示对应 workflow 的断言通过；须分辨静态检查、fixture smoke、数值 parity、数据审计和能力评估。
+- ANC Newton/tree parity 是数值正确性证据；CPU throughput 报告显示当前 recursive scan 慢于 serial，尚未晋升为生产后端。
+- 10M registry 的规格数不等于实现数；100M optimizer 单步不等于训练收敛。
+- 语料审批、实际 release、formal training、全尺寸 checkpoint 能力评估需分别报告。
+- 每条结果都应保留代码 commit、数据/哈希、seed、硬件、指标、基线和结论范围。
 
-See [parameter accounting and promotion contract](docs/foundation-129600.md).
+## 安装与基础入口
 
-## Cognitive benchmark scaffold
+项目要求 Python 3.11+；开发工具为 pytest、ruff、numpy，训练使用 PyTorch。根据平台安装合适的 PyTorch wheel 后：
 
-[Benchmark V0](docs/cognitive-benchmark-v0.md) adds deterministic prompt/completion generators for delayed retrieval, held-out Boolean composition, explicit causal interventions, grid path planning, and selective unknown answers. It is a synthetic task scaffold only; no model has yet been trained or scored on it. The current byte-LM trainer is not a task-conditioned supervised trainer.
+```bash
+python -m pip install -e ".[dev]"
+```
 
-## Research continuity
+Foundation byte-LM 和合成任务训练入口见 [training harness](docs/training-harness.md) 与 [task-training harness](docs/task-training-harness.md)。这些脚本不是正式 ANC-Omega 预训练入口。
 
-- [Research context transfer and UAGI-001/002 record (2026-12-08)](docs/research/CONTEXT-TRANSFER-2026-12-08.md): consolidated research decisions, mathematical assumptions, simulation results, limitations, open questions, and next experiments.
+## 主要工程目录
 
-## Implementation
+- `src/agi_ai/`：Foundation、10M/100M 家族、ANC-Omega 与证据记忆/检索实现。
+- `experiments/architecture-search/`：候选 registry 与锁定 manifest。
+- `scripts/`：训练、评估、编译、审计、benchmark 和 mechanism probes。
+- `tests/`：实现与流程合同测试。
+- `corpus/`：source registry、mixture、review 与 approval manifests。
+- `reports/`、`docs/research/`：局部实验记录、结果和边界。
+- `.github/workflows/`：CI 与按需实验入口。
 
-- `src/agi_ai/foundation.py`: Candidate A.
-- `src/agi_ai/foundation_memory.py`: Candidate B.
-- `src/agi_ai/benchmark.py`: deterministic cognitive task generators.
-- `scripts/train_task_model.py`: task-conditioned supervised trainer and greedy exact-match evaluator.
-- `scripts/train_byte_lm.py`: local byte-level language-model training harness for either candidate.
-- `tests/`: parameter, forward-path, gradient, streaming, memory, and benchmark protocol tests.
-- `.github/workflows/ci.yml`: automated test and lint checks.
-
-Install a PyTorch build appropriate for your OS and accelerator first. For CPU-only Linux, use `python -m pip install torch --index-url https://download.pytorch.org/whl/cpu`; then install the project tooling with `python -m pip install -e ".[dev]"`. For GPU training, select the matching PyTorch wheel from the official PyTorch installation selector.
-
-## Research rules
-
-1. Count every trainable scalar, including embeddings, biases, normalization parameters, learned initial states, adapters, and auxiliary heads.
-2. A parameter is counted once only when the exact same storage is shared in forward and backward computation.
-3. No hidden trainable parameters in tokenizers, optimizers, external services, pretrained models, or runtime dependencies.
-4. Distinguish design hypothesis, runnable implementation, trained checkpoint, passing test, and demonstrated capability.
-5. Use held-out compositions, domains, environments, interventions, counterfactuals, and mechanism shifts; include parameter-matched baselines, ablations, multiple seeds, and uncertainty.
-6. Performance targets (including local deployment, TTFT, and sustained single-request throughput) are engineering goals until measured on named hardware and workloads.
-
-## Current status
-
-Candidate A and B have runnable PyTorch forward paths, exact-budget assertions, and initial contract tests. The local byte-LM harness, first synthetic benchmark scaffold, and task-conditioned supervised training/evaluation harness are implemented. CI smoke tests exercise both task-training paths; these are pipeline checks, not trained capability results. No benchmark performance or AGI capability is claimed.
+完整阅读顺序与结果索引见 [中文项目总览](docs/PROJECT_OVERVIEW_ZH.md)。
