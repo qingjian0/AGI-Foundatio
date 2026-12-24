@@ -378,3 +378,28 @@ PR #119 已提出 `docs/PROJECT-CHARTER.md` 和新 README。需要把它们作�
 | [#100](https://github.com/qingjian0/AGI-Foundatio/pull/100) | ANC: full slot-retention and stochastic checkpoint replay contracts | draft | `research/anc-omega-retention-replay-contract-v1` → `main` |
 | [#117](https://github.com/qingjian0/AGI-Foundatio/pull/117) | ANC: matched real-text retention initialization competition | draft | `research/anc-retention-language-20261223` → `integration/anc-unified-20261222` |
 | [#119](https://github.com/qingjian0/AGI-Foundatio/pull/119) | docs: reset AGI project framing and audit repository | open | `docs/restart-project-charter` → `main` |
+
+## 附录 B：语料来源登记全表
+
+这是 main 快照中 registry 的全部 18 条来源记录。active 来源均在审查决策文件中列为 pending；reserve/quarantine 未计入 2B mixture。许可字段只是登记信息，不能替代源站条款和样本文档审查。
+
+| Source ID | 类别 | 状态 | 许可登记 |
+|---|---|---|---|
+| `fineweb2_mandarin` | chinese | active / pending review | dataset_level_odc_by_upstream_review_required |
+| `fineweb2_cantonese` | chinese | active / pending review | dataset_level_odc_by_upstream_review_required |
+| `fineweb_en` | english | active / pending review | dataset_level_odc_by_upstream_review_required |
+| `fineweb2_multilingual_other` | other | active / pending review | dataset_level_odc_by_upstream_review_required |
+| `fineweb_edu_en` | english | active / pending review | dataset_level_odc_by_upstream_review_required |
+| `commonpile_stackv2_open_code` | code | active / pending review | per_record_license_required |
+| `commonpile_arxiv_math_cc` | math_logic | active / pending review | per_record_license_required |
+| `commonpile_libretexts_math` | math_logic | active / pending review | per_record_license_required |
+| `commonpile_pubmed_scitech` | science_technology | active / pending review | per_record_license_required |
+| `commonpile_arxiv_abstracts_scitech` | science_technology | active / pending review | dataset_metadata_cc0_abstracts_only |
+| `commonpile_usgpo_scitech` | science_technology | active / pending review | record_provenance_review_required |
+| `commonpile_news_cc` | general_web | active / pending review | per_record_license_required |
+| `commonpile_library_of_congress_books` | books_encyclopedia | active / pending review | dataset_license_cc_by4_per_record_review_required |
+| `commonpile_project_gutenberg_books` | books_encyclopedia | active / pending review | per_record_public_domain_required |
+| `fineweb2_multilingual_wikipedia_reserve` | chinese | reserve/quarantine; not allocated | share_alike_and_attribution_review_required |
+| `gair_mathpile_commercial_reserve` | math_logic | reserve/quarantine; not allocated | cc_by_sa_4_share_alike_review_required |
+| `openwebmath_quarantine` | math_logic | reserve/quarantine; not allocated | license_metadata_missing_quarantined |
+| `codeparrot_github_code_clean_quarantine` | code | reserve/quarantine; not allocated | dataset_tag_does_not_replace_upstream_code_license_quarantined |
