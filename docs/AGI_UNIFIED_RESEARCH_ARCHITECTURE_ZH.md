@@ -1,6 +1,8 @@
 # AGI-Foundatio 统一研究架构与融合路线
 
-本文定义研究计划如何合流，不宣称把现有分支拼接后就得到 AGI。融合先统一合同和数据流，再用对照与消融决定保留哪些机制。
+[项目总览与实验证据](PROJECT_OVERVIEW_ZH.md) · [仓库首页](../README.md)
+
+本页维护接口设计与验收规则。已有结果和当前阻塞统一记录在项目总览。
 
 ## 融合原则
 
@@ -82,18 +84,14 @@ Transformer、SSM、RWKV、Linear Attention、ANC-Omega 在同一 corpus release
 
 任何一个模块晋级都不等于整体 AGI 晋级。负结果保留在 ledger。
 
-## 当前融合状态与实施顺序
+## 接口落地顺序
 
-Foundation A/B 是小预算替代基线，尚无胜者。10M 有候选注册表，成熟度不一。100M 有 CPU 工程 smoke，正式预训练未启动。ANC-Omega 约 99.8M，serial 是参考路径，短序列 parity 有结果，Newton CPU 慢于 serial。证据记忆有合成检索结果，真实文本多跳问答效用未证明。ANC-CIM stage gate 不晋级。Corpus 2B bytes 是计划，14 source approval 为空。Evaluator 已支持 ANC-Omega 适配，但 fixture CI 不是全尺寸真实 checkpoint 评估；AMA 尚需 model-in-loop。
+| 交接点 | 现有实现 | 需要统一的行为 |
+|---|---|---|
+| 任务到模型 | [任务训练](../scripts/train_task_model.py) | 每条记录绑定 episode、时间、可见输入和独立评分目标。新 episode 清空状态，续写才继承状态 |
+| 模型到记忆 | [A](../src/agi_ai/foundation.py)、[B](../src/agi_ai/foundation_memory.py)、[ANC](../src/agi_ai/anc_omega.py) | A 传单状态，B 同时传 FIFO，ANC 保留各层递归和快慢状态。适配器保留原生结构，未支持外部检索的模型明确标注 |
+| 记忆到回答 | [证据库](../src/agi_ai/anc_evidence_bank.py) 和 [路由](../src/agi_ai/anc_persistent_traversal.py) | 检索分支不提交状态，回答分支回放原始字节。游标按会话隔离，写入后检查索引版本。评分答案不能参与查询 |
+| 训练到评估 | [训练器](../scripts/train_agi_100m_linear_attention.py)、[评估器](../scripts/evaluate_native_model_capabilities.py) | 对齐模型清单、权重和数据指纹。恢复训练另需优化器与随机状态。超出训练上下文的结果单列 |
+| 评估到决策 | [阶段审计](../scripts/anc_stage_evidence.py) | 缺记录、数值未达标和执行失败分开记录。每个实验组保存原始分数和资源成本 |
 
-建议顺序：统一 manifest/task/checkpoint/report schema；给各候选接同一任务套件和公平预算；对 ANC-Omega + EvidenceBank 做 no-read/semantic/dynamic/IVF/oracle 消融；把 UAGI 写成 executable held-out task families；完成来源审批和 release 后做多 seed matched training；接通全尺寸 evaluator 与 AMA model-in-loop；最后只集成有重复证据支持的机制。
-
-## 相关入口
-
-- [中文项目总览](PROJECT_OVERVIEW_ZH.md)
-- [Foundation 参数合同](foundation-129600.md)
-- [10M 候选验证](research/AGI-10M-1000-ARCHITECTURE-VALIDATION-V2.md)
-- [100M 家族验证](research/AGI-100M-ARCHITECTURE-VALIDATION-UPDATE-2026-12-19-V8.md)
-- [ANC evaluator](research/ANC-NATIVE-CAPABILITY-EVALUATOR-V1.md)
-- [ANC evidence retrieval](research/ANC-VALUE-INDEXED-PERSISTENT-TRAVERSAL-V1.md)
-- [Corpus 流程](../corpus/README.md)
+先以同一问题的事实替换实验串联任务、状态、证据与评分，再接入真实轨迹问答。具体对照和失败分析见[总览](PROJECT_OVERVIEW_ZH.md)。
