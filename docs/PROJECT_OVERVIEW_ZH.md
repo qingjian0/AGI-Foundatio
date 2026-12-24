@@ -1,124 +1,50 @@
-# AGI-Foundatio 项目总览与统一导航
+# AGI-Foundatio 项目总览
 
-> **用途**：这是项目的单一阅读入口，统一目标、当前主线、研究支线、训练与数据状态、证据边界和文档索引。
-> **快照**：2026-12-24；依据 GitHub main HEAD `41fe097dd14ac163b68bfb0d02e9feddd0bd808b` 及研究地图分支材料。
-> **状态声明**：描述研究项目及局部实验，不代表已实现或验证 AGI。
+**核心问题是，模型面对不完整或相互冲突的经验时，能否找到原始依据，修正预测，并在陌生环境中保持这种能力？**
 
-## 1. 一句话理解
+[首页](../README.md) · [融合架构与接口](AGI_UNIFIED_RESEARCH_ARCHITECTURE_ZH.md) · [版本验收标准](../versions/README.md) · [语料来源](../corpus/README.md)
 
-AGI-Foundatio 是一套以可证伪实验为核心的通用智能架构研究工程。它从 129,600 参数 Foundation 原型扩展到 10M/100M 家族候选，并把当前较深入的工程工作放在 ANC-Omega 的循环状态、梯度计算、证据记忆与检索上。项目已经有模型实现、实验脚本、来源治理、CI 和局部实验结果；但真实训练数据 release 尚未就绪，正式大规模预训练未开始，现有能力证据不足以支持通用智能结论。
+## 一条实验主线
 
-## 2. 研究目标与验收思想
+以「记录中的值被更新后，模型能否给出有依据的新答案」为例。下面是贯穿各研究线的实验设计。仓库已具备部分组件，尚无完整联合实验成绩。
 
-目标能力包括从经验学习、形成/修正表征、逻辑和因果推理、规划、语言、跨域迁移、记忆、持续适应及受控自我改进。项目的核心纪律是：
-
-- 参数数、架构名、流畅输出、CI 通过或单一窄基准都不能单独证明 AGI；
-- 区分设计假设、可运行代码、训练 checkpoint、实现测试、能力实验和独立复现；
-- 使用匹配预算基线、消融、held-out 组合/域/机制、多 seed、误差和不确定性；
-- 记录训练数据来源、revision、许可审查、seed、硬件、算力、checkpoint lineage；
-- 机制不具可识别性时允许报告“不知道”，不以高置信度掩盖模型族外机制。
-
-## 3. 当前研究地图
-
-| 层/线 | 研究问题 | 现状 |
+| 环节 | 使用什么 | 交给下一步什么 |
 |---|---|---|
-| Foundation 129,600 | 小参数下的循环状态、低秩更新和显式情景检索 | A/B 可运行并有合同测试；合成任务脚手架；未选择胜者 |
-| 10M 注册表 | 如何系统组织架构候选和预算因子 | 1,000 个规格/25 家族；多数只是规格，候选训练证据不足 |
-| 100M 家族 | Transformer、SSM、RWKV、Linear Attention 的可运行性/资源比较 | CPU full-context 前反传和单步 AdamW smoke；不构成模型质量结果 |
-| ANC-Omega | 约 100M 参数 grouped recurrent byte model 和多尺度状态 | 有 manifest、实现、训练入口和数值实验；正式预训练未开始 |
-| ANC 记忆/检索 | 状态寻址、原始证据存取/回放、压缩 IVF、跨查询游标 | 多个局部机制在合成数据有结果；真实问答闭环仍缺 |
-| UAGI 可识别性 | 智能体如何发现未知、设计区分性实验并修正模型 | 有形式化小例子与模拟；尚未连成已验证的 ANC 自主实验能力 |
-| 数据治理 | 如何构造可追溯、按来源批准的 byte corpus | 注册表、配额、review、审批和 staging 工具存在；release 被审批阻塞 |
+| 定义任务 | [合成任务](../src/agi_ai/benchmark.py) 与 [反事实样本](../scripts/anc_counterfactual.py) | 相同问题配不同事实，保留独立答案和证据位置。结构化指针单列为基线 |
+| 选择模型 | Foundation A/B 做低成本对照，10M 筛选候选，100M 家族与 ANC-Omega 在同规模比较 | 固定候选配置、种子和预算。各规模传递实验假设，权重不默认继承 |
+| 形成状态 | [ANC-Omega](../src/agi_ai/anc_omega.py) 的递归状态与快慢轨迹 | 保存查询前状态。分别记录上下文内记忆和外部证据库的贡献 |
+| 找回依据 | [EvidenceBank](../src/agi_ai/anc_evidence_bank.py) 保存原文，IVF 加速查找，游标可选 | 在临时分支选证据，再从查询前状态回放。记录来源、版本、命中与回放字节 |
+| 处理未知 | [UAGI 研究记录](research/CONTEXT-TRANSFER-2026-12-08.md) | 证据无法区分解释时保留未知。主动获取新观测、修正假设仍属拟接入功能 |
+| 检查收益 | [能力评估器](../scripts/evaluate_native_model_capabilities.py) 和 [AMA 轨迹协议](research/ANC-AMA-BENCH-HELDOUT-EVALUATION-V1.md) | 分报找对证据、答对问题、正确拒答及计算开销。真实轨迹上的模型答题仍待接通 |
 
-### 3.1 Foundation
+## 怎样判断融合是否有用
 
-Candidate A：360 维状态、共享 byte embedding/output 表及 rank-52 recurrent update。Candidate B：240 维状态、完整循环矩阵和 query/key 投影，读写固定容量 FIFO 状态记忆。二者精确预算分别为 129,600，彼此是替代候选，不能把预算相加。V0 synthetic tasks 包括 delayed retrieval、Boolean composition、给定 SCM 的 intervention、无障碍 grid 和 selective unknown；这些测的是窄而确定的程序任务。
+固定同一检查点和问题集，比较不读库、随机证据、打乱绑定、语义检索和已知正确证据五组。控制回放字节预算，记录无检索组节省的计算。再固定地址，比较全精度、量化穷举和 IVF，隔离索引误差。
 
-### 3.2 10M / 100M
+- **给出正确证据仍答错**时，优先查回放顺序、上下文和生成能力。
+- **正确证据能改善答案，但自动检索无收益**时，拆查写入遗漏、地址匹配和量化误差。
+- **打乱绑定后成绩不降**时，排查模板捷径和答案泄漏。
+- **旧值和新值互相冲突**时，分别测有时间依据时能否更新、缺乏依据时能否拒答。反事实替换本身无法证明因果发现。
 
-10M registry 的 1,000 项不是 1,000 个实现或训练模型；报告显示其成熟度按规格、family wrapper、参考实现、编译和运行 smoke 分级。100M 的 family profile 主要回答在特定 CPU/PyTorch/shape 下能否跑以及资源大概如何。某家族单步更快或少用内存，不等于收敛更好或能力更强。
+## 已有结果如何影响决策
 
-### 3.3 ANC-Omega
+| 研究判断 | 证据与边界 |
+|---|---|
+| 保留串行参考实现 | [Newton 单层 CPU 实验](research/ANC-NEWTON-FORWARD-THROUGHPUT-V1.md) 在 2048 字节时慢约 25.94 倍。[全尺寸串行伴随实验](../reports/anc-100m-matched-serial-adjoint-training-perf-v1.json) 使用当时的 README 文本，复现须匹配报告中的内容哈希 |
+| 优先比较语义地址 | [地址训练](research/ANC-TRAINED-EVIDENCE-ADDRESS-RESULTS-V2.md) 中，双地址跨模板增强把模板迁移从 11.5% 提至 84.0%，未见组合从 85.9% 降至 75.0%。两个指标需要同时报告 |
+| 分开衡量压缩与命中 | [百万向量实验](research/ANC-EVIDENCE-CERTIFIED-IVF-RESULTS-V1.md) 中四探针与量化穷举一致，植入目标命中率仅 35.4%。[JOT](../reports/jot-resident-ivf-v1.json) 另测常驻索引，合成负载独立统计 |
+| 暂不采用 ANC-CIM | [阶段记录](../reports/anc-stage-acceptance.json) 中三个种子的两组各为 0/8，CIM 的字节损失均更差。[日志审计](../scripts/anc_stage_evidence.py) 同时检查记录数量和数值。单项 false 不能独自证明模型退化 |
+| 小学习率值得复查 | [全尺寸外部文本试验](research/ANC-100M-EXTERNAL-LR-PILOT-2026-12-20.md) 中每组仅训练 16 步、512 字节。三个种子的平均留出 BPB 在 3e-4 下为 6.0044，在 3e-5 下为 5.4310。正式训练日程仍待验证 |
 
-Canonical manifest：hidden width 2032、group dimension 16（127 groups）、4 layers、FF width 4064、byte vocab 256、训练上下文 2048、contraction bound 0.95。参数计数是 99,807,776，在约 100M 目标的 1% 容差内。基本递推为每组 h_t=tanh(x_t+W h_(t-1))，层间维护 recurrent state 和固定衰减的 fast/slow trace（0.90/0.99，输出 gain 0.25/0.10）。快慢 trace 当前是零可训练参数的 fixed-timescale baseline，不应称作已学成的语义长期记忆。
+## 两条可独立推进的工作
 
-## 4. ANC 端到端概念路径
+**机制实验**可先用合成任务验证状态、回放、拒答与评测接口。当前评估器支持 ANC-Omega，已有 7,552 参数样例的接口记录。AMA-Bench 官方测试轨迹只用于留出评测。
 
-```text
-bytes → embedding → grouped recurrent layers → logits
-                         ├→ recurrent state
-                         ├→ fast trace
-                         └→ slow trace
+**正式训练**依赖[配额计划](../corpus/mixture-v1.json)和[来源批准记录](../corpus/approvals-v1.json)。整理时批准数为 0/14，20 亿字节语料尚未发布。正式训练记录为零。合成样例、外部短试验和正式训练分别记账。
 
-note bytes + ANC states → address → EvidenceBank (raw bytes + metadata)
-query → disposable search state → retrieve hit IDs
-     → replay original evidence from caller base state
-     → process query → answer logits
+## 资料索引
 
-address vectors → packed INT4 spherical IVF → candidate evidence
-session cursor → local centroid routing → drift/confidence check → global re-anchor
-```
-
-“IVF certified”指对当前量化 codebook 的检索候选排序有界/与 packed exhaustive scan 一致，不代表原始语义答案正确。Persistent traversal 是带状态的路由优化，仍须和准确率、P95、漂移情形一起评估。
-
-## 5. 训练路径必须分开理解
-
-| 路径 | 数据/目标 | 已做什么 | 不能推出什么 |
-|---|---|---|---|
-| Foundation byte LM | 本地文本，next-byte CE | 随机 chunk 训练、保存模型和 optimizer | 没有验证循环；chunk 重置状态；不代表多任务认知能力 |
-| Foundation task trainer | synthetic prompt/target，target bytes CE | greedy exact match，支持 A/B 与 seed runner | 小型合成任务；指标/基线/校准仍有限 |
-| ANC next-byte smoke | 重复合成短文本 | 小模型短训练、checkpoint replay 与切块状态一致性 | 不是 100M 正式 pretraining |
-| 100M trainer smoke | synthetic fixture 或 dry-run | 生产采样/更新/存 checkpoint 的路径检查 | 不是正式 corpus release、收敛结果 |
-| 100M formal training | 目标 2B byte corpus，manifest 驱动 | trainer 和严格 release gate 已实现 | release 未准备，formal runs=0 |
-
-## 6. 数据与正式训练门
-
-Corpus mixture v1 目标 2,000,000,000 UTF-8 bytes，按中文、英文、代码、数学/逻辑、科学技术和 general web 等类别分配给 14 个活动来源。UTF-8 bytes 是 identity byte-tokenizer 的单位，不可与历史 SentencePiece token 配额直接比较。
-
-正式 release gate 核查：来源/mixture 版本、14 个 source IDs、精确逐源 byte quota、dataset/config/revision/public access、人工审批记录及 permitted use、release approval IDs、corpus SHA-256、release status。当前 approvals manifest 为空，mixture 是 proposed/not collected；acquisition workflow 在零批准来源时只产生 blocked planning/audit，不下载或组装正式 corpus。数据集页面的数据库级许可标签不能自动推出每条底层网页/文档都已获本项目批准。
-
-正式训练入口需显式给 token budget，配置、训练报告、checkpoint 绑定 manifest、corpus hash、seed、预算、optimizer 和 RNG。训练入口存在不等于训练已开始。
-
-## 7. 证据台账与正确读法
-
-| 结果 | 发现 | 结论范围 |
-|---|---|---|
-| 100M 四家族 CPU profile/AdamW | 2048-token 指定 CPU 配置均可跑，单步梯度/optimizer 有限且参数改变 | 工程 smoke，不是收敛/质量比较 |
-| ANC tree VJP/Newton parity | CPU 随机初始化下短序列输出/状态/全模型梯度接近 serial；16–128 token 通过 | 数值 parity，不是长上下文/加速证明 |
-| ANC Newton forward throughput | CPU recursive scan 在 128/512/2048 每层显著慢于 serial | 负向 CPU backend 结果；不外推 fused CUDA |
-| ANC evidence address v2 | 模板增强显著改善模板迁移，但未见组合检索下降；动态残差未证明有益 | 小型 synthetic 任务 |
-| packed IVF | 100K/1M synthetic vectors；四 probe 在抽样上与 packed exhaustive 一致；1M planted target Top-1 低 | 索引对量化库的性质，不是语义检索能力 |
-| persistent traversal | K2 降低 scan/P50，准确性和 P95 有折衷 | synthetic correlated/shift streams |
-| AMA-Bench adapter | 真实轨迹上 BM25/时间窗等证据检索基线 | 不是 ANC 模型回答成绩 |
-| ANC-CIM stage gate | 未晋级；matched retrieval pilot 三 seed 两边均 0/8，loss 更差且部分 memory/pointer checks fail | 明确负结果；workflow conclusion success 仅表示流程结束 |
-| ANC evaluator integration | evaluator 支持 ANC-Omega manifest/checkpoint schema；CI 用 7,552 参数 fixture 测接口 | 不代表全尺寸真实 checkpoint 评估 |
-
-最新 main HEAD `41fe097` 修正 ANC adjoint error bound 的范数（`||W^T||_1 = ||W||_inf`）并使无效证书 fail closed。代码注释说明它不包含浮点 roundoff，因此不是端到端浮点认证。
-
-## 8. 主要未完成闭环
-
-1. 14 个语料来源的人审批准、rights/attribution 处置、staging quota audit 和 immutable release。
-2. ANC-Omega 正式多 seed 训练、可恢复训练证据、学习曲线、验证/测试 byte-LM 指标及实际 hardware profiling。
-3. ANC-Omega 全尺寸训练 checkpoint 的 evaluator 运行；把真实轨迹 AMA-Bench 接入 answer/evidence/abstention model-in-loop。
-4. 同预算 baseline、no-read/shuffle/random/oracle 和机制变化/长程/多跳/跨域任务。
-5. 记忆写入/冲突事实/多证据互补/遗忘的真实文本实验。
-6. 全量 workflow/script 证据追踪，消除旧 README 与近期主线的 drift。
-
-## 9. Promotion ladder
-
-```text
-实现和参数合同
-  → 小 fixture/integration smoke
-  → matched synthetic mechanism experiment
-  → real held-out data + multiple seeds
-  → formal corpus/model training
-  → independent capability evaluation
-  → promotion decision
-```
-
-某一层通过，只允许声称该层规定的性质。工程 runner 成功不可自动跃迁为能力通过。
-
-## 10. 统一文档入口
+下列地图与补遗保留整理过程。当前状态以本页及对应实现和实验报告为准。
 
 | 文档 | 读者问题 |
 |---|---|
@@ -134,6 +60,3 @@ Corpus mixture v1 目标 2,000,000,000 UTF-8 bytes，按中文、英文、代码
 | [ANC Newton throughput](research/ANC-NEWTON-FORWARD-THROUGHPUT-V1.md) | parity 与 CPU 性能结论 |
 | [Corpus README](../corpus/README.md) | 来源、审批与 release 流程 |
 
-## 11. 状态维护
-
-维护本总览时，优先引用 main 上最新可复核的实现与报告，并给每条结果记录 code SHA、run、dataset/hash、seed、硬件、task/metric、baseline 和 decision。历史分支结果应标为 branch evidence，不能仅因文件出现在 main 就假定实验在当前 HEAD 重跑。任何来源 approval 或 candidate promotion 状态变化都应更新此处、README 和具体证据文件，保留历史边界。
