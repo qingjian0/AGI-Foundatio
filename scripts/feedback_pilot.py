@@ -9,7 +9,12 @@ from pathlib import Path
 
 OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge,
        "==": operator.eq, "!=": operator.ne}
-PUBLIC = ([2, 3], 2)
+def public_cases():
+    """Small, visible cases used to return one actionable failing example."""
+    for size in range(4):
+        for values in itertools.product((-1, 0, 1), repeat=size):
+            for threshold in (-1, 0, 1):
+                yield list(values), threshold
 
 
 def tasks():
@@ -81,9 +86,13 @@ def feedback(task, answer):
     if domain == "code":
         if answer not in OPS:
             return "比较符格式错误"
-        want = reference(kind, k, *PUBLIC)
-        got = execute(kind, answer, *PUBLIC)
-        return "公开样例通过" if want == got else f"a=[2,3], t=2，期望 {want}，实际 {got}"
+        for values, threshold in public_cases():
+            want = reference(kind, k, values, threshold)
+            got = execute(kind, answer, values, threshold)
+            if want != got:
+                return (f"公开样例 a={values}, t={threshold}，"
+                        f"期望 {want}，实际 {got}")
+        return "公开样例全部通过"
     xy = pair(answer)
     if xy is None:
         return "格式错误"
@@ -208,3 +217,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
