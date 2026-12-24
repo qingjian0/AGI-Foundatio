@@ -2,8 +2,9 @@
 No oracle labels at withheld operand pairs. The structure loss queries all inputs transductively.
 The external execution schedule is a separate diagnostic, not native program generation.
 """
-import argparse,collections,hashlib,itertools,json,math,os,random,statistics,time
+import argparse,collections,hashlib,itertools,json,math,os,random,statistics,time,sys
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import torch
 import torch.nn.functional as F
 import train_trace as base
