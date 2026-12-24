@@ -1,0 +1,29 @@
+name: ANC binding delay
+on:
+  push:
+    branches: [research/anc-recall-audit-51357982473]
+    paths: ['.github/workflows/anc-binding-delay.yml']
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [17, 29, 53]
+        arm: [plain, mixed]
+    env:
+      PYTHONPATH: src:.
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m scripts.anc_binding_delay --seed ${{ matrix.seed }} --arm ${{ matrix.arm }}
