@@ -45,3 +45,9 @@ jobs:
           export PYTHONPATH="$GITHUB_WORKSPACE/src"
           cd scripts/native_algebra_study/modulus
           python -m unittest test_modulus.py -v
+      - name: Verify primitive curriculum and composition contract
+        shell: bash
+        run: |
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          cd scripts/native_algebra_study/modulus
+          python -m unittest test_primitive_curriculum.py -v
