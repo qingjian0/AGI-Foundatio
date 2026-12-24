@@ -1,14 +1,19 @@
 # AGI-Foundatio 统一研究架构与融合路线
 
-[项目总览与实验证据](PROJECT_OVERVIEW_ZH.md) · [仓库首页](../README.md)
+[研究路线与首轮实验](RESEARCH_ROADMAP_ZH.md) · [项目总览与实验证据](PROJECT_OVERVIEW_ZH.md) · [仓库首页](../README.md)
 
-本页维护接口设计与验收规则。已有结果和当前阻塞统一记录在项目总览。
+本页定义目标接口与验收规则。首轮只需要任务、生成、公开反馈和独立评分四个环节。现有实现和实验边界见项目总览。
 
-## 融合原则
+## 先分开衡量系统和模型
 
-Foundation、10M registry、100M family、ANC-Omega、EvidenceBank、UAGI、corpus pipeline 不是互相独立的项目，也不是需要直接塞进同一网络的模块。Foundation 是小预算机制基线；10M 是候选描述和筛选；100M 是家族工程/训练比较；ANC-Omega 是当前大规模循环模型候选；EvidenceBank/IVF/traversal 是外部证据记忆候选；UAGI 规定识别边界和主动实验原则；数据、训练、评估和 CI 是公共底座。
+| 接口 | 固定权重的系统实验 | 从头训练的原生模型实验 |
+|---|---|---|
+| 输入 | 相同题面、公开材料和修订机会，保存实际提示 | 固定字节语料、窗口顺序、上下文和训练预算 |
+| 输出 | 保存初答、修订、工具调用及开销，独立评分器只读最终提交和评分材料 | 保存权重与训练状态、每字节损失和资源开销。参与解题时另存实际生成内容 |
+| 状态 | 题间重置，同一初答的两个分支相互隔离。检索阶段通过文本传递证据 | 保留各模型原生状态。ANC 回放另需隐藏特征与快慢状态 |
+| 可比范围 | 同一检查点内比较反馈和检索的增益 | 相同数据、规模和训练条件下比较架构。跨分词器的 token 数单列 |
 
-融合目标是统一任务接口、状态/证据接口、数据合同、评测协议、资源账本和晋级门。候选实现仍可竞争，不把尚未验证的机制预先合并成复杂网络。
+共享记录包含题目与切分标识、候选修订、可见证据、预算、输出和判分。隐藏答案与最终检查器只供独立评分，不能写入提示或记忆。公开反馈器只读公开用例。正式训练需记录训练语料发布信息，续训还需保存优化器状态。
 
 ## 统一系统分层
 
@@ -42,35 +47,37 @@ UAGI 提供识别边界、主动实验和拒绝过度确定的研究原则；ANC
 
 ## 各研究线如何融合
 
-### Foundation：低预算机制基线
+### Foundation 小预算对照
 
-A 测低秩循环状态，B 测固定 FIFO 状态检索。它们应用同一任务序列化、split、seed、loss 和报告合同，与 ANC 对接用于快速筛选机制假设。129K 与 100M 的原始分数不直接横比；Foundation 不是项目唯一终点。
+A 测低秩循环状态，B 测固定 FIFO 状态检索。A/B 对照使用同一任务格式、数据切分、随机种子、损失与报告格式。跨规模只传递待复验的假设。
 
-### 10M：带阶段状态的候选池
+### 10M 候选池
 
 每个规格应经历：specified → compiled → instantiated → contract-tested → matched-trained → capability-evaluated → promoted/rejected。只有到相同成熟阶段的候选才能比较。1,000 specs 不代表 1,000 个训练模型。
 
-### 100M：统一核心架构擂台
+### 100M 架构比较
 
 Transformer、SSM、RWKV、Linear Attention、ANC-Omega 在同一 corpus release、token budget、搜索预算、硬件、评估套件下比较。工程指标（tokens/s、step time、显存、恢复）与学习/能力指标（held-out bits/byte、任务、校准、迁移、记忆效用）分表报告。单步更新不进入能力胜负；ANC-Omega 不能预设为冠军。
 
-### ANC + EvidenceBank：模块化、可消融
+### ANC 与 EvidenceBank 的消融实验
 
 概念接口：step(input, recurrent_state, memory_state, retrieved_evidence) → logits, next_state, diagnostics。外部 archive 不计入神经参数，但记录存储/延迟预算。至少比较 no-memory、random、semantic-only、semantic+dynamic、packed IVF、exact packed scan、oracle，以及 raw replay 对摘要拼接。多事实问题要测 evidence-set recall 和 answer NLL，不只看 Top-1 地址命中。
 
-### UAGI：共同认识论任务层
+### UAGI 可识别性与主动实验
 
 把不可识别、校准传感器、干预选择、证据冲突、模型族外检测和成本/风险权衡变成可执行任务族。UAGI 小例子和模拟是形式化基线，不是 ANC 已具备自主科学能力。需要独立 generator、held-out mechanism 和被动/随机/信息增益/稳健主动实验基线。
 
-### Corpus/实验记录：公共底座
+### 语料与实验记录
 
-所有候选引用同一不可变 corpus release 与 task-suite hash。release 记录 source IDs、revision、审批、用途、过滤、split/hash。每次训练报告绑定这些 ID，避免不同线的数据不可比。当前 14 个活动来源未批准，正式 corpus 尚不能形成。
+同一轮正式训练比较引用相同的语料版本与任务集哈希，记录来源 ID、修订、审批、用途、过滤方式及切分哈希。仅做推理时，记录权重来源和任务集版本。
 
-## 统一 run/artifact 合同
+## 统一实验记录
 
-每项实验至少记录 code commit、dirty state、candidate/family、model manifest/hash；corpus release、任务套件及 split hash、source approval IDs；seed、optimizer/搜索预算、token budget、steps、精度、设备和线程；train/validation/test 与每任务指标、校准、置信区间；参数量、optimizer state、峰值内存、吞吐和延迟；baseline、ablation、失败计数、停止原因；checkpoint hash、父 checkpoint、resume 次数；promotion decision、审阅人和依据。不等价硬件、任务或数据的结果不强行平均。
+按实验类型记录以下字段，不适用的项目明确标记。字段包括 code commit、dirty state、candidate/family、model manifest/hash；corpus release、任务套件及 split hash、source approval IDs；seed、optimizer/搜索预算、token budget、steps、精度、设备和线程；train/validation/test 与每任务指标、校准、置信区间；参数量、optimizer state、峰值内存、吞吐和延迟；baseline、ablation、失败计数、停止原因；checkpoint hash、父 checkpoint、resume 次数；promotion decision、审阅人和依据。不等价硬件、任务或数据的结果不强行平均。
 
 ## 统一晋级阶梯
+
+下表用于跟踪自研候选的研究证据。[版本标准](../versions/README.md)单独决定发布状态。固定权重的系统评测只报告对应任务结果，不因此取得原生训练或版本晋级资格。
 
 | 阶段 | 门槛 | 可以声称 |
 |---|---|---|
@@ -94,4 +101,4 @@ Transformer、SSM、RWKV、Linear Attention、ANC-Omega 在同一 corpus release
 | 训练到评估 | [训练器](../scripts/train_agi_100m_linear_attention.py)、[评估器](../scripts/evaluate_native_model_capabilities.py) | 对齐模型清单、权重和数据指纹。恢复训练另需优化器与随机状态。超出训练上下文的结果单列 |
 | 评估到决策 | [阶段审计](../scripts/anc_stage_evidence.py) | 缺记录、数值未达标和执行失败分开记录。每个实验组保存原始分数和资源成本 |
 
-先以同一问题的事实替换实验串联任务、状态、证据与评分，再接入真实轨迹问答。具体对照和失败分析见[总览](PROJECT_OVERVIEW_ZH.md)。
+按[研究路线](RESEARCH_ROADMAP_ZH.md)先完成反馈对照，再接入记忆。事实替换用于定位检索和回放问题，后续再接真实轨迹问答。
