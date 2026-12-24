@@ -13,7 +13,7 @@ on:
         options: [constrained, free]
       suite:
         type: choice
-        options: [calibration, original]
+        options: [balanced, calibration, original]
   push:
     branches: [main]
     paths: ['.github/workflows/qwen-feedback-dev.yml']
@@ -21,13 +21,17 @@ permissions:
   contents: read
 jobs:
   pilot:
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ${{ fromJSON(github.event_name == 'push' && '["0.6B","1.7B"]' || '["custom"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      MODEL_ID: ${{ inputs.model || 'Qwen/Qwen3-0.6B' }}
-      MODEL_REV: ${{ inputs.revision || 'c1899de289a04d12100db370d81485cdf75e47ca' }}
+      MODEL_ID: ${{ inputs.model || format('Qwen/Qwen3-{0}', matrix.size) }}
+      MODEL_REV: ${{ inputs.revision || (matrix.size == '0.6B' && 'c1899de289a04d12100db370d81485cdf75e47ca') || 'main' }}
       DECODE: ${{ inputs.decoding || 'constrained' }}
-      SUITE: ${{ inputs.suite || 'calibration' }}
+      SUITE: ${{ inputs.suite || 'balanced' }}
       OMP_NUM_THREADS: '2'
       HF_HUB_DISABLE_XET: '1'
     steps:
@@ -48,6 +52,7 @@ jobs:
           repo = os.environ["MODEL_ID"]
           rev = model_info(repo, revision=os.environ["MODEL_REV"]).sha
           Path("results/revision.txt").write_text(repo + "@" + rev)
+          print(repo, rev)
           snapshot_download(repo, revision=rev, local_dir="weights",
                             allow_patterns=["*.json", "*.safetensors", "*.txt", "*.jinja"])
           PY
@@ -56,9 +61,13 @@ jobs:
           flags=()
           if [[ "$DECODE" == constrained ]]; then flags+=(--constrained); fi
           if [[ "$SUITE" == calibration ]]; then flags+=(--calibration); fi
+          if [[ "$SUITE" == balanced ]]; then
+            flags+=(--adapter feedback_balanced)
+            python scripts/feedback_balanced.py --out results/search.jsonl
+          fi
           /usr/bin/time -v python scripts/feedback_pilot.py --model weights "${flags[@]}" --out results/dev.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: feedback-dev
+          name: feedback-dev-${{ matrix.size }}
           path: results/
