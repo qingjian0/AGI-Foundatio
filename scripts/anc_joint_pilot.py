@@ -20,6 +20,7 @@ def main():
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--steps", type=int, default=1000)
     parser.add_argument("--language-only", action="store_true")
+    parser.add_argument("--curve-extra", type=Path)
     args = parser.parse_args()
     train, heldout = args.train.read_bytes(), args.heldout.read_bytes()
     if min(len(train), len(heldout)) < 129 or train == heldout or args.steps < 1:
@@ -58,6 +59,11 @@ def main():
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
             opt.step()
+            if args.curve_extra and not weight and (step+1) % 1000 == 0:
+                from scripts.anc_curve import measure
+                model.eval()
+                measure(model, train, starts[:step+1], heldout, args.curve_extra.read_bytes())
+                model.train()
         model.eval()
         scores = {}
         with torch.no_grad():
