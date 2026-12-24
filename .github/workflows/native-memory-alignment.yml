@@ -26,3 +26,4 @@ jobs:
           export PYTHONPATH="$GITHUB_WORKSPACE/src"
           cd scripts/native_memory_alignment_study
           python -m unittest test_aligned_readout.Alignment.test_equal_budget_and_controls test_aligned_readout.Alignment.test_random_native_forward -v
+          python -m unittest test_full_bilinear -v

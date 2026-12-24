@@ -32,9 +32,9 @@ def build(seed):
     assert sum(p.numel() for p in m.parameters())==24530
     return m,s
 
-def prep():
+def prep(pins="query-pins.json"):
     docs={}
-    for p in json.load(open('query-pins.json')):
+    for p in json.load(open(pins)):
         b=Path(p['file']).read_bytes()
         assert old.sha(b)==p['sha256'] and hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()==p['blob']
         docs[p['file']]=b
