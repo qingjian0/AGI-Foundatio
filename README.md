@@ -4,6 +4,19 @@
 
 **[研究路线与首轮实验](docs/RESEARCH_ROADMAP_ZH.md)** · [项目总览与证据](docs/PROJECT_OVERVIEW_ZH.md) · [架构与接口](docs/AGI_UNIFIED_RESEARCH_ARCHITECTURE_ZH.md) · [版本验收标准](versions/README.md)
 
+## 运行纠错开发集
+
+[实验脚本](scripts/feedback_pilot.py) 包含 12 道比较符修复题和 12 道整数反例题，每类 3 个模板。Python 3.11+ 可直接运行前两条命令。前两次使用预设正误答案（fixture），只检查流程，不能用于推断模型能力。
+
+```bash
+python scripts/feedback_pilot.py --smoke --out smoke.jsonl
+python scripts/feedback_pilot.py --out dev.jsonl
+# 已安装 PyTorch 和支持 Qwen3 的 Transformers 且有本地权重时
+python scripts/feedback_pilot.py --model /path/to/Qwen3-0.6B --smoke --out model-smoke.jsonl
+```
+
+模型模式先检查两条记录的格式、耗时和资源占用，再去掉 `--smoke` 并更换输出文件名跑全开发集。脚本不会覆盖旧记录。只加载本地权重，贪心生成，每次最多 256 个输出 token。A 为初答，B 自行复查，C 加公开反馈。逐题保存原文、反馈、修订指令和评分。代码只接受六种比较符，另查 120 组输入。数学独立检查反例。汇总中的 delta_pp 为 C 减 B 的通过率差（百分点）。开发题模板重复且较简单，正式留出评测须另建新题族。
+
 ## 近期目标
 
 同一模型拿到一次公开检查反馈后，能否比自行重答解决更多新题？计划保留同一份初答，分别让模型自行复查和根据反馈修订，再用模型看不到的评分规则比较结果。首轮协议已写入路线图，尚无该实验成绩。
