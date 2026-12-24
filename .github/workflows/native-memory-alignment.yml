@@ -1,0 +1,28 @@
+name: Native memory query alignment verification
+on:
+  push:
+    branches: [research/native-memory-alignment-20261224]
+    paths:
+      - scripts/native_memory_alignment_study/**
+      - .github/workflows/native-memory-alignment.yml
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "torch==2.6.0" --index-url https://download.pytorch.org/whl/cpu
+      - run: |
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          cd scripts/native_memory_alignment_study
+          python -m unittest test_aligned_readout.Alignment.test_equal_budget_and_controls test_aligned_readout.Alignment.test_random_native_forward -v
