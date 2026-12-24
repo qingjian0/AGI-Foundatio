@@ -127,6 +127,46 @@ def grouped_tanh_scan(x: Tensor, w: Tensor, h0: Tensor) -> tuple[Tensor, Tensor]
         return (torch.stack(outputs, dim=1) if outputs else x), state
 
 
+
+class _ReferenceOrder(torch.autograd.Function):
+ @staticmethod
+ def forward(ctx,x,w,h0):
+  h,_=grouped_tanh_scan(x,w,h0)
+  ctx.save_for_backward(h,w,h0)
+  return h
+ @staticmethod
+ @torch.autograd.function.once_differentiable
+ def backward(ctx,grad):
+  h,w,h0=ctx.saved_tensors
+  with torch.autocast(device_type="cpu", enabled=False):
+   # Original einsum uses G,I,J times G,J,B.
+   carry=torch.zeros_like(h0)
+   dx=torch.empty_like(h)
+   dw=None
+   for t in range(h.shape[1]-1,-1,-1):
+    # Use native tanh backward rather than reassociating (1-h*h)*g.
+    total=grad[:,t]+carry
+    d=torch.ops.aten.tanh_backward(total,h[:,t])
+    dx[:,t]=d
+    prev=h[:,t-1] if t else h0
+    local=torch.bmm(d.permute(1,2,0),prev.transpose(0,1))
+    dw=local if dw is None else dw+local
+    carry=torch.bmm(w.transpose(1,2),d.permute(1,2,0)).permute(2,0,1)
+   return dx,dw,carry
+
+def reference_order_scan(x,w,h0):
+ if x.ndim!=4 or h0.shape!=(x.shape[0],x.shape[2],x.shape[3]) or w.shape!=(x.shape[2],x.shape[3],x.shape[3]):raise ValueError('shape')
+ if any(t.device.type!='cpu' for t in (x,w,h0)):raise ValueError('CPU only')
+ if any(not t.is_floating_point()for t in (x,w,h0)):raise ValueError('float required')
+ dtype=torch.float64 if h0.dtype==torch.float64 else torch.float32
+ with torch.autocast(device_type="cpu", enabled=False):
+  x,w,h0=x.to(dtype),w.to(dtype),h0.to(dtype)
+  if not x.shape[1] or not x.shape[0]:return x,h0
+  if min(x.shape[2:])<1:raise ValueError('empty group')
+  h=_ReferenceOrder.apply(x,w,h0)
+  return h,h[:,-1]
+
+
 def multiscale_memory_scan(
     states: Tensor, fast0: Tensor, slow0: Tensor,
 ) -> tuple[Tensor, Tensor, Tensor, Tensor]:
@@ -277,6 +317,7 @@ class _ANCOmegaBlock(nn.Module):
         self.config = config
         self.parallel_memory_scan = parallel_memory_scan
         self.tree_adjoint = False
+        self.reference_order_adjoint = False
         self.newton = False
         d, f, p = config.hidden_width, config.feed_forward_width, config.group_dim
         self.recurrent_norm = _RMSNorm(d)
@@ -302,7 +343,9 @@ class _ANCOmegaBlock(nn.Module):
             b, t, self.config.groups, self.config.group_dim,
         )
         w = bounded_recurrent_weight(self.recurrent_weight, self.config.contraction_bound)
-        if self.tree_adjoint:
+        if self.reference_order_adjoint:
+            h, state = reference_order_scan(x, w, state)
+        elif self.tree_adjoint:
             h, state = tree_adjoint_scan(x, w, state, newton=self.newton)
         else:
             h, state = grouped_tanh_scan(x, w, state)
@@ -346,7 +389,20 @@ class ANCOmegaModel(nn.Module):
         """Select the experimental first-order VJP before forward."""
         for block in self.blocks:
             block.tree_adjoint = enabled
+            if enabled:
+                block.reference_order_adjoint = False
             block.newton = enabled and newton
+        return self
+
+    def use_reference_order_adjoint(self, enabled=True):
+        """Opt-in CPU first-order adjoint with reference FP accumulation ordering."""
+        if enabled and self.embedding.weight.device.type != "cpu":
+            raise ValueError("reference-order adjoint is CPU only")
+        for block in self.blocks:
+            block.reference_order_adjoint = enabled
+            if enabled:
+                block.tree_adjoint = False
+                block.newton = False
         return self
 
     def count_parameters(self) -> int:
@@ -399,7 +455,7 @@ class ANCOmegaModel(nn.Module):
             / c.target_parameters,
             "solution": {
                 **asdict(c), "groups": c.groups, "recurrent_update": "grouped_tanh_exact",
-                "backend": ("newton_tree_vjp" if self.blocks[0].newton else "serial_tree_vjp" if self.blocks[0].tree_adjoint else "torch_serial"), "vocabulary_size": VOCAB_SIZE,
+                "backend": ("reference_order_cpu_vjp" if self.blocks[0].reference_order_adjoint else "newton_tree_vjp" if self.blocks[0].newton else "serial_tree_vjp" if self.blocks[0].tree_adjoint else "torch_serial"), "vocabulary_size": VOCAB_SIZE,
                 "position": "recurrent_order", "tied_input_output_embeddings": True,
             },
             "runtime_state_elements_per_sequence": elements,
