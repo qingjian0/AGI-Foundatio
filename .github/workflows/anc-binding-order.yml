@@ -1,0 +1,29 @@
+name: ANC binding order
+on:
+  push:
+    branches: [research/anc-recall-audit-51357982473]
+    paths: ['.github/workflows/anc-binding-order.yml']
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [137, 149, 163]
+        arm: [prefix, mixed, records]
+    env:
+      PYTHONPATH: src:.
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m scripts.anc_binding_order --seed ${{ matrix.seed }} --arm ${{ matrix.arm }}
