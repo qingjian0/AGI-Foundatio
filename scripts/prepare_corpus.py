@@ -21,13 +21,15 @@ from typing import Any, BinaryIO
 from urllib.parse import urlsplit
 
 try:
-    from scripts.corpus_provenance import read_json_document
+    from scripts.corpus_provenance import decode_json_object, read_json_document
+    from scripts.verify_hf_staging import verify_export_manifest
     from scripts.corpus_url_policy import load_url_policy, validate_record_url
     from scripts.validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, validate_plan
     from scripts.validate_source_review_decisions import PACKET as SOURCE_REVIEW_PACKET
     from scripts.validate_source_review_decisions import validate_packet
 except ModuleNotFoundError:
-    from corpus_provenance import read_json_document
+    from corpus_provenance import decode_json_object, read_json_document
+    from verify_hf_staging import verify_export_manifest
     from corpus_url_policy import load_url_policy, validate_record_url
     from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, validate_plan
     from validate_source_review_decisions import PACKET as SOURCE_REVIEW_PACKET
@@ -144,13 +146,15 @@ def _write_exact_quota(
     return remaining
 
 
-def _iter_jsonl(path: Path):
-    with path.open("r", encoding="utf-8") as handle:
+def _iter_jsonl(path: Path, digest=None):
+    with path.open("rb") as handle:
         for line_number, line in enumerate(handle, start=1):
+            if digest is not None:
+                digest.update(line)
             if not line.strip():
                 continue
             try:
-                row = json.loads(line)
+                row = decode_json_object(line, label=f"{path}:{line_number}")
             except json.JSONDecodeError as error:
                 raise ValueError(f"{path}:{line_number}: invalid JSON: {error}") from error
             if not isinstance(row, dict):
@@ -331,6 +335,9 @@ def prepare_corpus(
                 input_path = inbox / f"{source_id}.jsonl"
                 if not input_path.is_file():
                     raise FileNotFoundError(f"missing staged source input: {input_path}")
+                export_report = None
+                if review_audit is not None or input_path.with_suffix(input_path.suffix + ".manifest.json").exists():
+                    export_report = verify_export_manifest(input_path, source, approvals)
                 digest = hashlib.sha256()
                 quota = allocations[source_id]["target_bytes"]
                 written = 0
@@ -339,13 +346,20 @@ def prepare_corpus(
                 rows_rejected = 0
                 rows_url_rejected = 0
                 rows_duplicate = 0
-                with input_path.open("rb") as raw_handle:
-                    for raw_chunk in iter(lambda: raw_handle.read(8 * 1024 * 1024), b""):
-                        digest.update(raw_chunk)
-                input_hashes[source_id] = digest.hexdigest()
+                if export_report is None:
+                    with input_path.open("rb") as raw_handle:
+                        for raw_chunk in iter(lambda: raw_handle.read(8 * 1024 * 1024), b""):
+                            digest.update(raw_chunk)
+                    input_hashes[source_id] = digest.hexdigest()
+                else:
+                    input_hashes[source_id] = export_report["staging_sha256"]
+                consumed_digest = hashlib.sha256() if export_report is not None else None
 
                 with spool_paths[source_id].open("wb") as spool:
-                    for line_number, row in _iter_jsonl(input_path):
+                    for line_number, row in _iter_jsonl(input_path, consumed_digest):
+                        if written == quota and export_report is not None:
+                            # Hash every byte used/read, including rows past quota.
+                            continue
                         rows_seen += 1
                         if row.get("source_id") != source_id:
                             raise ValueError(
@@ -414,9 +428,11 @@ def prepare_corpus(
                         written += consumed
                         rows_accepted += 1
                         accepted_count += 1
-                        if written == quota:
+                        if written == quota and export_report is None:
                             break
 
+                if consumed_digest is not None and consumed_digest.hexdigest() != input_hashes[source_id]:
+                    raise ValueError(f"{source_id} staging bytes changed after manifest verification")
                 if written != quota:
                     raise RuntimeError(
                         f"{source_id} quota underfilled: wrote {written:,} / {quota:,} bytes; "
@@ -437,6 +453,8 @@ def prepare_corpus(
                     "license_status": source["license_status"],
                     "approval_id": approved[source_id]["approval_id"],
                 }
+                if export_report is not None:
+                    source_stats[source_id]["export_verification"] = export_report
                 if review_audit is not None:
                     source_stats[source_id].update({
                         "approval_evidence_snapshot_sha256": approved[source_id]["evidence_snapshot_sha256"],

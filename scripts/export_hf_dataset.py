@@ -15,11 +15,11 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from scripts.corpus_provenance import read_json_document
+    from scripts.corpus_provenance import parse_json_document, read_json_document
     from scripts.domain_labels import classify_domain_from_metadata
     from scripts.validate_corpus_plan import APPROVALS, REGISTRY, load_json
 except ModuleNotFoundError:
-    from corpus_provenance import read_json_document
+    from corpus_provenance import parse_json_document, read_json_document
     from domain_labels import classify_domain_from_metadata
     from validate_corpus_plan import APPROVALS, REGISTRY, load_json
 
@@ -289,6 +289,11 @@ def verify_config_inventory(
 ) -> dict[str, str]:
     """Verify resolver output against pinned, metadata-only advertised configs."""
     inventory, fingerprint = read_json_document(path)
+    validate_config_inventory_document(inventory, source, eligible)
+    return fingerprint
+
+
+def validate_config_inventory_document(inventory, source, eligible) -> None:
     for field in ("dataset_id", "revision"):
         if inventory.get(field) != source.get(field):
             raise ValueError(f"config inventory has stale {field}")
@@ -302,8 +307,6 @@ def verify_config_inventory(
         raise ValueError("config inventory must be metadata-only, not an approval")
     if sorted(eligible) != selected:
         raise ValueError("pinned config inventory differs from live resolver")
-    return fingerprint
-
 
 
 def load_config_plan(
@@ -315,6 +318,10 @@ def load_config_plan(
     be streamed, with deterministic order and independently bounded raw scans.
     """
     plan, fingerprint = read_json_document(path)
+    return validate_config_plan_document(plan, source, eligible), fingerprint
+
+
+def validate_config_plan_document(plan, source, eligible) -> list[dict[str, Any]]:
     expected = {
         "schema_version": CONFIG_PLAN_SCHEMA,
         "source_id": source["source_id"],
@@ -346,7 +353,17 @@ def load_config_plan(
             raise ValueError("max_text_bytes must be a positive integer if provided")
         selected.append(dict(config=name, max_records=limit,
                              max_scanned_records=scan, max_text_bytes=text_bytes))
-    return selected, fingerprint
+    return selected
+
+
+EXPORT_MANIFEST_VERSION = "agi-hf-staging-export-v2"
+
+def approval_binding(source, approvals):
+    if not source_is_approved(source["source_id"], approvals, source=source):
+        raise PermissionError("source has no current pinned approval")
+    row = next(r for r in approvals["approved_sources"] if isinstance(r, dict) and r.get("source_id") == source["source_id"])
+    payload = json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return {"approval_id": row["approval_id"], "approval_record_sha256": hashlib.sha256(payload).hexdigest()}
 
 
 def export_source(
@@ -367,6 +384,7 @@ def export_source(
     # No network resolution, row scan, or output before an actual source approval.
     if not source_is_approved(source_id, approvals, source=source):
         raise PermissionError(f"source {source_id} has no unique complete approval for its pinned source")
+    binding = approval_binding(source, approvals)
     revision = source.get("revision")
     if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", revision):
         raise ValueError(f"source {source_id} has no pinned 40-character revision")
@@ -385,6 +403,7 @@ def export_source(
     else:
         eligible = [selector or "default"]
     inventory_hash = None
+    inventory_document = None
     if config_inventory_path is None and (
         source["dataset_id"], revision
     ) == PINNED_FINEWEB2_INVENTORY[:2] and selector == MULTILINGUAL_SELECTOR:
@@ -392,12 +411,17 @@ def export_source(
     if config_inventory_path is not None:
         if selector != MULTILINGUAL_SELECTOR:
             raise ValueError("config inventory is only applicable to a multilingual selector")
-        inventory_hash = verify_config_inventory(config_inventory_path, source, eligible)
+        inventory_document = config_inventory_path.read_bytes().decode("utf-8")
+        inventory, inventory_hash = parse_json_document(inventory_document.encode("utf-8"))
+        validate_config_inventory_document(inventory, source, eligible)
     plan_hash = None
+    plan_document = None
     if config_plan_path is not None:
         if selector != MULTILINGUAL_SELECTOR:
             raise ValueError("config plan is only applicable to a multilingual selector")
-        selections, plan_hash = load_config_plan(config_plan_path, source, eligible)
+        plan_document = config_plan_path.read_bytes().decode("utf-8")
+        plan, plan_hash = parse_json_document(plan_document.encode("utf-8"))
+        selections = validate_config_plan_document(plan, source, eligible)
         # A global cap smaller than the plan's sum would silently starve later configs.
         if max_records and max_records < sum(entry["max_records"] for entry in selections):
             raise ValueError("global max_records cannot cover the config plan")
@@ -501,6 +525,11 @@ def export_source(
                         close()
 
         result = {
+            "manifest_version": EXPORT_MANIFEST_VERSION,
+            "approval_binding": binding,
+            "max_records": max_records,
+            "config_inventory_document_utf8": inventory_document,
+            "config_plan_document_utf8": plan_document,
             "source_id": source_id,
             "dataset_id": source["dataset_id"],
             "revision": revision,

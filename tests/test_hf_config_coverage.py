@@ -217,6 +217,10 @@ class TestCoverage(unittest.TestCase):
         self.assertEqual(len(pulls),5604)
         self.assertTrue(all(i<=2 for _,i in pulls))
         self.assertEqual(len(self.rows()),3736)
+        from scripts.verify_hf_staging import verify_export_manifest
+        verified=verify_export_manifest(self.output,SOURCE,APPROVALS)
+        self.assertEqual(verified["config_coverage"],r["config_coverage"])
+        self.assertEqual(verified["exported_text_bytes"],11208)
 
     def test_exact_metadata_inventory_and_selector(self):
         path=Path(__file__).resolve().parents[1]/"corpus/metadata/fineweb2-af9c133-config-inventory.json"

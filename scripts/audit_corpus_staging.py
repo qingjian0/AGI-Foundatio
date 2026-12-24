@@ -3,16 +3,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import hashlib
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
 try:
     from scripts.prepare_corpus import canonical_license, normalize_text
+    from scripts.verify_hf_staging import verify_export_manifest
     from scripts.validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
     from scripts.corpus_url_policy import load_url_policy, validate_record_url
 except ModuleNotFoundError:
     from prepare_corpus import canonical_license, normalize_text
+    from verify_hf_staging import verify_export_manifest
     from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, load_json, validate_plan
     from corpus_url_policy import load_url_policy, validate_record_url
 
@@ -56,6 +59,7 @@ def audit_staging(
     registry_path: Path = REGISTRY,
     mixture_path: Path = MIXTURE,
     approvals_path: Path = APPROVALS,
+    require_export_manifest: bool | None = None,
 ) -> dict[str, Any]:
     url_policy, url_policy_sha256 = load_url_policy()
     registry = load_json(registry_path)
@@ -68,6 +72,8 @@ def audit_staging(
         for category in mixture["categories"]
         for item in category["allocations"]
     }
+    if require_export_manifest is None:
+        require_export_manifest = (registry_path, mixture_path, approvals_path) == (REGISTRY, MIXTURE, APPROVALS)
     results: list[dict[str, Any]] = []
     for source_id, (category, quota) in sorted(allocations.items()):
         source = source_map[source_id]
@@ -79,6 +85,17 @@ def audit_staging(
                 "invalid_json": 0, "invalid_records": 0, "missing_fields": {}, "url_rejections": 0, "url_rejection_reasons": {},
             })
             continue
+        export_report = None
+        if require_export_manifest or path.with_suffix(path.suffix + ".manifest.json").exists():
+            try:
+                export_report = verify_export_manifest(path, source, approvals)
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                results.append({
+                    "source_id": source_id, "category": category, "target_bytes": quota,
+                    "status": "needs_repair", "records": 0, "text_bytes": 0,
+                    "export_manifest_error": str(error),
+                })
+                continue
         records = 0
         text_bytes = 0
         invalid_json = 0
@@ -90,13 +107,15 @@ def audit_staging(
         url_host_counts: Counter[str] = Counter()
         domain_rejections = 0
         mapping_rejections = 0
-        with path.open("r", encoding="utf-8") as handle:
-            for line_number, line in enumerate(handle, start=1):
-                if not line.strip():
+        audit_hash = hashlib.sha256()
+        with path.open("rb") as handle:
+            for line_number, raw in enumerate(handle, start=1):
+                audit_hash.update(raw)
+                if not raw.strip():
                     continue
                 try:
-                    row = json.loads(line)
-                except json.JSONDecodeError:
+                    row = json.loads(raw)
+                except (json.JSONDecodeError, UnicodeDecodeError):
                     invalid_json += 1
                     continue
                 if not isinstance(row, dict):
@@ -159,6 +178,9 @@ def audit_staging(
             invalid_json + invalid_records + missing_count + license_rejections + url_rejections
             + domain_rejections + mapping_rejections
         )
+        if export_report is not None and audit_hash.hexdigest() != export_report["staging_sha256"]:
+            issues += 1
+            export_report = {"error": "staging changed after verification"}
         status = "ready_for_quota_assembly" if text_bytes >= quota and issues == 0 else "needs_repair"
         results.append({
             "source_id": source_id, "category": category, "target_bytes": quota,
@@ -168,6 +190,7 @@ def audit_staging(
             "missing_fields": dict(sorted(missing.items())),
             "license_rejections": license_rejections, "url_rejections": url_rejections, "url_rejection_reasons": dict(sorted(url_rejection_reasons.items())), "url_host_counts": dict(sorted(url_host_counts.items())), "domain_rejections": domain_rejections,
             "mapping_rejections": mapping_rejections,
+            "export_verification": export_report,
         })
     missing_sources = sum(row["status"] == "not_staged" for row in results)
     repair_sources = sum(row["status"] == "needs_repair" for row in results)

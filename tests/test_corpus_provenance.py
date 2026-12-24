@@ -101,11 +101,16 @@ class CorpusProvenanceTests(unittest.TestCase):
         })
         inbox = self.root / "inbox"
         inbox.mkdir()
-        (inbox / "fixture-source.jsonl").write_text(json.dumps({
-            "source_id": "fixture-source", "document_id": "synthetic-fixture",
-            "text": "合成训练测试数据 " * 20,
-            "url": "https://example.com/synthetic-fixture",
-        }) + "\n", encoding="utf-8")
+        from scripts.export_hf_dataset import export_source
+        from scripts.verify_hf_staging import verify_export_manifest
+        staged = inbox / "fixture-source.jsonl"
+        raw = [
+            {"id": "synthetic-fixture", "text": "合成训练测试数据 " * 20,
+             "url": "https://example.com/synthetic-fixture"},
+            {"id": "synthetic-tail", "text": "tail", "url": "https://example.com/tail"},
+        ]
+        with patch("scripts.export_hf_dataset.iter_dataset_records", return_value=iter(raw)):
+            export_source(source, staged, approvals=read_json_document(approvals)[0])
         output = self.root / "toy-corpus.bin"
         # The production URL policy rejects unknown sources; add a local
         # fixture-only policy rather than weakening production validation.
@@ -137,6 +142,41 @@ class CorpusProvenanceTests(unittest.TestCase):
         self.assertEqual(
             manifest["source_review_packet_git_blob_sha1"], read_json_document(packet)[1]["git_blob_sha1"]
         )
+        bound = manifest["source_stats"]["fixture-source"]["export_verification"]
+        self.assertEqual(bound["exported_records"], 2)
+        self.assertEqual(bound["staging_sha256"], hashlib.sha256(staged.read_bytes()).hexdigest())
+        self.assertEqual(bound["manifest_sha256"], hashlib.sha256(
+            staged.with_suffix(".jsonl.manifest.json").read_bytes()).hexdigest())
+        from scripts.audit_corpus_staging import audit_staging
+        with patch("scripts.audit_corpus_staging.load_url_policy",
+                   return_value=load_url_policy(fixture_policy)):
+            audit = audit_staging(inbox, registry_path=registry, mixture_path=mixture,
+                                  approvals_path=approvals, require_export_manifest=True)
+        self.assertEqual(audit["status"], "ready_for_assembly_preflight")
+        # Even a mutation after verification, beyond the written quota, must
+        # abort before any corpus is released.
+        def verify_then_mutate(*args):
+            report = verify_export_manifest(*args)
+            staged.write_bytes(staged.read_bytes().replace(b'"text": "tail"', b'"text": "oops"'))
+            return report
+        with patch("scripts.prepare_corpus.load_url_policy",
+                   return_value=load_url_policy(fixture_policy)), patch(
+                       "scripts.prepare_corpus.verify_export_manifest", side_effect=verify_then_mutate):
+            with self.assertRaisesRegex(ValueError, "staging bytes changed"):
+                prepare_corpus(inbox, self.root / "must-not-release.bin", self.root / "bad.json",
+                               registry_path=registry, mixture_path=mixture, approvals_path=approvals,
+                               review_packet_path=packet)
+        self.assertFalse((self.root / "must-not-release.bin").exists())
+        self.assertFalse((self.root / "bad.json").exists())
+        staged.with_suffix(".jsonl.manifest.json").unlink()
+        with patch("scripts.prepare_corpus.load_url_policy",
+                   return_value=load_url_policy(fixture_policy)):
+            with self.assertRaises(FileNotFoundError):
+                prepare_corpus(inbox, self.root / "no-sidecar.bin", self.root / "no-sidecar.json",
+                               registry_path=registry, mixture_path=mixture, approvals_path=approvals,
+                               review_packet_path=packet)
+        self.assertFalse((self.root / "no-sidecar.bin").exists())
+
 
 
 if __name__ == "__main__":

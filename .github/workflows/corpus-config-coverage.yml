@@ -4,6 +4,12 @@ on:
     branches: [research/corpus-config-coverage-20261224]
     paths:
       - scripts/export_hf_dataset.py
+      - scripts/verify_hf_staging.py
+      - scripts/corpus_provenance.py
+      - scripts/audit_corpus_staging.py
+      - scripts/prepare_corpus.py
+      - tests/test_hf_staging_manifest.py
+      - tests/test_corpus_staging_audit.py
       - corpus/metadata/fineweb2-af9c133-config-inventory.json
       - tests/test_hf_config_coverage.py
       - tests/test_corpus_provenance.py
@@ -22,4 +28,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pytest
-      - run: python -m pytest -o addopts='' -q tests/test_hf_config_coverage.py tests/test_domain_labels.py tests/test_corpus_pipeline.py tests/test_corpus_provenance.py tests/test_corpus_staging_audit.py tests/test_corpus_url_policy.py tests/test_prepare_corpus_licenses.py tests/test_prepare_corpus_utf8.py
+      - run: python -m pytest -o addopts='' -q tests/test_hf_staging_manifest.py tests/test_hf_config_coverage.py tests/test_hf_config_resolution.py tests/test_domain_labels.py tests/test_corpus_pipeline.py tests/test_corpus_provenance.py tests/test_corpus_staging_audit.py tests/test_corpus_url_policy.py tests/test_prepare_corpus_licenses.py tests/test_prepare_corpus_utf8.py
