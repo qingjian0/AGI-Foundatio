@@ -11,10 +11,8 @@ OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge,
        "==": operator.eq, "!=": operator.ne}
 def public_cases():
     """Small, visible cases used to return one actionable failing example."""
-    for size in range(4):
-        for values in itertools.product((-1, 0, 1), repeat=size):
-            for threshold in (-1, 0, 1):
-                yield list(values), threshold
+    for value in (2, 3, 4):
+        yield [value], 3
 
 
 def tasks():
@@ -170,8 +168,10 @@ def run(task, index, generate):
         return raw
 
     initial = ask("A", base)
+    started = time.perf_counter()
     row["feedback"] = feedback(task, initial.strip())
-    for arm in ("B", "C"):
+    row["feedback_seconds"] = time.perf_counter() - started
+    for arm in (("C", "B") if index % 2 else ("B", "C")):
         instruction = "请复查初答，按原格式提交最终答案。"
         if arm == "C":
             instruction += "\n公开检查反馈：" + row["feedback"]
@@ -187,7 +187,11 @@ def run(task, index, generate):
 def summarize(rows):
     scores = [tuple(r[a]["result"] == "pass" for a in "ABC") for r in rows]
     counts = dict(zip("ABC", map(sum, zip(*scores, strict=True)), strict=True))
-    return dict(n=len(rows), correct=counts, only_B=sum(b and not c for _, b, c in scores),
+    transitions = {}
+    for i, arm in enumerate("BC", 1):
+        transitions[arm] = dict(fixed=sum(not s[0] and s[i] for s in scores),
+                                broken=sum(s[0] and not s[i] for s in scores))
+    return dict(transitions=transitions, n=len(rows), correct=counts, only_B=sum(b and not c for _, b, c in scores),
                 only_C=sum(c and not b for _, b, c in scores),
                 delta_pp=100*(counts["C"]-counts["B"])/len(rows))
 
