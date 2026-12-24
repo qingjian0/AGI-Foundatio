@@ -37,8 +37,8 @@ def experiment(seed):
     suites = dict(train=train, unseen=data(mid[12:]), masked=data(mid[12:], True),
                   longer=data([f"{i:06b}" for i in range(64)]))
     x, y, _ = train
-    for step in range(601):
-        if step in (0, 200, 600):
+    for step in range(3001):
+        if step in (0, 200, 600, 1500, 3000):
             model.eval()
             with torch.no_grad():
                 report = {}
@@ -48,7 +48,7 @@ def experiment(seed):
                     report[key] = [int(ok.sum()), len(ok), int(ok[hard].sum()), int(hard.sum())]
                 print("RESULT", seed, step, json.dumps(report), flush=True)
             model.train()
-        if step == 600:
+        if step == 3000:
             break
         idx = torch.randint(len(y), (64,))
         opt.zero_grad(set_to_none=True)
