@@ -19,6 +19,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--steps", type=int, default=1000)
+    parser.add_argument("--language-only", action="store_true")
     args = parser.parse_args()
     train, heldout = args.train.read_bytes(), args.heldout.read_bytes()
     if min(len(train), len(heldout)) < 129 or train == heldout or args.steps < 1:
@@ -31,6 +32,8 @@ def main():
                           for i in [(len(heldout)-129)*j//15 for j in range(16)]])
     config = dict(width=64, layers=2, group_dim=8, memory_dim=8, vocab=256)
     for arm, weight in (("language", 0.0), ("joint", 0.1), ("blind", 0.1)):
+        if args.language_only and weight:
+            continue
         torch.manual_seed(args.seed)
         model = ScalableANC(**config).use_memory_backend("chunked")
         opt = torch.optim.AdamW(model.parameters(), lr=3e-4)
