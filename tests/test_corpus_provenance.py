@@ -4,8 +4,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.corpus_provenance import read_json_document
+from scripts.corpus_url_policy import load_url_policy
 from scripts.prepare_corpus import prepare_corpus
 
 
@@ -102,13 +104,27 @@ class CorpusProvenanceTests(unittest.TestCase):
         (inbox / "fixture-source.jsonl").write_text(json.dumps({
             "source_id": "fixture-source", "document_id": "synthetic-fixture",
             "text": "合成训练测试数据 " * 20,
+            "url": "https://example.com/synthetic-fixture",
         }) + "\n", encoding="utf-8")
         output = self.root / "toy-corpus.bin"
-        manifest = prepare_corpus(
-            inbox, output, self.root / "manifest.json",
-            registry_path=registry, mixture_path=mixture, approvals_path=approvals,
-            review_packet_path=packet,
-        )
+        # The production URL policy rejects unknown sources; add a local
+        # fixture-only policy rather than weakening production validation.
+        fixture_policy = self.write("url-policy.json", {
+            "schema_version": "agi-corpus-source-url-policy-v1",
+            "policy_version": "fixture-only",
+            "sources": {"fixture-source": {
+                "mode": "https_public_web_url", "require_url": True,
+            }},
+        })
+        with patch("scripts.prepare_corpus.load_url_policy",
+                   return_value=load_url_policy(fixture_policy)):
+            manifest = prepare_corpus(
+                inbox, output, self.root / "manifest.json",
+                registry_path=registry, mixture_path=mixture, approvals_path=approvals,
+                review_packet_path=packet,
+            )
+        self.assertEqual(manifest["source_url_policy_sha256"],
+                         hashlib.sha256(fixture_policy.read_bytes()).hexdigest())
         self.assertEqual(len(output.read_bytes()), 64)
         self.assertEqual(manifest["sha256"], hashlib.sha256(output.read_bytes()).hexdigest())
         for field, path in (

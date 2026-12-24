@@ -1,0 +1,25 @@
+name: Corpus config coverage and provenance verification
+on:
+  push:
+    branches: [research/corpus-config-coverage-20261224]
+    paths:
+      - scripts/export_hf_dataset.py
+      - corpus/metadata/fineweb2-af9c133-config-inventory.json
+      - tests/test_hf_config_coverage.py
+      - tests/test_corpus_provenance.py
+      - .github/workflows/corpus-config-coverage.yml
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: python -m pytest -o addopts='' -q tests/test_hf_config_coverage.py tests/test_domain_labels.py tests/test_corpus_pipeline.py tests/test_corpus_provenance.py tests/test_corpus_staging_audit.py tests/test_corpus_url_policy.py tests/test_prepare_corpus_licenses.py tests/test_prepare_corpus_utf8.py
