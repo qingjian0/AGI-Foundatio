@@ -1,26 +1,19 @@
 # AGI-Foundatio
 
-面向通用智能架构的可证伪、可复现实验研究仓库。
+研究模型如何从经验中形成预测、找回证据，并在事实改变或证据不足时修正回答。
 
-> 当前状态：项目包含 Foundation、10M/100M 架构候选和 ANC-Omega/证据检索研究。仓库有可运行实现、工程 smoke 与局部实验结果；正式大规模预训练仍受语料 release gate 阻塞，已有结果不能证明通用智能。
+**[从项目总览开始](docs/PROJECT_OVERVIEW_ZH.md)** · [统一架构与接口](docs/AGI_UNIFIED_RESEARCH_ARCHITECTURE_ZH.md) · [版本验收标准](versions/README.md)
 
-## 从这里开始
+## 项目怎样组织
 
-- **[中文项目总览与统一导航](docs/PROJECT_OVERVIEW_ZH.md)**：项目目标、研究路线、训练/语料状态、结果边界和完整文档索引。
-- [研究地图](docs/PROJECT_RESEARCH_MAP_2026-12-24.md)：目录与系统层次梳理。
-- [仓库导航补遗](docs/research/PROJECT_RESEARCH_MAP_SUPPLEMENT_2026-12-24.md)：源码、配置、报告、workflow 分组和残余审计任务。
-- [深挖记录](docs/research/PROJECT_RESEARCH_MAP_DEEP_DIVE_2026-12-24.md)：ANC 机制、训练路径、性能结果与证据边界。
+Foundation A/B 用于低成本机制对照，10M 注册表组织候选，100M 家族与 ANC-Omega 用于同规模比较。证据记忆负责保存与回放原文，UAGI 提供判断未知和选择实验的研究问题。各项工作通过共同任务、数据来源和评估指标联系起来。
 
-## 研究路线
-
-| 方向 | 范围 | 当前解释 |
-|---|---|---|
-| Foundation | 129,600 参数 Candidate A/B | 小型字节级循环原型；不是多模态完整系统 |
-| 10M 搜索 | 1,000 个候选规格、25 个家族 | 搜索空间登记不代表都已实现或训练 |
-| 100M 家族 | Transformer、SSM、RWKV、Linear Attention 等 | CPU 可运行/单步更新证据，不是模型质量排名 |
-| ANC-Omega | 约 99.8M 参数 grouped recurrent byte model | 当前较深入工程主线；正式预训练未启动 |
-| 记忆与检索 | ANC evidence bank、INT4 IVF、persistent traversal | 有局部合成结果；自然语言问答收益仍待验证 |
-| Corpus | 14 个来源、目标 2B UTF-8 bytes | source approval/release 是正式训练前置条件 |
+| 要了解的问题 | 入口 |
+|---|---|
+| 哪些机制有证据，哪些仍需验证 | [实验结果与判断](docs/PROJECT_OVERVIEW_ZH.md#已有结果如何影响决策) |
+| 状态、检索和回答怎样衔接 | [接口落地顺序](docs/AGI_UNIFIED_RESEARCH_ARCHITECTURE_ZH.md#接口落地顺序) |
+| 正式训练需要哪些数据 | [语料发布流程](corpus/README.md) |
+| 如何检查模型能力 | [评测协议](docs/research/ANC-NATIVE-CAPABILITY-EVALUATOR-V1.md) |
 
 ## Foundation 设计
 
