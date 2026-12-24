@@ -6,45 +6,29 @@ Research program for a native, general-purpose intelligence architecture, built 
 
 Build toward a system that can learn from experience, form and revise internal representations, reason causally and logically, plan, use language, transfer knowledge across domains, maintain memory, and improve through controlled self-experimentation. The target is local-first execution. No architecture, parameter count, fluent output, unit test, or narrow benchmark is treated as evidence of AGI by itself.
 
-## Version ladder
+## Current research line
 
-| Version | Role | Release rule |
-|---|---|---|
-| **Foundation** | Exactly 129,600 trainable scalar parameters; complete-core research baseline | Exact parameter audit, executable training path, and capability tests pass |
-| **Extended** | Expand capacity or computational operators where Foundation demonstrates bottlenecks | Improvements survive matched-budget and ablation tests |
-| **General** | Cross-domain learning, transfer, continual adaptation, and autonomous task acquisition | Held-out domains and task families pass preregistered thresholds |
-| **Complete** | Integrated learning, reasoning, planning, language, memory, and self-improvement | Independent, reproducible evaluation; no single benchmark substitutes for generality |
+The active integrated research line is **ANC-Ω**, a roughly 100M-parameter candidate with explicit recurrent state, memory traces, and a local training path. Its model and training contracts, evidence, limitations, and promotion order are documented in [ANC-Ω mainline](docs/anc-omega-mainline.md).
 
-The 129,600 figure is the exact trainable-parameter budget of Foundation, not a claim that a trained model already exists.
+The current evidence supports implementation and execution claims, not a formal-pretraining or general-capability claim. The formal corpus release is still gated on source review and approval; matched held-out training and capability evidence are required before promotion.
 
-## Foundation research candidates
+The earlier **Foundation** architecture remains an exact-budget research baseline: 129,600 trainable scalar parameters. Candidate A and Candidate B are retained for reference and comparison; they are not the current integrated line and neither has been validated as generally intelligent.
 
-Two executable parameterizations now satisfy the same exact scalar budget:
-
-- [Candidate A](docs/foundation-candidate-a.md): 360-dimensional recurrent state, tied 256-byte embedding/output table, rank-52 recurrent update.
-- [Candidate B](docs/foundation-candidate-b.md): 240-dimensional recurrent state, tied 256-byte embedding/output table, full-rank recurrent transition, and content-addressed episodic state memory.
-
-Neither candidate is selected or validated as generally intelligent. The first research decision is an empirical A/B comparison under matched data, compute, seeds, and baselines. Candidate A/B are byte-level research models, not complete multimodal systems.
-
-See [parameter accounting and promotion contract](docs/foundation-129600.md).
-
-## Cognitive benchmark scaffold
-
-[Benchmark V0](docs/cognitive-benchmark-v0.md) adds deterministic prompt/completion generators for delayed retrieval, held-out Boolean composition, explicit causal interventions, grid path planning, and selective unknown answers. It is a synthetic task scaffold only; no model has yet been trained or scored on it. The current byte-LM trainer is not a task-conditioned supervised trainer.
-
-## Research continuity
-
-- [Research context transfer and UAGI-001/002 record (2026-12-08)](docs/research/CONTEXT-TRANSFER-2026-12-08.md): consolidated research decisions, mathematical assumptions, simulation results, limitations, open questions, and next experiments.
+- [Repository map and evidence stages](docs/REPOSITORY-MAP.md)
+- [Foundation budget and promotion contract](docs/foundation-129600.md)
+- [Candidate A](docs/foundation-candidate-a.md)
+- [Candidate B](docs/foundation-candidate-b.md)
+- [Cognitive Benchmark V0](docs/cognitive-benchmark-v0.md), a synthetic task scaffold
 
 ## Implementation
 
-- `src/agi_ai/foundation.py`: Candidate A.
-- `src/agi_ai/foundation_memory.py`: Candidate B.
-- `src/agi_ai/benchmark.py`: deterministic cognitive task generators.
-- `scripts/train_task_model.py`: task-conditioned supervised trainer and greedy exact-match evaluator.
-- `scripts/train_byte_lm.py`: local byte-level language-model training harness for either candidate.
-- `tests/`: parameter, forward-path, gradient, streaming, memory, and benchmark protocol tests.
-- `.github/workflows/ci.yml`: automated test and lint checks.
+- `src/agi_ai/anc_omega.py`: current integrated ANC-Ω model.
+- `scripts/train_agi_100m_linear_attention.py`: manifest-selected training entry point for ANC and the original ELU+1 baseline.
+- `scripts/anc_certified_scan.py`: independent numerical oracle for the ANC recurrence.
+- `src/agi_ai/foundation.py` and `src/agi_ai/foundation_memory.py`: earlier exact-budget Candidate A/B implementations.
+- `tests/`: model, memory, training, replay, numerical, and benchmark contracts.
+- `.github/workflows/`: CI and experiment automation; a passing workflow is pipeline evidence, not capability evidence.
+- `corpus/`, `parameters/`, `experiments/`, and `reports/`: source/mixture records, architecture specifications, experiment artifacts, and generated outputs. See the [repository map](docs/REPOSITORY-MAP.md) for directory responsibilities.
 
 Install a PyTorch build appropriate for your OS and accelerator first. For CPU-only Linux, use `python -m pip install torch --index-url https://download.pytorch.org/whl/cpu`; then install the project tooling with `python -m pip install -e ".[dev]"`. For GPU training, select the matching PyTorch wheel from the official PyTorch installation selector.
 
@@ -59,4 +43,4 @@ Install a PyTorch build appropriate for your OS and accelerator first. For CPU-o
 
 ## Current status
 
-Candidate A and B have runnable PyTorch forward paths, exact-budget assertions, and initial contract tests. The local byte-LM harness, first synthetic benchmark scaffold, and task-conditioned supervised training/evaluation harness are implemented. CI smoke tests exercise both task-training paths; these are pipeline checks, not trained capability results. No benchmark performance or AGI capability is claimed.
+ANC-Ω has a runnable integrated implementation and trainer, with numerical, streaming, replay, and execution contracts recorded in the mainline document. Existing workflow results include both passing and failing exploratory runs; neither should be summarized as a general capability score. Formal pretraining, approved-release training, and broad capability validation have not been established. See [ANC-Ω mainline](docs/anc-omega-mainline.md) and the [repository map](docs/REPOSITORY-MAP.md) for scope and evidence distinctions.
