@@ -1,0 +1,41 @@
+name: Native finite algebra proof verification
+on:
+  push:
+    branches: [research/native-algebra-proof-study-20261224]
+    paths:
+      - src/agi_ai/algebra_constraints.py
+      - tests/test_algebra_constraints.py
+      - scripts/native_algebra_study/**
+      - .github/workflows/native-algebra-proof.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "torch==2.6.0" --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m unittest discover -s tests -p test_algebra_constraints.py -v
+      - name: Reproduce frozen program manifests and run primitive tests
+        shell: bash
+        run: |
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          cd scripts/native_algebra_study
+          cp trace-manifest.json /tmp/trace-expected.json
+          python program_trace.py
+          cmp trace-manifest.json /tmp/trace-expected.json
+          cd stage2
+          cp stage2-manifest.json /tmp/stage2-expected.json
+          python trace_states.py
+          cmp stage2-manifest.json /tmp/stage2-expected.json
+          python -m unittest test_algebra_generalization.py -v

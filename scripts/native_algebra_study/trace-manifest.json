@@ -1,0 +1,99 @@
+{
+  "dev": {
+    "pairs": 252,
+    "examples": 504,
+    "input_bytes": 48720,
+    "labels": {
+      "6": 72,
+      "3": 72,
+      "4": 72,
+      "1": 72,
+      "2": 72,
+      "5": 72,
+      "0": 72
+    },
+    "families": {
+      "linear": 84,
+      "loop": 84,
+      "branch": 84
+    },
+    "sha256": "8cb14823986f4fecf516bcf6a338aa4bb495ef888b6faa58f7d9b22d9665d74a"
+  },
+  "renamed": {
+    "pairs": 252,
+    "examples": 504,
+    "input_bytes": 50736,
+    "labels": {
+      "4": 72,
+      "1": 72,
+      "0": 72,
+      "2": 72,
+      "5": 72,
+      "3": 72,
+      "6": 72
+    },
+    "families": {
+      "loop": 84,
+      "linear": 84,
+      "branch": 84
+    },
+    "sha256": "512dda24f483817110cfa64ab6f59729aa98dfeb3809c36ca1881be6a1dda0de"
+  },
+  "length": {
+    "pairs": 168,
+    "examples": 336,
+    "input_bytes": 32256,
+    "labels": {
+      "2": 48,
+      "1": 48,
+      "0": 48,
+      "5": 48,
+      "3": 48,
+      "4": 48,
+      "6": 48
+    },
+    "families": {
+      "loop": 168
+    },
+    "sha256": "7c350d1027b104e7b6d74f1eff4a94f1c30d4ae03c9ee0d68be6c38d19778c4d"
+  },
+  "structure": {
+    "pairs": 336,
+    "examples": 672,
+    "input_bytes": 100800,
+    "labels": {
+      "2": 96,
+      "5": 96,
+      "4": 96,
+      "0": 96,
+      "6": 96,
+      "3": 96,
+      "1": 96
+    },
+    "families": {
+      "loop_branch": 168,
+      "loop_then_branch": 168
+    },
+    "sha256": "73a82811ae7f1702ea260131572c2f003b6fe16ac2cf69d84284de353cc1377f"
+  },
+  "train": {
+    "pairs": 1260,
+    "examples": 2520,
+    "input_bytes": 243600,
+    "labels": {
+      "4": 360,
+      "1": 360,
+      "3": 360,
+      "0": 360,
+      "5": 360,
+      "6": 360,
+      "2": 360
+    },
+    "families": {
+      "linear": 420,
+      "branch": 420,
+      "loop": 420
+    },
+    "sha256": "83156078d4282cf201d313e228c00ff7e21dd8669d75818fb8aabd623f27a7b3"
+  }
+}
