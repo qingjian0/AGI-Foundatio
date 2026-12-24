@@ -29,6 +29,28 @@ These counts are an initial structural scan. They do not establish actual branch
 
 These additions label existing implementation and do not claim a model has been selected.
 
+
+### Scripts with no direct workflow text reference
+
+These 16 files need import/call-site and manual-command review before any status decision:
+
+- `scripts/anc_counterfactual.py`
+- `scripts/anc_counterfactual_train.py`
+- `scripts/anc_next_byte_smoke.py`
+- `scripts/anc_stage_evidence.py`
+- `scripts/anc_tree_scan.py`
+- `scripts/benchmark_anc_100m_serial_adjoint_training.py`
+- `scripts/benchmark_anc_adjoint_training.py`
+- `scripts/benchmark_jot_resident_ivf.py`
+- `scripts/checkpoint_runtime_contract.py`
+- `scripts/corpus_provenance.py`
+- `scripts/domain_labels.py`
+- `scripts/enrich_arxiv_categories.py`
+- `scripts/enrich_pubmed_mesh.py`
+- `scripts/native_byte_compete.py`
+- `scripts/native_patch_compete.py`
+- `scripts/native_uncertainty_byte_compete.py`
+
 ## Phase 2 — Script/workflow reference register
 
 Create a generated inventory with one row per workflow and script:
