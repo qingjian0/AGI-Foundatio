@@ -403,3 +403,26 @@ PR #119 已提出 `docs/PROJECT-CHARTER.md` 和新 README。需要把它们作�
 | `gair_mathpile_commercial_reserve` | math_logic | reserve/quarantine; not allocated | cc_by_sa_4_share_alike_review_required |
 | `openwebmath_quarantine` | math_logic | reserve/quarantine; not allocated | license_metadata_missing_quarantined |
 | `codeparrot_github_code_clean_quarantine` | code | reserve/quarantine; not allocated | dataset_tag_does_not_replace_upstream_code_license_quarantined |
+
+## 附录 C：`src/agi_ai` 模块职责与边界（按模块 docstring/接口核对）
+
+| 模块 | 主要职责 | 明确边界/解读 |
+|---|---|---|
+| `foundation.py` | 129,600 参数字节级循环 Candidate A | 研究基线，不是 AGI 声明；绑定输入/输出嵌入 |
+| `foundation_memory.py` | Candidate B，固定 FIFO 运行态记忆 + 学习 query/key | 记忆容量是运行参数；参数预算不包含动态存储 |
+| `benchmark.py` | 五类确定性 synthetic task 生成器与 split 校验 | 模块 docstring 明确只测窄操作技能，不测通用智能 |
+| `scale10m.py` | R10/M10/T10 精确 10M 原型 | 架构验证原型；docstring 明确未训练 |
+| `transformer_family.py` | 按候选规格求解 10M Transformer 预算并实例化 | 这是家族编译器/参考模型，不代表每个 registry 候选已支持 |
+| `ssm_family.py` | 10M 对角 SSM family reference | `s4_like` 是对角递归参考，不是 S4/S5/Mamba 精确复现 |
+| `rwkv_family.py` | 10M RWKV-inspired matrix-state recurrent compiler | 文档明说不是 RWKV-4/5/6/7 精确实现或 checkpoint reproduction |
+| `linear_attention_family.py` | 10M ELU+1 线性注意力参考实现 | 文档明说不是 RetNet、GLA 或 DeltaNet 精确复现 |
+| `anc_omega.py` | ANC 因果 byte LM、分组 tanh recurrence、显式状态、memory scan、serial/tree-adjoint 路径 | tree/Newton 为可选实验路径；serial 仍是参考，数值/训练证书边界见 §4.5 |
+| `anc_error_bounds.py` | 固定上游梯度条件下的 grouped recurrence 实数误差界 | 不是端到端训练梯度证书；并非形式向外舍入区间算法 |
+| `anc_evidence_bank.py` | 非参数 ANC evidence archive、地址检索、原始 byte span replay | 是模型旁路的证据存储/检索机制；自身存在不证明模型学会记忆 |
+| `anc_evidence_ivf.py` | ANC evidence address 的 packed INT4 spherical IVF 与自适应 probing | 重点是压缩与检索上界/停止条件，不是语言生成能力 |
+| `anc_persistent_traversal.py` | 在关联查询间保留检索 cursor 的本地 traversal prototype | retrieval routing 组件，不是完整 agent 或自主规划器 |
+| `jot_resident_ivf.py` | NumPy CPU resident packed INT4 IVF | docstring 明确不是 language model 或 GPU 性能声明 |
+| `ama_bench.py` | 固定版本 AMA-Bench ingest、事件索引、BM25/turn retrieval metrics | 记录和检索工具；当前报告不是 learned model answer evaluation |
+| `__init__.py` | 对可选 PyTorch 重组件采用 lazy imports | 让轻量数据/benchmark 工具在不装训练依赖时可用 |
+
+这个模块清单说明 `src/` 其实有三类不同资产：早期精确参数模型、规模/家族编译参考、以及 ANC 记忆/数值/检索工具。把它们都叫“AGI 核心”会抹掉实现成熟度和证据差别。
