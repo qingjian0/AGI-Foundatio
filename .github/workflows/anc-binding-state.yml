@@ -1,4 +1,4 @@
-name: ANC frozen state probe
+name: ANC frozen state readout
 on:
   push:
     branches: [research/anc-recall-audit-51357982473]
