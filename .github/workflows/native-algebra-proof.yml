@@ -39,3 +39,9 @@ jobs:
           python trace_states.py
           cmp stage2-manifest.json /tmp/stage2-expected.json
           python -m unittest test_algebra_generalization.py -v
+      - name: Verify native modular arithmetic split and generation contract
+        shell: bash
+        run: |
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          cd scripts/native_algebra_study/modulus
+          python -m unittest test_modulus.py -v
