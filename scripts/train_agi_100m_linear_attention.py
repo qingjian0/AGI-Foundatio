@@ -106,7 +106,8 @@ def load_model_candidate(path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 def build_training_model(
-    candidate: dict[str, Any], *, activation_checkpoint_chunk_size: int, tree_adjoint: bool = False, newton: bool = False,
+    candidate: dict[str, Any], *, activation_checkpoint_chunk_size: int,
+    tree_adjoint: bool = False, newton: bool = False, reference_order_adjoint: bool = False,
 ) -> torch.nn.Module:
     """Keep the existing baseline and select ANC only via an explicit manifest."""
     model_type = {
@@ -115,12 +116,16 @@ def build_training_model(
     }.get(candidate["family"])
     if model_type is None:
         raise ValueError(f"unsupported 100M training family: {candidate['family']!r}")
+    if reference_order_adjoint and (tree_adjoint or newton or candidate["family"] != "anc_omega"):
+        raise ValueError("reference-order adjoint requires ANC and excludes tree/Newton adjoints")
     tree_adjoint = tree_adjoint or newton
     if tree_adjoint and candidate["family"] != "anc_omega":
         raise ValueError("tree adjoint requires anc_omega")
     model = model_type(
         candidate, activation_checkpoint_chunk_size=activation_checkpoint_chunk_size,
     )
+    if reference_order_adjoint:
+        return model.use_reference_order_adjoint()
     return model.use_tree_adjoint(newton=newton) if tree_adjoint else model
 
 
@@ -374,11 +379,30 @@ def _resolve_device(value: str) -> torch.device:
     return device
 
 
+def _validate_reference_order_training(
+    args: argparse.Namespace, candidate: dict[str, Any], device: torch.device,
+) -> bool:
+    selected = getattr(args, "anc_reference_order_adjoint", False)
+    if selected:
+        if candidate["family"] != "anc_omega":
+            raise ValueError("reference-order adjoint requires ANC")
+        if getattr(args, "anc_tree_adjoint", False) or getattr(args, "anc_newton", False):
+            raise ValueError("reference-order adjoint excludes tree/Newton adjoints")
+        if device.type != "cpu" or args.precision != "float32":
+            raise ValueError("reference-order trainer requires CPU float32")
+    return selected
+
+
 def dry_run(args: argparse.Namespace) -> dict[str, Any]:
     """Validate model dimensions, corpus splits, and update-budget arithmetic only."""
     if not args.corpus.is_file():
         raise FileNotFoundError(f"corpus not found: {args.corpus}")
     manifest, candidate = load_model_candidate(args.model_manifest)
+    reference_order = False
+    if getattr(args, "anc_reference_order_adjoint", False):
+        reference_order = _validate_reference_order_training(
+            args, candidate, _resolve_device(args.device),
+        )
     steps = steps_for_budget(
         args.token_budget,
         args.batch_size,
@@ -414,6 +438,7 @@ def dry_run(args: argparse.Namespace) -> dict[str, Any]:
         "corpus_bytes": args.corpus.stat().st_size,
         "split_sizes": split_sizes,
         "activation_checkpoint_chunk_size": args.activation_checkpoint_chunk_size,
+        **({"adjoint": "reference_order_cpu_v1"} if reference_order else {}),
         "training_started": False,
         "release_approval_check": "skipped_for_synthetic_CI_fixture",
     }
@@ -459,6 +484,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         torch.cuda.manual_seed_all(args.seed)
     torch.set_num_threads(args.threads)
     device = _resolve_device(args.device)
+    reference_order = _validate_reference_order_training(args, candidate, device)
     if args.precision != "float32" and device.type != "cuda":
         raise ValueError("bfloat16/float16 autocast is supported only on CUDA in this trainer")
 
@@ -468,6 +494,7 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
         activation_checkpoint_chunk_size=args.activation_checkpoint_chunk_size,
         tree_adjoint=getattr(args, "anc_tree_adjoint", False),
         newton=getattr(args, "anc_newton", False),
+        reference_order_adjoint=reference_order,
     ).to(device)
     parameter_count = model.count_parameters()
     expected_count = int(manifest["parameter_accounting"]["formula_trainable_parameters"])
@@ -511,7 +538,9 @@ def run_training(args: argparse.Namespace) -> dict[str, Any]:
             "model_implementation": ANC_ARCHITECTURE,
         })
 
-        if getattr(args, "anc_newton", False):
+        if reference_order:
+            checkpoint_contract["adjoint"] = "reference_order_cpu_v1"
+        elif getattr(args, "anc_newton", False):
             checkpoint_contract["adjoint"] = "newton_tree_v1"
         elif getattr(args, "anc_tree_adjoint", False):
             checkpoint_contract["adjoint"] = "tree_v1"
@@ -779,6 +808,8 @@ def parse_args() -> argparse.Namespace:
                         help="Experimental ANC Newton forward with serial fallback and tree VJP")
     parser.add_argument("--anc-tree-adjoint", action="store_true",
                         help="ANC only: first-order tree backward within each checkpoint chunk")
+    parser.add_argument("--anc-reference-order-adjoint", action="store_true",
+                        help="ANC only: opt-in exact reference-order first-order CPU float32 backward")
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args()
 

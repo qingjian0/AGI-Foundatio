@@ -4,6 +4,9 @@ on:
     branches: [research/anc-reference-order-cpu-20261224]
     paths:
       - src/agi_ai/anc_omega.py
+      - scripts/train_agi_100m_linear_attention.py
+      - scripts/evaluate_anc_omega_byte.py
+      - scripts/study_anc_reference_order_trainer.py
       - tests/test_anc_reference_order*.py
       - .github/workflows/anc-reference-order-cpu.yml
 permissions:
@@ -25,4 +28,4 @@ jobs:
           python-version: "3.12"
       - run: pip install "torch==2.6.0" --index-url https://download.pytorch.org/whl/cpu
       - run: pip install pytest
-      - run: python -m pytest -q tests/test_anc_reference_order.py tests/test_anc_reference_order_scan.py tests/test_anc_omega_tree_gradient_parity.py
+      - run: python -m pytest -q tests/test_anc_reference_order.py tests/test_anc_reference_order_scan.py tests/test_anc_omega_tree_gradient_parity.py tests/test_anc_reference_order_trainer.py tests/test_evaluate_anc_omega_byte.py tests/test_agi_100m_training.py

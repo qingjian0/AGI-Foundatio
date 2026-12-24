@@ -68,7 +68,7 @@ def _bind_contract(
     if checkpoint.get("parameter_count") != parameter_count:
         raise ValueError("checkpoint parameter count does not match manifest")
     adjoint = contract.get("adjoint", "serial_reference")
-    if adjoint not in ("serial_reference", "tree_v1", "newton_tree_v1") or (
+    if adjoint not in ("serial_reference", "tree_v1", "newton_tree_v1", "reference_order_cpu_v1") or (
         adjoint == "serial_reference" and "adjoint" in contract
     ):
         raise ValueError("checkpoint training backend is unsupported")
@@ -90,6 +90,8 @@ def _bind_contract(
         and contract["precision"] in ("float32", "bfloat16", "float16")
     ):
         raise ValueError("invalid checkpoint optimizer settings or precision")
+    if adjoint == "reference_order_cpu_v1" and contract["precision"] != "float32":
+        raise ValueError("invalid reference-order CPU training precision")
     budget = trainer.steps_for_budget(
         contract["token_budget"], contract["batch_size"], contract["sequence_length"],
         contract["gradient_accumulation_steps"],

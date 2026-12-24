@@ -1,0 +1,34 @@
+{
+  "exact_all_steps": true,
+  "gradient_tensors_per_step": 47,
+  "model_tensors": 47,
+  "optimizer_tensors": 141,
+  "updates_per_arm": 6,
+  "total_updates": 12,
+  "processed_target_bytes": 12288,
+  "rates": {
+    "serial": 119.62804706942448,
+    "reference_order": 131.1975202964159
+  },
+  "peak_gib": {
+    "serial": 2.3131179809570312,
+    "reference_order": 2.2845916748046875
+  },
+  "step_peak_gib": {
+    "serial": 2.3131179809570312,
+    "reference_order": 2.2845916748046875
+  },
+  "speedup_pct": 9.671204630028951,
+  "peak_change_pct": -1.2332404307600964,
+  "before": {
+    "fresh-julia.md": 8.712968659868936,
+    "fresh-rust.md": 8.679351097905265
+  },
+  "after": {
+    "fresh-julia.md": 4.647908682371075,
+    "fresh-rust.md": 4.769836331692734
+  },
+  "scope": "six sustained 1024-byte FP32 study optimizer steps per arm; exact tensor hashes; no formal training",
+  "speed_gate_10pct": false,
+  "rss_gate_10pct": true
+}
