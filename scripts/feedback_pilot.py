@@ -1,6 +1,7 @@
 """Paired code/math development pilot. Default responses are scripted fixtures."""
 import argparse
 import itertools
+import importlib
 import json
 import operator
 import re
@@ -35,6 +36,8 @@ def prompt(task):
                 "下标从 0 开始。修复以下程序中的比较符号。只输出一个符号 < <= > >= == != 。\n"
                 f"hits = [i for i, v in enumerate(a) if v > t]\n"
                 f"return {body(kind)}")
+    if kind == "easy":
+        return f"找整数反例推翻命题，若 x+y >= {k} 则 x+y >= {k+6}。0 <= x,y <= 10。仅输出两个空格分隔的整数 x y。"
     claim = {"upper": f"x+y >= {2*k} 则 max(x,y) >= {k+1}",
              "lower": f"x+y <= {2*k} 则 min(x,y) <= {k-1}",
              "product": f"x*y >= {k*k} 则 x+y > {2*k}"}[kind]
@@ -62,6 +65,9 @@ def reference(kind, target, a, t):
 
 
 def math_values(kind, k):
+    if kind == "easy":
+        yield from ((x, y) for x in range(11) for y in range(11) if k <= x+y < k+6)
+        return
     for x in range(11):
         for y in range(11):
             premise, conclusion = {
@@ -98,6 +104,7 @@ def feedback(task, answer):
     if not (0 <= x <= 10 and 0 <= y <= 10):
         return "越界"
     premise, conclusion = {
+        "easy": (x+y >= k, x+y >= k+6),
         "upper": (x+y >= 2*k, max(x, y) >= k+1),
         "lower": (x+y <= 2*k, min(x, y) <= k-1),
         "product": (x*y >= k*k, x+y > 2*k),
@@ -127,6 +134,18 @@ def grade(task, answer):
     return "pass"
 
 
+def calibration_tasks():
+    yield from tasks()
+    for k in range(2, 6):
+        yield "math", "easy", k
+
+
+def choices(task):
+    if task[0] == "code":
+        return list(OPS)
+    return [f"{x} {y}" for x in range(11) for y in range(11)]
+
+
 def local_model(path):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -136,28 +155,42 @@ def local_model(path):
     model.to("cuda" if torch.cuda.is_available() else "cpu").eval()
 
     @torch.inference_mode()
-    def generate(messages):
+    def generate(messages, allowed=None):
         raw = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True,
                                             enable_thinking=False)
         inputs = tokenizer(raw, add_special_tokens=False, return_tensors="pt").to(model.device)
         n = inputs.input_ids.shape[1]
         if n > 1024:
             raise ValueError("Input exceeds development budget")
-        output = model.generate(**inputs, do_sample=False, max_new_tokens=256)[0, n:]
+        options = {}
+        if allowed is not None:
+            trie = {}
+            for answer in allowed:
+                ids = tokenizer.encode(answer, add_special_tokens=False)
+                if not ids or len(ids) >= 256 or tokenizer.decode(ids) != answer:
+                    raise ValueError("Cannot encode allowed answer exactly")
+                for i, token in enumerate(ids + [tokenizer.eos_token_id]):
+                    trie.setdefault(tuple(ids[:i]), set()).add(token)
+
+            def next_tokens(batch, sequence):
+                return sorted(trie[tuple(sequence[n:].tolist())])
+
+            options["prefix_allowed_tokens_fn"] = next_tokens
+        output = model.generate(**inputs, do_sample=False, max_new_tokens=256, **options)[0, n:]
         return tokenizer.decode(output, skip_special_tokens=True), n, len(output)
 
     return generate
 
 
-def run(task, index, generate):
+def run(task, index, generate, *, render=prompt, diagnose=feedback, score=grade, constrain=None):
     domain, kind, k = task
-    base = [{"role": "user", "content": prompt(task)}]
+    base = [{"role": "user", "content": render(task)}]
     row = {"task": task, "prompt": base[0]["content"]}
 
     def ask(arm, messages):
         start = time.perf_counter()
         if generate:
-            raw, n, m = generate(messages)
+            raw, n, m = generate(messages, constrain(task)) if constrain else generate(messages)
         else:
             # Known answers exercise scoring only. Never sent to the model.
             good = k if domain == "code" else f"{k} {k}"
@@ -169,7 +202,7 @@ def run(task, index, generate):
 
     initial = ask("A", base)
     started = time.perf_counter()
-    row["feedback"] = feedback(task, initial.strip())
+    row["feedback"] = diagnose(task, initial.strip())
     row["feedback_seconds"] = time.perf_counter() - started
     for arm in (("C", "B") if index % 2 else ("B", "C")):
         instruction = "请复查初答，按原格式提交最终答案。"
@@ -180,7 +213,7 @@ def run(task, index, generate):
         row[arm + "_instruction"] = instruction
         ask(arm, messages)
     for arm in "ABC":
-        row[arm]["result"] = grade(task, row[arm]["raw"].strip())
+        row[arm]["result"] = score(task, row[arm]["raw"].strip())
     return row
 
 
@@ -201,22 +234,44 @@ def main():
     parser.add_argument("--model", type=Path, help="Local Qwen3 snapshot directory")
     parser.add_argument("--smoke", action="store_true", help="One item per domain")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--constrained", action="store_true")
+    parser.add_argument("--calibration", action="store_true")
+    parser.add_argument("--adapter", help="Trusted module providing optional hook functions")
     args = parser.parse_args()
-    generate = local_model(args.model) if args.model else None
+    if args.constrained and not args.model:
+        parser.error("constrained decoding requires --model")
+    adapter = importlib.import_module(args.adapter) if args.adapter else None
+    factory = getattr(adapter, "local_model", local_model)
+    generate = factory(args.model) if args.model else None
+    suite = getattr(adapter, "tasks", calibration_tasks if args.calibration else tasks)
+    if args.calibration and hasattr(adapter, "tasks"):
+        parser.error("choose either custom tasks or calibration")
+    hooks = dict(render=getattr(adapter, "prompt", prompt),
+                 diagnose=getattr(adapter, "feedback", feedback),
+                 score=getattr(adapter, "grade", grade),
+                 constrain=getattr(adapter, "choices", choices) if args.constrained else None)
+    seen = set()
     mode = "model" if generate else "fixture"
     rows = []
     with args.out.open("x", encoding="utf-8") as stream:
-        for i, task in enumerate(tasks()):
-            if args.smoke and i not in (0, 12):
+        for task in suite():
+            if args.smoke and task[0] in seen:
                 continue
-            row = run(task, len(rows), generate)
+            seen.add(task[0])
+            row = run(task, len(rows), generate, **hooks)
+            row.update(adapter=args.adapter, constrained=args.constrained, calibration=args.calibration)
             row.update(mode=mode, model=str(args.model) if generate else None)
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
             stream.flush()
             rows.append(row)
     print(mode)
-    for domain in ("code", "math"):
-        print(domain, summarize([r for r in rows if r["task"][0] == domain]))
+    for domain in sorted(seen):
+        subset = [r for r in rows if r["task"][0] == domain]
+        if args.calibration and domain == "math":
+            if not args.smoke:
+                print("easy", summarize([r for r in subset if r["task"][1] == "easy"]))
+            subset = [r for r in subset if r["task"][1] != "easy"]
+        print(domain, summarize(subset))
 
 
 if __name__ == "__main__":
