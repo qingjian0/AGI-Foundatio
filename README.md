@@ -4,6 +4,28 @@
 
 **[研究路线与首轮实验](docs/RESEARCH_ROADMAP_ZH.md)** · [项目总览与证据](docs/PROJECT_OVERVIEW_ZH.md) · [架构与接口](docs/AGI_UNIFIED_RESEARCH_ARCHITECTURE_ZH.md) · [版本验收标准](versions/README.md)
 
+## 均衡开发集与方案选择
+
+[运行记录与逐题文件](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51625929025) · [题集与搜索器](scripts/feedback_balanced.py)
+
+36 题中代码按三种程序骨架各覆盖六种比较符，用空位替换原有的固定大于号。数学沿用三类命题，每类取 k 从 2 到 7。与旧开发集存在重叠，只用于调试。两模型均使用受限贪心生成，表中列出反馈组成绩。两模型的初答和自行复查得分也分别与表中相同，改对、改错均为零。每个模型 108 次生成，耗时为各次生成调用之和，来自不同 CPU 运行器。
+
+|模型|代码|数学|合计|生成耗时|
+|---|---|---|---|---|
+|Qwen3-0.6B|3/18|0/18|3/36|88.7 秒|
+|Qwen3-1.7B|1/18|2/18|3/36|245.8 秒|
+
+0.6B 在反馈组代码题总选小于号，1.7B 只选择小于或小于等于。两个模型逐题的自行复查和反馈修订输出相同。保留 0.6B 作低成本对照。暂不默认增加第二次生成。1.7B 的修订为 `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`，0.6B 沿用下文版本。
+
+**允许多次公开检查时**，优先使用有限搜索。它依次尝试合法提交，公开检查通过即停止，预算用尽则弃答。最终评分只在提交后进行。此轮 36/36，共 1,053 次公开查询，单题最多实际使用 85 次。数学诊断可直接确认反例，三种公开单元素输入足以区分六个比较符。这解释了满分，也限制了适用范围。此结果不能归给模型或与一次反馈等预算比较。
+
+```bash
+python scripts/feedback_balanced.py --budget 121 --out search.jsonl
+python scripts/feedback_pilot.py --adapter feedback_balanced --constrained --model /path/to/weights --out paired.jsonl
+```
+
+工作流手动运行可选 balanced、calibration 或 original。更新工作流文件触发双模型对照，手动运行只加载指定模型。1.7B 自动运行解析当时的 main，精确复现请手动填入上面的版本号。
+
 ## 运行纠错开发集
 
 [实验脚本](scripts/feedback_pilot.py) 包含 12 道比较符修复题和 12 道整数反例题，每类 3 个模板。Python 3.11+ 可直接运行前两条命令。前两次使用预设正误答案（fixture），只检查流程，不能用于推断模型能力。
@@ -21,7 +43,7 @@ python scripts/feedback_pilot.py --model /path/to/Qwen3-0.6B --smoke --out model
 
 [GitHub Actions](https://github.com/qingjian0/AGI-Foundatio/actions/workflows/qwen-feedback-dev.yml) 手动运行时可以选择模型仓库、对应版本、解码方式和题集。替换权重时同时修改 model 和 revision，使用对应模型的提交号。默认 CPU 工作流面向支持聊天模板的 Transformers 因果语言模型。工作流文件自身更新也会触发默认组合。
 
-本地原命令继续使用自由生成和 24 题。下面的命令对应工作流默认组合。
+本地原命令继续使用自由生成和 24 题。下面的命令对应 calibration 组合。
 
 ```bash
 python scripts/feedback_pilot.py --model /path/to/Qwen3-0.6B --constrained --calibration --out constrained.jsonl
@@ -51,7 +73,7 @@ python scripts/feedback_pilot.py --model /path/to/Qwen3-0.6B --constrained --cal
 |原数学|0/12|0/12|0/12|
 |追加数学|1/4|1/4|1/4|
 
-84 次输出格式均合法，逐题 A、B、C 完全相同。代码初答 8 次选 `<`、4 次选 `>`，原题目标只覆盖其余四个符号。新增题均答 `0 10`，恰好一题通过。当前数据无法区分反馈策略。后续另建均衡覆盖六种符号的开发集，并保持当前题集可复现。
+84 次输出格式均合法，逐题 A、B、C 完全相同。代码初答 8 次选 `<`、4 次选 `>`，原题目标只覆盖其余四个符号。新增题均答 `0 10`，恰好一题通过。当前数据无法区分反馈策略。上方均衡开发集已覆盖六种符号。
 
 ## 近期目标
 
