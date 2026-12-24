@@ -1,62 +1,41 @@
 # AGI-Foundatio
 
-Research program for a native, general-purpose intelligence architecture, built through falsifiable hypotheses and reproducible experiments.
+An open-source research project to build an intelligent system, beginning with deep, verifiable understanding of code and mathematics.
 
-## Objective
+## Project goal
 
-Build toward a system that can learn from experience, form and revise internal representations, reason causally and logically, plan, use language, transfer knowledge across domains, maintain memory, and improve through controlled self-experimentation. The target is local-first execution. No architecture, parameter count, fluent output, unit test, or narrow benchmark is treated as evidence of AGI by itself.
+The long-term goal is a system capable of using what is known to reason about what is not yet known: proposing conjectures, algorithms, and explanations; checking them with proofs, code, and experiments; and correcting its approach when it fails. The ambition is human-expert-level ability and, eventually, performance beyond the best human experts.
 
-## Version ladder
+The first focus is code and mathematics. The project should demonstrate understanding through unfamiliar problems, transfer, rigorous checks, and reproducible results. Fluent answers, benchmark scores, model size, and passing tests alone are not proof of intelligence.
 
-| Version | Role | Release rule |
-|---|---|---|
-| **Foundation** | Exactly 129,600 trainable scalar parameters; complete-core research baseline | Exact parameter audit, executable training path, and capability tests pass |
-| **Extended** | Expand capacity or computational operators where Foundation demonstrates bottlenecks | Improvements survive matched-budget and ablation tests |
-| **General** | Cross-domain learning, transfer, continual adaptation, and autonomous task acquisition | Held-out domains and task families pass preregistered thresholds |
-| **Complete** | Integrated learning, reasoning, planning, language, memory, and self-improvement | Independent, reproducible evaluation; no single benchmark substitutes for generality |
+Read the [project charter](docs/PROJECT-CHARTER.md) for the current goal and research principles.
 
-The 129,600 figure is the exact trainable-parameter budget of Foundation, not a claim that a trained model already exists.
+## Repository status
 
-## Foundation research candidates
+This repository contains several generations of architecture, memory, training, and benchmark research. The work includes Foundation candidates, ANC-related implementations, corpus and training tools, architecture experiments, notebooks, and many GitHub workflows.
 
-Two executable parameterizations now satisfy the same exact scalar budget:
+The existence of an implementation or a passing experiment does not mean that it has been selected for the restarted project direction. We are first inventorying the existing work and its evidence against the project charter. Until that review is complete, treat existing architectures and results as research material, not as a settled roadmap.
 
-- [Candidate A](docs/foundation-candidate-a.md): 360-dimensional recurrent state, tied 256-byte embedding/output table, rank-52 recurrent update.
-- [Candidate B](docs/foundation-candidate-b.md): 240-dimensional recurrent state, tied 256-byte embedding/output table, full-rank recurrent transition, and content-addressed episodic state memory.
+- `src/agi_ai/`: reusable model and research components.
+- `scripts/`: experiment, training, evaluation, and data tools.
+- `tests/`: code and interface contracts.
+- `docs/` and `docs/research/`: design notes, protocols, and results.
+- `experiments/`, `parameters/`, `corpus/`, and `reports/`: machine-readable configurations, manifests, and artifacts.
+- `.github/workflows/`: automated checks and experiment runs.
 
-Neither candidate is selected or validated as generally intelligent. The first research decision is an empirical A/B comparison under matched data, compute, seeds, and baselines. Candidate A/B are byte-level research models, not complete multimodal systems.
+## Evidence standard
 
-See [parameter accounting and promotion contract](docs/foundation-129600.md).
+Keep these claims distinct:
 
-## Cognitive benchmark scaffold
+1. **Proposed**: a hypothesis or design.
+2. **Implemented**: code exists.
+3. **Checked**: a stated contract or test passes.
+4. **Piloted**: a limited run reports its setup and result.
+5. **Replicated**: the result holds across the specified controls and repetitions.
+6. **Demonstrated**: the capability claim is supported by suitable held-out evaluation.
 
-[Benchmark V0](docs/cognitive-benchmark-v0.md) adds deterministic prompt/completion generators for delayed retrieval, held-out Boolean composition, explicit causal interventions, grid path planning, and selective unknown answers. It is a synthetic task scaffold only; no model has yet been trained or scored on it. The current byte-LM trainer is not a task-conditioned supervised trainer.
+A smoke test shows that a path executes. It does not show that a model learned a capability. Report failures, limitations, data exposure, compute, and code revision with results.
 
-## Research continuity
+## Install
 
-- [Research context transfer and UAGI-001/002 record (2026-12-08)](docs/research/CONTEXT-TRANSFER-2026-12-08.md): consolidated research decisions, mathematical assumptions, simulation results, limitations, open questions, and next experiments.
-
-## Implementation
-
-- `src/agi_ai/foundation.py`: Candidate A.
-- `src/agi_ai/foundation_memory.py`: Candidate B.
-- `src/agi_ai/benchmark.py`: deterministic cognitive task generators.
-- `scripts/train_task_model.py`: task-conditioned supervised trainer and greedy exact-match evaluator.
-- `scripts/train_byte_lm.py`: local byte-level language-model training harness for either candidate.
-- `tests/`: parameter, forward-path, gradient, streaming, memory, and benchmark protocol tests.
-- `.github/workflows/ci.yml`: automated test and lint checks.
-
-Install a PyTorch build appropriate for your OS and accelerator first. For CPU-only Linux, use `python -m pip install torch --index-url https://download.pytorch.org/whl/cpu`; then install the project tooling with `python -m pip install -e ".[dev]"`. For GPU training, select the matching PyTorch wheel from the official PyTorch installation selector.
-
-## Research rules
-
-1. Count every trainable scalar, including embeddings, biases, normalization parameters, learned initial states, adapters, and auxiliary heads.
-2. A parameter is counted once only when the exact same storage is shared in forward and backward computation.
-3. No hidden trainable parameters in tokenizers, optimizers, external services, pretrained models, or runtime dependencies.
-4. Distinguish design hypothesis, runnable implementation, trained checkpoint, passing test, and demonstrated capability.
-5. Use held-out compositions, domains, environments, interventions, counterfactuals, and mechanism shifts; include parameter-matched baselines, ablations, multiple seeds, and uncertainty.
-6. Performance targets (including local deployment, TTFT, and sustained single-request throughput) are engineering goals until measured on named hardware and workloads.
-
-## Current status
-
-Candidate A and B have runnable PyTorch forward paths, exact-budget assertions, and initial contract tests. The local byte-LM harness, first synthetic benchmark scaffold, and task-conditioned supervised training/evaluation harness are implemented. CI smoke tests exercise both task-training paths; these are pipeline checks, not trained capability results. No benchmark performance or AGI capability is claimed.
+Install a PyTorch build appropriate for your OS and accelerator first. For CPU-only Linux, use `python -m pip install torch --index-url https://download.pytorch.org/whl/cpu`; then install project tooling with `python -m pip install -e ".[dev]"`. For GPU training, select the matching PyTorch wheel from the official PyTorch installation selector.
