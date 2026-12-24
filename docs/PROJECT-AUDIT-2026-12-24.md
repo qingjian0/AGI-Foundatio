@@ -314,3 +314,67 @@ PR #119 已提出 `docs/PROJECT-CHARTER.md` 和新 README。需要把它们作�
 现在的项目更准确地说是：一个快速扩张的 AGI 架构与训练研究仓库，积累了不少可复现实验工具和技术候选，但项目入口、研究线、开放分支和能力验证尚未统一到“先深度理解代码与数学、再从已知推未知并验证新想法”的目标上。
 
 这次梳理的第一件具体工作，是让新愿景进入一个明确可评审的章程 PR（#119），并开始将仓库状态按证据登记。接下来的重点应是把 220 个脚本、177 个 workflow、多个候选家族和 57 个开放 PR 转成可检索的研究资产总账与依赖图；完成它之前，不应继续把实验数量当作项目进展。
+
+## 附录 A：开放 PR 完整清单（审计快照）
+
+下表按 PR 编号列出审计时的开放 PR。base 不是 `main` 的条目依赖相应分支；开放状态不能单独说明其仍有效。
+
+| PR | 标题 | 状态 | head → base |
+|---:|---|---|---|
+| [#3](https://github.com/qingjian0/AGI-Foundatio/pull/3) | Add cognitive experiments and exact-budget A-Expanded V0 | open | `research/task-experiments-v0` → `main` |
+| [#4](https://github.com/qingjian0/AGI-Foundatio/pull/4) | Add UAGI identifiability and active experiment research | open | `research/uagi-active-identifiability` → `main` |
+| [#5](https://github.com/qingjian0/AGI-Foundatio/pull/5) | Consolidate the general AGI research program and evidence map | open | `research/unified-agi-program-map` → `main` |
+| [#6](https://github.com/qingjian0/AGI-Foundatio/pull/6) | docs: preserve AGI-Foundatio conversation context | open | `docs/chat-context-2026-12-08` → `main` |
+| [#7](https://github.com/qingjian0/AGI-Foundatio/pull/7) | Preserve 129.6K A Core and derive 129.6M A-Expanded model | draft | `research/model-scale-ladder-0.1b-1b` → `main` |
+| [#9](https://github.com/qingjian0/AGI-Foundatio/pull/9) | Add UAGI-006–023 exploration, causal research, and capability evaluation | open | `research/uagi-006-mainline` → `main` |
+| [#11](https://github.com/qingjian0/AGI-Foundatio/pull/11) | UAGI-022: add exact-budget 1.296M recurrent prototype | draft | `research/uagi-022-scaled-recurrent-mainline` → `main` |
+| [#12](https://github.com/qingjian0/AGI-Foundatio/pull/12) | UAGI-023: add exact-budget sparse expert recurrent prototype | draft | `research/uagi-023-sparse-expert-prototype` → `main` |
+| [#13](https://github.com/qingjian0/AGI-Foundatio/pull/13) | UAGI-024: add matched dense-sparse systems comparison | draft | `research/uagi-024-dense-sparse-comparison` → `research/uagi-023-sparse-expert-prototype` |
+| [#14](https://github.com/qingjian0/AGI-Foundatio/pull/14) | UAGI-025: define unified cognitive evaluation protocol | draft | `research/uagi-025-cognitive-evaluation` → `research/uagi-024-dense-sparse-comparison` |
+| [#15](https://github.com/qingjian0/AGI-Foundatio/pull/15) | Research: Hugging Face backbone benchmark v1 | open | `research/hf-backbone-benchmark-v1` → `main` |
+| [#16](https://github.com/qingjian0/AGI-Foundatio/pull/16) | Research: UAGI-019 continual world-model learning prototype | draft | `research/uagi-019-continual-world-model` → `main` |
+| [#17](https://github.com/qingjian0/AGI-Foundatio/pull/17) | Research: UAGI-020 compositional continual world models | draft | `research/uagi-020-compositional-world-model` → `main` |
+| [#18](https://github.com/qingjian0/AGI-Foundatio/pull/18) | UAGI-026: executable world-model prototype | draft | `research/uagi-026-world-model-prototype` → `research/uagi-025-cognitive-evaluation` |
+| [#19](https://github.com/qingjian0/AGI-Foundatio/pull/19) | Research: UAGI-027 observation-only belief-state world model | draft | `research/uagi-027-observation-belief-state` → `research/uagi-026-world-model-prototype` |
+| [#20](https://github.com/qingjian0/AGI-Foundatio/pull/20) | UAGI-028: validate compositional mechanism reuse | draft | `research/uagi-027-compositional-mechanism-learner` → `research/uagi-020-compositional-world-model` |
+| [#22](https://github.com/qingjian0/AGI-Foundatio/pull/22) | Research: UAGI-028 modular causal world model and compositional continual learning | draft | `research/uagi-028-modular-causal-world-model-v2` → `research/uagi-027-observation-belief-state` |
+| [#23](https://github.com/qingjian0/AGI-Foundatio/pull/23) | UAGI-028: Exact finite-state Bayesian belief filter | draft | `research/uagi-028-explicit-belief-filter` → `research/uagi-027-observation-belief-state` |
+| [#24](https://github.com/qingjian0/AGI-Foundatio/pull/24) | UAGI-028A: Observable quotient belief states | draft | `research/uagi-028a-observable-quotient` → `research/uagi-028-explicit-belief-filter` |
+| [#25](https://github.com/qingjian0/AGI-Foundatio/pull/25) | UAGI-029: joint hidden-state and dynamics-model belief | draft | `research/uagi-029-joint-state-model-belief` → `research/uagi-028a-observable-quotient` |
+| [#29](https://github.com/qingjian0/AGI-Foundatio/pull/29) | Lock UAGI-Ω research charter and execution gates | open | `docs/uagi-omega-execution-charter` → `main` |
+| [#30](https://github.com/qingjian0/AGI-Foundatio/pull/30) | Research: AGI-100M from-scratch language model v1 | draft | `research/agi-100m-from-scratch-v1` → `main` |
+| [#31](https://github.com/qingjian0/AGI-Foundatio/pull/31) | Add cross-model UAGI-025 dataset parity audit | open | `research/uagi025-parity-audit-v1` → `main` |
+| [#32](https://github.com/qingjian0/AGI-Foundatio/pull/32) | feat: add bounded-concurrency GitHub batch executor | draft | `feat/github-batch-executor` → `main` |
+| [#33](https://github.com/qingjian0/AGI-Foundatio/pull/33) | Research: 100-candidate architecture search framework | draft | `research/architecture-search-100` → `main` |
+| [#34](https://github.com/qingjian0/AGI-Foundatio/pull/34) | Research: add 100 additional V2 architecture candidates | draft | `research/architecture-search-v2-100` → `research/architecture-search-100` |
+| [#35](https://github.com/qingjian0/AGI-Foundatio/pull/35) | research: add fact-segmented retrieval v1 contract | draft | `research/fact-segmented-retrieval-v1` → `research/architecture-search-v2-100` |
+| [#36](https://github.com/qingjian0/AGI-Foundatio/pull/36) | Implement B4 fact-segmented retrieval matcher | draft | `research/fact-segmented-retrieval-b4` → `research/fact-segmented-retrieval-v1` |
+| [#37](https://github.com/qingjian0/AGI-Foundatio/pull/37) | Research: run seed-matched B4 retrieval capability pilot | draft | `research/fact-segmented-retrieval-b4-pilot` → `research/fact-segmented-retrieval-b4` |
+| [#38](https://github.com/qingjian0/AGI-Foundatio/pull/38) | Research: Candidate C v5.1 randomized write-schedule validation | draft | `research/candidate-c-v5-1-implementation` → `research/agi-100m-from-scratch-v1` |
+| [#39](https://github.com/qingjian0/AGI-Foundatio/pull/39) | Research: record B3 route-weight sweep results | draft | `research/b3-route-weight-results` → `research/architecture-search-v2-100` |
+| [#40](https://github.com/qingjian0/AGI-Foundatio/pull/40) | Research: Candidate C v5.2 autoregressive multi-byte decoder | draft | `research/candidate-c-v5-2-multibyte` → `research/candidate-c-v5-1-implementation` |
+| [#41](https://github.com/qingjian0/AGI-Foundatio/pull/41) | Research: Candidate C v5.3 exposure-matched diagnostic pilot | draft | `research/candidate-c-v5-3-exposure-pilot` → `research/candidate-c-v5-2-multibyte` |
+| [#42](https://github.com/qingjian0/AGI-Foundatio/pull/42) | Research: Candidate C v5.3 controlled generalization diagnostics | draft | `research/candidate-c-v5-3-generalization-diagnostics` → `research/candidate-c-v5-3-exposure-pilot` |
+| [#43](https://github.com/qingjian0/AGI-Foundatio/pull/43) | Research: reproducible concurrency benchmark harness | draft | `research/concurrency-benchmark-harness` → `main` |
+| [#44](https://github.com/qingjian0/AGI-Foundatio/pull/44) | Research: Candidate C v5.3 oracle retrieval/decoder decomposition | draft | `research/candidate-c-v5-3-oracle-decomposition` → `research/candidate-c-v5-3-generalization-diagnostics` |
+| [#45](https://github.com/qingjian0/AGI-Foundatio/pull/45) | Research: G4 retrieval stress benchmark v0.3 | draft | `research/architecture-g4-retrieval-stress-v03` → `research/architecture-search-v2-100` |
+| [#46](https://github.com/qingjian0/AGI-Foundatio/pull/46) | Research: unify Top-30 architecture registry and fusion plan | draft | `research/top30-unified-research-v01` → `research/architecture-search-v2-100` |
+| [#48](https://github.com/qingjian0/AGI-Foundatio/pull/48) | Add mobile-friendly cloud GPU smoke-training notebook | draft | `feat/mobile-cloud-training-notebook` → `research/agi-100m-from-scratch-v1` |
+| [#49](https://github.com/qingjian0/AGI-Foundatio/pull/49) | Restore mixture audit sampling YAML and round-trip the 600-document review pack | draft | `fix/mixture-audit-yaml-newlines` → `research/agi-100m-from-scratch-v1` |
+| [#50](https://github.com/qingjian0/AGI-Foundatio/pull/50) | Measure four 100M families on CUDA and report missing corpus approvals | draft | `feat/byte-corpus-and-gpu-preflight` → `research/agi-10m-1000-architecture-v2` |
+| [#51](https://github.com/qingjian0/AGI-Foundatio/pull/51) | Document the research branch dependencies and verified 100M evidence | draft | `docs/research-integration-snapshot-20261219` → `main` |
+| [#53](https://github.com/qingjian0/AGI-Foundatio/pull/53) | Define single native model capability gates | draft | `research/single-native-model-capability-contract-v1` → `research/agi-10m-1000-architecture-v2` |
+| [#54](https://github.com/qingjian0/AGI-Foundatio/pull/54) | docs: add unbounded AGI-native research plan | open | `docs/agi-native-unbounded-plan-20261219` → `main` |
+| [#55](https://github.com/qingjian0/AGI-Foundatio/pull/55) | Add shared native model capability evaluator | draft | `feat/native-model-capability-evaluator-v1` → `research/single-native-model-capability-contract-v1` |
+| [#56](https://github.com/qingjian0/AGI-Foundatio/pull/56) | Add phone-first cloud entry for resumable AGI-100M training | draft | `feat/agi100m-phone-cloud-training-v1` → `feat/agi100m-evidence-bound-release-v1` |
+| [#57](https://github.com/qingjian0/AGI-Foundatio/pull/57) | Add source-by-source corpus approval review packet | draft | `docs/agi100m-source-review-pack-v1` → `research/agi-10m-1000-architecture-v2` |
+| [#81](https://github.com/qingjian0/AGI-Foundatio/pull/81) | [ANC] Sweep Newton iteration budgets and count affine scans | draft | `research/anc-newton-budget-sweep-v1` → `main` |
+| [#82](https://github.com/qingjian0/AGI-Foundatio/pull/82) | Evaluate residual-checked overlap for ANC grouped recurrence | draft | `research/anc-overlap-recurrence-v1` → `main` |
+| [#87](https://github.com/qingjian0/AGI-Foundatio/pull/87) | ANC: commit-bound regression evidence and fail-closed stage gate | draft | `research/anc-stage-evidence-gate-v1` → `main` |
+| [#88](https://github.com/qingjian0/AGI-Foundatio/pull/88) | ANC: resident packed INT4 IVF and matched million-key CPU benchmark | draft | `research/jot-packed-resident-ivf-v1` → `main` |
+| [#89](https://github.com/qingjian0/AGI-Foundatio/pull/89) | ANC: repair empty/streaming state contracts and CUDA test device handling | draft | `research/anc-contract-empty-state-cuda-v1` → `research/anc-torch-adjoint-contract-v1` |
+| [#90](https://github.com/qingjian0/AGI-Foundatio/pull/90) | ANC Ω-MAX: converge validated training, evidence and retrieval components | draft | `integration/anc-omega-stage-convergence` → `main` |
+| [#99](https://github.com/qingjian0/AGI-Foundatio/pull/99) | ANC local corpus training with deterministic batch replay | open | `research/anc-local-byte-training` → `main` |
+| [#100](https://github.com/qingjian0/AGI-Foundatio/pull/100) | ANC: full slot-retention and stochastic checkpoint replay contracts | draft | `research/anc-omega-retention-replay-contract-v1` → `main` |
+| [#117](https://github.com/qingjian0/AGI-Foundatio/pull/117) | ANC: matched real-text retention initialization competition | draft | `research/anc-retention-language-20261223` → `integration/anc-unified-20261222` |
+| [#119](https://github.com/qingjian0/AGI-Foundatio/pull/119) | docs: reset AGI project framing and audit repository | open | `docs/restart-project-charter` → `main` |
