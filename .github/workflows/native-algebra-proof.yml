@@ -51,3 +51,9 @@ jobs:
           export PYTHONPATH="$GITHUB_WORKSPACE/src"
           cd scripts/native_algebra_study/modulus
           python -m unittest test_primitive_curriculum.py -v
+      - name: Verify isolated native feedback and public-only guard
+        shell: bash
+        run: |
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          cd scripts/native_algebra_study/feedback
+          python -m unittest test_native_feedback.py test_guarded_revision.py -v

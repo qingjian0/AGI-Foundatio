@@ -1,0 +1,24 @@
+# Paired native comparator feedback and conservative public-only correction
+2026-12-24. Research parent 05368552. Main d7370983 fixes separate fixed-weight feedback pilot; this study uses the original random-init native model and matched attention, not any external pretrained weights. It is a compact synthetic comparator repair diagnostic, not open-ended program synthesis.
+## Data and protocol
+Three bounded code-body kinds count/first/last, six comparisons (<,<=,>,>=,==,!=) mapped to a-f. Each task initially supplies one example of list/threshold/expected result, deliberately ambiguous (>=2 compatible comparators), plus a frozen public pool of eight additional examples. 2,520 train; 432 distinct same-domain heldout, 432 shifted-value heldout (train -3..3, shifted -8..-5 and 5..8). Unique initial prompts across all splits; balanced kind and comparator. Hidden reference implementation uses independent sign table and all arrays of length 0..3 over {-9,0,9} with thresholds -9/+9, which never occur in either public domain; tests verify each incorrect comparator is distinguishable for each body. The original logged hidden checker used thresholds -1/0/1 and could share an all-zero example; final correction strictly separates thresholds, and every archived individual prediction was rescored with identical outcomes (both candidate and initial-answer grades). No training used hidden grades. Feedback uses only initial/public pool, never hidden grade.
+Native ANC 24,530 vs attention 24,564 parameters, seeds 17/29/43. 800 initial training updates then 1,000 revision updates/seed architecture on same training split, 32 examples/update, six random-init independent model trajectories. 12 training phases, 10,800 actual AdamW updates, 8,640,000 actual processed input bytes, 691,200 supervised answer-byte labels and 13,824,000 padded input elements. Freeze A outputs from stage1 for all tasks incl training revision; same stage2 checkpoint and initial A across B/C/D. B no evidence, C first public counterexample when A fails (else first public example), D first public example independent of A. Same B/C/D prompt length, mixed revision objective, full-vocabulary greedy one comparator byte and EOS. Feedback is allowed extra public data, not a claim of equal information to B; D controls selection vs random additional evidence.
+## Actual free predictions (three seed mean)
+| architecture / split | A | B no evidence | C selected | D unselected | C-B |
+|---|---:|---:|---:|---:|---:|
+| ANC within |25.15%|22.38%|35.49%|31.02%|+13.11pp|
+| ANC shift |24.23%|22.07%|32.41%|30.17%|+10.34pp|
+| attention within |27.70%|30.09%|33.72%|33.26%|+3.63pp|
+| attention shift |26.31%|28.86%|28.47%|28.16%|-0.39pp|
+For ANC paired task-cluster bootstrap C-B 95% intervals [10.34,15.97]pp within and [7.33,13.27]pp shift, conditional on three seed fits (not population seed confidence). ANC C corrected 263 previously incorrect and spoiled 129 previously correct within, 206 corrected and 100 spoiled shift. Spoil fractions of initially correct 39.57% and 31.85%. C absolute <80%, spoil >5%, no promotion. Symbolic first-consistent comparator with the exact same selected public data reaches 66.90%/64.20% ANC within/shift, showing remaining public-evidence use gap; no unique solution guarantee.
+## Conservative public-only guard
+Accept a proposed change only when initial A fails at least one available public case and proposed passes all available public cases. If true answers always pass public checks, correct initial answers cannot be replaced; not a guarantee of correctness on unseen inputs. Evaluate on already generated B/C/D outputs using the exact same initial plus selected C public example for all three acceptance decisions. No extra model calls, no hidden grade used by the guard.
+| Architecture / split | guarded B | guarded C | guarded D | C correct→wrong |
+|---|---:|---:|---:|---:|
+| ANC within |34.26%|45.45%|40.97%|0|
+| ANC shift |32.79%|40.12%|37.89%|0|
+| attention within |46.14%|48.30%|47.84%|0|
+| attention shift |42.59%|42.05%|41.74%|0|
+ANC guarded C corrected 263/206 and spoiled zero, compared to initial 25.15%/24.23%. This is a genuine useful external verifier control, NOT evidence native model learned reliable autonomous self-correction. No model checkpoint promoted. Next learn public-example consistency/verification within the native model and test on new families/values, including calibration and explicit abstention; compare symbolic baseline and matched feedback gates.
+## Tests/reproduction
+7 tests (including no-hidden grade feedback, independent hidden equivalence, and public-only guard). Run native_feedback.py SEED ARCH in scripts/native_algebra_study/feedback with PYTHONPATH=repo/src, torch CPU. Then summarize_feedback.py and evaluate_guarded_feedback.py; 12 initial/revised checkpoints private, actual hashes and per-task traces retained separately. No formal corpus, no external model or paid compute.
