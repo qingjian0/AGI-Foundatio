@@ -5,10 +5,11 @@ from pathlib import Path
 
 import torch
 
+from agi_ai.active_exploration import CUSUM
 from agi_ai.anc_evidence_bank import ANCEvidenceBank
-from anc_rule_probe import build_model, logits
 from agi_ai.belief_state import build_gridworld_belief_filter
 from agi_ai.world_model import ACTIONS, GridWorld, TabularWorldModel, WorldSpec
+from anc_rule_probe import build_model, logits
 
 
 def tokens(text):
@@ -26,7 +27,7 @@ def address(values):
 
 
 @torch.inference_mode()
-def episode(models, mode, wall, limit):
+def episode(models, mode, wall, limit, *, adaptive=False, packed=False, advisor=None):
     goal = (2, 2)
     world = GridWorld(WorldSpec(3, 3, static_obstacles=frozenset([wall]), goal_position=goal))
     belief = build_gridworld_belief_filter(world)
@@ -34,6 +35,10 @@ def episode(models, mode, wall, limit):
     learned = TabularWorldModel()
     start = state = world.initial_state()
     trace = []
+    monitor = CUSUM(target_mean=0.25, allowance=0.05, threshold=1.2)
+    alarms = []
+    indexed = 0
+    cooldown = 0
     for step in range(limit):
         estimate, confidence = belief.most_likely_state()
         query = tokens(f"{estimate.x},{estimate.y}>")
@@ -41,7 +46,10 @@ def episode(models, mode, wall, limit):
         hits = []
         if mode != "plain":
             values = features(models, query)
-            if len(memory) and mode == "replay":
+            if len(memory) and mode == "replay" and cooldown == 0:
+                if packed and len(memory) >= 8:
+                    memory.build_ivf_index(clusters=4, train_size=len(memory), compress=False)
+                    indexed += 1
                 selected = memory.retrieve(*address(values), top_k=1)
                 hits = [hit.position for hit in selected]
                 prefix = memory.replay_tokens(selected, separator_byte=10)
@@ -50,10 +58,17 @@ def episode(models, mode, wall, limit):
             votes = values[:, -1, indices].softmax(-1).mean(0).tolist()
             actions = tuple(a for _, a in sorted(zip(votes, actions, strict=True),
                                                  key=lambda item: -item[0]))
+            if advisor and cooldown == 0:
+                actions = advisor(estimate, actions, trace)
         action = learned.choose_exploration_action(estimate, actions)
         transition = world.step(state, action)
         belief.update(action, transition.observation)
         learned.update(transition)
+        cooldown = max(0, cooldown - 1)
+        if adaptive and monitor.update(max(0.25, float(state == transition.next_state)))["alarm"]:
+            cooldown = 3
+            alarms.append(step)
+            monitor.reset()
         state = transition.next_state
         trace.append([step, action, state.position, confidence, hits])
         if mode == "replay":
@@ -65,7 +80,7 @@ def episode(models, mode, wall, limit):
     cursor = world.initial_state()
     for action in route or []:
         cursor = world.step(cursor, action).next_state
-    return {"mode": mode, "wall": wall, "steps": len(trace), "trace": trace,
+    return {"alarms": alarms, "indexed": indexed, "mode": mode, "wall": wall, "steps": len(trace), "trace": trace,
             "route": route, "verified": cursor.position == goal, "notes": len(memory)}
 
 
