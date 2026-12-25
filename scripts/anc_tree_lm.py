@@ -116,11 +116,93 @@ def loss(model, data, tree):
     return nn.functional.cross_entropy(logits.flatten(0, 1), data[1:].flatten()), ok
 
 
+def train_from_init(initial, seed, device):
+    """Compare full, width-7 and norm-routed updates from identical untrained FP64 weights."""
+    from statistics import median
+    from time import perf_counter
+
+    nets = [copy.deepcopy(initial) for _ in range(3)]
+    opts = [torch.optim.AdamW(net.parameters(), lr=.01) for net in nets]
+    samples = [[], [], []]
+    widths = {}
+    direct = [0, 0, 0]
+    calls = [0, 0, 0]
+    peaks = {"loss": 0., "weight": 0., "grad": 0., "moment": 0.}
+
+    def check(name, left, right):
+        torch.testing.assert_close(left, right, atol=1e-9 if name == "loss" else 1e-8, rtol=0)
+        delta = (left.detach() - right.detach()).abs().max().item()
+        peaks[name] = max(peaks[name], delta)
+
+    def predict(i, data):
+        state, outputs, hits = None, [], 0
+        width = 7 if i else len(data)-1
+        if i == 2:
+            # Routing heuristic only. Every chunk still requires Tree certification.
+            bound = nets[i].w.detach().abs().sum(-1).amax().item()
+            width = len(data)-1 if bound <= 1.05 else (13 if bound <= 1.6 else 9)
+            if torch.is_grad_enabled():
+                widths[width] = widths.get(width, 0) + 1
+        for part in data[:-1].split(width):
+            out, flag, state, _ = nets[i](part, True, state)
+            outputs.append(out)
+            hits += flag
+        logits = torch.cat(outputs) if len(outputs) > 1 else outputs[0]
+        objective = nn.functional.cross_entropy(logits.flatten(0, 1), data[1:].flatten())
+        return objective, hits, len(outputs)
+
+    def clock():
+        if device == "cuda":
+            torch.cuda.synchronize()
+        return perf_counter()
+
+    for step in range(96):
+        data = batch(8*step, device=device)
+        losses = [None] * 3
+        for offset in range(3):
+            i = (step + offset) % 3
+            start = clock()
+            opts[i].zero_grad(set_to_none=True)
+            objective, hits, count = predict(i, data)
+            objective.backward()
+            opts[i].step()
+            elapsed = clock() - start
+            if step >= 8:
+                samples[i].append(elapsed * 1000)
+            losses[i] = objective.detach()
+            calls[i] += count
+            direct[i] += hits
+        for i in (1, 2):
+            check("loss", losses[0], losses[i])
+            for a, b in zip(nets[0].parameters(), nets[i].parameters()):
+                check("grad", a.grad, b.grad)
+                check("weight", a, b)
+                for key in ("exp_avg", "exp_avg_sq"):
+                    check("moment", opts[0].state[a][key], opts[i].state[b][key])
+    with torch.no_grad():
+        val = batch(9000, device=device)
+        ref, _ = loss(nets[0], val, False)
+        score, hits, count = predict(1, val)
+        check("loss", score, ref)
+        adaptive, ok, total = predict(2, val)
+        check("loss", adaptive, ref)
+    assert direct[1] == calls[1] > 0 and hits == count
+    print({"from_init_seed": seed, "device": device, "steps": 96,
+           "train_direct": direct, "train_calls": calls, "val_chunks": hits,
+           "bpb": score.item()/math.log(2), "errors": peaks,
+           "timed_steps": len(samples[0]), "full_ms": median(samples[0]),
+           "width7_ms": median(samples[1]), "adaptive_ms": median(samples[2]),
+           "adaptive_bpb": adaptive.item()/math.log(2), "widths": widths,
+           "adaptive_val": [ok, total]}, flush=True)
+    assert sum(widths.values()) == 96 and direct[2] == calls[2] and ok == total
+
+
 def run(seed, device="cpu"):
     torch.manual_seed(seed)
     if device == "cuda":
         torch.cuda.manual_seed_all(seed)
     a = LM().to(device).double()
+    train_from_init(a, seed, device)
     b = copy.deepcopy(a)
     opts = [torch.optim.AdamW(m.parameters(), lr=.01) for m in (a,b)]
     val = batch(9000, device=device)
@@ -145,12 +227,15 @@ def run(seed, device="cpu"):
         torch.testing.assert_close(u, v, atol=1e-8, rtol=0)
         peak[key] = max(peak[key], (u-v).detach().abs().max().item())
 
-    for step in range(32):
+    def paired_step(step):
+        nonlocal direct
         data = batch(8*step, device=device)
         for opt in opts:
             opt.zero_grad(set_to_none=True)
         left, _ = loss(a, data, False)
         right, ok = loss(b, data, True)
+        if not ok and direct == step:
+            print({'seed': seed, 'first_fallback_step': step + 1}, flush=True)
         direct += ok
         check('loss', left, right)
         left.backward()
@@ -161,6 +246,8 @@ def run(seed, device="cpu"):
             opt.step()
         for p,q in zip(a.parameters(), b.parameters()):
             check('weight', p, q)
+    for step in range(32):
+        paired_step(step)
     with torch.no_grad():
         ref, _ = loss(a, val, False)
         result, accepted = loss(b, val, True)
@@ -198,8 +285,128 @@ def run(seed, device="cpu"):
             stream_grad_error = max(
                 stream_grad_error, (full - chunked).abs().max().item())
     assert direct == 32 and accepted and after < before
-    print({"seed": seed, "params": sum(p.numel() for p in a.parameters()),
-           "direct": direct, "initial_bpb": before, "final_bpb": after,
+    # Fork the trained model and AdamW moments together, keeping parameter identity.
+    control, control_opt = copy.deepcopy((b, opts[1]))
+    assert all(u is v for u, v in zip(control.parameters(),
+                                      control_opt.param_groups[0]["params"]))
+    assert control_opt.param_groups[0]["lr"] == 0.01
+    control_fallbacks = []
+    audit = {"chunks": 0, "direct": 0, "batches": 0, "logits": 0., "grad": 0., "loss": 0.}
+
+    candidate, candidate_opt = copy.deepcopy((control, control_opt))
+    trajectory = {"chunks": 0, "direct": 0, "logits": 0., "updates": 0,
+                  "weight": 0., "moment": 0., "gradient": 0.}
+
+    def compare_track(key, left, right):
+        torch.testing.assert_close(left, right, atol=1e-8, rtol=0)
+        error = (left.detach() - right.detach()).abs().max().item()
+        trajectory[key] = max(trajectory[key], error)
+
+    def streamed_control(data, control=control, audit=audit):
+        state = None
+        outputs = []
+        for part in data[:-1].split(7):
+            out, flag, state, _ = control(part, True, state)
+            outputs.append(out)
+            audit["chunks"] += 1
+            audit["direct"] += flag
+        logits = torch.cat(outputs)
+        with torch.no_grad():
+            serial_logits, _, terminal, _ = control(data[:-1], False)
+            torch.testing.assert_close(logits, serial_logits, atol=1e-9, rtol=0)
+            torch.testing.assert_close(state, terminal, atol=1e-9, rtol=0)
+            audit["logits"] = max(audit["logits"], (logits-serial_logits).abs().max().item())
+        return nn.functional.cross_entropy(logits.flatten(0, 1), data[1:].flatten())
+
+    # Keep the original step-32 regression, then continue the same optimizers.
+    # Matched lower LR for the extension only. Preserve the original 32 updates.
+    for opt in opts:
+        for group in opt.param_groups:
+            group['lr'] = 0.001
+    for step in range(32, 96):
+        paired_step(step)
+        control_opt.zero_grad(set_to_none=True)
+        sample = batch(8*step, device=device)
+        objective, ok = loss(control, sample, True)
+        streamed_loss = streamed_control(sample)
+        torch.testing.assert_close(streamed_loss, objective, atol=1e-9, rtol=0)
+        audit["loss"] = max(audit["loss"], abs(streamed_loss.item() - objective.item()))
+        probe_grads = torch.autograd.grad(streamed_loss, tuple(control.parameters()))
+        if not ok:
+            control_fallbacks.append(step + 1)
+        assert torch.isfinite(objective)
+        objective.backward()
+        assert all(p.grad is not None and torch.isfinite(p.grad).all()
+                   for p in control.parameters())
+        for param, grad in zip(control.parameters(), probe_grads):
+            torch.testing.assert_close(param.grad, grad, atol=1e-8, rtol=0)
+            audit["grad"] = max(audit["grad"], (param.grad-grad).abs().max().item())
+        audit["batches"] += 1
+        candidate_opt.zero_grad(set_to_none=True)
+        independent = streamed_control(sample, candidate, trajectory)
+        torch.testing.assert_close(independent, objective, atol=1e-9, rtol=0)
+        independent.backward()
+        for left, right in zip(control.parameters(), candidate.parameters()):
+            compare_track("gradient", left.grad, right.grad)
+        control_opt.step()
+        candidate_opt.step()
+        trajectory["updates"] += 1
+        for left, right in zip(control.parameters(), candidate.parameters()):
+            compare_track("weight", left, right)
+            original = control_opt.state[left]
+            chunked = candidate_opt.state[right]
+            assert original["step"].item() == chunked["step"].item() == step + 1
+            for name in ("exp_avg", "exp_avg_sq"):
+                compare_track("moment", original[name], chunked[name])
+    with torch.no_grad():
+        serial, _ = loss(a, val, False)
+        final, final_direct = loss(b, val, True)
+        check("loss", serial, final)
+        final_bpb = final.item() / math.log(2)
+        unchanged, control_direct = loss(control, val, True)
+        unchanged_ref, _ = loss(control, val, False)
+        assert torch.isfinite(unchanged)
+        torch.testing.assert_close(unchanged, unchanged_ref, atol=1e-8, rtol=0)
+        candidate_val = streamed_control(val, candidate, trajectory)
+        torch.testing.assert_close(candidate_val, unchanged_ref, atol=1e-9, rtol=0)
+        assert trajectory["updates"] == 64
+        assert trajectory["direct"] == trajectory["chunks"] > 0
+        print({"seed": seed, "independent_adamw": trajectory,
+               "candidate_bpb": candidate_val.item()/math.log(2)}, flush=True)
+        streamed_val = streamed_control(val)
+        torch.testing.assert_close(streamed_val, unchanged_ref, atol=1e-9, rtol=0)
+        print({"seed": seed, "width7_audit": audit, "full_fallbacks": len(control_fallbacks),
+               "streamed_validation_bpb": streamed_val.item()/math.log(2)}, flush=True)
+        assert audit["batches"] == 64 and audit["direct"] == audit["chunks"] > 0
+        control_bpb = unchanged.item() / math.log(2)
+        print({"seed": seed, "fork_step": 32, "control_lr": 0.01,
+               "control_fallback_steps": control_fallbacks,
+               "control_validation_direct": control_direct,
+               "control_bpb": control_bpb, "decayed_minus_control_bpb": final_bpb - control_bpb,
+               "control_passes_original_gate": bool(not control_fallbacks and control_direct
+                                                    and control_bpb < before)}, flush=True)
+        print({"seed": seed, "train_direct": direct, "validation_direct": final_direct,
+               "initial_bpb": before, "step32_bpb": after, "step96_bpb": final_bpb,
+               "extension_lr": 0.001, "peak": peak}, flush=True)
+        assert direct == 96, (seed, "training direct", direct)
+        assert final_direct == 1, (seed, "validation fallback")
+        assert final_bpb < before, (seed, "heldout BPB", before, final_bpb)
+        # Compare irregular streaming boundaries against the serial oracle.
+        oracle, _, terminal, _ = a(tokens, False)
+        state = None
+        pieces = []
+        for part in tokens.split([1, 3, 0, 11, len(tokens) - 15]):
+            out, flag, state, _ = b(part, True, state)
+            assert flag == int(len(part) > 0)
+            pieces.append(out)
+        streamed = torch.cat(pieces)
+        torch.testing.assert_close(streamed, oracle, atol=1e-9, rtol=0)
+        torch.testing.assert_close(state, terminal, atol=1e-9, rtol=0)
+        stream_error = (streamed - oracle).abs().max().item()
+    print({"seed": seed, "paired_steps": 96, "step32_bpb": after,
+           "step96_stream_error": stream_error,
+           "params": sum(p.numel() for p in a.parameters()),
+           "direct": direct, "initial_bpb": before, "final_bpb": final_bpb,
            "stream_grad_error": stream_grad_error, "peak": peak})
 
 
