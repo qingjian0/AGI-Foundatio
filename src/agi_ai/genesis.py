@@ -7,7 +7,7 @@ from torch.nn import functional as F
 
 
 class Genesis(nn.Module):
-    def __init__(self, input_dim=4, width=32, memory_dim=16, local=True, nonlinear=False):
+    def __init__(self, input_dim=4, width=32, memory_dim=16, local=True, nonlinear=False, hybrid=False):
         super().__init__()
         self.cell = nn.GRUCell(input_dim + 2, width)
         self.key = nn.Linear(input_dim, memory_dim, bias=False)
@@ -17,6 +17,10 @@ class Genesis(nn.Module):
                 nn.Linear(input_dim, memory_dim), nn.SiLU(),
                 nn.Linear(memory_dim, memory_dim, bias=False),
             )
+        self.hybrid = hybrid
+        if hybrid:
+            self.direct_key = nn.Linear(input_dim, memory_dim, bias=False)
+            self.mix = nn.Linear(width + input_dim, 1)
         self.head = nn.Linear(width + input_dim, 1)
         self.gate = nn.Parameter(torch.tensor(0.0))
         self.width, self.memory_dim, self.local = width, memory_dim, local
@@ -35,6 +39,10 @@ class Genesis(nn.Module):
         for i in range(t):
             q = x[:, i]
             k = F.normalize(self.key(q), dim=-1)
+            if self.hybrid:
+                a = self.mix(torch.cat((h, q), -1)).sigmoid()
+                direct = F.normalize(self.direct_key(q), dim=-1)
+                k = F.normalize(a * k + (1 - a) * direct, dim=-1)
             read = (m * k).sum(-1, keepdim=True)
             pred = self.head(torch.cat((h, q), -1))
             if self.local:
