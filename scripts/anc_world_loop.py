@@ -5,8 +5,8 @@ from pathlib import Path
 
 import torch
 
-from agi_ai.anc_evidence_bank import ANCEvidenceBank, answer_with_evidence
-from agi_ai.anc_omega import ANCOmegaModel
+from agi_ai.anc_evidence_bank import ANCEvidenceBank
+from anc_rule_probe import build_model, logits
 from agi_ai.belief_state import build_gridworld_belief_filter
 from agi_ai.world_model import ACTIONS, GridWorld, TabularWorldModel, WorldSpec
 
@@ -15,8 +15,18 @@ def tokens(text):
     return torch.tensor([list(text.encode())])
 
 
+def features(models, ids):
+    # Each core gets equal weight. Keep all 256 byte scores for retrieval.
+    return torch.stack([logits(m, ids)[0].float() for m in models])
+
+
+def address(values):
+    # Endpoint and mean are observable proxies, not native recurrent state.
+    return (values.mean(1).flatten(), values[:, -1].flatten(), values[:, 0].flatten())
+
+
 @torch.inference_mode()
-def episode(model, mode, wall, limit):
+def episode(models, mode, wall, limit):
     goal = (2, 2)
     world = GridWorld(WorldSpec(3, 3, static_obstacles=frozenset([wall]), goal_position=goal))
     belief = build_gridworld_belief_filter(world)
@@ -30,13 +40,16 @@ def episode(model, mode, wall, limit):
         actions = ACTIONS[:4]
         hits = []
         if mode != "plain":
+            values = features(models, query)
             if len(memory) and mode == "replay":
-                answer = answer_with_evidence(model, memory, query, top_k=1)
-                scores = answer.logits[0, -1]
-                hits = [h.position for h in answer.hits]
-            else:
-                scores = model(query)[0, -1]
-            actions = tuple(sorted(actions, key=lambda a: -float(scores[ord(a[0])])))
+                selected = memory.retrieve(*address(values), top_k=1)
+                hits = [hit.position for hit in selected]
+                prefix = memory.replay_tokens(selected, separator_byte=10)
+                values = features(models, torch.cat((prefix, query[0]))[None])
+            indices = [ord(a[0]) for a in actions]
+            votes = values[:, -1, indices].softmax(-1).mean(0).tolist()
+            actions = tuple(a for _, a in sorted(zip(votes, actions, strict=True),
+                                                 key=lambda item: -item[0]))
         action = learned.choose_exploration_action(estimate, actions)
         transition = world.step(state, action)
         belief.update(action, transition.observation)
@@ -45,9 +58,7 @@ def episode(model, mode, wall, limit):
         trace.append([step, action, state.position, confidence, hits])
         if mode == "replay":
             note = tokens(f"{estimate.x},{estimate.y}>{action[0]}>{state.x},{state.y}")
-            _, native, features = model(note, return_state=True, return_features=True)
-            memory.write(note[0], features[0].mean(0), native.fast_memory[-1][0].flatten(),
-                         native.slow_memory[-1][0].flatten(), position=step)
+            memory.write(note[0], *address(features(models, note)), position=step)
         if transition.done:
             break
     route = learned.plan(start, goal)
@@ -63,23 +74,42 @@ def main():
     parser.add_argument("weights", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--limit", type=int, default=96)
+    parser.add_argument("--require-all", action="store_true")
     args = parser.parse_args()
     torch.set_num_threads(1)
+    groups = {}
+    for path in sorted(args.weights.rglob("anc-*.pt")):
+        ckpt = torch.load(path, map_location="cpu", weights_only=True)
+        spec = ckpt["spec"]
+        family = "omega" if spec["family"] == "anc_omega" else spec["family"]
+        if family not in ("omega", "scalable", "stable", "ridge"):
+            parser.error(f"unsupported family {family}")
+        model, expected = build_model(family)
+        if expected != spec:
+            parser.error(f"configuration mismatch in {path}")
+        model.load_state_dict(ckpt["weights"], strict=True)
+        group = groups.setdefault(ckpt["seed"], {})
+        if family in group:
+            parser.error(f"duplicate checkpoint {path}")
+        group[family] = model.eval()
+    if not groups:
+        parser.error("missing ANC checkpoints")
+    if args.require_all and (set(groups) != {17, 29, 43} or any(len(g) != 4 for g in groups.values())):
+        parser.error("expected four families for each of seeds 17, 29, 43")
     with args.out.open("x", encoding="utf-8") as out:
-        for path in sorted(args.weights.glob("anc-*.pt")) or [None]:
-            if path is None:
-                parser.error("missing ANC-Omega checkpoints")
-            ckpt = torch.load(path, map_location="cpu", weights_only=True)
-            model = ANCOmegaModel(ckpt["spec"]).eval()
-            model.load_state_dict(ckpt["weights"], strict=True)
-            for mode in ("plain", "direct", "replay"):
-                rows = [episode(model, mode, wall, args.limit)
-                        for wall in ((1, 0), (0, 1), (1, 1), (2, 1), (1, 2))]
-                for row in rows:
-                    row["seed"] = ckpt["seed"]
-                    print(json.dumps(row), file=out)
-                print("GRID", path.name, mode, sum(r["verified"] for r in rows),
-                      sum(r["steps"] for r in rows), flush=True)
+        for seed, group in groups.items():
+            variants = [(key, [value]) for key, value in group.items()]
+            if len(group) == 4:
+                variants.append(("ensemble", list(group.values())))
+            for family, models in variants:
+                for mode in ("plain", "direct", "replay"):
+                    rows = [episode(models, mode, wall, args.limit)
+                            for wall in ((1, 0), (0, 1), (1, 1), (2, 1), (1, 2))]
+                    for row in rows:
+                        row.update(seed=seed, family=family, address="logits-v1")
+                        print(json.dumps(row), file=out)
+                    print("GRID", family, seed, mode, sum(r["verified"] for r in rows),
+                          sum(r["steps"] for r in rows), flush=True)
 
 
 if __name__ == "__main__":
