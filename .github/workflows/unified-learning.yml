@@ -14,13 +14,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Inventory remote branches by ancestry
+        shell: bash
+        run: |
+          mkdir runs
+          python - <<'PY'
+          import json, subprocess
+          def refs(*opts):
+              args = ['git','for-each-ref',*opts,'--format=%(refname:short) %(objectname)','refs/remotes/origin']
+              return dict(line.split() for line in subprocess.check_output(args,text=True).splitlines())
+          merged = refs('--merged=HEAD')
+          branches = refs()
+          rows = [dict(branch=k[7:],sha=v,in_main=k in merged) for k,v in branches.items()
+                  if k.startswith('origin/') and k not in ('origin/HEAD','origin/main')]
+          print('BRANCHES',len(rows),'IN_MAIN',sum(r['in_main'] for r in rows))
+          with open('runs/branches.json','w') as out:
+              json.dump(rows,out,indent=2)
+          PY
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
       - run: pip install numpy
       - run: |
-          mkdir runs
           python scripts/research_routes.py --inventory runs/prs.json
           for seed in 17 29 43
           do
