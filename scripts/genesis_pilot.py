@@ -8,10 +8,11 @@ import torch
 from agi_ai.genesis import Genesis
 
 
-def batch(g, n=32):
+def batch(g, n=32, family="linear"):
     w = torch.randn(n, 4, 1, generator=g)
     x = torch.randn(n, 16, 4, generator=g)
-    y = x @ w
+    features = x if family == "linear" else x.square() - 1
+    y = features @ w
     mask = torch.zeros_like(y, dtype=torch.bool)
     mask[:, :8] = True
     return x, y, mask
@@ -35,14 +36,14 @@ def checks():
     assert all(torch.isfinite(v.grad).all() for v in model.parameters() if v.grad is not None)
 
 
-def run(seed, local, steps):
+def run(seed, local, steps, family="linear"):
     torch.manual_seed(seed)
     model = Genesis(local=local)
     opt = torch.optim.AdamW(model.parameters(), lr=0.003)
     g = torch.Generator().manual_seed(seed)
     start = time.perf_counter()
     for _ in range(steps):
-        x, y, mask = batch(g)
+        x, y, mask = batch(g, family=family)
         p, _ = model(x, y, mask)
         loss = (p[:, 8:] - y[:, 8:]).square().mean()
         opt.zero_grad()
@@ -50,15 +51,15 @@ def run(seed, local, steps):
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
     with torch.no_grad():
-        x, y, mask = batch(torch.Generator().manual_seed(100000 + seed), 256)
+        x, y, mask = batch(torch.Generator().manual_seed(100000 + seed), 256, family=family)
         p, _ = model(x, y, mask)
         mse = (p[:, 8:] - y[:, 8:]).square().mean().item()
-        oracle = x[:, 8:] @ (torch.linalg.pinv(x[:, :8]) @ y[:, :8])
+        features = x if family == "linear" else x.square() - 1
+        oracle = features[:, 8:] @ (torch.linalg.pinv(features[:, :8]) @ y[:, :8])
         oracle_mse = (oracle - y[:, 8:]).square().mean().item()
-    return {"seed": seed, "local": local, "steps": steps, "mse": mse,
+    return {"family": family, "seed": seed, "local": local, "steps": steps, "mse": mse,
             "oracle_mse": oracle_mse, "parameters": sum(p.numel() for p in model.parameters()),
             "seconds": time.perf_counter()-start}
-
 
 
 def recursive_baseline(seed):
@@ -95,5 +96,6 @@ if __name__ == "__main__":
     torch.set_num_threads(1)
     checks()
     print(json.dumps({"checks": "passed", "results": [
-        run(s, local, args.steps) for s in (17, 29, 43) for local in (False, True)
+        run(s, local, args.steps, family)
+        for family in ("linear", "quadratic") for s in (17, 29, 43) for local in (False, True)
     ], "recursive_baselines": [recursive_baseline(s) for s in (17, 29, 43)]}, indent=2))
