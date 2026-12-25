@@ -25,6 +25,7 @@ MANIFEST = ROOT / "experiments/architecture-search/agi-100m-anc-omega-reference-
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
+import agi_ai.anc_omega as anc_omega_module
 from agi_ai.anc_omega import (
     bounded_recurrent_weight,
     grouped_tanh_scan,
@@ -58,6 +59,84 @@ def _median_time(
     return statistics.median(timings), last, timings
 
 
+def _newton_with_iteration_count(
+    x: Tensor, weight: Tensor, initial_state: Tensor, *, budget: int,
+) -> tuple[tuple[Tensor, bool], int]:
+    """Run production Newton while counting top-level affine-prefix updates.
+
+    The temporary prefix wrapper is safe here because this benchmark is strictly
+    sequential. Recursive calls are excluded from the counter.
+    """
+    original_prefix = anc_omega_module._prefix
+    depth = 0
+    updates = 0
+
+    def tracked_prefix(a: Tensor, b: Tensor) -> tuple[Tensor, Tensor]:
+        nonlocal depth, updates
+        if depth == 0:
+            updates += 1
+        depth += 1
+        try:
+            return original_prefix(a, b)
+        finally:
+            depth -= 1
+
+    anc_omega_module._prefix = tracked_prefix
+    try:
+        output = newton_states(x, weight, initial_state, budget=budget)
+    finally:
+        anc_omega_module._prefix = original_prefix
+    return output, updates
+
+
+def _benchmark_budget(
+    x: Tensor,
+    weight: Tensor,
+    initial_state: Tensor,
+    *,
+    budget: int,
+    serial_state: Tensor,
+    warmup: int,
+    repeats: int,
+) -> dict[str, Any]:
+    update_counts: list[int] = []
+    acceptance_flags: list[bool] = []
+
+    def run_once() -> tuple[Tensor, bool]:
+        (state, accepted), updates = _newton_with_iteration_count(
+            x, weight, initial_state, budget=budget,
+        )
+        update_counts.append(updates)
+        acceptance_flags.append(bool(accepted))
+        return state, accepted
+
+    median, output, samples = _median_time(
+        run_once, device=x.device, warmup=warmup, repeats=repeats,
+    )
+    state, accepted = output
+    timed_updates = update_counts[-repeats:]
+    timed_acceptances = acceptance_flags[-repeats:]
+    accepted_all = len(timed_acceptances) == repeats and all(timed_acceptances)
+    accepted_last = bool(timed_acceptances[-1]) if timed_acceptances else False
+    state_error = (
+        float((state - serial_state).abs().max()) if accepted_all else None
+    )
+    return {
+        "budget": budget,
+        "accepted_last_run": accepted_last,
+        "accepted_all_timed_runs": accepted_all,
+        "serial_fallback_observed": not accepted_all,
+        "affine_prefix_updates_per_timed_run": timed_updates,
+        "affine_prefix_updates_median": (
+            float(statistics.median(timed_updates)) if timed_updates else None
+        ),
+        "median_seconds": median,
+        "tokens_per_second": x.shape[1] / max(median, 1e-12),
+        "samples_seconds": samples,
+        "max_state_abs_error_when_accepted": state_error,
+    }
+
+
 def benchmark_pair(
     x: Tensor,
     weight: Tensor,
@@ -66,8 +145,9 @@ def benchmark_pair(
     budget: int = 5,
     warmup: int = 1,
     repeats: int = 3,
+    budget_sweep: tuple[int, ...] = (),
 ) -> dict[str, Any]:
-    """Compare exact serial recurrence with the existing Newton affine scan."""
+    """Compare exact serial recurrence and sweep low-budget Newton convergence."""
     if x.ndim != 4 or weight.ndim != 3 or initial_state.ndim != 3:
         raise ValueError("expected x=[B,T,G,D], weight=[G,D,D], state=[B,G,D]")
     if x.shape[0] != initial_state.shape[0] or x.shape[2:] != initial_state.shape[1:]:
@@ -76,6 +156,8 @@ def benchmark_pair(
         raise ValueError("recurrent weight shape does not match grouped state")
     if budget < 1:
         raise ValueError("Newton budget must be positive")
+    if any(value < 1 for value in budget_sweep):
+        raise ValueError("all Newton sweep budgets must be positive")
     device = x.device
 
     serial_median, serial_state, serial_samples = _median_time(
@@ -91,6 +173,13 @@ def benchmark_pair(
     torch.testing.assert_close(newton_state, serial_state, rtol=2e-5, atol=2e-5)
     tokens = x.shape[1]
     rho = float(weight.abs().sum(dim=-1).amax())
+    sweep = [
+        _benchmark_budget(
+            x, weight, initial_state, budget=sweep_budget,
+            serial_state=serial_state, warmup=warmup, repeats=repeats,
+        )
+        for sweep_budget in budget_sweep
+    ]
     return {
         "sequence_length": tokens,
         "batch_size": x.shape[0],
@@ -107,6 +196,7 @@ def benchmark_pair(
         "serial_samples_seconds": serial_samples,
         "newton_scan_samples_seconds": newton_samples,
         "max_state_abs_error": max_abs_error,
+        "newton_budget_sweep": sweep,
         "speedup_scope": "single_grouped_tanh_recurrent_layer_forward_only",
     }
 
@@ -120,6 +210,7 @@ def run(
     warmup: int = 1,
     repeats: int = 3,
     newton_budget: int = 5,
+    newton_budgets: tuple[int, ...] = (1, 2, 3),
 ) -> dict[str, Any]:
     if seed < 0 or not sequence_lengths or any(length < 1 for length in sequence_lengths):
         raise ValueError("seed and sequence lengths must be nonnegative/positive")
@@ -170,6 +261,7 @@ def run(
             state = torch.zeros(1, config.groups, config.group_dim, device=device)
             result = benchmark_pair(
                 x, weight, state, budget=newton_budget, warmup=warmup, repeats=repeats,
+                budget_sweep=newton_budgets,
             )
             result["layer_index"] = layer_index
             result["seed"] = seed
@@ -201,6 +293,7 @@ def run(
         "warmup_runs": warmup,
         "timed_repeats": repeats,
         "newton_budget": newton_budget,
+        "newton_budget_sweep": list(newton_budgets),
         "wall_seconds": time.perf_counter() - started,
         "process_peak_rss_bytes": peak_rss_bytes,
         "cuda_peak_allocated_bytes": (
@@ -222,13 +315,15 @@ def main() -> None:
     parser.add_argument("--warmup", type=int, default=1)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--newton-budget", type=int, default=5)
+    parser.add_argument("--newton-budgets", default="1,2,3")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     lengths = tuple(int(value) for value in args.sequence_lengths.split(",") if value)
+    budgets = tuple(int(value) for value in args.newton_budgets.split(",") if value)
     report = run(
         seed=args.seed, sequence_lengths=lengths, device_name=args.device,
         threads=args.threads, warmup=args.warmup, repeats=args.repeats,
-        newton_budget=args.newton_budget,
+        newton_budget=args.newton_budget, newton_budgets=budgets,
     )
     payload = json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)
     if args.output is not None:
