@@ -1,0 +1,120 @@
+"""Joint route imitation and frozen transfer across byte models and KV memory."""
+import argparse
+import json
+from pathlib import Path
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from agi_ai.explicit_kv_memory_v5_2 import ExplicitKVMemorySequenceModel
+from agi_ai.foundation import FoundationModel
+from agi_ai.foundation_memory import FoundationMemoryModel
+from agi_ai.world_model import GridWorld, WorldSpec
+from anc_rule_probe import build_model, logits
+from anc_world_loop import episode, tokens
+
+TRAIN = ((1, 0), (0, 1), (1, 1))
+TRANSFER = ((2, 1), (1, 2), (0, 2), (2, 0))
+
+
+class Collective(nn.Module):
+    def __init__(self, names):
+        super().__init__()
+        self.cores = nn.ModuleDict()
+        for name in names:
+            if name == "a":
+                self.cores[name] = FoundationModel()
+            elif name == "b":
+                self.cores[name] = FoundationMemoryModel()
+            elif name != "c":
+                self.cores[name] = build_model(name)[0]
+        self.kv = ExplicitKVMemorySequenceModel() if "c" in names else None
+        self.mix = nn.Parameter(torch.zeros(len(names)))
+        self.examples = []
+
+    def forward(self, ids):
+        outputs = [logits(m, ids) for m in self.cores.values()]
+        if self.kv is not None:
+            bank = self.kv.empty_memory(len(ids), ids.device)
+            for key, value in self.examples:
+                bank = self.kv.write(bank, key.expand(len(ids), -1), value.expand(len(ids), -1))
+            scores, _ = self.kv.read(bank, ids[:, -4:])
+            outputs.append(scores[:, None].expand(-1, ids.size(1), -1))
+        return (torch.stack(outputs) * self.mix.softmax(0)[:, None, None, None]).sum(0)
+
+
+def experience(row):
+    world = GridWorld(WorldSpec(3, 3, static_obstacles=frozenset([row["wall"]]),
+                                goal_position=(2, 2)))
+    state = world.initial_state()
+    for move in row["route"]:
+        yield tokens(f"{state.x},{state.y}>"), tokens(move[0])
+        state = world.step(state, move).next_state
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cores", nargs="+", default=["omega", "scalable", "stable", "ridge",
+                                                      "a", "b", "c"],
+                        choices=["omega", "scalable", "stable", "ridge", "a", "b", "c"])
+    parser.add_argument("--seed", type=int, default=17)
+    parser.add_argument("--steps", type=int, default=20)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--packed", action="store_true")
+    parser.add_argument("--advisor", type=Path, help="Optional local chat model")
+    args = parser.parse_args()
+    if len(set(args.cores)) != len(args.cores) or args.steps < 1:
+        parser.error("use unique cores and positive steps")
+    args.out.mkdir(parents=True, exist_ok=False)
+    torch.set_num_threads(1)
+    torch.manual_seed(args.seed)
+    system = Collective(args.cores)
+    optimizer = torch.optim.AdamW(system.parameters(), lr=0.001)
+    advisor = None
+    if args.advisor:
+        from feedback_pilot import local_model
+
+        generate = local_model(args.advisor)
+
+        def advise(state, actions, trace):
+            prompt = (f"Grid x,y in 0..2. Goal 2,2. Position {state.position}. "
+                      f"Recent actions and outcomes {trace[-4:]}. Choose U D L R.")
+            raw, _, _ = generate([{"role": "user", "content": prompt}],
+                                 [a[0] for a in actions])
+            return tuple(sorted(actions, key=lambda a: a[0] != raw.strip()))
+
+        advisor = advise
+    with (args.out / "episodes.jsonl").open("x") as log:
+        def play(wall, mode, phase):
+            row = episode([system.eval()], mode, wall, 96, adaptive=mode == "replay",
+                          packed=args.packed, advisor=advisor)
+            row["phase"] = phase
+            print(json.dumps(row), file=log, flush=True)
+            return row
+
+        for wall in TRAIN:
+            row = play(wall, "replay", "learn")
+            if not row["verified"]:
+                raise RuntimeError("unverified trajectory")
+            system.examples.extend(experience(row))
+            x, y = zip(*system.examples, strict=True)
+            system.train()
+            for _ in range(args.steps):
+                optimizer.zero_grad(set_to_none=True)
+                loss = F.cross_entropy(system(torch.cat(x))[:, -1], torch.cat(y).flatten())
+                loss.backward()
+                nn.utils.clip_grad_norm_(system.parameters(), 1.0, error_if_nonfinite=True)
+                optimizer.step()
+            print("LEARN", wall, len(x), loss.item(), flush=True)
+        torch.save({"weights": system.state_dict(), "examples": system.examples,
+                    "cores": args.cores, "seed": args.seed}, args.out / "joint.pt")
+        for mode in ("plain", "direct", "replay"):
+            rows = [play(wall, mode, "transfer") for wall in TRANSFER]
+            print("TRANSFER", mode, sum(r["verified"] for r in rows),
+                  sum(r["steps"] for r in rows), sum(r["indexed"] for r in rows),
+                  sum(len(r["alarms"]) for r in rows), flush=True)
+
+
+if __name__ == "__main__":
+    main()
