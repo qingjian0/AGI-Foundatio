@@ -9,6 +9,7 @@ from anc_world_loop import episode, tokens
 from torch import nn
 from torch.nn import functional as F
 
+from agi_ai.active_exploration import score_experiments
 from agi_ai.explicit_kv_memory_v5_2 import ExplicitKVMemorySequenceModel
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
@@ -33,6 +34,15 @@ class Collective(nn.Module):
         self.mix = nn.Parameter(torch.zeros(len(names)))
         self.examples = []
 
+    def sequence_loss(self, inputs, labels):
+        bank = self.kv.empty_memory(len(inputs), inputs.device)
+        for key, value in self.examples:
+            bank = self.kv.write(bank, key.expand(len(inputs), -1), value.expand(len(inputs), -1))
+        initial, _ = self.kv.retrieve(bank, inputs)
+        eos = torch.zeros_like(labels)
+        pred = self.kv.decode_teacher_forced(initial, torch.cat((eos, labels), 1))
+        return F.cross_entropy(pred.flatten(0, 1), torch.cat((labels, eos), 1).flatten())
+
     def forward(self, ids):
         outputs = [logits(m, ids) for m in self.cores.values()]
         if self.kv is not None:
@@ -53,6 +63,36 @@ def experience(row):
         state = world.step(state, move).next_state
 
 
+def information_policy(state, actions, trace):
+    # Infer a single unknown wall from past moves only.
+    offsets = {"UP": (0, -1), "DOWN": (0, 1), "LEFT": (-1, 0), "RIGHT": (1, 0)}
+
+    def target(pos, move):
+        dx, dy = offsets[move]
+        return pos[0] + dx, pos[1] + dy
+
+    possible = set(TRAIN + TRANSFER)
+    pos = (0, 0)
+    for _, move, after, *_ in trace:
+        cell = target(pos, move)
+        if cell in possible:
+            if after == pos:
+                possible.intersection_update([cell])
+            else:
+                possible.discard(cell)
+        pos = after
+    if len(possible) < 2:
+        return actions
+    prior = {cell: 1 / len(possible) for cell in possible}
+    probes = {}
+    for action in actions:
+        dst = target(state.position, action)
+        probes[action] = {hit: {c: float((dst == c) == hit) for c in possible}
+                          for hit in (False, True)}
+    gains = {s.action: s.utility for s in score_experiments(prior, probes)}
+    return tuple(sorted(actions, key=lambda a: -gains[a]))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cores", nargs="+", default=["omega", "scalable", "stable", "ridge",
@@ -63,6 +103,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--packed", action="store_true")
     parser.add_argument("--advisor", type=Path, help="Optional local chat model")
+    parser.add_argument("--resume", type=Path)
+    parser.add_argument("--passive", action="store_true")
     args = parser.parse_args()
     if len(set(args.cores)) != len(args.cores) or args.steps < 1:
         parser.error("use unique cores and positive steps")
@@ -71,7 +113,17 @@ def main():
     torch.manual_seed(args.seed)
     system = Collective(args.cores)
     optimizer = torch.optim.AdamW(system.parameters(), lr=0.001)
-    advisor = None
+    rounds = 0
+    if args.resume:
+        saved = torch.load(args.resume, weights_only=True, map_location="cpu")
+        if saved["cores"] != args.cores or saved["seed"] != args.seed:
+            parser.error("resume requires the original core order and seed")
+        system.load_state_dict(saved["weights"], strict=True)
+        system.examples = saved["examples"]
+        optimizer.load_state_dict(saved["optimizer"])
+        torch.set_rng_state(saved["rng"])
+        rounds = saved["rounds"]
+    advisor = None if args.passive else information_policy
     if args.advisor:
         from feedback_pilot import local_model
 
@@ -82,7 +134,8 @@ def main():
                       f"Recent actions and outcomes {trace[-4:]}. Choose U D L R.")
             raw, _, _ = generate([{"role": "user", "content": prompt}],
                                  [a[0] for a in actions])
-            return tuple(sorted(actions, key=lambda a: a[0] != raw.strip()))
+            ranked = tuple(sorted(actions, key=lambda a: a[0] != raw.strip()))
+            return ranked if args.passive else information_policy(state, ranked, trace)
 
         advisor = advise
     with (args.out / "episodes.jsonl").open("x") as log:
@@ -103,12 +156,15 @@ def main():
             for _ in range(args.steps):
                 optimizer.zero_grad(set_to_none=True)
                 loss = F.cross_entropy(system(torch.cat(x))[:, -1], torch.cat(y).flatten())
+                if system.kv is not None:
+                    loss = loss + 0.1 * system.sequence_loss(torch.cat(x), torch.cat(y))
                 loss.backward()
                 nn.utils.clip_grad_norm_(system.parameters(), 1.0, error_if_nonfinite=True)
                 optimizer.step()
             print("LEARN", wall, len(x), loss.item(), flush=True)
         torch.save({"weights": system.state_dict(), "examples": system.examples,
-                    "cores": args.cores, "seed": args.seed}, args.out / "joint.pt")
+                    "optimizer": optimizer.state_dict(), "rng": torch.get_rng_state(),
+                    "rounds": rounds + 1, "cores": args.cores, "seed": args.seed}, args.out / "joint.pt")
         for mode in ("plain", "direct", "replay"):
             rows = [play(wall, mode, "transfer") for wall in TRANSFER]
             print("TRANSFER", mode, sum(r["verified"] for r in rows),
