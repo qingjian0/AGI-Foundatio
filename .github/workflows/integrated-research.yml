@@ -1,0 +1,49 @@
+name: Integrated research inventory and ANC
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/integrated-research.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          pip install ruff
+          mkdir output
+          git rev-parse HEAD HEAD^{tree} > output/base
+          ruff check --fix --exit-zero .
+          ruff format $(git diff --name-only) >/dev/null
+          ruff check --exit-zero --output-format concise . > output/remaining
+          git diff --name-only | xargs -r cp --parents -t output/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-review
+          path: output/
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [omega, scalable, stable, ridge]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy
+      - shell: bash
+        run: PYTHONPATH=src python scripts/anc_rule_probe.py --family ${{ matrix.family }} | tee metrics.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anc-${{ matrix.family }}
+          path: |
+            metrics.txt
+            anc-*.pt
