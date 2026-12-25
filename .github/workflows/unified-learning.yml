@@ -20,10 +20,14 @@ jobs:
       - run: pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
       - run: pip install numpy
       - run: |
+          mkdir runs
+          python scripts/research_routes.py --inventory runs/prs.json
           for seed in 17 29 43
           do
-            PYTHONPATH=src python scripts/unified_learning.py --seed "$seed" --packed --out "runs/$seed"
+            python scripts/research_routes.py --joint --record "runs/$seed.json" --args --seed "$seed" --packed --out "runs/$seed"
           done
+          python scripts/research_routes.py --joint --record runs/resume.json --args --seed 17 --packed --resume runs/17/joint.pt --out runs/resume
+          python scripts/research_routes.py --joint --record runs/passive.json --args --seed 17 --packed --passive --out runs/passive
       - uses: actions/upload-artifact@v4
         if: always()
         with:
