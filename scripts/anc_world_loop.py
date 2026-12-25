@@ -4,12 +4,12 @@ import json
 from pathlib import Path
 
 import torch
+from anc_rule_probe import build_model, logits
 
 from agi_ai.active_exploration import CUSUM
 from agi_ai.anc_evidence_bank import ANCEvidenceBank
 from agi_ai.belief_state import build_gridworld_belief_filter
 from agi_ai.world_model import ACTIONS, GridWorld, TabularWorldModel, WorldSpec
-from anc_rule_probe import build_model, logits
 
 
 def tokens(text):
