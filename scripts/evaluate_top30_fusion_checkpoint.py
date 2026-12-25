@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import itertools
+
 import torch
 
 from agi_ai.fact_slot_fusion import FactSlotFusionModel, build_fusion_batch
@@ -26,7 +28,6 @@ from scripts.top30_retrieval_dataset_v2 import (
     manifest_sha256,
     parse_prompt,
 )
-import itertools
 
 
 def _prompt_batch(examples: list[RetrievalExample], device: torch.device) -> dict[str, Any]:

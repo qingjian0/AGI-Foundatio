@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "default_workload": "io",
+  "worker_counts": [1, 2, 4, 8],
+  "tasks": 40,
+  "warmups": 1,
+  "repeats": 5,
+  "io_delay_seconds": 0.005,
+  "cpu_hash_rounds": 1000,
+  "interpretation": {
+    "io": "Use for thread-pool I/O concurrency comparisons.",
+    "cpu": "Use as a GIL-sensitive Python CPU workload, not as a general CPU benchmark.",
+    "remote_apis": "Measure separately with provider-specific rate limits and retry policy."
+  }
+}

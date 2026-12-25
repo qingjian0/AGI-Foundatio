@@ -1,0 +1,92 @@
+{
+  "schema_version": "agi-corpus-source-url-policy-v1",
+  "policy_version": "1.0.0",
+  "description": "Fail-closed URL provenance policy for active corpus allocations.",
+  "sources": {
+    "fineweb2_mandarin": {
+      "mode": "public_web_url",
+      "require_url": true
+    },
+    "fineweb2_cantonese": {
+      "mode": "public_web_url",
+      "require_url": true
+    },
+    "fineweb2_multilingual_other": {
+      "mode": "public_web_url",
+      "require_url": true
+    },
+    "fineweb_en": {
+      "mode": "public_web_url",
+      "require_url": true
+    },
+    "fineweb_edu_en": {
+      "mode": "public_web_url",
+      "require_url": true
+    },
+    "commonpile_stackv2_open_code": {
+      "mode": "https_host_allowlist",
+      "require_url": true,
+      "allowed_host_suffixes": [
+        "github.com",
+        "githubusercontent.com",
+        "gitlab.com",
+        "bitbucket.org",
+        "sourceforge.net",
+        "codeberg.org"
+      ]
+    },
+    "commonpile_arxiv_math_cc": {
+      "mode": "https_host_allowlist",
+      "require_url": true,
+      "allowed_host_suffixes": [
+        "arxiv.org"
+      ]
+    },
+    "commonpile_libretexts_math": {
+      "mode": "https_host_allowlist",
+      "require_url": true,
+      "allowed_host_suffixes": [
+        "libretexts.org"
+      ]
+    },
+    "commonpile_pubmed_scitech": {
+      "mode": "https_host_allowlist",
+      "require_url": true,
+      "allowed_host_suffixes": [
+        "ncbi.nlm.nih.gov"
+      ]
+    },
+    "commonpile_arxiv_abstracts_scitech": {
+      "mode": "https_host_allowlist",
+      "require_url": false,
+      "allowed_host_suffixes": [
+        "arxiv.org"
+      ]
+    },
+    "commonpile_usgpo_scitech": {
+      "mode": "https_host_allowlist",
+      "require_url": true,
+      "allowed_host_suffixes": [
+        "govinfo.gov"
+      ]
+    },
+    "commonpile_news_cc": {
+      "mode": "public_web_url",
+      "require_url": true
+    },
+    "commonpile_library_of_congress_books": {
+      "mode": "https_host_allowlist",
+      "require_url": true,
+      "allowed_host_suffixes": [
+        "loc.gov"
+      ]
+    },
+    "commonpile_project_gutenberg_books": {
+      "mode": "https_host_allowlist",
+      "require_url": true,
+      "allowed_host_suffixes": [
+        "gutenberg.org"
+      ]
+    }
+  }
+}

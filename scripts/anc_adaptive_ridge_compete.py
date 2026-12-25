@@ -65,8 +65,8 @@ def main():
 
         observed = [[] for _ in model.blocks]
 
-        def record(layer_id):
-            def hook(module, inputs, observed=observed):
+        def record(layer_id, observed=observed):
+            def hook(module, inputs):
                 x = inputs[0]
                 if module.fixed_decay:
                     gate = torch.full(x.shape[:2], module.decay, dtype=torch.float64)

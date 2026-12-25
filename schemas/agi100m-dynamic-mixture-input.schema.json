@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/qingjian0/AGI-Foundatio/blob/research/agi-100m-from-scratch-v1/schemas/agi100m-dynamic-mixture-input.schema.json",
+  "title": "AGI-100M dynamic mixture planner input",
+  "description": "Structural contract for proxy-mixture evidence. Runtime release gates and non-empty windows remain mandatory.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "corpus_snapshot_id",
+    "proxy_experiment_id",
+    "seed_count",
+    "baseline_shares",
+    "release_gates",
+    "windows"
+  ],
+  "properties": {
+    "corpus_snapshot_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "proxy_experiment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed_count": {
+      "type": "integer",
+      "minimum": 3
+    },
+    "tokens_per_window": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 100000000
+    },
+    "baseline_shares": {
+      "$ref": "#/$defs/categoryShares"
+    },
+    "release_gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_rights_verified",
+        "privacy_review_complete",
+        "human_quality_review_complete",
+        "deduplication_complete",
+        "benchmark_contamination_review_complete",
+        "split_isolation_verified"
+      ],
+      "properties": {
+        "source_rights_verified": {
+          "type": "boolean"
+        },
+        "privacy_review_complete": {
+          "type": "boolean"
+        },
+        "human_quality_review_complete": {
+          "type": "boolean"
+        },
+        "deduplication_complete": {
+          "type": "boolean"
+        },
+        "benchmark_contamination_review_complete": {
+          "type": "boolean"
+        },
+        "split_isolation_verified": {
+          "type": "boolean"
+        }
+      }
+    },
+    "windows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "validation_loss_by_seed"
+        ],
+        "properties": {
+          "validation_loss_by_seed": {
+            "type": "object",
+            "minProperties": 3,
+            "propertyNames": {
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/categoryLosses"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "categoryShares": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "zh-general",
+        "en-general",
+        "math-logic",
+        "code",
+        "science-tech",
+        "books-encyclopedia",
+        "education-tutorials",
+        "other-languages"
+      ],
+      "properties": {
+        "zh-general": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "en-general": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "math-logic": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "code": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "science-tech": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "books-encyclopedia": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "education-tutorials": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "other-languages": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "categoryLosses": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "zh-general",
+        "en-general",
+        "math-logic",
+        "code",
+        "science-tech",
+        "books-encyclopedia",
+        "education-tutorials",
+        "other-languages"
+      ],
+      "properties": {
+        "zh-general": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "en-general": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "math-logic": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "code": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "science-tech": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "books-encyclopedia": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "education-tutorials": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "other-languages": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    }
+  }
+}

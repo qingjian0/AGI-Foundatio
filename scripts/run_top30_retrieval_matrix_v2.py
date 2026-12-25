@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import itertools
+
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -36,7 +38,6 @@ from scripts.top30_retrieval_dataset_v2 import (
     symbolic_lookup,
     validate_suite,
 )
-import itertools
 
 SEEDS = (17, 29, 43)
 EVAL_SPLITS = (
