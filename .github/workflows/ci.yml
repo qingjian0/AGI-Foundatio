@@ -33,5 +33,16 @@ jobs:
       - name: Smoke-run multi-seed experiment orchestrator
         run: |
           python scripts/run_task_experiments.py --candidates a b --seeds 17 --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --output-dir /tmp/task-experiment-smoke
+      - name: Run UAGI-020 20-seed held-out experiment
+        run: |
+          mkdir -p artifacts
+          python scripts/run_compositional_world_experiment.py --seeds 20 --seed-start 17 --output artifacts/uagi-020-compositional-20-seed.json
+      - name: Upload UAGI-020 experiment report
+        uses: actions/upload-artifact@v4
+        with:
+          name: uagi-020-compositional-20-seed
+          path: artifacts/uagi-020-compositional-20-seed.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Lint
         run: ruff check .
