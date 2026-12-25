@@ -10,9 +10,26 @@
 - 新源码和脚本按原路径加入。若新增路径有多版，暂选包含该版本的最大 PR 编号，仅用作集成起点。原有 main 文件优先。其余版本及历史 CI、测试、配置、报告以 .snapshot 保存。pr-paths 分片每项为原路径、快照目录号（0 表示原路径）、含该版本的 PR 编号。
 - 需完整原环境时从索引取对应 SHA，在独立目录用 git worktree add --detach 加载该提交。若本地缺少对象，先获取对应 refs/pull/编号/head 并核对 SHA。
 
+## 运行或还原
+
+- `python scripts/research_routes.py 117 --run scripts/train_anc_local.py --record run.json --args --help` 使用当前检出版本，入口限于索引中该 PR 贡献的活动脚本。记录提交、工作区状态、退出码与时间。参数及训练结果由各脚本自行保存。
+- `python scripts/research_routes.py 117 --checkout ../pr117` 取固定版本的完整源树。它与当前工作区隔离，仍需按该提交安装依赖。适用于旧接口、已合并和已关闭路线。
+- 19 个原先仅留快照的配置、注册表及配套文件已恢复至原路径。索引仍指向原始快照以便核对。来源审查资料不赋予训练许可。
+
 ## 统一规则实验
 
-`PYTHONPATH=src python scripts/anc_rule_probe.py --family stable`。可选 omega、scalable、stable、ridge。共享题目、种子和训练步骤，分别输出参数量，权重文件名分开。stable 使用 ScalableANC 的记忆通路。参数量和算力未匹配。新增入口尚未实跑。旧脚本可能还需要对应分支的配置、依赖或接口。历史 PR 成绩不能代表此组合。
+`PYTHONPATH=src python scripts/anc_rule_probe.py --family stable`。可选 omega、scalable、stable、ridge。共享题目、种子和训练步骤，分别输出参数量，权重文件名分开。stable 使用 ScalableANC 的记忆通路。参数量和算力未匹配。[四配置 CPU 实验和权重](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51716561862)基于 66927aac，早于后续静态检查修订。每个配置训练 3000 步，下表为种子 17、29、43 在首尾不同题上的正确数。不同模型初始化消耗的随机数不同，批次顺序没有锁定到逐样本一致。
+
+|配置|参数|同长度，每种子32题|长输入，每种子512题|
+|---|---:|---|---|
+|Omega|21504|32 / 32 / 32|512 / 502 / 312|
+|Scalable|21312|16 / 20 / 16|256 / 320 / 256|
+|Stable|24530|32 / 32 / 32|512 / 512 / 512|
+|Ridge|24530|32 / 32 / 32|512 / 512 / 512|
+
+遮住示例答案后四组各种子都是 16/32。两种记忆模型在此任务已触顶，无法区分优劣。实验只覆盖两种已知规则之间的选择。其他路线仍需分别验证。
+
+旧脚本可能还需要对应分支的配置、依赖或接口。历史 PR 成绩不能代表此组合。
 
 ## PR 索引
 
