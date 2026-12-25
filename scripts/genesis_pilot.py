@@ -11,7 +11,13 @@ from agi_ai.genesis import Genesis
 def batch(g, n=32, family="linear"):
     w = torch.randn(n, 4, 1, generator=g)
     x = torch.randn(n, 16, 4, generator=g)
-    features = x if family == "linear" else x.square() - 1
+    if family == "mixed":
+        selector = torch.rand(n, 1, 1, generator=g) > 0.5
+        features = torch.where(selector, x, x.square() - 1)
+    elif family == "composed":
+        features = (x + x.square() - 1) / 3**0.5
+    else:
+        features = x if family == "linear" else x.square() - 1
     y = features @ w
     mask = torch.zeros_like(y, dtype=torch.bool)
     mask[:, :8] = True
@@ -89,6 +95,30 @@ def recursive_baseline(seed):
     return {"seed": seed, "mse": mse, "method": "causal_rls", "ridge": 1e-6}
 
 
+
+def mixed_run(seed, local, steps):
+    """Train one model on unlabeled mechanism families; hold out composition."""
+    torch.manual_seed(seed)
+    model = Genesis(local=local)
+    opt = torch.optim.AdamW(model.parameters(), lr=0.003)
+    g = torch.Generator().manual_seed(seed)
+    for _ in range(steps):
+        x, y, mask = batch(g, family="mixed")
+        p, _ = model(x, y, mask)
+        loss = (p[:, 8:] - y[:, 8:]).square().mean()
+        opt.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+    scores = {}
+    with torch.no_grad():
+        for family in ("linear", "quadratic", "composed"):
+            x, y, mask = batch(torch.Generator().manual_seed(200000 + seed), 256, family)
+            p, _ = model(x, y, mask)
+            scores[family] = (p[:, 8:] - y[:, 8:]).square().mean().item()
+    return {"seed": seed, "local": local, "steps": steps, "mse_by_family": scores}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--steps", type=int, default=200)
@@ -98,4 +128,5 @@ if __name__ == "__main__":
     print(json.dumps({"checks": "passed", "results": [
         run(s, local, args.steps, family)
         for family in ("linear", "quadratic") for s in (17, 29, 43) for local in (False, True)
-    ], "recursive_baselines": [recursive_baseline(s) for s in (17, 29, 43)]}, indent=2))
+    ], "mixed_results": [mixed_run(s, local, args.steps)
+        for s in (17, 29, 43) for local in (False, True)], "recursive_baselines": [recursive_baseline(s) for s in (17, 29, 43)]}, indent=2))
