@@ -7,10 +7,16 @@ from torch.nn import functional as F
 
 
 class Genesis(nn.Module):
-    def __init__(self, input_dim=4, width=32, memory_dim=16, local=True):
+    def __init__(self, input_dim=4, width=32, memory_dim=16, local=True, nonlinear=False):
         super().__init__()
         self.cell = nn.GRUCell(input_dim + 2, width)
         self.key = nn.Linear(input_dim, memory_dim, bias=False)
+        self.nonlinear = nonlinear
+        if nonlinear:
+            self.key = nn.Sequential(
+                nn.Linear(input_dim, memory_dim), nn.SiLU(),
+                nn.Linear(memory_dim, memory_dim, bias=False),
+            )
         self.head = nn.Linear(width + input_dim, 1)
         self.gate = nn.Parameter(torch.tensor(0.0))
         self.width, self.memory_dim, self.local = width, memory_dim, local
