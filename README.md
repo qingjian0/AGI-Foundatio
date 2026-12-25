@@ -1,10 +1,25 @@
 # AGI-Foundatio
 
-[全仓研究路线、115 个 PR 索引与 ANC 统一实验入口](research/README.md)
+## 主线运行
 
-研究智能系统如何利用证据修正错误，并把经验迁移到陌生问题。近期从两类可独立检查的任务开始，修复小程序和构造数学反例。
+在 `main` 开发。模型和机制由同一个训练入口组合，无需切换研究分支。使用 Python 3.11，安装适合设备的 PyTorch 和 NumPy，在仓库根目录执行以下命令。输出路径必须是新路径。
 
-**[研究路线与首轮实验](docs/RESEARCH_ROADMAP_ZH.md)** · [项目总览与证据](docs/PROJECT_OVERVIEW_ZH.md) · [架构与接口](docs/AGI_UNIFIED_RESEARCH_ARCHITECTURE_ZH.md) · [版本验收标准](versions/README.md)
+```bash
+python scripts/research_routes.py --joint --record run.json --args --seed 17 --packed --out runs/17
+```
+
+默认一起训练四个 ANC 核心、Foundation A/B、Candidate C。共同使用可学习的融合权重、验证过的示范、表格世界模型和回放记忆。Candidate C 额外学习动作和结束符。UAGI 信息增益按历史移动排除不可能的单墙位置，在同访问次数动作中优先获取信息。规则和搜索器不参与反向传播。
+
+继续训练时用新的记录和输出路径，在 --args 后追加 `--resume runs/17/joint.pt`。恢复模型、经验、优化器和随机状态，再学习一轮同样的训练地图。用 --passive 关闭信息增益，--advisor 可选本地聊天权重。
+
+[统一运行及产物](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51812932945) · [代码](scripts/unified_learning.py) · [历史 PR 与设计来源](research/README.md)
+
+三种子各四张地图，三组均复走成功 12/12。固定顺序共 384 步，联合决策 92 步，增加回放和遇阻控制后 93 步。种子 17 关闭信息增益的直接决策只用 21 步，开启后 27 步。该机制尚无稳定改善证据。任务仅覆盖小型单墙环境。开源顾问未参与本轮。
+
+`python scripts/research_routes.py --inventory coverage.json` 可导出 115 个 PR 的路径、快照和缺项。路径齐全不代表每个分支都参与了训练。仓库中的历史脚本、对照和说明保留供复现。
+
+<details>
+<summary>历史实验、旧命令与设计记录</summary>
 
 ## 何时停用旧经验
 
@@ -182,3 +197,6 @@ Foundation byte-LM 和合成任务训练入口见 [training harness](docs/traini
 - `.github/workflows/`：CI 与按需实验入口。
 
 完整阅读顺序与结果索引见 [中文项目总览](docs/PROJECT_OVERVIEW_ZH.md)。
+
+
+</details>
