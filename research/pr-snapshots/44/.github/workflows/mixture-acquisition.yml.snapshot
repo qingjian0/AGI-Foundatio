@@ -1,0 +1,295 @@
+name: AGI-100M mixture corpus acquisition
+
+on:
+  push:
+    branches: [research/agi-100m-from-scratch-v1]
+    paths:
+      - ".github/workflows/mixture-acquisition.yml"
+      - "scripts/collect_hf_corpus.py"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: agi-100m-mixture-expansion
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        include:
+          - shard: zh-general-extra
+            category: zh-general
+            dataset: wikimedia/wikipedia
+            config: 20231101.zh
+            revision: b04c8d1ceb2f5cd4588862100d08de323dccfbaa
+            lang: zh
+            license: "CC-BY-SA-3.0 AND GFDL"
+            records: 100000
+            extra: ""
+          - shard: en-general-extra
+            category: en-general
+            dataset: allenai/dolma3.5_pool
+            config: cc_all_dressed
+            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            lang: en
+            license: ODC-BY
+            records: 100000
+            extra: ""
+          - shard: math-orca-extra
+            category: math-logic
+            dataset: microsoft/orca-math-word-problems-200k
+            config: ""
+            revision: 29255d1770cc4eac66e5e7fa378cba542c026350
+            lang: en
+            license: MIT
+            records: 100000
+            extra: "--text-fields question answer"
+          - shard: math-finemath
+            category: math-logic
+            dataset: allenai/dolma3.5_pool
+            config: finemath
+            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            lang: en
+            license: ODC-BY
+            records: 100000
+            extra: ""
+          - shard: math-swallow
+            category: math-logic
+            dataset: allenai/dolma3.5_pool
+            config: swallow-math
+            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            lang: en
+            license: ODC-BY
+            records: 100000
+            extra: ""
+          - shard: math-proofpile
+            category: math-logic
+            dataset: allenai/dolma3.5_pool
+            config: proofpile2
+            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            lang: en
+            license: ODC-BY
+            records: 50000
+            extra: ""
+          - shard: code-extra
+            category: code
+            dataset: allenai/dolma3.5_pool
+            config: swallow-code
+            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            lang: en
+            license: ODC-BY
+            records: 100000
+            extra: ""
+          - shard: science-ml-arxiv-extra
+            category: science-tech
+            dataset: csv
+            config: ""
+            revision: c878972daa0a5ec5f0d684354b6c8018f27d1316
+            lang: en
+            license: AFL-3.0
+            records: 50000
+            extra: "--source-id CShorten/ML-ArXiv-Papers --data-files https://huggingface.co/datasets/CShorten/ML-ArXiv-Papers/resolve/c878972daa0a5ec5f0d684354b6c8018f27d1316/ML-Arxiv-Papers.csv --text-fields title abstract"
+          - shard: books-encyclopedia-extra
+            category: books-encyclopedia
+            dataset: wikimedia/wikipedia
+            config: 20231101.en
+            revision: b04c8d1ceb2f5cd4588862100d08de323dccfbaa
+            lang: en
+            license: "CC-BY-SA-3.0 AND GFDL"
+            records: 100000
+            extra: ""
+          - shard: education-extra
+            category: education-tutorials
+            dataset: allenai/dolma3.5_pool
+            config: common_pile_textbook
+            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            lang: en
+            license: ODC-BY
+            records: 50000
+            extra: ""
+          - shard: other-languages-extra
+            category: other-languages
+            dataset: allenai/dolma3.5_pool
+            config: hplt
+            revision: d2bf6ae7aeda502ff8c5eb5ad425b90ae2f10279
+            lang: und
+            license: ODC-BY
+            records: 100000
+            extra: "--language-field lang"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install streaming dependencies
+        run: python -m pip install -e '.[data]'
+      - name: Collect pinned category shard
+        env:
+          DATASET: ${{ matrix.dataset }}
+          CONFIG: ${{ matrix.config }}
+          REVISION: ${{ matrix.revision }}
+          CATEGORY: ${{ matrix.category }}
+          SHARD: ${{ matrix.shard }}
+          SOURCE_LANGUAGE: ${{ matrix.lang }}
+          DECLARED_LICENSE: ${{ matrix.license }}
+          MAX_RECORDS: ${{ matrix.records }}
+          EXTRA_ARGS: ${{ matrix.extra }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          config_args=()
+          if [ -n "$CONFIG" ]; then config_args+=(--config "$CONFIG"); fi
+          extra_args=()
+          if [ -n "$EXTRA_ARGS" ]; then read -r -a extra_args <<< "$EXTRA_ARGS"; fi
+          python scripts/collect_hf_corpus.py \
+            --dataset "$DATASET" "${config_args[@]}" --split train \
+            --revision "$REVISION" --category "$CATEGORY" \
+            --source-language "$SOURCE_LANGUAGE" --declared-license "$DECLARED_LICENSE" \
+            --max-records "$MAX_RECORDS" --max-bytes 500000000 --seed 29 \
+            "${extra_args[@]}" --output "out/$SHARD.jsonl"
+      - name: Upload category shard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mixture-expansion-${{ matrix.shard }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  assemble:
+    if: always()
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install audit dependencies
+        run: python -m pip install sentencepiece
+      - name: Download expansion shards
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/agi-mixture/expansion
+          pattern: mixture-expansion-*
+          merge-multiple: true
+      - name: Download previous eight-category pilot
+        uses: actions/download-artifact@v4
+        with:
+          name: agi-100m-mixture-parallel-v1
+          repository: ${{ github.repository }}
+          run-id: 48521272740
+          github-token: ${{ github.token }}
+          path: /tmp/agi-mixture/prior
+      - name: Download fixed pilot tokenizer
+        uses: actions/download-artifact@v4
+        with:
+          name: agi-100m-corpus-expansion-5k
+          repository: ${{ github.repository }}
+          run-id: 48503844139
+          github-token: ${{ github.token }}
+          path: /tmp/agi-mixture/pilot
+      - name: Audit deduplicated actual tokens against 2B budgets
+        run: |
+          python - <<'PY'
+          import hashlib, json, re, statistics, unicodedata
+          from collections import defaultdict
+          from pathlib import Path
+          import sentencepiece as spm
+          root = Path("/tmp/agi-mixture")
+          tokenizer = spm.SentencePieceProcessor(model_file=str(root / "pilot/tokenizer/agi-bilingual-16k.model"))
+          targets = {
+            "zh-general": 640_000_000, "en-general": 360_000_000,
+            "math-logic": 200_000_000, "code": 240_000_000,
+            "science-tech": 200_000_000, "books-encyclopedia": 160_000_000,
+            "education-tutorials": 100_000_000, "other-languages": 100_000_000
+          }
+          totals = {category: {"tokens": 0, "documents": 0, "token_sum": 0,
+                    "sources": set(), "licenses": set()} for category in targets}
+          seen = {}
+          cross_category_duplicates = 0
+          duplicate_documents = 0
+          priority = {"zh-general": 0, "en-general": 1, "math-logic": 2, "code": 3,
+                      "science-tech": 4, "books-encyclopedia": 5,
+                      "education-tutorials": 6, "other-languages": 7}
+          paths = []
+          for base in [root / "prior/raw", root / "expansion"]:
+            paths.extend(base.glob("*.jsonl"))
+          def path_priority(path):
+            name = path.stem
+            for category, rank in priority.items():
+              if name.startswith(category.split("-")[0]) or name.startswith(category):
+                return rank
+            return 99
+          paths = sorted(paths, key=lambda p: (path_priority(p), p.name))
+          batch = []
+          def flush_batch():
+            if not batch: return
+            encoded = tokenizer.encode([item[1] for item in batch], out_type=int)
+            for item, pieces in zip(batch, encoded):
+              category, source_id, license_status = item[0], item[2], item[3]
+              count = len(pieces) + 1
+              totals[category]["tokens"] += count
+              totals[category]["documents"] += 1
+              totals[category]["token_sum"] += count
+              totals[category]["sources"].add(source_id)
+              totals[category]["licenses"].add(license_status)
+            batch.clear()
+          for path in paths:
+            for line in path.open(encoding="utf-8"):
+              if not line.strip(): continue
+              row = json.loads(line)
+              category = row.get("primary_category")
+              if category not in targets: continue
+              text = row["text"]
+              normalized = " ".join(unicodedata.normalize("NFKC", text).split())
+              digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+              if digest in seen:
+                duplicate_documents += 1
+                if seen[digest] != category: cross_category_duplicates += 1
+                continue
+              seen[digest] = category
+              source = row["source"]
+              batch.append((category, text, source["source_id"], source.get("license_review_status", "missing")))
+              if len(batch) >= 128: flush_batch()
+          flush_batch()
+          report = {"status": "acquisition_expansion_pending_quality_and_rights_review",
+                    "target_training_tokens": 2_000_000_000, "tokenizer_sha256": hashlib.sha256((root / "pilot/tokenizer/agi-bilingual-16k.model").read_bytes()).hexdigest(),
+                    "categories": {}, "unique_exact_documents": len(seen), "actual_tokens": 0,
+                    "exact_duplicate_documents_removed": duplicate_documents,
+                    "cross_category_exact_duplicates_removed": cross_category_duplicates}
+          for category, budget in targets.items():
+            item = totals[category]
+            actual = item["tokens"]
+            report["categories"][category] = {
+              "target_tokens": budget, "actual_tokens": actual,
+              "coverage": round(actual / budget, 6), "unique_documents": item["documents"],
+              "mean_tokens_per_document": round(item["token_sum"] / item["documents"], 2) if item["documents"] else 0,
+              "sources": sorted(item["sources"]),
+              "license_review_statuses": sorted(item["licenses"])
+            }
+            report["actual_tokens"] += actual
+          report["overall_target_coverage"] = round(report["actual_tokens"] / 2_000_000_000, 6)
+          report["all_eight_categories_nonempty"] = all(x["unique_documents"] > 0 for x in report["categories"].values())
+          (root / "expansion-audit.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+          print(json.dumps(report,ensure_ascii=False,indent=2))
+          PY
+      - name: Upload expansion and deduplicated audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi-100m-mixture-expansion-v1
+          path: /tmp/agi-mixture/
+          if-no-files-found: error
+          retention-days: 14

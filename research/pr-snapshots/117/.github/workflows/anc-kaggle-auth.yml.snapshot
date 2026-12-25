@@ -1,0 +1,24 @@
+name: ANC Kaggle authorization
+on:
+  push:
+    branches: [research/anc-stable-memory-reference-v1]
+    paths: ['.github/workflows/anc-kaggle-auth.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade kaggle six
+      - name: Verify authenticated notebook listing
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          test -n "$KAGGLE_API_TOKEN" || { echo "Kaggle secret missing"; exit 1; }
+          kaggle kernels list --mine > /dev/null
+          echo "Kaggle authenticated notebook listing succeeded"

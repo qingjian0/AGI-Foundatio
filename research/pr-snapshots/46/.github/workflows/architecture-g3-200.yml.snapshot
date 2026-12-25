@@ -1,0 +1,118 @@
+name: Architecture G3 full 200-candidate five-task validation
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: architecture-g3-200-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.candidates.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project dependencies
+        run: python -m pip install -e ".[dev,data]"
+      - name: Run benchmark contract and G3 smoke tests
+        run: python -m pytest tests/test_benchmark.py tests/test_g3_200.py
+      - id: candidates
+        name: Validate and expand all 200 candidates
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          v1 = json.loads(Path("experiments/architecture-search/g1-candidates-100.json").read_text())
+          v2 = json.loads(Path("experiments/architecture-search/v2-candidates-100.json").read_text())
+          ids1, ids2 = v1["candidate_ids"], v2["candidate_ids"]
+          if len(ids1) != 100 or len(set(ids1)) != 100:
+              raise SystemExit("V1 manifest must contain 100 unique IDs")
+          if len(ids2) != 100 or len(set(ids2)) != 100:
+              raise SystemExit("V2 manifest must contain 100 unique IDs")
+          if set(ids1) & set(ids2):
+              raise SystemExit("V1 and V2 candidate IDs overlap")
+          include = (
+              [{"candidate_id": value, "catalog": "v1"} for value in ids1]
+              + [{"candidate_id": value, "catalog": "v2"} for value in ids2]
+          )
+          matrix = {"candidate_id": ids1 + ids2, "include": include}
+          print("matrix=" + json.dumps(matrix))
+          PY
+
+  screen:
+    needs: catalog
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJson(needs.catalog.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project dependencies
+        run: python -m pip install -e ".[dev,data]"
+      - name: Train and evaluate five fixed seeds on all five tasks
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          for seed in 17 29 43 71 101; do
+            python scripts/run_g3_candidate.py \
+              --candidate-id "${{ matrix.candidate_id }}" \
+              --catalog "${{ matrix.catalog }}" \
+              --seed "$seed" \
+              --steps 1000 \
+              --batch-size 8 \
+              --examples-per-task 32 \
+              --learning-rate 0.001 \
+              --max-new-bytes 16 \
+              --report "reports/${{ matrix.candidate_id }}-seed-${seed}.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: g3-${{ matrix.candidate_id }}
+          path: reports/${{ matrix.candidate_id }}-seed-*.json
+          if-no-files-found: error
+          retention-days: 60
+
+  aggregate:
+    needs: screen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: g3-*
+          path: reports
+          merge-multiple: true
+      - name: Validate all 1000 reports and rank 200 candidates
+        run: |
+          python scripts/aggregate_g3_200.py \
+            --input-dir reports \
+            --v1-manifest experiments/architecture-search/g1-candidates-100.json \
+            --v2-manifest experiments/architecture-search/v2-candidates-100.json \
+            --output reports/g3-200x5-summary.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: architecture-g3-200x5-summary
+          path: reports/g3-200x5-summary.json
+          if-no-files-found: error
+          retention-days: 90

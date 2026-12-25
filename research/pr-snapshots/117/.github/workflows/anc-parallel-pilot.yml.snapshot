@@ -1,0 +1,49 @@
+name: ANC parallel corpus pilot
+on:
+  push:
+    branches: [research/anc-stable-memory-reference-v1]
+    paths: ['.github/workflows/anc-parallel-pilot.yml', 'src/agi_ai/anc_stable_memory.py']
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        architecture: [base, integral, affine, stable]
+        seed: [17, 29, 43]
+    env:
+      PYTHONPATH: src:.
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: curl --fail --location --retry 3 https://www.gutenberg.org/cache/epub/1342/pg1342.txt -o corpus.txt
+      - run: python -m scripts.anc_corpus_compete --text corpus.txt --output evidence --steps 100 --length 32 --batch 2 --architecture ${{ matrix.architecture }} --seed ${{ matrix.seed }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anc-${{ matrix.architecture }}-${{ matrix.seed }}
+          path: evidence/
+  aggregate:
+    needs: train
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: anc-*
+          path: evidence
+      - run: python -c 'import json,pathlib; print(json.dumps([r for p in pathlib.Path("evidence").rglob("results.json") for r in json.loads(p.read_text())]))' > results.json
+      - run: python scripts/anc_competition_summary.py results.json > summary.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: competition-summary
+          path: |
+            results.json
+            summary.json

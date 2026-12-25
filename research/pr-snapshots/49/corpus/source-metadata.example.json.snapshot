@@ -1,0 +1,14 @@
+{
+  "raw/source-a.jsonl": {
+    "source_id": "REPLACE_WITH_STABLE_SOURCE_ID",
+    "source_url": "https://REPLACE_WITH_REAL_DATASET_PAGE",
+    "license": "REPLACE_WITH_EXACT_LICENSE_IDENTIFIER",
+    "license_url": "https://REPLACE_WITH_LICENSE_TEXT",
+    "terms_url": "https://REPLACE_WITH_DATASET_TERMS",
+    "attribution": "REPLACE_WITH_REQUIRED_ATTRIBUTION",
+    "collected_at": "YYYY-MM-DD",
+    "license_review_status": "pending",
+    "reviewed_by": null,
+    "notes": "Record version, access method, intended use, restrictions, and review evidence."
+  }
+}

@@ -1,0 +1,305 @@
+name: Foundation validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "tests/**"
+      - "configs/**"
+      - "corpus/**"
+      - "pyproject.toml"
+      - "README.md"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "tests/**"
+      - "configs/**"
+      - "corpus/**"
+      - "pyproject.toml"
+      - "README.md"
+      - ".github/workflows/ci.yml"
+
+concurrency:
+  group: foundation-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install package and development dependencies
+        run: python -m pip install -e ".[dev,data]"
+      - name: Run tests
+        run: python -m pytest
+      - name: Instantiate all 100 architecture candidates and audit gradients
+        run: python -m scripts.audit_architecture_instantiation --output /tmp/architecture-instantiation-audit.json
+      - name: Upload architecture instantiation audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: architecture-instantiation-audit-100
+          path: /tmp/architecture-instantiation-audit.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Smoke-train both candidates
+        run: |
+          python -c "from pathlib import Path; Path('/tmp/foundation-smoke.txt').write_text('AGI research memory reasoning planning language. ' * 100, encoding='utf-8')"
+          python scripts/train_byte_lm.py --candidate a --text /tmp/foundation-smoke.txt --steps 1 --sequence-length 8 --batch-size 2 --log-every 1 --checkpoint /tmp/candidate-a.pt
+          python scripts/train_byte_lm.py --candidate b --text /tmp/foundation-smoke.txt --steps 1 --sequence-length 8 --batch-size 2 --log-every 1 --checkpoint /tmp/candidate-b.pt
+      - name: Smoke-train cognitive task candidates
+        run: |
+          python scripts/train_task_model.py --candidate a --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --checkpoint /tmp/task-a.pt --report /tmp/task-a.json
+          python scripts/train_task_model.py --candidate b --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --checkpoint /tmp/task-b.pt --report /tmp/task-b.json
+      - name: Smoke-test copy lookup probe
+        run: |
+          python scripts/run_copy_lookup_probe.py --candidate a --steps 1 --examples 2 --output-dir /tmp/copy-probe-a
+          python scripts/run_copy_lookup_probe.py --candidate b --steps 1 --examples 2 --output-dir /tmp/copy-probe-b
+      - name: Smoke-run multi-seed experiment orchestrator
+        run: |
+          python scripts/run_task_experiments.py --candidates a b --seeds 17 --steps 1 --batch-size 1 --examples-per-task 1 --max-new-bytes 8 --output-dir /tmp/task-experiment-smoke
+      - name: Smoke-test deterministic corpus filtering and splits
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows = [
+              {"text": "A sufficiently long unique document about language modeling and data quality."},
+              {"text": "A sufficiently long unique document about language modeling and data quality."},
+              {"text": "Another sufficiently long unique document about tokenizer training and evaluation."},
+          ]
+          Path("/tmp/agi100m-corpus.jsonl").write_text(
+              "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+          )
+          PY
+          python scripts/filter_split_corpus.py --input /tmp/agi100m-corpus.jsonl --output-dir /tmp/agi100m-splits --min-chars 10
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("/tmp/agi100m-splits/manifest.json").read_text())
+          assert manifest["counts"]["duplicates_exact"] == 1
+          assert sum(manifest["counts"].get(key, 0) for key in ("train", "validation", "test")) == 2
+          PY
+      - name: Smoke-test JSONL tokenizer and document-aware encoding
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows = [
+              {"id": "doc-1", "text": "Chinese language model research and data provenance.", "split": "train", "source": {"source_id": "fixture-zh"}},
+              {"id": "doc-2", "text": "English language modeling and tokenizer evaluation.", "split": "train", "source": {"source_id": "fixture-en"}},
+              {"id": "doc-3", "text": "A separate document about causal attention and transformers.", "split": "train", "source": {"source_id": "fixture-en"}},
+          ]
+          Path("/tmp/agi100m-tokenizer-input.jsonl").write_text(
+              "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+              encoding="utf-8",
+          )
+          PY
+          python scripts/train_tokenizer.py --input /tmp/agi100m-tokenizer-input.jsonl --input-format jsonl --model-prefix /tmp/agi100m-smoke-tokenizer --vocab-size 16384
+          python scripts/encode_corpus.py --input /tmp/agi100m-tokenizer-input.jsonl --input-format jsonl --tokenizer /tmp/agi100m-smoke-tokenizer.model --output /tmp/agi100m-jsonl-tokens.pt --manifest /tmp/agi100m-jsonl-manifest.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import torch
+          manifest = json.loads(Path("/tmp/agi100m-jsonl-manifest.json").read_text())
+          index = [json.loads(line) for line in Path(manifest["document_index"]).read_text().splitlines()]
+          tokens = torch.load("/tmp/agi100m-jsonl-tokens.pt", weights_only=True)
+          assert manifest["documents"] == 3
+          assert manifest["split"] == "train"
+          assert manifest["source_document_counts"] == {"fixture-en": 2, "fixture-zh": 1}
+          assert len(index) == 3
+          assert [item["record_id"] for item in index] == ["doc-1", "doc-2", "doc-3"]
+          assert index[0]["token_end_exclusive"] <= index[1]["token_start"]
+          assert tokens.numel() == manifest["tokens"]
+          PY
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("/tmp/agi100m-heldout.jsonl").write_text(
+              json.dumps({"id": "heldout-1", "text": "Held out validation document.", "split": "validation"}) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          if python scripts/train_tokenizer.py --input /tmp/agi100m-heldout.jsonl --input-format jsonl --model-prefix /tmp/agi100m-invalid-tokenizer --vocab-size 16384; then
+            echo "Tokenizer unexpectedly accepted validation data"
+            exit 1
+          else
+            echo "Tokenizer correctly rejected held-out data"
+          fi
+      - name: Smoke-test AGI-100M pretraining and resume
+        run: |
+          python - <<'PY'
+          import torch
+          torch.save(torch.randint(0, 256, (512,), dtype=torch.int32), "/tmp/agi100m-tokens.pt")
+          PY
+          python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.pt --checkpoint /tmp/agi100m-smoke.pt --steps 1 --batch-size 2 --sequence-length 16 --small-model --device cpu
+          python scripts/pretrain_lm100m.py --tokens /tmp/agi100m-tokens.pt --checkpoint /tmp/agi100m-smoke.pt --steps 1 --batch-size 2 --sequence-length 16 --small-model --device cpu --resume
+          python - <<'PY'
+          import torch
+          state = torch.load("/tmp/agi100m-smoke.pt", map_location="cpu", weights_only=False)
+          assert state["step"] == 2
+          assert state["tokens_seen"] == 60
+          assert state["total_steps"] == 1000
+          assert "scheduler" in state
+          PY
+      - name: Lint
+        run: ruff check .
+
+
+  copy-lookup-micro-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        candidate: [a, b]
+        seed: [17, 29, 43]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run 200-step copy/lookup micro-probe
+        run: python scripts/run_copy_lookup_probe.py --candidate "${{ matrix.candidate }}" --seed "${{ matrix.seed }}" --steps 200 --examples 4 --learning-rate 0.001 --output-dir artifacts/copy-lookup
+      - name: Upload copy/lookup report and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: copy-lookup-${{ matrix.candidate }}-seed-${{ matrix.seed }}
+          path: artifacts/copy-lookup/
+          if-no-files-found: error
+          retention-days: 30
+
+
+  copy-one-example-overfit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        candidate: [a, b]
+        seed: [17, 29, 43]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run 500-step single-example overfit probe
+        run: python scripts/run_copy_lookup_probe.py --candidate "${{ matrix.candidate }}" --seed "${{ matrix.seed }}" --steps 500 --examples 1 --learning-rate 0.001 --output-dir artifacts/copy-one-example
+      - name: Upload single-example report and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: copy-one-example-${{ matrix.candidate }}-seed-${{ matrix.seed }}
+          path: artifacts/copy-one-example/
+          if-no-files-found: error
+          retention-days: 30
+
+
+  copy-four-example-overfit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        candidate: [a, b]
+        seed: [17, 29, 43]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run 1000-step four-example overfit probe
+        run: python scripts/run_copy_lookup_probe.py --candidate "${{ matrix.candidate }}" --seed "${{ matrix.seed }}" --steps 1000 --examples 4 --learning-rate 0.001 --output-dir artifacts/copy-four-example
+      - name: Upload four-example report and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: copy-four-example-${{ matrix.candidate }}-seed-${{ matrix.seed }}
+          path: artifacts/copy-four-example/
+          if-no-files-found: error
+          retention-days: 30
+
+
+  copy-gru-control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        seed: [17, 29, 43]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run 1000-step GRU control probe
+        run: python scripts/run_copy_lookup_probe.py --candidate gru --seed "${{ matrix.seed }}" --steps 1000 --examples 4 --learning-rate 0.001 --output-dir artifacts/copy-gru-control
+      - name: Upload GRU control report and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: copy-gru-control-seed-${{ matrix.seed }}
+          path: artifacts/copy-gru-control/
+          if-no-files-found: error
+          retention-days: 30
+
+
+  symbol-copy-composition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        candidate: [a, b, gru]
+        seed: [17, 29, 43]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Train on all symbols and evaluate held-out compositions
+        run: python scripts/run_copy_lookup_probe.py --candidate "${{ matrix.candidate }}" --suite symbol-composition --seed "${{ matrix.seed }}" --steps 2000 --examples 24 --learning-rate 0.001 --output-dir artifacts/symbol-copy-composition
+      - name: Upload symbol-copy report and checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbol-copy-${{ matrix.candidate }}-seed-${{ matrix.seed }}
+          path: artifacts/symbol-copy-composition/
+          if-no-files-found: error
+          retention-days: 30

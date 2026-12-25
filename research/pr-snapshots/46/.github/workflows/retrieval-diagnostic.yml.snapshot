@@ -1,0 +1,79 @@
+name: Factorized retrieval diagnostic
+on:
+  push:
+    branches: [research/architecture-search-v2-100]
+    paths:
+      - "scripts/run_retrieval_diagnostic.py"
+      - "scripts/aggregate_retrieval_diagnostic.py"
+      - "tests/test_retrieval_diagnostic.py"
+      - ".github/workflows/retrieval-diagnostic.yml"
+  workflow_dispatch:
+concurrency:
+  group: retrieval-diagnostic-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {candidate_id: EPI-005, catalog: v1, seed: 17}
+          - {candidate_id: EPI-005, catalog: v1, seed: 29}
+          - {candidate_id: EPI-005, catalog: v1, seed: 43}
+          - {candidate_id: V2-024, catalog: v2, seed: 17}
+          - {candidate_id: V2-024, catalog: v2, seed: 29}
+          - {candidate_id: V2-024, catalog: v2, seed: 43}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project dependencies
+        run: python -m pip install -e ".[dev,data]"
+      - name: Run diagnostic contract tests
+        run: python -m pytest tests/test_retrieval_diagnostic.py
+      - name: Train and evaluate factorized retrieval
+        run: |
+          mkdir -p reports
+          python scripts/run_retrieval_diagnostic.py \
+            --candidate-id "${{ matrix.candidate_id }}" \
+            --catalog "${{ matrix.catalog }}" \
+            --seed "${{ matrix.seed }}" \
+            --steps 2000 --batch-size 8 --examples-per-condition 32 \
+            --report "reports/${{ matrix.candidate_id }}-seed-${{ matrix.seed }}.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-diagnostic-${{ matrix.candidate_id }}-${{ matrix.seed }}
+          path: reports/${{ matrix.candidate_id }}-seed-${{ matrix.seed }}.json
+          if-no-files-found: error
+          retention-days: 60
+  aggregate:
+    needs: diagnostic
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: retrieval-diagnostic-*
+          path: reports
+          merge-multiple: true
+      - name: Validate and aggregate six diagnostic reports
+        run: |
+          python scripts/aggregate_retrieval_diagnostic.py --input-dir reports --output reports/retrieval-diagnostic-summary.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-diagnostic-summary
+          path: reports/retrieval-diagnostic-summary.json
+          if-no-files-found: error
+          retention-days: 90

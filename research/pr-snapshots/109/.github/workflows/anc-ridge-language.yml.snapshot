@@ -1,0 +1,28 @@
+name: ANC ridge language pilot
+on:
+  push:
+    branches: [research/anc-rls-capacity-control-20261223]
+    paths: ['.github/workflows/anc-ridge-language.yml','scripts/anc_ridge_language_compete.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Obtain versioned public documentation pilot corpus
+        run: |
+          curl --fail --retry 3 -L https://raw.githubusercontent.com/python/cpython/v3.13.0/Doc/tutorial/introduction.rst -o train.txt
+          curl --fail --retry 3 -L https://raw.githubusercontent.com/python/cpython/v3.13.0/Doc/tutorial/controlflow.rst -o heldout.txt
+          sha256sum train.txt heldout.txt
+      - run: PYTHONPATH=src OMP_NUM_THREADS=1 python scripts/anc_ridge_language_compete.py --train train.txt --heldout heldout.txt --steps 500 --output results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anc-ridge-language-pilot
+          path: results/

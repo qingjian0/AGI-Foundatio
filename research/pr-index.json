@@ -1,0 +1,922 @@
+[
+ {
+  "number": 1,
+  "title": "Add deterministic cognitive benchmark scaffold",
+  "base": "main",
+  "head_sha": "c9f948cecdc6f5cf6eed4610b6d1e21333433ac3",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 2,
+  "title": "Add V1.0 parameter registry and AGI version contracts",
+  "base": "main",
+  "head_sha": "1d404ea5517a21c6d4bc3a34000465fb09f01e34",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 3,
+  "title": "Add cognitive experiments and exact-budget A-Expanded V0",
+  "base": "main",
+  "head_sha": "47a1b0011ec577949c6ef4c9ccceb5ab30282683",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 4,
+  "title": "Add UAGI identifiability and active experiment research",
+  "base": "main",
+  "head_sha": "e84f9a06d8501c8aaf294654420847059fdec903",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 5,
+  "title": "Consolidate the general AGI research program and evidence map",
+  "base": "main",
+  "head_sha": "fcfa3ceaf718c9f858b14564de74cdb1b364ee68",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 6,
+  "title": "docs: preserve AGI-Foundatio conversation context",
+  "base": "main",
+  "head_sha": "a6db9a385c44f95a74038b7ca5ddedafc1788181",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 7,
+  "title": "Preserve 129.6K A Core and derive 129.6M A-Expanded model",
+  "base": "main",
+  "head_sha": "2400890a01ce4ced17c65e6c62e760f88838c54c",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 8,
+  "title": "Add UAGI-006 sequential exploration and counterexample primitives",
+  "base": "research/uagi-active-identifiability",
+  "head_sha": "c98d81a195ff8647cdf9992ae7daabf4a4dcabff",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 9,
+  "title": "Add UAGI-006–023 exploration, causal research, and capability evaluation",
+  "base": "main",
+  "head_sha": "af2b82d06bb8a88c2c26140a87a34ae978769b02",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 10,
+  "title": "Add UAGI-020 small-sample fit and OOD-transfer gate",
+  "base": "research/uagi-006-mainline",
+  "head_sha": "2822b26ba58b9f32d483e5d4e0ceab0955a5e2cd",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 11,
+  "title": "UAGI-022: add exact-budget 1.296M recurrent prototype",
+  "base": "main",
+  "head_sha": "11e6fc1a771f1c5a12c46a9a2aa86a6767e862f6",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 12,
+  "title": "UAGI-023: add exact-budget sparse expert recurrent prototype",
+  "base": "main",
+  "head_sha": "be87155384ac9a730cabc4df06e92b1c715ce191",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 13,
+  "title": "UAGI-024: add matched dense-sparse systems comparison",
+  "base": "research/uagi-023-sparse-expert-prototype",
+  "head_sha": "f42aed1c6decd120191cc1177915d0e948daab0f",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 14,
+  "title": "UAGI-025: define unified cognitive evaluation protocol",
+  "base": "research/uagi-024-dense-sparse-comparison",
+  "head_sha": "c6363448ca5c79838fab3a8b95679b6ef4125c05",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 15,
+  "title": "Research: Hugging Face backbone benchmark v1",
+  "base": "main",
+  "head_sha": "5ef075931edcf4a38e14b06b6f35ffdf948682d9",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 16,
+  "title": "Research: UAGI-019 continual world-model learning prototype",
+  "base": "main",
+  "head_sha": "007fb48f1c2f5b19a1ac8666143b41a9029f9858",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 17,
+  "title": "Research: UAGI-020 compositional continual world models",
+  "base": "main",
+  "head_sha": "75a8228b970425d5110023963ce9857554320bed",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 18,
+  "title": "UAGI-026: executable world-model prototype",
+  "base": "research/uagi-025-cognitive-evaluation",
+  "head_sha": "ec8f75b56cb0aca24be5f262d16ea5792455d26c",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 19,
+  "title": "Research: UAGI-027 observation-only belief-state world model",
+  "base": "research/uagi-026-world-model-prototype",
+  "head_sha": "43decc1068fdcbede29cd41a7b43acb2bb584e3f",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 20,
+  "title": "UAGI-028: validate compositional mechanism reuse",
+  "base": "research/uagi-020-compositional-world-model",
+  "head_sha": "195f6dfbb9dd14120f37832486a90f5dd8067669",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 21,
+  "title": "Research: UAGI-028 modular causal world model and compositional continual learning",
+  "base": "research/uagi-027-observation-belief-state",
+  "head_sha": "e601c2bcc171787e45ed7c534635487c8ca0004e",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 22,
+  "title": "Research: UAGI-028 modular causal world model and compositional continual learning",
+  "base": "research/uagi-027-observation-belief-state",
+  "head_sha": "d69d9c2d3ac7f4713ba44c394de4891e61b6a741",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 23,
+  "title": "UAGI-028: Exact finite-state Bayesian belief filter",
+  "base": "research/uagi-027-observation-belief-state",
+  "head_sha": "42a534461919f0bc31b65fea09b6a0c84a67598d",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 24,
+  "title": "UAGI-028A: Observable quotient belief states",
+  "base": "research/uagi-028-explicit-belief-filter",
+  "head_sha": "7f92a3806d32e52391fa4fc12a2ba216014adf6f",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 25,
+  "title": "UAGI-029: joint hidden-state and dynamics-model belief",
+  "base": "research/uagi-028a-observable-quotient",
+  "head_sha": "027845cb59d307af58bdd3f21c22aa74afd78c7d",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 29,
+  "title": "Lock UAGI-Ω research charter and execution gates",
+  "base": "main",
+  "head_sha": "c143431f1f97d806eddb66f8110ab66c7d0df54e",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 30,
+  "title": "Research: AGI-100M from-scratch language model v1",
+  "base": "main",
+  "head_sha": "b734caeb0397b88b4895c748f249f8cc986a99c1",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 31,
+  "title": "Add cross-model UAGI-025 dataset parity audit",
+  "base": "main",
+  "head_sha": "a9371ddd7e2fac63c621a22696aa7bf37605fdab",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 32,
+  "title": "feat: add bounded-concurrency GitHub batch executor",
+  "base": "main",
+  "head_sha": "af772566580327175f488109459f5c468b95e14a",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 33,
+  "title": "Research: 100-candidate architecture search framework",
+  "base": "main",
+  "head_sha": "bf6d284b8423edca7c1d7e3fb40e44e89b6236b9",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 34,
+  "title": "Research: add 100 additional V2 architecture candidates",
+  "base": "research/architecture-search-100",
+  "head_sha": "603bb6ed008e6cb44b3cda30822355d737641875",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 35,
+  "title": "research: add fact-segmented retrieval v1 contract",
+  "base": "research/architecture-search-v2-100",
+  "head_sha": "95d4f45fe1d8c6ad76389c529cc7c5285b0e4b62",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 36,
+  "title": "Implement B4 fact-segmented retrieval matcher",
+  "base": "research/fact-segmented-retrieval-v1",
+  "head_sha": "4c103d8267bb00552d012601796ff23381154bd0",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 37,
+  "title": "Research: run seed-matched B4 retrieval capability pilot",
+  "base": "research/fact-segmented-retrieval-b4",
+  "head_sha": "6890d701fe9cc75fccbfb33a8527215064aa5691",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 38,
+  "title": "Research: Candidate C v5.1 randomized write-schedule validation",
+  "base": "research/agi-100m-from-scratch-v1",
+  "head_sha": "2e1eda74bac338e45282200306ee3a0c65926acb",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 39,
+  "title": "Research: record B3 route-weight sweep results",
+  "base": "research/architecture-search-v2-100",
+  "head_sha": "177f8a27a7a8b5307e401291d7baaa44be569413",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 40,
+  "title": "Research: Candidate C v5.2 autoregressive multi-byte decoder",
+  "base": "research/candidate-c-v5-1-implementation",
+  "head_sha": "7c220b644d99e892c86106c6c3aacbf9eb7d1cbf",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 41,
+  "title": "Research: Candidate C v5.3 exposure-matched diagnostic pilot",
+  "base": "research/candidate-c-v5-2-multibyte",
+  "head_sha": "fe85ddaa3de3de3742d494eb1a10d0027af39005",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 42,
+  "title": "Research: Candidate C v5.3 controlled generalization diagnostics",
+  "base": "research/candidate-c-v5-3-exposure-pilot",
+  "head_sha": "2f9dd1608680f87ad8ccc5d854814d35bebd697e",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 43,
+  "title": "Research: reproducible concurrency benchmark harness",
+  "base": "main",
+  "head_sha": "ac6d1d7ba2ca4e67c836b678e5c62669b9163048",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 44,
+  "title": "Research: Candidate C v5.3 oracle retrieval/decoder decomposition",
+  "base": "research/candidate-c-v5-3-generalization-diagnostics",
+  "head_sha": "c59a54b4c37715633e8c3de2e6bf6d98c7e7b27a",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 45,
+  "title": "Research: G4 retrieval stress benchmark v0.3",
+  "base": "research/architecture-search-v2-100",
+  "head_sha": "40f1c201d1995c343d2b7a522772587e6900998e",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 46,
+  "title": "Research: unify Top-30 architecture registry and fusion plan",
+  "base": "research/architecture-search-v2-100",
+  "head_sha": "9c04841ec03a56a1d4f7919ddf5f085bf7145485",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 47,
+  "title": "Research: add exact 10M architecture prototypes and 1,000-candidate validation",
+  "base": "main",
+  "head_sha": "a57444f2065013ba2b2f058123ce04cb86eac0d9",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 48,
+  "title": "Add mobile-friendly cloud GPU smoke-training notebook",
+  "base": "research/agi-100m-from-scratch-v1",
+  "head_sha": "730b81981c6b930ef07a5698807582178d59ba07",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 49,
+  "title": "Restore mixture audit sampling YAML and round-trip the 600-document review pack",
+  "base": "research/agi-100m-from-scratch-v1",
+  "head_sha": "9cf6b78652065104a1da66cf417a5de964862248",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 50,
+  "title": "Measure four 100M families on CUDA and report missing corpus approvals",
+  "base": "research/agi-10m-1000-architecture-v2",
+  "head_sha": "4fdb12e04e508c721271818e44442e19e80188c9",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 51,
+  "title": "Document the research branch dependencies and verified 100M evidence",
+  "base": "main",
+  "head_sha": "5e675bb6dbafb1022b466ecbf495a6757766cf8a",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 52,
+  "title": "Add resumable checkpoints to the native 100M trainer",
+  "base": "research/agi-10m-1000-architecture-v2",
+  "head_sha": "eb62f329fd4cf5a6011207b788d62d96546899b2",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 53,
+  "title": "Define single native model capability gates",
+  "base": "research/agi-10m-1000-architecture-v2",
+  "head_sha": "21c4b450d9d5df7173125b547f1779d468ad56b8",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 54,
+  "title": "docs: add unbounded AGI-native research plan",
+  "base": "main",
+  "head_sha": "750b54651fd5e33ee3572ffdb9565a2545dc6ec3",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 55,
+  "title": "Add shared native model capability evaluator",
+  "base": "research/single-native-model-capability-contract-v1",
+  "head_sha": "56459e9cac687c43647ed3ee67a28b6e1ff99c3b",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 56,
+  "title": "Add phone-first cloud entry for resumable AGI-100M training",
+  "base": "feat/agi100m-evidence-bound-release-v1",
+  "head_sha": "9a7152bca9276850c1ea21ba7729887d6352d9a5",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 57,
+  "title": "Add source-by-source corpus approval review packet",
+  "base": "research/agi-10m-1000-architecture-v2",
+  "head_sha": "4349f509a285fdfa4647264980f31b08d32b15e6",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 58,
+  "title": "Add machine-checkable AGI corpus source review evidence",
+  "base": "research/agi-10m-1000-architecture-v2",
+  "head_sha": "da8a8ecc58cecfe7d4821f0e5a530b3072fa2747",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 59,
+  "title": "Bind corpus release and 100M training to source review evidence",
+  "base": "feat/agi100m-resumable-training-v1",
+  "head_sha": "cb71e6c446ee6b296ac464ca6bf05dd3282c84be",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 60,
+  "title": "Measure native Linear Attention retrieval under paired query changes",
+  "base": "feat/agi100m-resumable-training-v1",
+  "head_sha": "72586a4736901b4d601d7666db591285ceea1171",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 61,
+  "title": "Integrate explicit multi-timescale memory into ANC-Omega core",
+  "base": "integration/anc-omega-byte-eval-v1",
+  "head_sha": "7baf95de02c02865344739f221f1aa0687be8610",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 62,
+  "title": "Prototype ANC residual-gated evidence replay memory",
+  "base": "integration/anc-omega-byte-eval-v1",
+  "head_sha": "6150f286148e98e69cfcef3c6f1b4ae56302c210",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 63,
+  "title": "Train ANC-native evidence addresses with compositional retrieval controls",
+  "base": "integration/anc-omega-byte-eval-v1",
+  "head_sha": "5d497315c5fb0ab382adefe08b5faca572734e1a",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 64,
+  "title": "Set ANC evidence replay default to semantic-first retrieval",
+  "base": "integration/anc-omega-byte-eval-v1",
+  "head_sha": "3253f01c7c3e5aaba990089c4197f9e4e5dae0ad",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 65,
+  "title": "Add packed ANC evidence index with certified adaptive retrieval",
+  "base": "integration/anc-omega-byte-eval-v1",
+  "head_sha": "dcf4084e7bd6f1fe0a6c891ee8974a929868b076",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 67,
+  "title": "Prototype persistent local traversal for ANC evidence retrieval",
+  "base": "integration/anc-omega-byte-eval-v1",
+  "head_sha": "3a4fd9e86da944d80488d9a50259e0ffcafa8365",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 68,
+  "title": "Add packed and certified IVF retrieval for ANC evidence",
+  "base": "integration/anc-omega-byte-eval-v1",
+  "head_sha": "dcf4084e7bd6f1fe0a6c891ee8974a929868b076",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 69,
+  "title": "Add full-model ANC tree-adjoint gradient parity gate",
+  "base": "integration/anc-omega-byte-eval-v1",
+  "head_sha": "fbed442a90fa06f59e4cb073bb450ff7a1352ac6",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 70,
+  "title": "Verify tree/Newton gradient parity at the full ANC-100M scale",
+  "base": "main",
+  "head_sha": "6745c32ba4ac2c2b13d0156d6f7c94bcd492a2b4",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 71,
+  "title": "[ANC] Implement value-indexed persistent traversal over packed IVF",
+  "base": "integration/anc-omega-byte-eval-v1",
+  "head_sha": "e7eb141febc2c77be32f07d8116f7bb53f6d4116",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 72,
+  "title": "Integrate ANC external learning-rate pilot and update mainline evidence",
+  "base": "main",
+  "head_sha": "687dfe7b0278c219366fa75f941ebac43a10e746",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 73,
+  "title": "Add ANC external learning-rate pilot to canonical main",
+  "base": "main",
+  "head_sha": "76c9191ee06989ec031c222e208a08536df7c8ea",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 74,
+  "title": "[ANC] Extend full 100M Tree/Newton gradient parity to 16–128 tokens",
+  "base": "main",
+  "head_sha": "fc1ddbe2ed534c0cb007c1e544f6fefccf8cd5c8",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 76,
+  "title": "[ANC] Add pinned AMA-Bench held-out trajectory evaluation",
+  "base": "main",
+  "head_sha": "7fed051fc611ea517aecad06aef4382f647658d4",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 77,
+  "title": "[ANC] Verify the full-size production trainer checkpoint path",
+  "base": "main",
+  "head_sha": "41df177f8d59ad0723e024c25b71e62975bfb5d0",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 78,
+  "title": "[ANC] Integrate ANC-Omega into the native capability evaluator",
+  "base": "main",
+  "head_sha": "2dc4c2d7098e5fe93e0e3373e4c44507eeac2a91",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 79,
+  "title": "[Corpus] Add a read-only AGI-100M source review dashboard",
+  "base": "main",
+  "head_sha": "4a2afe8c0851fc418d2ea42715e311e9cec095bc",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 80,
+  "title": "[ANC] Benchmark grouped recurrent Newton forward throughput",
+  "base": "main",
+  "head_sha": "75642fa2d59f2d9262e8945819e0b02af6a06bf8",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 81,
+  "title": "[ANC] Sweep Newton iteration budgets and count affine scans",
+  "base": "main",
+  "head_sha": "faebe73151cb3b5c9572811114e3be62740d9c6a",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 82,
+  "title": "Evaluate residual-checked overlap for ANC grouped recurrence",
+  "base": "main",
+  "head_sha": "7a383e8db99faac9b1fa415ec8a17aebb9f15967",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 83,
+  "title": "Add low-storage serial adjoint to ANC training",
+  "base": "main",
+  "head_sha": "49c1298512049aa5b511ec57e9a6871f1d0e2833",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 84,
+  "title": "Restore repository-wide Foundation lint",
+  "base": "main",
+  "head_sha": "92abe5045b5fe62d8ab0decec7999b968affad91",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 85,
+  "title": "Measure matched ANC end-to-end adjoint training",
+  "base": "main",
+  "head_sha": "e7aa92ac69f2810fe1eec638bd48932bc236ffc6",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 86,
+  "title": "Harden ANC training checkpoint runtime and replay state contract",
+  "base": "main",
+  "head_sha": "c3c5584811759d38d895c05c79d2e9d6f9597a0d",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 87,
+  "title": "ANC: commit-bound regression evidence and fail-closed stage gate",
+  "base": "main",
+  "head_sha": "cf17898a9a1c7939f504b9e2cce4051e4a9545f2",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 88,
+  "title": "ANC: resident packed INT4 IVF and matched million-key CPU benchmark",
+  "base": "main",
+  "head_sha": "25a6789ce990a1fc7ce09930ae3075e1af96c4cb",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 89,
+  "title": "ANC: repair empty/streaming state contracts and CUDA test device handling",
+  "base": "research/anc-torch-adjoint-contract-v1",
+  "head_sha": "b4988d7d315ee65f5f6a653ea4c5db0631528194",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 90,
+  "title": "ANC Ω-MAX: converge validated training, evidence and retrieval components",
+  "base": "main",
+  "head_sha": "aae3b7dc0c517a173ff02288377388746071814c",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 91,
+  "title": "ANC unified integration: trainer, evidence, packed memory and adjoint",
+  "base": "main",
+  "head_sha": "49068b43d443377cc274ac7d01d8858560b2425c",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 92,
+  "title": "CI: validate ANC state contract on unified main",
+  "base": "main",
+  "head_sha": "ab4196374b059ee9a1d7e4ed66b64d34b90c3d43",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 93,
+  "title": "ANC: remove retrieval shortcuts and enforce serial CUDA selection",
+  "base": "main",
+  "head_sha": "bf97bd573adf8d0d4c9e340186ae5f7b4c1b83d6",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 94,
+  "title": "ANC paired pilot: fitted structured pointer and binding ablation",
+  "base": "main",
+  "head_sha": "a4f211afadddc6c10983c895180f3128816e0dc5",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 95,
+  "title": "ANC: raw byte alignment, learned stop and batched frozen-model fusion",
+  "base": "main",
+  "head_sha": "6b61ce1ae15e1d8e076d15c5c5bcaea2cf671fbf",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 96,
+  "title": "Add counterfactual retrieval benchmark",
+  "base": "main",
+  "head_sha": "596b6299f18f44449ac22d275b4d22617b1ff3b7",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 97,
+  "title": "Train structured pointer on counterfactual retrieval",
+  "base": "main",
+  "head_sha": "7e0e7fb95a791af30a059cffc5101690db2eef68",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 98,
+  "title": "ANC next-byte training and checkpoint replay smoke",
+  "base": "main",
+  "head_sha": "28f03346e03006d0de7a6b9e64860047ededefd9",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 99,
+  "title": "ANC local corpus training with deterministic batch replay",
+  "base": "main",
+  "head_sha": "6fbf934f42a5771540f3f2fc410a948ec78fdc0c",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 100,
+  "title": "ANC: full slot-retention and stochastic checkpoint replay contracts",
+  "base": "main",
+  "head_sha": "70dc4093979cb62696684932fef0b0d6173ea5f5",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 101,
+  "title": "Fix transpose contraction in ANC gradient error bounds",
+  "base": "research/anc-omega-retention-replay-contract-v1",
+  "head_sha": "158ccc7af651d49aed6cfb6f9419b662bc1a63b0",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 102,
+  "title": "Fix transpose contraction in ANC gradient error bounds",
+  "base": "main",
+  "head_sha": "eeada68421ef820a48ab0e699e4e6f4ea0975991",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 103,
+  "title": "ANC: stable symmetric memory reference and gradient contracts",
+  "base": "research/anc-omega-retention-replay-contract-v1",
+  "head_sha": "3417a6953afbe365ab1df83a4e093676d8443d39",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 104,
+  "title": "ANC: eliminate redundant vocabulary projections",
+  "base": "research/anc-stable-memory-reference-v1",
+  "head_sha": "96db67ed4fd5318f38763808df54aa49091f1f0d",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 105,
+  "title": "ANC: integrate mixed-norm adjoint certificates into unified regression",
+  "base": "research/anc-feature-readout-dedup-v1",
+  "head_sha": "5fa7940d5fa8e74bb16c3fbf8f13b405e9d8e035",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 106,
+  "title": "Clarify ANC corpus evidence metrics",
+  "base": "research/anc-unified-adjoint-v1",
+  "head_sha": "797e68ba2ce3b53f1ef6396eddab4b3802f707e1",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 107,
+  "title": "ANC: integrate exact chunked native memory backend",
+  "base": "research/anc-unified-adjoint-v1",
+  "head_sha": "03098c82d789f4f1402caf5d1fcbdc2a55e65cb9",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 108,
+  "title": "Certify ANC memory contraction and streaming retention",
+  "base": "research/anc-adaptive-ridge-gate-20261223",
+  "head_sha": "ae870969c2aa3ebf96d15c546de15ac005478208",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 109,
+  "title": "ANC: certify streaming memory state adjoint across backends",
+  "base": "research/anc-memory-stability-contract-20261223",
+  "head_sha": "b8d5dee876af8b0dd054de85042c128426a7ea4b",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 110,
+  "title": "CI: trigger ANC experiments and run RLS regression tests",
+  "base": "integration/anc-unified-20261222",
+  "head_sha": "7fa2579b2c615a5410b0325cf2adffc7598f3e1d",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 111,
+  "title": "ANC: add opt-in adaptive discounted-ridge memory candidate",
+  "base": "integration/anc-unified-20261222",
+  "head_sha": "1c5f39b97e918fd4edaaf04957e5c2d757529153",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 112,
+  "title": "ANC: clarify byte-budget and per-run validation metrics",
+  "base": "integration/anc-unified-20261222",
+  "head_sha": "774bb2f34b9cb7a58f770acac6b132169e9a6517",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 113,
+  "title": "ANC: add memory stability and state-adjoint contracts",
+  "base": "integration/anc-unified-20261222",
+  "head_sha": "2202250fd4d72414821539e8a2521369ebe4bee2",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 114,
+  "title": "CI: run AGI-100M and ANC-Omega trainer gates on integration",
+  "base": "integration/anc-unified-20261222",
+  "head_sha": "f053186da9bf1488a829d5604a967639cd35b041",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 115,
+  "title": "docs: add pinned AGI-100M source schema review",
+  "base": "integration/anc-unified-20261222",
+  "head_sha": "6d3285b5fcc8659fd103bb7b02bd9a99b4df0370",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 116,
+  "title": "Corpus: enforce source-specific URL provenance",
+  "base": "integration/anc-unified-20261222",
+  "head_sha": "60248d4cc1db7c5e2614456db98c08ea2075e58a",
+  "merged": true,
+  "state": "closed"
+ },
+ {
+  "number": 117,
+  "title": "ANC: matched real-text retention initialization competition",
+  "base": "integration/anc-unified-20261222",
+  "head_sha": "7ed9af2ded972b0bdd3763e32280e5e466c09440",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 118,
+  "title": "superseded: repository map based on prior project framing",
+  "base": "main",
+  "head_sha": "5446ad1e552823f8adbcf50ba9555d597130f484",
+  "merged": false,
+  "state": "closed"
+ },
+ {
+  "number": 119,
+  "title": "docs: reset project framing and add repository navigation",
+  "base": "main",
+  "head_sha": "b877a61ffe75e41b144cc16bb3688d1a5aa2cce8",
+  "merged": false,
+  "state": "open"
+ },
+ {
+  "number": 120,
+  "title": "docs: unify AGI project overview",
+  "base": "main",
+  "head_sha": "a249538017a11e4d22af17c6b8d5e56dd3a1aaec",
+  "merged": true,
+  "state": "closed"
+ }
+]

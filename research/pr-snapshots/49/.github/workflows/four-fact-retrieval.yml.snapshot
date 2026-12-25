@@ -1,0 +1,48 @@
+name: Four-fact associative retrieval permutation test
+on:
+  push:
+    branches:
+      - research/agi-100m-from-scratch-v1
+    paths:
+      - ".github/workflows/four-fact-retrieval.yml"
+      - "scripts/run_four_fact_retrieval.py"
+      - "tests/test_four_fact_retrieval.py"
+      - "src/agi_ai/foundation.py"
+      - "src/agi_ai/foundation_memory.py"
+      - "scripts/train_task_model.py"
+permissions:
+  contents: read
+jobs:
+  four-fact-retrieval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Test task construction and lint
+        run: |
+          python -m pytest tests/test_four_fact_retrieval.py
+          ruff check scripts/run_four_fact_retrieval.py tests/test_four_fact_retrieval.py
+      - name: Train four-fact retrieval models
+        run: |
+          python -m scripts.run_four_fact_retrieval \
+            --variants recurrent-a memory-b memory-no-read \
+            --seeds 17 29 43 71 101 \
+            --steps 1200 \
+            --learning-rate 0.001 \
+            --output-dir artifacts/four-fact-retrieval
+      - name: Upload reports and checkpoints
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: four-fact-retrieval-permutation-v1
+          path: artifacts/four-fact-retrieval/
+          if-no-files-found: warn
+          retention-days: 30

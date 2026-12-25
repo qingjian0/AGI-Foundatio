@@ -1,0 +1,39 @@
+name: Top-30 registry validation
+
+on:
+  push:
+    branches: [research/top30-unified-research-v01]
+    paths:
+      - "experiments/architecture-search/top30-unified-registry-v1.json"
+      - "scripts/validate_top30_registry.py"
+      - "tests/test_top30_registry.py"
+      - ".github/workflows/top30-registry-validation.yml"
+  pull_request:
+    branches: [research/architecture-search-v2-100]
+    paths:
+      - "experiments/architecture-search/top30-unified-registry-v1.json"
+      - "scripts/validate_top30_registry.py"
+      - "tests/test_top30_registry.py"
+      - ".github/workflows/top30-registry-validation.yml"
+
+concurrency:
+  group: top30-registry-validation-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run registry integrity validator
+        run: python scripts/validate_top30_registry.py
+      - name: Install test runner
+        run: python -m pip install pytest
+      - name: Run registry regression tests
+        run: python -m pytest tests/test_top30_registry.py -q

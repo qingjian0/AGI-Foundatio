@@ -1,0 +1,133 @@
+# 研究路线整合
+
+本次对照基准为 9e922ba246be45dc767be9908f75f50f222fae77。[只读盘点](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51714853244)对齐了 115 个 PR 的 head。25 个合入 main，17 个合入其他分支，57 个开放，16 个关闭未合并。状态按盘点时记录。
+
+从仓库根目录执行 `python scripts/research_routes.py 117 --files` 或 `python scripts/research_routes.py belief --files`。不带参数列出全部。索引列的是各 head 相对 main 共同祖先的变化中，与当前主线内容不同且仍存在的文件。已合入内容查原 PR。删除操作不回放。
+
+- UAGI 机制发现、干预、持续学习、组合世界、观测与贝叶斯信念更新见 #3–25。
+- 架构搜索、稀疏专家、B4 与 Candidate C、语料混合、性能和评测见 #11–15、#29–57。
+- ANC-Omega、证据库、指针、伴随与检索见 #61–100。ScalableANC、稳定记忆、自适应遗忘与状态合同见 #101–117。
+- 新源码和脚本按原路径加入。若新增路径有多版，暂选包含该版本的最大 PR 编号，仅用作集成起点。原有 main 文件优先。其余版本及历史 CI、测试、配置、报告以 .snapshot 保存。pr-paths 分片每项为原路径、快照目录号（0 表示原路径）、含该版本的 PR 编号。
+- 需完整原环境时从索引取对应 SHA，在独立目录用 git worktree add --detach 加载该提交。若本地缺少对象，先获取对应 refs/pull/编号/head 并核对 SHA。
+
+## 统一规则实验
+
+`PYTHONPATH=src python scripts/anc_rule_probe.py --family stable`。可选 omega、scalable、stable、ridge。共享题目、种子和训练步骤，分别输出参数量，权重文件名分开。stable 使用 ScalableANC 的记忆通路。参数量和算力未匹配。新增入口尚未实跑。旧脚本可能还需要对应分支的配置、依赖或接口。历史 PR 成绩不能代表此组合。
+
+## PR 索引
+
+- [#1](https://github.com/qingjian0/AGI-Foundatio/pull/1) Add deterministic cognitive benchmark scaffold · merged → main
+- [#2](https://github.com/qingjian0/AGI-Foundatio/pull/2) Add V1.0 parameter registry and AGI version contracts · merged → main
+- [#3](https://github.com/qingjian0/AGI-Foundatio/pull/3) Add cognitive experiments and exact-budget A-Expanded V0 · open → main
+- [#4](https://github.com/qingjian0/AGI-Foundatio/pull/4) Add UAGI identifiability and active experiment research · open → main
+- [#5](https://github.com/qingjian0/AGI-Foundatio/pull/5) Consolidate the general AGI research program and evidence map · open → main
+- [#6](https://github.com/qingjian0/AGI-Foundatio/pull/6) docs: preserve AGI-Foundatio conversation context · open → main
+- [#7](https://github.com/qingjian0/AGI-Foundatio/pull/7) Preserve 129.6K A Core and derive 129.6M A-Expanded model · open → main
+- [#8](https://github.com/qingjian0/AGI-Foundatio/pull/8) Add UAGI-006 sequential exploration and counterexample primitives · closed → research/uagi-active-identifiability
+- [#9](https://github.com/qingjian0/AGI-Foundatio/pull/9) Add UAGI-006–023 exploration, causal research, and capability evaluation · open → main
+- [#10](https://github.com/qingjian0/AGI-Foundatio/pull/10) Add UAGI-020 small-sample fit and OOD-transfer gate · closed → research/uagi-006-mainline
+- [#11](https://github.com/qingjian0/AGI-Foundatio/pull/11) UAGI-022: add exact-budget 1.296M recurrent prototype · open → main
+- [#12](https://github.com/qingjian0/AGI-Foundatio/pull/12) UAGI-023: add exact-budget sparse expert recurrent prototype · open → main
+- [#13](https://github.com/qingjian0/AGI-Foundatio/pull/13) UAGI-024: add matched dense-sparse systems comparison · open → research/uagi-023-sparse-expert-prototype
+- [#14](https://github.com/qingjian0/AGI-Foundatio/pull/14) UAGI-025: define unified cognitive evaluation protocol · open → research/uagi-024-dense-sparse-comparison
+- [#15](https://github.com/qingjian0/AGI-Foundatio/pull/15) Research: Hugging Face backbone benchmark v1 · open → main
+- [#16](https://github.com/qingjian0/AGI-Foundatio/pull/16) Research: UAGI-019 continual world-model learning prototype · open → main
+- [#17](https://github.com/qingjian0/AGI-Foundatio/pull/17) Research: UAGI-020 compositional continual world models · open → main
+- [#18](https://github.com/qingjian0/AGI-Foundatio/pull/18) UAGI-026: executable world-model prototype · open → research/uagi-025-cognitive-evaluation
+- [#19](https://github.com/qingjian0/AGI-Foundatio/pull/19) Research: UAGI-027 observation-only belief-state world model · open → research/uagi-026-world-model-prototype
+- [#20](https://github.com/qingjian0/AGI-Foundatio/pull/20) UAGI-028: validate compositional mechanism reuse · open → research/uagi-020-compositional-world-model
+- [#21](https://github.com/qingjian0/AGI-Foundatio/pull/21) Research: UAGI-028 modular causal world model and compositional continual learning · closed → research/uagi-027-observation-belief-state
+- [#22](https://github.com/qingjian0/AGI-Foundatio/pull/22) Research: UAGI-028 modular causal world model and compositional continual learning · open → research/uagi-027-observation-belief-state
+- [#23](https://github.com/qingjian0/AGI-Foundatio/pull/23) UAGI-028: Exact finite-state Bayesian belief filter · open → research/uagi-027-observation-belief-state
+- [#24](https://github.com/qingjian0/AGI-Foundatio/pull/24) UAGI-028A: Observable quotient belief states · open → research/uagi-028-explicit-belief-filter
+- [#25](https://github.com/qingjian0/AGI-Foundatio/pull/25) UAGI-029: joint hidden-state and dynamics-model belief · open → research/uagi-028a-observable-quotient
+- [#29](https://github.com/qingjian0/AGI-Foundatio/pull/29) Lock UAGI-Ω research charter and execution gates · open → main
+- [#30](https://github.com/qingjian0/AGI-Foundatio/pull/30) Research: AGI-100M from-scratch language model v1 · open → main
+- [#31](https://github.com/qingjian0/AGI-Foundatio/pull/31) Add cross-model UAGI-025 dataset parity audit · open → main
+- [#32](https://github.com/qingjian0/AGI-Foundatio/pull/32) feat: add bounded-concurrency GitHub batch executor · open → main
+- [#33](https://github.com/qingjian0/AGI-Foundatio/pull/33) Research: 100-candidate architecture search framework · open → main
+- [#34](https://github.com/qingjian0/AGI-Foundatio/pull/34) Research: add 100 additional V2 architecture candidates · open → research/architecture-search-100
+- [#35](https://github.com/qingjian0/AGI-Foundatio/pull/35) research: add fact-segmented retrieval v1 contract · open → research/architecture-search-v2-100
+- [#36](https://github.com/qingjian0/AGI-Foundatio/pull/36) Implement B4 fact-segmented retrieval matcher · open → research/fact-segmented-retrieval-v1
+- [#37](https://github.com/qingjian0/AGI-Foundatio/pull/37) Research: run seed-matched B4 retrieval capability pilot · open → research/fact-segmented-retrieval-b4
+- [#38](https://github.com/qingjian0/AGI-Foundatio/pull/38) Research: Candidate C v5.1 randomized write-schedule validation · open → research/agi-100m-from-scratch-v1
+- [#39](https://github.com/qingjian0/AGI-Foundatio/pull/39) Research: record B3 route-weight sweep results · open → research/architecture-search-v2-100
+- [#40](https://github.com/qingjian0/AGI-Foundatio/pull/40) Research: Candidate C v5.2 autoregressive multi-byte decoder · open → research/candidate-c-v5-1-implementation
+- [#41](https://github.com/qingjian0/AGI-Foundatio/pull/41) Research: Candidate C v5.3 exposure-matched diagnostic pilot · open → research/candidate-c-v5-2-multibyte
+- [#42](https://github.com/qingjian0/AGI-Foundatio/pull/42) Research: Candidate C v5.3 controlled generalization diagnostics · open → research/candidate-c-v5-3-exposure-pilot
+- [#43](https://github.com/qingjian0/AGI-Foundatio/pull/43) Research: reproducible concurrency benchmark harness · open → main
+- [#44](https://github.com/qingjian0/AGI-Foundatio/pull/44) Research: Candidate C v5.3 oracle retrieval/decoder decomposition · open → research/candidate-c-v5-3-generalization-diagnostics
+- [#45](https://github.com/qingjian0/AGI-Foundatio/pull/45) Research: G4 retrieval stress benchmark v0.3 · open → research/architecture-search-v2-100
+- [#46](https://github.com/qingjian0/AGI-Foundatio/pull/46) Research: unify Top-30 architecture registry and fusion plan · open → research/architecture-search-v2-100
+- [#47](https://github.com/qingjian0/AGI-Foundatio/pull/47) Research: add exact 10M architecture prototypes and 1,000-candidate validation · merged → main
+- [#48](https://github.com/qingjian0/AGI-Foundatio/pull/48) Add mobile-friendly cloud GPU smoke-training notebook · open → research/agi-100m-from-scratch-v1
+- [#49](https://github.com/qingjian0/AGI-Foundatio/pull/49) Restore mixture audit sampling YAML and round-trip the 600-document review pack · open → research/agi-100m-from-scratch-v1
+- [#50](https://github.com/qingjian0/AGI-Foundatio/pull/50) Measure four 100M families on CUDA and report missing corpus approvals · open → research/agi-10m-1000-architecture-v2
+- [#51](https://github.com/qingjian0/AGI-Foundatio/pull/51) Document the research branch dependencies and verified 100M evidence · open → main
+- [#52](https://github.com/qingjian0/AGI-Foundatio/pull/52) Add resumable checkpoints to the native 100M trainer · closed → research/agi-10m-1000-architecture-v2
+- [#53](https://github.com/qingjian0/AGI-Foundatio/pull/53) Define single native model capability gates · open → research/agi-10m-1000-architecture-v2
+- [#54](https://github.com/qingjian0/AGI-Foundatio/pull/54) docs: add unbounded AGI-native research plan · open → main
+- [#55](https://github.com/qingjian0/AGI-Foundatio/pull/55) Add shared native model capability evaluator · open → research/single-native-model-capability-contract-v1
+- [#56](https://github.com/qingjian0/AGI-Foundatio/pull/56) Add phone-first cloud entry for resumable AGI-100M training · open → feat/agi100m-evidence-bound-release-v1
+- [#57](https://github.com/qingjian0/AGI-Foundatio/pull/57) Add source-by-source corpus approval review packet · open → research/agi-10m-1000-architecture-v2
+- [#58](https://github.com/qingjian0/AGI-Foundatio/pull/58) Add machine-checkable AGI corpus source review evidence · closed → research/agi-10m-1000-architecture-v2
+- [#59](https://github.com/qingjian0/AGI-Foundatio/pull/59) Bind corpus release and 100M training to source review evidence · closed → feat/agi100m-resumable-training-v1
+- [#60](https://github.com/qingjian0/AGI-Foundatio/pull/60) Measure native Linear Attention retrieval under paired query changes · closed → feat/agi100m-resumable-training-v1
+- [#61](https://github.com/qingjian0/AGI-Foundatio/pull/61) Integrate explicit multi-timescale memory into ANC-Omega core · merged → integration/anc-omega-byte-eval-v1
+- [#62](https://github.com/qingjian0/AGI-Foundatio/pull/62) Prototype ANC residual-gated evidence replay memory · merged → integration/anc-omega-byte-eval-v1
+- [#63](https://github.com/qingjian0/AGI-Foundatio/pull/63) Train ANC-native evidence addresses with compositional retrieval controls · merged → integration/anc-omega-byte-eval-v1
+- [#64](https://github.com/qingjian0/AGI-Foundatio/pull/64) Set ANC evidence replay default to semantic-first retrieval · merged → integration/anc-omega-byte-eval-v1
+- [#65](https://github.com/qingjian0/AGI-Foundatio/pull/65) Add packed ANC evidence index with certified adaptive retrieval · merged → integration/anc-omega-byte-eval-v1
+- [#67](https://github.com/qingjian0/AGI-Foundatio/pull/67) Prototype persistent local traversal for ANC evidence retrieval · merged → integration/anc-omega-byte-eval-v1
+- [#68](https://github.com/qingjian0/AGI-Foundatio/pull/68) Add packed and certified IVF retrieval for ANC evidence · merged → integration/anc-omega-byte-eval-v1
+- [#69](https://github.com/qingjian0/AGI-Foundatio/pull/69) Add full-model ANC tree-adjoint gradient parity gate · merged → integration/anc-omega-byte-eval-v1
+- [#70](https://github.com/qingjian0/AGI-Foundatio/pull/70) Verify tree/Newton gradient parity at the full ANC-100M scale · merged → main
+- [#71](https://github.com/qingjian0/AGI-Foundatio/pull/71) [ANC] Implement value-indexed persistent traversal over packed IVF · closed → integration/anc-omega-byte-eval-v1
+- [#72](https://github.com/qingjian0/AGI-Foundatio/pull/72) Integrate ANC external learning-rate pilot and update mainline evidence · closed → main
+- [#73](https://github.com/qingjian0/AGI-Foundatio/pull/73) Add ANC external learning-rate pilot to canonical main · merged → main
+- [#74](https://github.com/qingjian0/AGI-Foundatio/pull/74) [ANC] Extend full 100M Tree/Newton gradient parity to 16–128 tokens · merged → main
+- [#76](https://github.com/qingjian0/AGI-Foundatio/pull/76) [ANC] Add pinned AMA-Bench held-out trajectory evaluation · merged → main
+- [#77](https://github.com/qingjian0/AGI-Foundatio/pull/77) [ANC] Verify the full-size production trainer checkpoint path · merged → main
+- [#78](https://github.com/qingjian0/AGI-Foundatio/pull/78) [ANC] Integrate ANC-Omega into the native capability evaluator · merged → main
+- [#79](https://github.com/qingjian0/AGI-Foundatio/pull/79) [Corpus] Add a read-only AGI-100M source review dashboard · merged → main
+- [#80](https://github.com/qingjian0/AGI-Foundatio/pull/80) [ANC] Benchmark grouped recurrent Newton forward throughput · merged → main
+- [#81](https://github.com/qingjian0/AGI-Foundatio/pull/81) [ANC] Sweep Newton iteration budgets and count affine scans · open → main
+- [#82](https://github.com/qingjian0/AGI-Foundatio/pull/82) Evaluate residual-checked overlap for ANC grouped recurrence · open → main
+- [#83](https://github.com/qingjian0/AGI-Foundatio/pull/83) Add low-storage serial adjoint to ANC training · merged → main
+- [#84](https://github.com/qingjian0/AGI-Foundatio/pull/84) Restore repository-wide Foundation lint · merged → main
+- [#85](https://github.com/qingjian0/AGI-Foundatio/pull/85) Measure matched ANC end-to-end adjoint training · merged → main
+- [#86](https://github.com/qingjian0/AGI-Foundatio/pull/86) Harden ANC training checkpoint runtime and replay state contract · merged → main
+- [#87](https://github.com/qingjian0/AGI-Foundatio/pull/87) ANC: commit-bound regression evidence and fail-closed stage gate · open → main
+- [#88](https://github.com/qingjian0/AGI-Foundatio/pull/88) ANC: resident packed INT4 IVF and matched million-key CPU benchmark · open → main
+- [#89](https://github.com/qingjian0/AGI-Foundatio/pull/89) ANC: repair empty/streaming state contracts and CUDA test device handling · open → research/anc-torch-adjoint-contract-v1
+- [#90](https://github.com/qingjian0/AGI-Foundatio/pull/90) ANC Ω-MAX: converge validated training, evidence and retrieval components · open → main
+- [#91](https://github.com/qingjian0/AGI-Foundatio/pull/91) ANC unified integration: trainer, evidence, packed memory and adjoint · merged → main
+- [#92](https://github.com/qingjian0/AGI-Foundatio/pull/92) CI: validate ANC state contract on unified main · merged → main
+- [#93](https://github.com/qingjian0/AGI-Foundatio/pull/93) ANC: remove retrieval shortcuts and enforce serial CUDA selection · merged → main
+- [#94](https://github.com/qingjian0/AGI-Foundatio/pull/94) ANC paired pilot: fitted structured pointer and binding ablation · merged → main
+- [#95](https://github.com/qingjian0/AGI-Foundatio/pull/95) ANC: raw byte alignment, learned stop and batched frozen-model fusion · merged → main
+- [#96](https://github.com/qingjian0/AGI-Foundatio/pull/96) Add counterfactual retrieval benchmark · merged → main
+- [#97](https://github.com/qingjian0/AGI-Foundatio/pull/97) Train structured pointer on counterfactual retrieval · merged → main
+- [#98](https://github.com/qingjian0/AGI-Foundatio/pull/98) ANC next-byte training and checkpoint replay smoke · merged → main
+- [#99](https://github.com/qingjian0/AGI-Foundatio/pull/99) ANC local corpus training with deterministic batch replay · open → main
+- [#100](https://github.com/qingjian0/AGI-Foundatio/pull/100) ANC: full slot-retention and stochastic checkpoint replay contracts · open → main
+- [#101](https://github.com/qingjian0/AGI-Foundatio/pull/101) Fix transpose contraction in ANC gradient error bounds · closed → research/anc-omega-retention-replay-contract-v1
+- [#102](https://github.com/qingjian0/AGI-Foundatio/pull/102) Fix transpose contraction in ANC gradient error bounds · merged → main
+- [#103](https://github.com/qingjian0/AGI-Foundatio/pull/103) ANC: stable symmetric memory reference and gradient contracts · closed → research/anc-omega-retention-replay-contract-v1
+- [#104](https://github.com/qingjian0/AGI-Foundatio/pull/104) ANC: eliminate redundant vocabulary projections · closed → research/anc-stable-memory-reference-v1
+- [#105](https://github.com/qingjian0/AGI-Foundatio/pull/105) ANC: integrate mixed-norm adjoint certificates into unified regression · closed → research/anc-feature-readout-dedup-v1
+- [#106](https://github.com/qingjian0/AGI-Foundatio/pull/106) Clarify ANC corpus evidence metrics · closed → research/anc-unified-adjoint-v1
+- [#107](https://github.com/qingjian0/AGI-Foundatio/pull/107) ANC: integrate exact chunked native memory backend · closed → research/anc-unified-adjoint-v1
+- [#108](https://github.com/qingjian0/AGI-Foundatio/pull/108) Certify ANC memory contraction and streaming retention · merged → research/anc-adaptive-ridge-gate-20261223
+- [#109](https://github.com/qingjian0/AGI-Foundatio/pull/109) ANC: certify streaming memory state adjoint across backends · merged → research/anc-memory-stability-contract-20261223
+- [#110](https://github.com/qingjian0/AGI-Foundatio/pull/110) CI: trigger ANC experiments and run RLS regression tests · merged → integration/anc-unified-20261222
+- [#111](https://github.com/qingjian0/AGI-Foundatio/pull/111) ANC: add opt-in adaptive discounted-ridge memory candidate · merged → integration/anc-unified-20261222
+- [#112](https://github.com/qingjian0/AGI-Foundatio/pull/112) ANC: clarify byte-budget and per-run validation metrics · merged → integration/anc-unified-20261222
+- [#113](https://github.com/qingjian0/AGI-Foundatio/pull/113) ANC: add memory stability and state-adjoint contracts · merged → integration/anc-unified-20261222
+- [#114](https://github.com/qingjian0/AGI-Foundatio/pull/114) CI: run AGI-100M and ANC-Omega trainer gates on integration · merged → integration/anc-unified-20261222
+- [#115](https://github.com/qingjian0/AGI-Foundatio/pull/115) docs: add pinned AGI-100M source schema review · merged → integration/anc-unified-20261222
+- [#116](https://github.com/qingjian0/AGI-Foundatio/pull/116) Corpus: enforce source-specific URL provenance · merged → integration/anc-unified-20261222
+- [#117](https://github.com/qingjian0/AGI-Foundatio/pull/117) ANC: matched real-text retention initialization competition · open → integration/anc-unified-20261222
+- [#118](https://github.com/qingjian0/AGI-Foundatio/pull/118) superseded: repository map based on prior project framing · closed → main
+- [#119](https://github.com/qingjian0/AGI-Foundatio/pull/119) docs: reset project framing and add repository navigation · open → main
+- [#120](https://github.com/qingjian0/AGI-Foundatio/pull/120) docs: unify AGI project overview · merged → main

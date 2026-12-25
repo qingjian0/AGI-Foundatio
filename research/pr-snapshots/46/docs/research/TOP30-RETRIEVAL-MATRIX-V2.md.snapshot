@@ -1,0 +1,111 @@
+# Top-30 Retrieval Benchmark V2
+
+**Status:** the factor-isolated dataset generator, candidate runner, validation-only calibration, and paired bootstrap aggregator are implemented. The first matched three-seed comparison of the HIE-005, EPI-005, and TRA-010 base candidates completed successfully. The separate F0/F1/F2 fusion training experiment remains pending. No candidate is promoted.
+
+## Why V2 exists
+
+The V1 matrix exposed near-zero answerable OOD exact match, but several splits changed multiple factors at once. Its unknown-only test also allowed a constant UNKNOWN predictor to score perfectly. V2 isolates the factors and mixes answerable and unanswerable examples within every evaluation split.
+
+The V1 findings are retained as diagnostic evidence, not overwritten.
+
+## Completed V2 matched base-architecture run — 2026-12-16
+
+Workflow run: [49860559329](https://github.com/qingjian0/AGI-Foundatio/actions/runs/49860559329)
+
+- HIE-005, EPI-005, and TRA-010 each completed all three paired seeds (17, 29, 43).
+- The paired aggregation job completed successfully after downloading all three candidate reports.
+- The aggregator validated the report schema, seed completeness, per-seed manifests, shared protocol fields, and paired sample identities/targets.
+- Hierarchical paired bootstrap: 5,000 replicates, seed 20261216, HIE-005 reference.
+- Aggregate result: `PASS`, 3 candidates, 3 seeds.
+- Aggregate artifact: [top30-retrieval-v2-matched-comparison](https://github.com/qingjian0/AGI-Foundatio/actions/runs/49860559329/artifacts/17038467638), ZIP SHA-256 `faeb412e5a25add7944870eefb152f3069a9d7243b440106421b126bee197ebb`.
+
+This run compares the three base candidates only. It does **not** train or evaluate the F0/F1/F2 fusion variants. A successful aggregation means the reports passed the comparison contract; it does not mean a candidate passed the capability promotion gate. Review the artifact's per-split metrics and paired confidence intervals before making any architecture selection.
+
+## Split contract
+
+Generator: `scripts/top30_retrieval_dataset_v2.py`
+
+For each split, six fact-count strata are generated: 4, 8, 12, 16, 24, and 32 facts. Each stratum has the same number of answerable examples. A matched unknown example is generated from each answerable prompt by changing only the query key to a key that occurs in the split's fact vocabulary but is absent from that prompt.
+
+| Split | Isolated factor | Key vocabulary | Value vocabulary | Serialization |
+|---|---|---|---|---|
+| Train | In-distribution learning | K000–K063 | 16 known values | Canonical |
+| Validation | Threshold selection / ID check | K000–K063 | Same known values | Canonical |
+| Assignment OOD | New key-value pairings | K000–K063 | Same 16 values | Canonical |
+| Key-ID OOD | Unseen numeric IDs | K064–K127, same K prefix | Same 16 values | Canonical |
+| Key-prefix OOD | Unseen prefix | X000–X063 | Same 16 values | Canonical |
+| Unseen-value OOD | Unseen value tokens | K000–K063 | Disjoint NEWVALUE vocabulary | Canonical |
+| Format OOD | Serialization only | One-to-one paired copy of Assignment OOD | One-to-one paired copy of Assignment OOD | Alternate |
+
+Assignment OOD uses a per-key parity partition: every key's train and held-out value sets are disjoint, while every value remains represented somewhere in both train and test. This prevents the V1 defect where assignment OOD also introduced a new global value vocabulary.
+
+Key-ID OOD and key-prefix OOD are separate. The first preserves the K prefix and changes only numeric identifier range; the second changes the prefix. Unseen-value OOD is separate again.
+
+Unknown examples are mixed 1:1 with answerable examples in validation and every OOD split. Each unknown query is drawn uniformly from its predefined split-specific unknown-query pool, a subset of that split's fact-key vocabulary, and is restricted to keys absent from its own prompt. Training and held-out unknown queries use disjoint, deterministic halves of the same in-distribution key vocabulary; each half contains both numeric parities, preventing parity from acting as a shortcut while retaining disjoint unknown-query IDs. This removes OOV, prefix, and forced parity shortcuts.
+
+## Output and metrics contract
+
+Answerable target: `P{fact_index_hex}V{raw_utf8_value}`
+Unknown target: `UNKNOWN`
+
+Required metrics per split, seed, fact count, and target-position bin:
+
+- Answerable exact match and byte accuracy.
+- Unknown precision, recall, F1, false-accept rate, and false-unknown rate.
+- Joint exact match across answerable and unknown examples.
+- AUROC and AUPRC from an answerability score computed without target metadata.
+- Mean target negative log-likelihood and first-token margin.
+- 95% confidence intervals from paired bootstrap resampling over examples, preserving the seed pairing.
+
+For this byte-generation contract, the initial answerability score is logit('P') - logit('U') at the first generated byte. Positive means the model leans toward an answerable response; negative means it leans toward UNKNOWN. Select the operating threshold on the mixed validation set only, using a predeclared criterion (maximize validation balanced accuracy); freeze it before test evaluation. Do not tune thresholds on OOD labels.
+
+Target position is uniformly sampled at generation time and reported as fact-order quartiles (first, second, third, fourth) and absolute target index. The six fact-count strata remain independent reporting groups.
+
+## Baselines and controls
+
+Every run must report:
+
+1. Always-UNKNOWN: establishes the abstention floor; expected 100% unknown recall and 0% answerable recall.
+2. Untrained/random model: evaluated before optimizer updates; threshold zero is reported as an uncalibrated descriptive reference.
+3. First-fact / fixed-position: exposes position shortcuts.
+4. Uniform random-slot: seeded chance baseline over the present fact slots.
+5. Symbolic oracle: parses the prompt and must score 100% on all splits; validates target construction only.
+
+The symbolic oracle is never used to generate model predictions or to provide model-side metadata.
+
+## Training and comparison protocol
+
+- Seeds: 17, 29, 43, plus at least two confirmation seeds before any architecture promotion.
+- All candidates receive identical manifests per seed.
+- The completed base-candidate comparison used identical paired manifests and protocol settings for HIE-005, EPI-005, and TRA-010.
+- The next parameter-matched fusion comparison must train F0, F1, and F2 with identical data, seeds, tokenization, optimizer budget, and train/validation split.
+- Validation selects answerability threshold. Test manifests remain untouched until the run configuration is frozen.
+- Report both fixed-step and exposure-matched views. The V1 run presented each of only 48 training examples about 133 times; V2 records unique-example count and sampled presentations so repeated exposure is visible.
+- Preserve per-seed/per-stratum reports. No single weighted scalar may hide a collapsed split.
+- Promotion requires repeatable paired gains over controls across seeds and no severe regressions on any isolated factor. Synthetic performance is a diagnostic only; natural Chinese, English, code, mathematics, and multi-hop evaluation remain later gates.
+
+## Implementation status
+
+- [x] Deterministic split generator.
+- [x] Factor-isolation assertions for assignment, numeric key ID, prefix, unseen values, and alternate format.
+- [x] Mixed answerable/unknown evaluation with in-vocabulary absent queries.
+- [x] Symbolic oracle validation and seed-sensitive SHA-256 manifest.
+- [x] Candidate runner emits first-byte P-vs-U answerability margins, exact raw output bytes, per-example predictions, and an untrained-model baseline.
+- [x] Validation-only threshold selection with frozen-threshold test metrics and controls.
+- [x] Paired-seed aggregation with 95% hierarchical bootstrap intervals and paired candidate/reference deltas.
+- [x] First matched three-seed base-candidate comparison completed; aggregate artifact uploaded.
+- [ ] F0/F1/F2 matched end-to-end training experiment.
+- [ ] Confirmation seeds and natural-language capability evaluation.
+
+## Paired aggregation
+
+Aggregator: `scripts/aggregate_top30_retrieval_matrix_v2.py`. It refuses reports with missing seeds, unequal per-seed manifest hashes, protocol mismatches, or non-identical sample IDs/targets. Confidence intervals resample seed blocks and then examples within fact-count × answerability strata. Candidate/reference deltas reuse identical resampled seeds and sample IDs. The summary includes per-split means, seed standard deviations, 95% percentile intervals, false-accept/false-unknown rates, AUROC/AUPRC and per-fact-count scores.
+
+## Research basis
+
+V2 explicitly measures target position because long-context retrieval can degrade when the relevant item moves from the beginning/end into the middle, as documented in Lost in the Middle. It also keeps synthetic key-value retrieval separate from more realistic semantic retrieval; a synthetic dictionary task is a diagnostic, not a substitute for natural-language evaluation.
+
+References:
+- Nelson F. Liu et al., Lost in the Middle: How Language Models Use Long Contexts, TACL 2024: https://aclanthology.org/2024.tacl-1.9/
+- SharedContextBench, NeurIPS 2024 workshop paper: https://neurips2024-enlsp.github.io/papers/paper_93.pdf
+- Junjie Wu et al., Ref-Long: Benchmarking the Long-context Referencing Capability of Long-context Language Models, 2025: https://arxiv.org/abs/2507.09506

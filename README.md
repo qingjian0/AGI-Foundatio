@@ -1,5 +1,7 @@
 # AGI-Foundatio
 
+[全仓研究路线、115 个 PR 索引与 ANC 统一实验入口](research/README.md)
+
 研究智能系统如何利用证据修正错误，并把经验迁移到陌生问题。近期从两类可独立检查的任务开始，修复小程序和构造数学反例。
 
 **[研究路线与首轮实验](docs/RESEARCH_ROADMAP_ZH.md)** · [项目总览与证据](docs/PROJECT_OVERVIEW_ZH.md) · [架构与接口](docs/AGI_UNIFIED_RESEARCH_ARCHITECTURE_ZH.md) · [版本验收标准](versions/README.md)

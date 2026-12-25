@@ -1,0 +1,111 @@
+name: ANC finite horizon certificate
+on:
+  push:
+    branches: [research/anc-stage-acceptance-20261222, integration/anc-unified-20261222]
+    paths:
+      - 'scripts/train_anc_local.py'
+      - 'scripts/anc_native_recall.py'
+      - 'scripts/anc_corpus_compete.py'
+      - 'src/agi_ai/anc*.py'
+      - 'tests/test_anc*.py'
+      - 'src/agi_ai/anc*error_bounds.py'
+      - 'src/agi_ai/anc_finite_horizon_bounds.py'
+      - 'tests/test_anc_error_bounds.py'
+      - 'tests/test_anc_finite_horizon_bounds.py'
+      - 'tests/test_anc_affine_error_scan.py'
+      - 'src/agi_ai/anc_affine_error_scan.py'
+      - 'src/agi_ai/anc_local_state_bounds.py'
+      - 'src/agi_ai/anc_channel_bounds.py'
+      - 'src/agi_ai/anc_matrix_scan.py'
+      - 'tests/test_anc_matrix_scan.py'
+      - 'src/agi_ai/anc_block_scan.py'
+      - 'tests/test_anc_block_scan.py'
+      - '.github/workflows/anc-finite-horizon.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: src
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'torch==2.6.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install pytest numpy
+      - run: python -m pytest -v -s tests/test_anc_error_bounds.py tests/test_anc_finite_horizon_bounds.py tests/test_anc_affine_error_scan.py tests/test_anc_matrix_scan.py tests/test_anc_block_scan.py tests/test_anc_newton_local_certificate.py
+      - run: python -m pytest -q tests/test_anc_chunked_integration.py tests/test_anc_chunked_model_training.py tests/test_anc_chunked_zero_decay.py tests/test_anc_retention_init.py tests/test_anc_recurrent_bmm.py tests/test_anc_stable_lm.py tests/test_anc_stable_memory.py tests/test_anc_local_replay.py
+
+      - run: python -m pytest -o addopts='' -q tests/test_anc_omega_tree_gradient_parity.py tests/test_anc_shared_query.py tests/test_anc_rls_memory.py
+      - run: |
+          python -c "from pathlib import Path; Path('/tmp/anc-smoke.txt').write_text('The recurrent model learns from text. Memory preserves context. ' * 100)"
+          export PYTHONPATH=src:.
+          for mode in serial chunked rls diagonal diagonal-chunked; do
+            python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/$mode.pt --architecture scalable --width 16 --layers 2 --group-dim 4 --memory-dim 4 --memory-backend $mode --memory-block-size 4 --length 16 --batch 2 --steps 2
+            python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/$mode.pt --architecture scalable --width 16 --layers 2 --group-dim 4 --memory-dim 4 --memory-backend $mode --memory-block-size 4 --length 16 --batch 2 --steps 2 --resume
+          done
+      - run: |
+          export PYTHONPATH=src:.
+          for mode in serial chunked rls diagonal diagonal-chunked; do
+            python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/$mode-full.pt --architecture scalable --width 16 --layers 2 --group-dim 4 --memory-dim 4 --memory-backend $mode --memory-block-size 4 --length 16 --batch 2 --steps 4
+          done
+          python - <<'PY'
+          import torch
+          def compare(a,b):
+              if isinstance(a,torch.Tensor):
+                  assert torch.equal(a,b)
+              elif isinstance(a,dict):
+                  assert a.keys()==b.keys()
+                  for k in a: compare(a[k],b[k])
+              elif isinstance(a,(tuple,list)):
+                  assert len(a)==len(b)
+                  for x,y in zip(a,b): compare(x,y)
+              else:
+                  assert a==b
+          for mode in ('serial','chunked','rls','diagonal','diagonal-chunked'):
+              a=torch.load('/tmp/'+mode+'.pt',weights_only=True)
+              b=torch.load('/tmp/'+mode+'-full.pt',weights_only=True)
+              assert a['step']==b['step']==4
+              compare(a,b)
+              print(mode, 'checkpoint exact replay PASS')
+          PY
+      - run: |
+          export PYTHONPATH=src:.
+          for length in 32 128 256; do
+            for backend in autograd certified-adjoint; do
+              for memory in serial chunked; do
+                python scripts/train_anc_local.py --text /tmp/anc-smoke.txt --checkpoint /tmp/competition.pt --architecture scalable --width 32 --layers 2 --group-dim 4 --memory-dim 4 --backend "$backend" --memory-backend "$memory" --memory-block-size 16 --length "$length" --batch 2 --steps 8
+              done
+            done
+          done
+
+      - run: |
+          export PYTHONPATH=src:.
+          python -m scripts.anc_corpus_compete --unified --text /tmp/anc-smoke.txt --output /tmp/anc-unified --width 16 --layers 2 --group-dim 4 --memory-dim 4 --length 16 --batch 2 --steps 2
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path('/tmp/anc-unified')
+          rows = json.loads((root/'results.json').read_text())
+          summary = json.loads((root/'summary.json').read_text())
+          assert len(rows) == 12 and len(summary) == 4
+          assert len({(r['backend'],r['memory_backend'],r['seed']) for r in rows}) == 12
+          assert len({r['corpus_sha256'] for r in rows}) == 1
+          assert len({r['parameters'] for r in rows}) == 1
+          assert all(r['training_tokens'] == 64 and r['step'] == 2 for r in rows)
+          assert all(Path(r['checkpoint']).is_file() for r in rows)
+          assert all(sorted(v['seeds']) == [17,29,43] for v in summary.values())
+          print('matched-budget competition evidence PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anc-unified-smoke-evidence
+          path: /tmp/anc-unified/
+          retention-days: 7

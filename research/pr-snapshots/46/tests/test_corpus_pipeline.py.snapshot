@@ -1,0 +1,89 @@
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+
+def test_corpus_filter_near_dedup_quality_and_stable_splits(tmp_path: Path) -> None:
+    source = tmp_path / "input.jsonl"
+    output = tmp_path / "out"
+    original = "A sufficiently long document describing language model training, tokenizer design, and evaluation procedures."
+    near_copy = "A sufficiently long document describing language model training, tokenizer design, and evaluation procedure!"
+    exact_copy = original
+    unique = "A completely different document describing astronomy observations, telescope calibration, and stellar classification."
+    rows = [original, near_copy, exact_copy, unique]
+    source.write_text("".join(json.dumps({"text": value}) + "\n" for value in rows), encoding="utf-8")
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "filter_split_corpus.py"
+    subprocess.run(
+        [sys.executable, str(script), "--input", str(source), "--output-dir", str(output),
+         "--min-chars", "10", "--near-duplicate-distance", "7",
+         "--dataset-id", "test-corpus", "--dataset-version", "v1"],
+        check=True,
+    )
+    manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["counts"]["duplicates_exact"] == 1
+    assert manifest["counts"]["duplicates_near"] == 1
+    assert sum(manifest["counts"].get(key, 0) for key in ("train", "validation", "test")) == 2
+    assert manifest["quality_scoring"]["mean_score"] > 0
+    assert manifest["format_version"] == 3
+    assert manifest["dataset"] == {"id": "test-corpus", "version": "v1"}
+    for split in ("train", "validation", "test"):
+        split_path = output / f"{split}.jsonl"
+        expected = hashlib.sha256(split_path.read_bytes()).hexdigest()
+        assert manifest["outputs"][f"{split}.jsonl"]["sha256"] == expected
+
+    emitted = []
+    for split in ("train", "validation", "test"):
+        path = output / f"{split}.jsonl"
+        emitted.extend(json.loads(line) for line in path.read_text(encoding="utf-8").splitlines())
+    assert len(emitted) == 2
+    assert all("quality" in row and 0 <= row["quality"]["score"] <= 100 for row in emitted)
+    assert all(row["split"] in {"train", "validation", "test"} for row in emitted)
+
+
+
+def test_corpus_filter_records_provenance_and_heuristic_labels(tmp_path: Path) -> None:
+    source = tmp_path / "mixed-source.jsonl"
+    output = tmp_path / "out"
+    metadata = tmp_path / "sources.json"
+    rows = [
+        {"text": "这是一个关于天文学实验和物理研究的中文科学文档，包含观测结果和研究假设。"},
+        {"text": "def calculate(value):\n    return value + 1\n\nclass Calculator: pass"},
+        {"text": "This English document discusses astronomy observations and physics experiments in detail."},
+    ]
+    source.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+    metadata.write_text(json.dumps({
+        source.name: {
+            "source_id": "fixture-source-01",
+            "source_url": "https://example.invalid/dataset",
+            "license": "CC-BY-4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "terms_url": "https://example.invalid/terms",
+            "attribution": "Fixture dataset",
+            "collected_at": "2026-12-10",
+            "license_review_status": "verified",
+            "reviewed_by": "test-fixture",
+        }
+    }), encoding="utf-8")
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "filter_split_corpus.py"
+    subprocess.run(
+        [sys.executable, str(script), "--input", str(source), "--output-dir", str(output),
+         "--source-metadata", str(metadata), "--min-chars", "10", "--near-duplicate-distance", "0"],
+        check=True,
+    )
+    manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["provenance"]["registered_sources"] == 1
+    assert manifest["provenance"]["declared_verified_license_sources"] == 1
+    assert manifest["classification"]["language_counts"]["zh"] >= 1
+    assert manifest["classification"]["language_counts"]["en"] >= 1
+    assert manifest["classification"]["domain_counts"]["code"] >= 1
+
+    emitted = []
+    for split in ("train", "validation", "test"):
+        emitted.extend(json.loads(line) for line in (output / f"{split}.jsonl").read_text(encoding="utf-8").splitlines())
+    assert len(emitted) == 3
+    assert all(row["source"]["source_id"] == "fixture-source-01" for row in emitted)
+    assert all(row["classification"]["method"] == "unicode-script-and-keyword-heuristic" for row in emitted)

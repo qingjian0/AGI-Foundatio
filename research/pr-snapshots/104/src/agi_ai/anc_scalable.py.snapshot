@@ -1,0 +1,56 @@
+"""Configurable ANC reference language model; no pretrained dependencies."""
+import torch
+from torch import nn
+
+from agi_ai.anc_stable_memory import StableMemory
+
+
+class ANCBlock(nn.Module):
+    def __init__(self, width, group_dim, memory_dim=0):
+        super().__init__()
+        self.groups = width // group_dim
+        self.group_dim = group_dim
+        self.norm = nn.LayerNorm(width)
+        self.input = nn.Linear(width, width)
+        self.recurrent = nn.Parameter(torch.randn(self.groups, group_dim, group_dim) * 0.08)
+        self.output = nn.Linear(width, width)
+        self.memory = StableMemory(width, memory_dim, memory_dim) if memory_dim else None
+
+    def forward(self, x, state=None):
+        b, t, width = x.shape
+        h, mem = (None, None) if state is None else state
+        if h is None:
+            h = x.new_zeros(b, self.groups, self.group_dim)
+        if not t:
+            return x, (h, mem)
+        u = self.input(self.norm(x)).reshape(b, t, self.groups, self.group_dim)
+        rows = []
+        for token in u.unbind(1):
+            h = torch.tanh(token + torch.einsum("gij,bgj->bgi", self.recurrent, h))
+            rows.append(h)
+        y = self.output(torch.stack(rows, 1).reshape(b, t, width))
+        if self.memory is not None:
+            m, mem = self.memory(y, mem)
+            y = y + m
+        return x + y, (h, mem)
+
+
+class ScalableANC(nn.Module):
+    def __init__(self, width=128, layers=4, group_dim=8, memory_dim=0, vocab=256):
+        super().__init__()
+        if min(width, layers, group_dim, vocab) < 1 or width % group_dim or memory_dim < 0:
+            raise ValueError("invalid ANC dimensions")
+        self.embed = nn.Embedding(vocab, width)
+        self.blocks = nn.ModuleList(ANCBlock(width, group_dim, memory_dim) for _ in range(layers))
+        self.norm = nn.LayerNorm(width)
+        self.head = nn.Linear(width, vocab, bias=False)
+
+    def forward(self, input_ids, state=None):
+        if state is not None and len(state) != len(self.blocks):
+            raise ValueError("incorrect layer state count")
+        x = self.embed(input_ids)
+        next_state = []
+        for i, block in enumerate(self.blocks):
+            x, s = block(x, None if state is None else state[i])
+            next_state.append(s)
+        return self.head(self.norm(x)), tuple(next_state)

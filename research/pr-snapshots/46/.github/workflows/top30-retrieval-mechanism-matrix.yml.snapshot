@@ -1,0 +1,118 @@
+name: Top-30 retrieval mechanism matrix
+
+on:
+  push:
+    branches: [research/top30-unified-research-v01]
+    paths:
+      - "experiments/architecture-search/top30-unified-registry-v1.json"
+      - "scripts/top30_retrieval_dataset_v1.py"
+      - "scripts/run_top30_retrieval_matrix.py"
+      - "scripts/aggregate_top30_retrieval_matrix.py"
+      - "tests/test_top30_retrieval_matrix.py"
+      - "tests/test_aggregate_top30_retrieval_matrix.py"
+      - "src/agi_ai/architecture_modules.py"
+      - "scripts/compile_architecture_candidates.py"
+      - "scripts/generate_architecture_candidates.py"
+      - "scripts/generate_architecture_candidates_v2.py"
+      - ".github/workflows/top30-retrieval-mechanism-matrix.yml"
+  workflow_dispatch:
+
+# Long-running matrix executes only on branch push or explicit workflow dispatch.
+# Branch concurrency keeps one fresh run and cancels stale queued work.
+concurrency:
+  group: top30-retrieval-${{ github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU training and test dependencies
+        run: python -m pip install -e ".[train,dev]"
+      - name: Validate Top-30 registry
+        run: python scripts/validate_top30_registry.py
+      - name: Validate retrieval manifests, training smoke, and aggregation tests
+        run: python -m pytest tests/test_top30_retrieval_matrix.py tests/test_aggregate_top30_retrieval_matrix.py -q
+      - name: Build complete 30-candidate matrix
+        id: matrix
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          registry = json.loads(Path("experiments/architecture-search/top30-unified-registry-v1.json").read_text())
+          matrix = {"include": [
+              {"candidate_id": row["candidate_id"],
+               "catalog": "v2" if row["candidate_id"].startswith("V2-") else "v1"}
+              for row in registry["candidates"]
+          ]}
+          if len(matrix["include"]) != 30:
+              raise SystemExit(f"expected 30 candidates, got {len(matrix['include'])}")
+          print("value=" + json.dumps(matrix, separators=(",", ":")))
+          PY
+
+  retrieval:
+    needs: contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix: ${{ fromJSON(needs.contract.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU training dependencies
+        run: python -m pip install -e ".[train]"
+      - name: Run paired-seed retrieval screen
+        run: |
+          python scripts/run_top30_retrieval_matrix.py \
+            --candidate-id "${{ matrix.candidate_id }}" \
+            --catalog "${{ matrix.catalog }}" \
+            --seeds 17 29 43 \
+            --steps 400 \
+            --batch-size 16 \
+            --output "artifacts/top30/retrieval/${{ matrix.candidate_id }}.json"
+      - name: Upload candidate retrieval report
+        uses: actions/upload-artifact@v4
+        with:
+          name: top30-retrieval-${{ matrix.candidate_id }}
+          path: artifacts/top30/retrieval/${{ matrix.candidate_id }}.json
+          if-no-files-found: error
+
+  aggregate:
+    needs: retrieval
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download all 30 candidate reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: top30-retrieval-*
+          merge-multiple: true
+          path: artifacts/top30/retrieval
+      - name: Verify all reports and compute per-task Pareto fronts
+        run: python scripts/aggregate_top30_retrieval_matrix.py
+      - name: Upload complete Top-30 aggregate
+        uses: actions/upload-artifact@v4
+        with:
+          name: top30-retrieval-matrix-aggregate
+          path: |
+            artifacts/top30/retrieval-aggregate-v1.json
+            artifacts/top30/retrieval-aggregate-v1.md
+          if-no-files-found: error

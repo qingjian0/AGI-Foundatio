@@ -1,0 +1,100 @@
+name: AGI-100M resumable trainer regression
+on:
+  push:
+    branches: [integration/anc-unified-20261222, feat/agi100m-resumable-training-v1, feat/agi100m-evidence-bound-release-v1, research/native-query-switch-pilot-v1]
+    paths:
+      - '.github/workflows/agi100m-resumable-training.yml'
+      - 'pyproject.toml'
+      - 'corpus/**'
+      - 'docs/research/AGI-100M-*-SOURCE-EVIDENCE-*.md'
+      - 'scripts/train_agi_100m_linear_attention.py'
+      - 'scripts/train_agi_10m_candidate.py'
+      - 'scripts/prepare_corpus.py'
+      - 'scripts/corpus_url_policy.py'
+      - 'scripts/audit_corpus_staging.py'
+      - 'corpus/source-url-policy-v1.json'
+      - 'scripts/validate_corpus_plan.py'
+      - 'scripts/validate_source_review_decisions.py'
+      - 'tests/test_agi_100m_training.py'
+      - 'tests/test_anc_omega.py'
+      - 'scripts/anc_certified_scan.py'
+      - 'notebooks/agi100m_phone_cloud_training.ipynb'
+      - 'tests/test_source_review_decisions.py'
+      - 'tests/test_prepare_corpus_*.py'
+      - 'tests/test_corpus_url_policy.py'
+      - 'tests/test_corpus_staging_audit.py'
+      - 'tests/test_corpus_pipeline.py'
+      - 'src/agi_ai/**'
+      - 'experiments/architecture-search/agi-100m-linear-attention-reference-v1.json'
+      - 'experiments/architecture-search/agi-100m-anc-omega-reference-v1.json'
+  pull_request:
+    branches: [integration/anc-unified-20261222, research/agi-10m-1000-architecture-v2, feat/agi100m-resumable-training-v1, feat/agi100m-evidence-bound-release-v1]
+    paths:
+      - '.github/workflows/agi100m-resumable-training.yml'
+      - 'pyproject.toml'
+      - 'corpus/**'
+      - 'docs/research/AGI-100M-*-SOURCE-EVIDENCE-*.md'
+      - 'scripts/train_agi_100m_linear_attention.py'
+      - 'scripts/train_agi_10m_candidate.py'
+      - 'scripts/prepare_corpus.py'
+      - 'scripts/corpus_url_policy.py'
+      - 'scripts/audit_corpus_staging.py'
+      - 'corpus/source-url-policy-v1.json'
+      - 'scripts/validate_corpus_plan.py'
+      - 'scripts/validate_source_review_decisions.py'
+      - 'tests/test_agi_100m_training.py'
+      - 'tests/test_anc_omega.py'
+      - 'scripts/anc_certified_scan.py'
+      - 'notebooks/agi100m_phone_cloud_training.ipynb'
+      - 'tests/test_source_review_decisions.py'
+      - 'tests/test_prepare_corpus_*.py'
+      - 'tests/test_corpus_url_policy.py'
+      - 'tests/test_corpus_staging_audit.py'
+      - 'tests/test_corpus_pipeline.py'
+      - 'src/agi_ai/**'
+      - 'experiments/architecture-search/agi-100m-linear-attention-reference-v1.json'
+      - 'experiments/architecture-search/agi-100m-anc-omega-reference-v1.json'
+permissions:
+  contents: read
+jobs:
+  checkpoint-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install CPU PyTorch and project tests
+        run: |
+          python -m pip install 'torch==2.7.1' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e '.[dev]' numpy==2.3.5
+          python -c 'import torch; print(torch.__version__)'
+      - name: Report pinned corpus-plan quota and approval state
+        run: python scripts/validate_corpus_plan.py
+      - name: Validate live source review packet consistency without granting approval
+        run: python scripts/validate_source_review_decisions.py
+      - name: Run evidence, exact UTF-8 quota and resumable trainer regressions
+        env:
+          ANC_FULL_SIZE_SMOKE: '1'
+        run: >
+          python -m pytest -s
+          tests/test_source_review_decisions.py
+          tests/test_prepare_corpus_licenses.py
+          tests/test_prepare_corpus_utf8.py tests/test_corpus_url_policy.py tests/test_corpus_staging_audit.py tests/test_corpus_pipeline.py
+          tests/test_agi_100m_training.py
+          tests/test_anc_omega.py
+      - name: Lint corpus and trainer regression files
+        run: >
+          python -m ruff check
+          scripts/validate_source_review_decisions.py
+          scripts/prepare_corpus.py
+          scripts/corpus_url_policy.py
+          scripts/train_agi_100m_linear_attention.py
+          src/agi_ai/anc_omega.py
+          tests/test_source_review_decisions.py
+          tests/test_prepare_corpus_licenses.py
+          tests/test_prepare_corpus_utf8.py tests/test_corpus_url_policy.py tests/test_corpus_staging_audit.py tests/test_corpus_pipeline.py
+          tests/test_agi_100m_training.py
+          tests/test_anc_omega.py

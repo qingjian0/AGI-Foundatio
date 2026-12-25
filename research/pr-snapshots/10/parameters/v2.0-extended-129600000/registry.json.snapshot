@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0.0",
+  "project": "AGI-Foundatio",
+  "release": "V2.0-Extended",
+  "status": "budget_target_only_architecture_unselected",
+  "design_inspiration": {
+    "source": "皇极经世书 (Huangji Jingshi Shu)",
+    "role": "project-specified numeric design inspiration",
+    "scientific_capability_claim": false
+  },
+  "budget": {
+    "unit": "unique_trainable_scalar_parameters",
+    "exact_total": 129600000,
+    "foundation_exact_total": 129600,
+    "exact_multiplier_over_foundation": 1000,
+    "allocated_trainable_scalars": 0,
+    "unallocated_trainable_scalars": 129600000,
+    "accounting_rule": "Count each unique trainable scalar storage once. Tied consumers share a count only when they use the same storage. Count duplicated storage separately. Optimizer state, activations, caches, fixed algorithms, frozen constants, data, and non-trainable runtime state are excluded but must be reported separately."
+  },
+  "architecture": {
+    "status": "not_selected",
+    "candidates": [],
+    "selection_rule": "Do not select an architecture until exact-budget implementations survive matched capability, compute, ablation, and multi-seed evaluation."
+  },
+  "audit": {
+    "required": true,
+    "exact_sum_required": 129600000,
+    "checks": [
+      "sum_unique_trainable_scalars_equals_129600000",
+      "all_registered_tensors_exist_in_model",
+      "all_trainable_model_tensors_are_registered",
+      "all_trainable_tensors_are_used_by_declared_training_or_online_update_paths",
+      "shared_storage_aliases_are_actual_shared_storage",
+      "no_unregistered_trainable_components_or_pretrained_dependencies"
+    ]
+  },
+  "promotion_gates": [
+    "machine_readable_complete_parameter_registry",
+    "exact_129600000_scalar_parameter_audit",
+    "local_reproducible_training_and_inference_path",
+    "matched_parameter_and_compute_baselines",
+    "held_out_cognitive_capability_evaluations",
+    "component_ablations",
+    "multi_seed_reproducible_checkpoints_and_reports"
+  ],
+  "implementation_boundary": {
+    "model_implemented": false,
+    "checkpoint_exists": false,
+    "capability_validated": false,
+    "note": "This registry reserves the exact Extended parameter budget. It is not an architecture or trained model."
+  }
+}

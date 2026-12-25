@@ -1,0 +1,39 @@
+name: Architecture G4 retrieval stress benchmark v0.3
+on:
+  push:
+    branches: [research/architecture-g4-retrieval-stress-v03]
+    paths:
+      - "scripts/architecture_retrieval_stress_v03.py"
+      - "tests/test_architecture_retrieval_stress_v03.py"
+      - ".github/workflows/architecture-g4-retrieval-stress-v03.yml"
+  pull_request:
+    paths:
+      - "scripts/architecture_retrieval_stress_v03.py"
+      - "tests/test_architecture_retrieval_stress_v03.py"
+      - ".github/workflows/architecture-g4-retrieval-stress-v03.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test runner
+        run: python -m pip install pytest
+      - name: Run stress benchmark contract tests
+        run: python -m pytest -q tests/test_architecture_retrieval_stress_v03.py
+      - name: Generate benchmark manifest and symbolic controls
+        run: |
+          python scripts/architecture_retrieval_stress_v03.py \
+            --seed 17 --examples-per-fact-count 4 \
+            --output artifacts/architecture-retrieval-stress-v03.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: architecture-retrieval-stress-v03
+          path: artifacts/architecture-retrieval-stress-v03.json
+          if-no-files-found: error
+          retention-days: 90

@@ -1,0 +1,26 @@
+name: Architecture G4.1 multi-key pointer utilities
+on:
+  push:
+    branches: [research/architecture-g4-retrieval-stress-v03]
+    paths:
+      - "scripts/retrieval_pointer_v03.py"
+      - "tests/test_retrieval_pointer_v03.py"
+      - ".github/workflows/architecture-g4-1-pointer-utilities.yml"
+  pull_request:
+    paths:
+      - "scripts/retrieval_pointer_v03.py"
+      - "tests/test_retrieval_pointer_v03.py"
+      - ".github/workflows/architecture-g4-1-pointer-utilities.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pointer-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install pytest
+      - run: python -m pytest -q tests/test_retrieval_pointer_v03.py
