@@ -60,6 +60,34 @@ def run(seed, local, steps):
             "seconds": time.perf_counter()-start}
 
 
+
+def recursive_baseline(seed):
+    """Causal ridge/RLS baseline; no access to unobserved labels."""
+    x, y, mask = batch(torch.Generator().manual_seed(100000 + seed), 256)
+    x, y = x.double(), y.double()
+    w = torch.zeros(256, 4, 1, dtype=x.dtype)
+    cov = torch.eye(4, dtype=x.dtype).expand(256, -1, -1).clone() * 1e6
+    predictions = []
+    for i in range(x.shape[1]):
+        q = x[:, i, :, None]
+        pred = q.transpose(-1, -2) @ w
+        predictions.append(pred.squeeze(-1))
+        pq = cov @ q
+        gain = pq / (1 + q.transpose(-1, -2) @ pq)
+        observed = mask[:, i, :, None]
+        residual = torch.where(observed, y[:, i, :, None] - pred, 0.0)
+        w = w + gain * residual
+        cov = torch.where(observed, cov - gain @ pq.transpose(-1, -2), cov)
+    p = torch.stack(predictions, dim=1)
+    mse = (p[:, 8:] - y[:, 8:]).square().mean().item()
+    ridge = torch.linalg.solve(
+        x[:, :8].transpose(-1, -2) @ x[:, :8] + 1e-6 * torch.eye(4, dtype=x.dtype),
+        x[:, :8].transpose(-1, -2) @ y[:, :8],
+    )
+    torch.testing.assert_close(w, ridge, rtol=1e-7, atol=1e-7)
+    return {"seed": seed, "mse": mse, "method": "causal_rls", "ridge": 1e-6}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--steps", type=int, default=200)
@@ -68,4 +96,4 @@ if __name__ == "__main__":
     checks()
     print(json.dumps({"checks": "passed", "results": [
         run(s, local, args.steps) for s in (17, 29, 43) for local in (False, True)
-    ]}, indent=2))
+    ], "recursive_baselines": [recursive_baseline(s) for s in (17, 29, 43)]}, indent=2))
