@@ -96,10 +96,10 @@ def recursive_baseline(seed):
 
 
 
-def mixed_run(seed, local, steps):
+def mixed_run(seed, local, steps, nonlinear=False):
     """Train one model on unlabeled mechanism families; hold out composition."""
     torch.manual_seed(seed)
-    model = Genesis(local=local)
+    model = Genesis(local=local, nonlinear=nonlinear)
     opt = torch.optim.AdamW(model.parameters(), lr=0.003)
     g = torch.Generator().manual_seed(seed)
     for _ in range(steps):
@@ -116,7 +116,8 @@ def mixed_run(seed, local, steps):
             x, y, mask = batch(torch.Generator().manual_seed(200000 + seed), 256, family)
             p, _ = model(x, y, mask)
             scores[family] = (p[:, 8:] - y[:, 8:]).square().mean().item()
-    return {"seed": seed, "local": local, "steps": steps, "mse_by_family": scores}
+    return {"seed": seed, "local": local, "nonlinear": nonlinear, "steps": steps,
+            "parameters": sum(p.numel() for p in model.parameters()), "mse_by_family": scores}
 
 
 if __name__ == "__main__":
@@ -129,4 +130,6 @@ if __name__ == "__main__":
         run(s, local, args.steps, family)
         for family in ("linear", "quadratic") for s in (17, 29, 43) for local in (False, True)
     ], "mixed_results": [mixed_run(s, local, args.steps)
-        for s in (17, 29, 43) for local in (False, True)], "recursive_baselines": [recursive_baseline(s) for s in (17, 29, 43)]}, indent=2))
+        for s in (17, 29, 43) for local in (False, True)],
+        "nonlinear_results": [mixed_run(s, True, args.steps, nonlinear=True)
+        for s in (17, 29, 43)], "recursive_baselines": [recursive_baseline(s) for s in (17, 29, 43)]}, indent=2))
