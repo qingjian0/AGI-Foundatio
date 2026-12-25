@@ -45,6 +45,8 @@ def main():
     parser.add_argument("query", nargs="?", default="")
     parser.add_argument("--files", action="store_true")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--joint", action="store_true", help="Launch the integrated learning system")
+    mode.add_argument("--inventory", type=Path, help="Export per-PR integration coverage")
     mode.add_argument("--checkout", type=Path, help="Restore a pinned PR in a separate worktree")
     mode.add_argument("--run", help="Run an integrated script from this PR on main")
     parser.add_argument("--record", type=Path)
@@ -54,11 +56,30 @@ def main():
         parser.error("select a single PR number")
     if args.run and not args.record:
         parser.error("--run needs --record")
+    if args.joint:
+        if not args.record:
+            parser.error("--joint needs --record")
+        args.run = "scripts/unified_learning.py"
+        launch({"number": None, "head_sha": git("rev-parse", "HEAD")}, args, [args.run])
     found = False
     paths = []
     for part in sorted(root.glob("pr-paths-*.json")):
         paths.extend(json.loads(part.read_text(encoding="utf-8")))
-    for pr in json.loads((root / "pr-index.json").read_text(encoding="utf-8")):
+    prs = json.loads((root / "pr-index.json").read_text(encoding="utf-8"))
+    if args.inventory:
+        report = []
+        for pr in prs:
+            entries = [p for p, owner, sources in paths if not owner and pr["number"] in sources]
+            archived = [f"research/pr-snapshots/{owner}/{p}.snapshot"
+                        for p, owner, sources in paths if owner and pr["number"] in sources]
+            report.append({**pr, "integrated_paths": entries, "snapshots": archived,
+                           "missing": [p for p in entries + archived if not (root.parent / p).is_file()],
+                           "scripts": [p for p in entries if p.startswith("scripts/") and p.endswith(".py")]})
+        with args.inventory.open("x", encoding="utf-8") as stream:
+            json.dump(report, stream, ensure_ascii=False, indent=2)
+        print(len(report), "PRs,", sum(bool(r["missing"]) for r in report), "with missing paths")
+        return
+    for pr in prs:
         number = pr["number"]
         q = args.query.lower().lstrip("#")
         matches = [p if not owner else f"research/pr-snapshots/{owner}/{p}.snapshot"
