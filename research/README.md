@@ -16,6 +16,20 @@
 - `python scripts/research_routes.py 117 --checkout ../pr117` 取固定版本的完整源树。它与当前工作区隔离，仍需按该提交安装依赖。适用于旧接口、已合并和已关闭路线。
 - 19 个原先仅留快照的配置、注册表及配套文件已恢复至原路径。索引仍指向原始快照以便核对。来源审查资料不赋予训练许可。
 
+## 世界模型与 ANC 联合运行
+
+[入口](../scripts/anc_world_loop.py) · [运行与逐步轨迹](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51809943284)
+
+将 anc-rule-3000 解压至 weights 后运行 `PYTHONPATH=src python scripts/anc_world_loop.py weights --out grid.jsonl`。使用 3×3 网格，固定起终点，五种单墙位置。已知动力学的贝叶斯过滤器估计位置。优先尝试访问次数最少的动作，同次数时按固定顺序、ANC 字节分数或回放一条历史转移后的 ANC 分数选择。表格模型根据实际转移规划，从起点重新走到目标才算通过。
+
+|种子|固定顺序探索步数|ANC|ANC 加回放|
+|---|---:|---:|---:|
+|17|175|88|73|
+|29|175|236|236|
+|43|175|129|113|
+
+三种方法均完成 15/15 次路线复走。回放比直接排序少 31/453 步。固定顺序在三个种子下重复同五张地图。权重来自首尾选择训练，未接受导航训练。排序偏好和地图方向可能影响结果，尚无通用记忆增益结论。当前入口使用 Omega 的原生快慢状态。
+
 ## 统一规则实验
 
 `PYTHONPATH=src python scripts/anc_rule_probe.py --family stable`。可选 omega、scalable、stable、ridge。共享题目、种子和训练步骤，分别输出参数量，权重文件名分开。stable 使用 ScalableANC 的记忆通路。参数量和算力未匹配。[四配置 CPU 实验和权重](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51716561862)基于 66927aac，早于后续静态检查修订。每个配置训练 3000 步，下表为种子 17、29、43 在首尾不同题上的正确数。不同模型初始化消耗的随机数不同，批次顺序没有锁定到逐样本一致。
