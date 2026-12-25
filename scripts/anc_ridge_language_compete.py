@@ -4,9 +4,12 @@ import json
 import math
 import time
 from pathlib import Path
+
 import torch
-from agi_ai.anc_scalable import ScalableANC
+
 from agi_ai.anc_ridge_model import RidgeANC
+from agi_ai.anc_scalable import ScalableANC
+
 
 def main():
     p=argparse.ArgumentParser()
@@ -30,7 +33,7 @@ def main():
             torch.manual_seed(seed)
             model=cls(width=32,layers=2,group_dim=8,memory_dim=dim)
             opt=torch.optim.AdamW(model.parameters(),lr=.001)
-            def loss(batch):
+            def loss(batch, model=model):
                 return torch.nn.functional.cross_entropy(model(batch[:,:-1])[0].flatten(0,1),batch[:,1:].flatten())
             t=time.perf_counter()
             for offsets in starts:
@@ -45,9 +48,9 @@ def main():
             with torch.no_grad():
                 batches=dev.unfold(0,args.length+1,args.length)
                 bpb=sum(loss(b[None]).item() for b in batches)/len(batches)/math.log(2)
-            row=dict(model=name,seed=seed,parameters=sum(p.numel() for p in model.parameters()),heldout_bpb=bpb,seconds=elapsed,training_bytes=args.steps*2*args.length)
+            row={"model": name,"seed": seed,"parameters": sum(p.numel() for p in model.parameters()),"heldout_bpb": bpb,"seconds": elapsed,"training_bytes": args.steps*2*args.length}
             rows.append(row)
-            torch.save(dict(model=model.state_dict(),optimizer=opt.state_dict(),metrics=row),out/f"{name}-{seed}.pt")
+            torch.save({"model": model.state_dict(),"optimizer": opt.state_dict(),"metrics": row},out/f"{name}-{seed}.pt")
             print(json.dumps(row),flush=True)
     (out/"results.json").write_text(json.dumps(rows,indent=2))
 

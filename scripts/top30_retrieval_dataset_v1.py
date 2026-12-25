@@ -32,7 +32,7 @@ class RetrievalExample:
 
 
 def _pair_hash(key: str, value: str) -> str:
-    return hashlib.sha256(f"{key}={value}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{key}={value}".encode()).hexdigest()
 
 
 def parse_prompt(prompt: str) -> tuple[list[tuple[str, str]], str]:

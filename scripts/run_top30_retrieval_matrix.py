@@ -28,7 +28,6 @@ from scripts.run_g1_candidate import (
 )
 from scripts.top30_retrieval_dataset_v1 import build_suite, manifest_sha256, validate_suite
 
-
 SEEDS = (17, 29, 43)
 COMMON_CONTEXT_LENGTH = 512
 
@@ -183,7 +182,7 @@ def run_candidate(
         _run_seed(item, seed, steps, batch_size, learning_rate, device)
         for seed in seeds
     ]
-    metrics = ("exact_match",)
+
     aggregate: dict[str, Any] = {}
     for split in ("assignment_ood", "key_ood", "format_ood", "unknown_ood"):
         values = [float(run["evaluation"][split]["exact_match"]) for run in runs]

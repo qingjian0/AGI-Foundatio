@@ -1,6 +1,7 @@
 """Experimental ridge-regression memory; no slot oracle or matrix inverse per write."""
 import torch
 
+
 def rls_step(memory, precision, key, value):
     """Unit-weight observation update; precision starts at I / ridge."""
     key = key.to(precision.dtype)

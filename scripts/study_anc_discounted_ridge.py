@@ -1,5 +1,6 @@
 import numpy as np
 
+
 def run():
     for n in (16,32,64,128,256):
         rows=[]

@@ -8,11 +8,10 @@ import argparse
 import hashlib
 import json
 import random
-import re
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
-import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -38,7 +37,7 @@ class Example:
 
 
 def _pair_hash(key: str, value: str) -> str:
-    return hashlib.sha256(f"{key}={value}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{key}={value}".encode()).hexdigest()
 
 
 def _make_value_banks(seed: int, key_prefix: str, key_count: int, half: int | None = None):

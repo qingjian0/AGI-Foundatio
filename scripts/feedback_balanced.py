@@ -49,15 +49,15 @@ def main():
             candidates = pilot.choices(task)
             answer, calls = search(
                 candidates,
-                lambda candidate: pilot.feedback(task, candidate) in
+                lambda candidate, task=task: pilot.feedback(task, candidate) in
                 ("公开样例全部通过", "公开检查通过"),
                 args.budget,
             )
             seconds = time.perf_counter() - start
             result = pilot.grade(task, answer) if answer else "abstain"
-            row = dict(mode="public_search", task=task, prompt=prompt(task),
-                       answer=answer, calls=calls, seconds=seconds,
-                       budget=args.budget, result=result)
+            row = {"mode": "public_search", "task": task, "prompt": prompt(task),
+                       "answer": answer, "calls": calls, "seconds": seconds,
+                       "budget": args.budget, "result": result}
             rows.append(row)
             print(json.dumps(row, ensure_ascii=False), file=stream)
     for domain in ("code", "math"):

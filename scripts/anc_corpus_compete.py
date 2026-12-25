@@ -87,7 +87,7 @@ def main():
                    "--length", str(args.length), "--batch", str(args.batch)]
             if args.eval_text:
                 cmd.extend(["--eval-text", args.eval_text])
-            run = subprocess.run(cmd, capture_output=True, text=True)
+            run = subprocess.run(cmd, check=False, capture_output=True, text=True)
             if run.returncode:
                 (out / f"{arch}-{backend}-{memory}-{seed}.failure.log").write_text(run.stdout + "\n" + run.stderr)
                 print(run.stderr, file=sys.stderr, flush=True)

@@ -12,8 +12,9 @@ from statistics import fmean
 import torch
 from torch import nn
 
-from agi_ai.benchmark import build_suite, build_suite_v2
 from agi_ai.architecture_modules import instantiate_candidate
+from agi_ai.benchmark import build_suite, build_suite_v2
+
 try:
     from scripts.compile_architecture_candidates import compile_portfolio
     from scripts.generate_architecture_candidates import generate_candidates

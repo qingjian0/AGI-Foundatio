@@ -1,7 +1,7 @@
 """Replay first answers from Actions 51625929025 on feedback_balanced v1."""
+import json
 from collections import Counter
 from hashlib import sha256
-import json
 
 import feedback_balanced as suite
 import feedback_pilot as pilot
@@ -112,7 +112,7 @@ def main():
         for shift in (1, 2, 3):
             for k in range(2, 8):
                 # Refute x+y >= 2k+s implies max(x,y-s) >= k+1.
-                def check(value):
+                def check(value, k=k, shift=shift):
                     x, y = map(int, value.split())
                     return x+y >= 2*k+shift and max(x, y-shift) < k+1
 

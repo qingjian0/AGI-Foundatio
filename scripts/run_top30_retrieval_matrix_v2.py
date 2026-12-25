@@ -36,6 +36,7 @@ from scripts.top30_retrieval_dataset_v2 import (
     symbolic_lookup,
     validate_suite,
 )
+import itertools
 
 SEEDS = (17, 29, 43)
 EVAL_SPLITS = (
@@ -190,7 +191,7 @@ def _select_threshold(labels: list[int], scores: list[float]) -> dict[str, float
     if not values:
         raise ValueError("validation scores must not be empty")
     candidates = [values[0] - 1.0]
-    candidates.extend((a + b) / 2.0 for a, b in zip(values, values[1:]))
+    candidates.extend((a + b) / 2.0 for a, b in itertools.pairwise(values))
     candidates.append(values[-1] + 1.0)
     scored = [
         (float(_classification_metrics(labels, scores, threshold)["balanced_accuracy"]), threshold)

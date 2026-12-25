@@ -1,6 +1,8 @@
 """Block affine upper bounds for nonnegative recurrences in real arithmetic."""
 import torch
+
 from .anc_matrix_scan import matrix_prefix
+
 
 @torch.no_grad()
 def block_upper(a,b,upper,block_size):

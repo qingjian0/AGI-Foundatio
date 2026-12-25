@@ -1,7 +1,10 @@
 """Profile actual full-model training operators; no synthetic speedup claims."""
 import argparse
+
 import torch
+
 from agi_ai.anc_scalable import ScalableANC
+
 
 def main():
     p = argparse.ArgumentParser()

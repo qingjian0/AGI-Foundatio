@@ -2,8 +2,8 @@
 import torch
 from torch import nn
 
-from agi_ai.anc_stable_memory import StableMemory
 from agi_ai.anc_omega import tree_adjoint_scan
+from agi_ai.anc_stable_memory import StableMemory
 
 
 class ANCBlock(nn.Module):

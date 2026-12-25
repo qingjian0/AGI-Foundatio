@@ -5,6 +5,7 @@ import time
 
 import torch
 from torch.nn import functional as F
+
 from agi_ai.anc_scalable import ScalableANC
 from agi_ai.anc_split_retention import SplitRetentionMemory
 

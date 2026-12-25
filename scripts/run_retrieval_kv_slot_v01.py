@@ -12,7 +12,6 @@ import random
 import sys
 import time
 from collections import defaultdict
-from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -83,7 +82,7 @@ def build_splits(seed: int, examples_per_fact_count: int) -> tuple[list[Example]
     return train, evaluations
 
 
-def _encode_strings(strings: list[str], encoder: "SharedKeyEncoder", device: torch.device) -> Tensor:
+def _encode_strings(strings: list[str], encoder: SharedKeyEncoder, device: torch.device) -> Tensor:
     if not strings:
         raise ValueError("key encoder requires at least one string")
     encoded = [list(value.encode("utf-8")) for value in strings]
@@ -204,7 +203,7 @@ def evaluate(
     model.eval()
     for start in range(0, len(rows), 32):
         chunk = rows[start:start + 32]
-        parsed, queries, fact_keys, labels, answerable_labels = _batch(chunk, device)
+        parsed, queries, fact_keys, _labels, _answerable_labels = _batch(chunk, device)
         logits, route_logits, raw_scores = model(queries, fact_keys, device)
         selected = logits.argmax(dim=-1)
         answerable_pred = route_logits >= 0
@@ -299,7 +298,7 @@ def run(
     model.train()
     for _ in range(steps):
         batch_rows = random.choices(train, k=batch_size)
-        parsed, queries, fact_keys, labels, answerable = _batch(batch_rows, device)
+        _parsed, queries, fact_keys, labels, answerable = _batch(batch_rows, device)
         optimizer.zero_grad(set_to_none=True)
         logits, route_logits, _ = model(queries, fact_keys, device)
         locator_rows = answerable.bool()

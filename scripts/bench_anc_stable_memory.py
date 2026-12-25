@@ -35,7 +35,7 @@ def main():
         ref = Reference(32, 8, 8).to(args.device).double()
         ref.load_state_dict(copy.deepcopy(fast.state_dict()))
         x = torch.randn(4, length, 32, device=args.device, dtype=torch.double)
-        def run(model):
+        def run(model, x=x):
             model.zero_grad(set_to_none=True)
             y, s = model(x)
             (y.square().mean() + s.square().mean()).backward()

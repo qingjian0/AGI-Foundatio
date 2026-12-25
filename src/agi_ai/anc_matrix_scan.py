@@ -1,6 +1,7 @@
 """Matrix affine scan: linear number of compositions, logarithmic depth."""
 import torch
 
+
 def matrix_prefix(a,b):
     if b.ndim < 3 or b.shape[1] == 0 or a.shape != (*b.shape,b.shape[-1]):
         raise ValueError("expected matching nonempty batched time-axis matrices and vectors")

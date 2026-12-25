@@ -1,6 +1,7 @@
 """Opt-in full-model candidate; existing ScalableANC defaults remain unchanged."""
-from .anc_scalable import ScalableANC
 from .anc_discounted_memory import RidgeMemory
+from .anc_scalable import ScalableANC
+
 
 class RidgeANC(ScalableANC):
     def __init__(self, width=128, layers=4, group_dim=8, memory_dim=16,

@@ -17,7 +17,7 @@ EXPECTED_STEPS = 400
 
 def _finite_score(value: Any, label: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{label} must be numeric")
+        raise ValueError(f"{label} must be numeric")  # noqa: TRY004 - preserve validation API
     score = float(value)
     if not math.isfinite(score) or not 0.0 <= score <= 1.0:
         raise ValueError(f"{label} outside [0, 1]: {score}")
@@ -88,7 +88,7 @@ def aggregate_reports(
             raise ValueError(f"{candidate_id}: steps_per_seed mismatch")
         runs = report.get("runs")
         if not isinstance(runs, list):
-            raise ValueError(f"{candidate_id}: runs must be a list")
+            raise ValueError(f"{candidate_id}: runs must be a list")  # noqa: TRY004 - preserve validation API
         observed_seeds = tuple(sorted(int(run["seed"]) for run in runs))
         if observed_seeds != tuple(sorted(expected_seeds)):
             raise ValueError(f"{candidate_id}: expected seeds {expected_seeds}, got {observed_seeds}")
@@ -183,8 +183,8 @@ def render_markdown(result: dict[str, Any]) -> str:
     lines = [
         "# Top-30 retrieval matrix aggregate",
         "",
-        f"Status: **{result['status']}** — {result['candidate_count']} candidates, "
-        f"{result['seed_count']} paired seeds.",
+        (f"Status: **{result['status']}** — {result['candidate_count']} candidates, "
+        f"{result['seed_count']} paired seeds."),
         "",
         "Scores are means across seeds; parentheses contain population standard deviations.",
         "All four OOD score columns are separate objectives. Pareto fronts are descriptive only.",
@@ -208,8 +208,8 @@ def render_markdown(result: dict[str, Any]) -> str:
         "",
         result["ranking_warning"],
         "",
-        "This matrix does not test Chinese/English open-domain factual QA, code/math retrieval, "
-        "multi-hop reasoning, or planning. Those remain separate validation gates.",
+        ("This matrix does not test Chinese/English open-domain factual QA, code/math retrieval, "
+        "multi-hop reasoning, or planning. Those remain separate validation gates."),
         "",
     ])
     return "\n".join(lines)

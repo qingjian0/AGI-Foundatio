@@ -9,10 +9,10 @@ from torch.nn import functional as F
 
 from agi_ai.anc_omega import ANCOmegaModel
 
-SPEC = dict(family="anc_omega", parameter_target=21504, parameter_tolerance_pct=0,
-            factors=dict(hidden_width=32, group_dim=8, feed_forward_width=64,
-                         depth=2, context=32, contraction_bound=0.9,
-                         recurrent_update="grouped_tanh_exact", position="recurrent_order"))
+SPEC = {"family": "anc_omega", "parameter_target": 21504, "parameter_tolerance_pct": 0,
+            "factors": {"hidden_width": 32, "group_dim": 8, "feed_forward_width": 64,
+                         "depth": 2, "context": 32, "contraction_bound": 0.9,
+                         "recurrent_update": "grouped_tanh_exact", "position": "recurrent_order"}}
 
 
 def data(middles, mask=False):
@@ -35,9 +35,9 @@ def build_model(family):
         from agi_ai.anc_adaptive_ridge_model import AdaptiveRidgeANC as Core
     else:
         from agi_ai.anc_scalable import ScalableANC as Core
-    kwargs = dict(width=32, layers=2, group_dim=8,
-                  memory_dim=0 if family == "scalable" else 8)
-    return Core(**kwargs), dict(family=family, kwargs=kwargs)
+    kwargs = {"width": 32, "layers": 2, "group_dim": 8,
+                  "memory_dim": 0 if family == "scalable" else 8}
+    return Core(**kwargs), {"family": family, "kwargs": kwargs}
 
 
 def logits(model, inputs):
@@ -53,8 +53,8 @@ def experiment(seed, family="omega"):
     mid = [f"{i:04b}" for i in range(16)]
     random.Random(19).shuffle(mid)
     train = data(mid[:12])
-    suites = dict(train=train, unseen=data(mid[12:]), masked=data(mid[12:], True),
-                  longer=data([f"{i:06b}" for i in range(64)]))
+    suites = {"train": train, "unseen": data(mid[12:]), "masked": data(mid[12:], True),
+                  "longer": data([f"{i:06b}" for i in range(64)])}
     x, y, _ = train
     for step in range(3001):
         if step in (0, 200, 600, 1500, 3000):
@@ -76,7 +76,7 @@ def experiment(seed, family="omega"):
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
         opt.step()
     prefix = "anc" if family == "omega" else f"anc-{family}"
-    torch.save(dict(spec=spec, weights=model.state_dict(), seed=seed), f"{prefix}-{seed}.pt")
+    torch.save({"spec": spec, "weights": model.state_dict(), "seed": seed}, f"{prefix}-{seed}.pt")
 
 
 if __name__ == "__main__":

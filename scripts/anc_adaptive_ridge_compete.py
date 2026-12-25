@@ -4,8 +4,8 @@ import copy
 import hashlib
 import json
 import math
-from pathlib import Path
 import time
+from pathlib import Path
 
 import torch
 import torch.nn.functional as F
@@ -34,9 +34,9 @@ def main():
     generator = torch.Generator().manual_seed(args.seed)
     steps, length = 500, 32
     starts = torch.randint(len(train) - length, (steps, 2), generator=generator)
-    positions = set(
+    positions = {
         int(i) + j for i in starts.flatten() for j in range(1, length + 1)
-    )
+    }
     torch.manual_seed(args.seed)
     initial = AdaptiveRidgeANC(width=32, layers=2, group_dim=8, memory_dim=8)
     results = []
@@ -47,7 +47,7 @@ def main():
             block.memory.fixed_decay = fixed
         optimizer = torch.optim.AdamW(model.parameters(), lr=0.001)
 
-        def loss(batch):
+        def loss(batch, model=model):
             logits = model(batch[:, :-1])[0]
             return F.cross_entropy(logits.flatten(0, 1), batch[:, 1:].flatten())
 
@@ -66,7 +66,7 @@ def main():
         observed = [[] for _ in model.blocks]
 
         def record(layer_id):
-            def hook(module, inputs):
+            def hook(module, inputs, observed=observed):
                 x = inputs[0]
                 if module.fixed_decay:
                     gate = torch.full(x.shape[:2], module.decay, dtype=torch.float64)

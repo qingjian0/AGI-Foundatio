@@ -1,7 +1,9 @@
 """Componentwise finite-horizon bounds in real arithmetic."""
 import torch
-from .anc_matrix_scan import matrix_prefix
+
 from .anc_local_state_bounds import local_bidirectional_bounds, local_state_bounds
+from .anc_matrix_scan import matrix_prefix
+
 
 @torch.no_grad()
 def channel_bounds(x,w,h0,h,g,dx, *, intersect=True, parallel=False, forward_parallel=False):

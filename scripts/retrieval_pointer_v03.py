@@ -1,8 +1,8 @@
 """Reusable multi-key UTF-8 pointer-label utilities for retrieval benchmark v0.3."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -15,21 +15,21 @@ class Fact:
 
 def parse_facts_and_query(prompt: str) -> tuple[list[Fact], str, str]:
     """Parse canonical F:...;Q=... and alternate FACTS[...] QUERY[...] forms."""
-    raw = prompt.encode("utf-8")
+
     if prompt.startswith("F:") and prompt.endswith(" <A>"):
         body = prompt[2:-4]
         if ";Q=" not in body:
             raise ValueError("canonical prompt is missing ;Q=")
         facts_text, query = body.rsplit(";Q=", 1)
         fmt = "canonical"
-        base_offset = len("F:".encode())
+        base_offset = len(b"F:")
     elif prompt.startswith("FACTS[") and prompt.endswith(" <A>"):
         body = prompt[len("FACTS["):-4]
         if "] QUERY[" not in body or not body.endswith("]"):
             raise ValueError("alternate prompt is malformed")
         facts_text, query = body[:-1].split("] QUERY[", 1)
         fmt = "alternate"
-        base_offset = len("FACTS[".encode())
+        base_offset = len(b"FACTS[")
     else:
         raise ValueError("unsupported prompt format")
 

@@ -1,7 +1,7 @@
 """Paired code/math development pilot. Default responses are scripted fixtures."""
 import argparse
-import itertools
 import importlib
+import itertools
 import json
 import operator
 import re
@@ -183,7 +183,7 @@ def local_model(path):
 
 
 def run(task, index, generate, *, render=prompt, diagnose=feedback, score=grade, constrain=None):
-    domain, kind, k = task
+    domain, _kind, k = task
     base = [{"role": "user", "content": render(task)}]
     row = {"task": task, "prompt": base[0]["content"]}
 
@@ -196,8 +196,8 @@ def run(task, index, generate, *, render=prompt, diagnose=feedback, score=grade,
             good = k if domain == "code" else f"{k} {k}"
             bad = ">" if domain == "code" else "0 0"
             raw, n, m = (good if (index + "ABC".index(arm)) % 2 else bad), None, None
-        row[arm] = dict(raw=raw, input_tokens=n, output_tokens=m,
-                        seconds=time.perf_counter()-start)
+        row[arm] = {"raw": raw, "input_tokens": n, "output_tokens": m,
+                        "seconds": time.perf_counter()-start}
         return raw
 
     initial = ask("A", base)
@@ -222,11 +222,11 @@ def summarize(rows):
     counts = dict(zip("ABC", map(sum, zip(*scores, strict=True)), strict=True))
     transitions = {}
     for i, arm in enumerate("BC", 1):
-        transitions[arm] = dict(fixed=sum(not s[0] and s[i] for s in scores),
-                                broken=sum(s[0] and not s[i] for s in scores))
-    return dict(transitions=transitions, n=len(rows), correct=counts, only_B=sum(b and not c for _, b, c in scores),
-                only_C=sum(c and not b for _, b, c in scores),
-                delta_pp=100*(counts["C"]-counts["B"])/len(rows))
+        transitions[arm] = {"fixed": sum(not s[0] and s[i] for s in scores),
+                                "broken": sum(s[0] and not s[i] for s in scores)}
+    return {"transitions": transitions, "n": len(rows), "correct": counts, "only_B": sum(b and not c for _, b, c in scores),
+                "only_C": sum(c and not b for _, b, c in scores),
+                "delta_pp": 100*(counts["C"]-counts["B"])/len(rows)}
 
 
 def main():
@@ -246,10 +246,10 @@ def main():
     suite = getattr(adapter, "tasks", calibration_tasks if args.calibration else tasks)
     if args.calibration and hasattr(adapter, "tasks"):
         parser.error("choose either custom tasks or calibration")
-    hooks = dict(render=getattr(adapter, "prompt", prompt),
-                 diagnose=getattr(adapter, "feedback", feedback),
-                 score=getattr(adapter, "grade", grade),
-                 constrain=getattr(adapter, "choices", choices) if args.constrained else None)
+    hooks = {"render": getattr(adapter, "prompt", prompt),
+                 "diagnose": getattr(adapter, "feedback", feedback),
+                 "score": getattr(adapter, "grade", grade),
+                 "constrain": getattr(adapter, "choices", choices) if args.constrained else None}
     seen = set()
     mode = "model" if generate else "fixture"
     rows = []

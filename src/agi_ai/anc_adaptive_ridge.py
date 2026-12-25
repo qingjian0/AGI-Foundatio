@@ -2,8 +2,8 @@
 import math
 
 import torch
-from torch import nn
 import torch.nn.functional as F
+from torch import nn
 
 
 def discounted_ridge_step(a, b, k, u, weight, decay, alpha):

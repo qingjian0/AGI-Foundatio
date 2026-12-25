@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import time
 from collections import deque
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Callable, Iterable
 
 
 @dataclass(frozen=True)
@@ -118,7 +118,7 @@ def run_with_retry(operation: Callable[[], object], policy: RetryPolicy,
     while True:
         try:
             return operation()
-        except Exception:  # noqa: BLE001 - retry wrapper delegates final error to caller
+        except Exception:
             if not policy.can_retry(attempt):
                 raise
             sleep(policy.delay(attempt))

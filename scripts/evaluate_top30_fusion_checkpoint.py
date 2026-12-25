@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +26,7 @@ from scripts.top30_retrieval_dataset_v2 import (
     manifest_sha256,
     parse_prompt,
 )
+import itertools
 
 
 def _prompt_batch(examples: list[RetrievalExample], device: torch.device) -> dict[str, Any]:
@@ -46,9 +46,9 @@ def _select_threshold(labels: list[int], scores: list[float]) -> dict[str, float
         raise ValueError("validation labels and route scores must be non-empty and aligned")
     values = sorted(set(scores))
     candidates = [0.0]
-    candidates.extend((left + right) / 2.0 for left, right in zip(values, values[1:]))
+    candidates.extend((left + right) / 2.0 for left, right in itertools.pairwise(values))
     candidates.append(1.0)
-    candidates = sorted(set(max(0.0, min(1.0, value)) for value in candidates))
+    candidates = sorted({max(0.0, min(1.0, value)) for value in candidates})
     scored = []
     for threshold in candidates:
         predicted = [int(value >= threshold) for value in scores]

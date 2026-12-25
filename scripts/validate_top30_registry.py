@@ -36,12 +36,12 @@ def validate_registry(registry: dict[str, Any]) -> dict[str, Any]:
 
     source = registry.get("generated_from")
     if not isinstance(source, dict):
-        raise ValueError("generated_from must be an object")
+        raise ValueError("generated_from must be an object")  # noqa: TRY004 - preserve validation API
     if source.get("candidate_count_screened") != 200:
         raise ValueError("source must document the 200-candidate G3 screen")
     protocol = source.get("g3_protocol")
     if not isinstance(protocol, dict):
-        raise ValueError("generated_from.g3_protocol must be an object")
+        raise ValueError("generated_from.g3_protocol must be an object")  # noqa: TRY004 - preserve validation API
     if protocol.get("seeds") != [17, 29, 43, 71, 101]:
         raise ValueError("G3 seed protocol mismatch")
     expected_tasks = {
@@ -80,23 +80,23 @@ def validate_registry(registry: dict[str, Any]) -> dict[str, Any]:
 
         factors = row.get("factors")
         if not isinstance(factors, dict):
-            raise ValueError(f"{row['candidate_id']} factors must be an object")
+            raise ValueError(f"{row['candidate_id']} factors must be an object")  # noqa: TRY004 - preserve validation API
         for key in ("width_profile", "depth_profile", "context_profile"):
             if key not in factors:
                 raise ValueError(f"{row['candidate_id']} missing factor: {key}")
 
         metrics = row.get("g3_v1_1")
         if not isinstance(metrics, dict):
-            raise ValueError(f"{row['candidate_id']} g3_v1_1 must be an object")
+            raise ValueError(f"{row['candidate_id']} g3_v1_1 must be an object")  # noqa: TRY004 - preserve validation API
         for metric in METRICS:
             value = metrics.get(metric)
             if not isinstance(value, (int, float)) or isinstance(value, bool):
-                raise ValueError(f"{row['candidate_id']} metric {metric} must be numeric")
+                raise ValueError(f"{row['candidate_id']} metric {metric} must be numeric")  # noqa: TRY004 - preserve validation API
             if not math.isfinite(value) or not 0.0 <= value <= 100.0:
                 raise ValueError(f"{row['candidate_id']} metric {metric} is outside [0, 100]")
         seed_sd = metrics.get("seed_sd")
         if not isinstance(seed_sd, (int, float)) or isinstance(seed_sd, bool):
-            raise ValueError(f"{row['candidate_id']} seed_sd must be numeric")
+            raise ValueError(f"{row['candidate_id']} seed_sd must be numeric")  # noqa: TRY004 - preserve validation API
         if not math.isfinite(seed_sd) or seed_sd < 0:
             raise ValueError(f"{row['candidate_id']} seed_sd must be finite and non-negative")
 
@@ -109,7 +109,7 @@ def validate_registry(registry: dict[str, Any]) -> dict[str, Any]:
 
         lifecycle = row.get("lifecycle")
         if not isinstance(lifecycle, dict):
-            raise ValueError(f"{row['candidate_id']} lifecycle must be an object")
+            raise ValueError(f"{row['candidate_id']} lifecycle must be an object")  # noqa: TRY004 - preserve validation API
         missing = [field for field in LIFECYCLE_FIELDS if field not in lifecycle]
         if missing:
             raise ValueError(f"{row['candidate_id']} missing lifecycle fields: {missing}")

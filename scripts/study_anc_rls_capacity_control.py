@@ -1,5 +1,6 @@
 """Controlled associative-memory capacity diagnostic; no training claim."""
 import json
+
 import torch
 
 

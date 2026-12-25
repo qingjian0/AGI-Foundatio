@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Any
 
 FACT_COUNTS = (4, 8, 12, 16, 24, 32)
@@ -268,9 +268,10 @@ def validate_suite(suite: dict[str, list[RetrievalExample]]) -> dict[str, Any]:
     for split, rows in suite.items():
         answerable = [row for row in rows if row.metadata["answerable"] == "true"]
         unknown = [row for row in rows if row.metadata["answerable"] == "false"]
-        if split not in {"train", "validation"}:
-            if len(answerable) != len(unknown) or not answerable:
-                raise AssertionError(f"{split} must contain a balanced answerable/unknown mixture")
+        if split not in {"train", "validation"} and (
+            len(answerable) != len(unknown) or not answerable
+        ):
+            raise AssertionError(f"{split} must contain a balanced answerable/unknown mixture")
         if any(symbolic_lookup(row) != row.target for row in rows):
             raise AssertionError(f"symbolic oracle failed for {split}")
         fact_vocab = {key for row in answerable for key, _ in parse_prompt(row.prompt)[0]}

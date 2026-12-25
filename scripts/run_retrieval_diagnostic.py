@@ -1,13 +1,22 @@
 """Factorized retrieval diagnostic: separate key localization from value copying."""
 from __future__ import annotations
-import argparse, hashlib, json, random, re, time
+
+import argparse
+import hashlib
+import json
+import random
+import re
+import time
 from collections import defaultdict
 from pathlib import Path
 from statistics import fmean
+
 import torch
 from torch import nn
+
 from agi_ai.architecture_modules import instantiate_candidate
 from agi_ai.benchmark import TaskExample
+
 try:
     from scripts.compile_architecture_candidates import compile_portfolio
     from scripts.generate_architecture_candidates import generate_candidates

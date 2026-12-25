@@ -1,7 +1,8 @@
 """Differentiable fixed-state ridge memory reference, not a fused kernel."""
 import torch
-from torch import nn
 import torch.nn.functional as F
+from torch import nn
+
 
 class RidgeMemory(nn.Module):
     def __init__(self,width,k,v,decay=.98,alpha=.1):

@@ -7,7 +7,6 @@ import random
 import sys
 import time
 from collections import defaultdict
-from dataclasses import asdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,11 +18,14 @@ import torch.nn.functional as F
 from torch import nn
 
 from agi_ai.architecture_modules import instantiate_candidate
+from scripts.architecture_retrieval_stress_v03 import Example, build_suite, parse_prompt
 from scripts.compile_architecture_candidates import compile_portfolio
 from scripts.generate_architecture_candidates import generate_candidates
-from scripts.architecture_retrieval_stress_v03 import build_suite, Example, parse_prompt
 from scripts.retrieval_pointer_v03 import (
-    append_unknown_query, format_prediction, parse_prediction_v03, target_source_span,
+    append_unknown_query,
+    format_prediction,
+    parse_prediction_v03,
+    target_source_span,
 )
 
 ARMS = ("B0", "B1", "B2", "B3")

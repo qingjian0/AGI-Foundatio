@@ -1,9 +1,11 @@
 """Reference ANC memory candidate; not a fused training kernel."""
 import math
+
 import torch
 import torch.nn.functional as F
+
 from .anc_chunked_memory import chunked_memory_scan
-from .anc_rls_memory import rls_scan, diagonal_ridge_scan, diagonal_ridge_chunk
+from .anc_rls_memory import diagonal_ridge_chunk, diagonal_ridge_scan, rls_scan
 
 
 def stable_memory_step(state, key, value, erase, write, decay):

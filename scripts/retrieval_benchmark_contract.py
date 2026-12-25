@@ -1,7 +1,12 @@
 """Benchmark split audit and deterministic symbolic/oracle retrieval baselines."""
 from __future__ import annotations
-import argparse, hashlib, json, random
+
+import argparse
+import hashlib
+import json
+import random
 from pathlib import Path
+
 from agi_ai.benchmark import TaskExample
 from scripts.run_retrieval_diagnostic import build_retrieval_examples
 

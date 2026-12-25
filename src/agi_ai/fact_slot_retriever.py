@@ -1,7 +1,7 @@
 """Reusable fact-slot key retrieval and parameter-free source-span copying."""
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 import torch
 import torch.nn.functional as F
@@ -9,7 +9,7 @@ from torch import Tensor, nn
 from torch.nn.utils.rnn import pack_padded_sequence
 
 
-def _encode_strings(strings: list[str], encoder: "SharedKeyEncoder", device: torch.device) -> Tensor:
+def _encode_strings(strings: list[str], encoder: SharedKeyEncoder, device: torch.device) -> Tensor:
     if not strings or any(not value for value in strings):
         raise ValueError("key strings must be a non-empty list of non-empty strings")
     encoded = [list(value.encode("utf-8")) for value in strings]

@@ -60,7 +60,7 @@ def main() -> None:
     )
     added_pad_token = configure_generation_tokenizer(tokenizer)
 
-    load_started = time.perf_counter()
+
     model = AutoModelForCausalLM.from_pretrained(
         args.model,
         revision=args.revision,

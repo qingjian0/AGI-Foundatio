@@ -1,6 +1,7 @@
 """Exact chunked rank-one memory scan, including zero decay."""
 import torch
 
+
 def chunked_memory_scan(k,q,d,w,b,state,block=32):
     if block < 1:
         raise ValueError("block must be positive")

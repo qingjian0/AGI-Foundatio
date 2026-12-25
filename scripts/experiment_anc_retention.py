@@ -2,8 +2,11 @@
 import argparse
 import copy
 import json
+
 import torch
+
 from agi_ai.anc_scalable import ScalableANC
+
 
 def main():
     p=argparse.ArgumentParser()
@@ -47,6 +50,6 @@ def main():
                         x,y=batch(g,n)
                         logits,_=model(x)
                         correct+=(logits[:,-1].argmax(-1)==y).sum().item()
-                print(json.dumps(dict(seed=seed,facts=n,mode=mode,steps=a.steps,curriculum=a.curriculum,accuracy=correct/256)),flush=True)
+                print(json.dumps({"seed": seed,"facts": n,"mode": mode,"steps": a.steps,"curriculum": a.curriculum,"accuracy": correct/256}),flush=True)
 if __name__=="__main__":
     main()

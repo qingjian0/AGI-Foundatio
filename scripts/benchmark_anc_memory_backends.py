@@ -4,8 +4,11 @@ import copy
 import json
 import statistics
 import time
+
 import torch
+
 from agi_ai.anc_scalable import ScalableANC
+
 
 def main():
     p = argparse.ArgumentParser()
@@ -46,7 +49,7 @@ def main():
                 for x,y in zip(model.parameters(),reference[1]):
                     torch.testing.assert_close(x.grad,y,atol=2e-5,rtol=2e-4)
             median = statistics.median(times)
-            print(json.dumps(dict(device=str(device),length=length,backend=backend,block=block,parameters=sum(x.numel() for x in model.parameters()),seconds=median,tokens_per_second=length/median,loss=loss.item(),parity=True)),flush=True)
+            print(json.dumps({"device": str(device),"length": length,"backend": backend,"block": block,"parameters": sum(x.numel() for x in model.parameters()),"seconds": median,"tokens_per_second": length/median,"loss": loss.item(),"parity": True}),flush=True)
 
 if __name__ == "__main__":
     main()

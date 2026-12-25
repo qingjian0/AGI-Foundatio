@@ -374,11 +374,11 @@ def aggregate_reports(
 def render_markdown(result: dict[str, Any]) -> str:
     lines = [
         "# Retrieval Benchmark V2 Aggregate", "",
-        f"Status: **{result['status']}** | Candidates: {result['candidate_count']} | "
-        f"Seeds: {result['seeds']} | Bootstrap replicates: {result['bootstrap_replicates']}", "",
+        (f"Status: **{result['status']}** | Candidates: {result['candidate_count']} | "
+        f"Seeds: {result['seeds']} | Bootstrap replicates: {result['bootstrap_replicates']}"), "",
         f"Reference candidate: {result['reference_candidate']}", "",
-        "95% intervals use hierarchical paired resampling over seed and "
-        "fact-count × answerability strata.", "",
+        ("95% intervals use hierarchical paired resampling over seed and "
+        "fact-count × answerability strata."), "",
     ]
     for candidate, block in sorted(result["candidates"].items()):
         lines.extend([

@@ -1,8 +1,8 @@
 """Parse structured key/value facts into UTF-8 byte spans for segmented retrieval."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 
 _PROMPT = re.compile(r"^F:(?P<facts>[0-9A-F]=[0-9]+(?:;[0-9A-F]=[0-9]+)*);Q=(?P<query>[0-9A-F]) <A>$")
 

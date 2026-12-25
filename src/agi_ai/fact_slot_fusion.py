@@ -6,8 +6,8 @@ supports exact copying from the model-selected source span at inference time.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 import torch
 import torch.nn.functional as F

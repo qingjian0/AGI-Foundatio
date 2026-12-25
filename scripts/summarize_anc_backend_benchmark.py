@@ -4,6 +4,7 @@ import json
 import math
 from collections import defaultdict
 
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("input")

@@ -1,6 +1,11 @@
 """Inference-integrated locator and source-span pointer-copy ablation."""
 from __future__ import annotations
-import argparse, json, random, sys, time
+
+import argparse
+import json
+import random
+import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -11,6 +16,7 @@ if str(ROOT) not in sys.path:
 import torch
 import torch.nn.functional as F
 from torch import nn
+
 from agi_ai.architecture_modules import instantiate_candidate
 from agi_ai.benchmark import TaskExample
 from scripts.compile_architecture_candidates import compile_portfolio
@@ -68,13 +74,6 @@ def select_valid_pointer_start(pointer_logits: torch.Tensor, length: int) -> int
     scores = pointer_logits.clone()
     scores[pointer_logits.numel() - length + 1:] = float("-inf")
     return int(scores.argmax().item())
-
-
-def decode_pointer_copy(prompt: str, start: int, length: int) -> str:
-    source = prompt.encode("utf-8")
-    if start < 0 or length < 1 or start + length > len(source):
-        raise ValueError("pointer span is outside the source prompt")
-    return source[start:start + length].decode("utf-8", errors="replace")
 
 
 def decode_pointer_copy(prompt: str, start: int, length: int) -> str:
