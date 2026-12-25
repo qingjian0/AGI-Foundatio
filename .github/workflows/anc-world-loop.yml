@@ -1,0 +1,40 @@
+name: ANC world loop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/anc-world-loop.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51678875009
+          name: anc-rule-3000
+          path: weights
+      - run: pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - shell: bash
+        run: |
+          export PYTHONPATH="$PWD/src"
+          if [ ! -f weights/anc-17.pt ] || [ ! -f weights/anc-29.pt ] || [ ! -f weights/anc-43.pt ]; then
+            mkdir -p weights
+            (cd weights && python ../scripts/anc_rule_probe.py)
+          fi
+          python scripts/anc_world_loop.py weights --out grid.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grid-traces
+          path: grid.jsonl
