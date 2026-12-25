@@ -2,7 +2,9 @@
 import argparse
 import json
 import time
+
 import torch
+
 from agi_ai.genesis import Genesis
 
 
@@ -19,7 +21,7 @@ def checks():
     torch.manual_seed(0)
     model = Genesis()
     x, y, mask = batch(torch.Generator().manual_seed(1), 2)
-    p, s = model(x, y, mask)
+    p, _ = model(x, y, mask)
     changed = y.clone()
     changed[:, 8:] += 100
     torch.testing.assert_close(p, model(x, changed, mask)[0])
@@ -53,9 +55,9 @@ def run(seed, local, steps):
         mse = (p[:, 8:] - y[:, 8:]).square().mean().item()
         oracle = x[:, 8:] @ (torch.linalg.pinv(x[:, :8]) @ y[:, :8])
         oracle_mse = (oracle - y[:, 8:]).square().mean().item()
-    return dict(seed=seed, local=local, steps=steps, mse=mse,
-                oracle_mse=oracle_mse, parameters=sum(p.numel() for p in model.parameters()),
-                seconds=time.perf_counter()-start)
+    return {"seed": seed, "local": local, "steps": steps, "mse": mse,
+            "oracle_mse": oracle_mse, "parameters": sum(p.numel() for p in model.parameters()),
+            "seconds": time.perf_counter()-start}
 
 
 if __name__ == "__main__":
