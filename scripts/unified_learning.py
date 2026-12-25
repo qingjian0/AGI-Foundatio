@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 
 import torch
+from anc_rule_probe import build_model, logits
+from anc_world_loop import episode, tokens
 from torch import nn
 from torch.nn import functional as F
 
@@ -11,8 +13,6 @@ from agi_ai.explicit_kv_memory_v5_2 import ExplicitKVMemorySequenceModel
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
 from agi_ai.world_model import GridWorld, WorldSpec
-from anc_rule_probe import build_model, logits
-from anc_world_loop import episode, tokens
 
 TRAIN = ((1, 0), (0, 1), (1, 1))
 TRANSFER = ((2, 1), (1, 2), (0, 2), (2, 0))
