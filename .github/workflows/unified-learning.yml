@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/unified-learning.yml', 'scripts/unified_learning.py']
+    paths: ['.github/workflows/unified-learning.yml', 'scripts/unified_learning.py', 'src/agi_ai/anc_mixer.py', 'src/agi_ai/genesis.py']
 permissions:
   contents: read
 jobs:
@@ -45,6 +45,15 @@ jobs:
           done
           python scripts/research_routes.py --joint --record runs/resume.json --args --seed 17 --packed --resume runs/17/joint.pt --out runs/resume
           python scripts/research_routes.py --joint --record runs/passive.json --args --seed 17 --packed --passive --out runs/passive
+          for extra in mixer genesis "mixer genesis"
+          do
+            for seed in 17 29 43
+            do
+              tag="${extra// /-}-$seed"
+              echo "CORE_RUN $tag"
+              python scripts/research_routes.py --joint --record "runs/$tag.json" --args --seed "$seed" --packed --cores omega scalable stable ridge a b c $extra --out "runs/$tag"
+            done
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
