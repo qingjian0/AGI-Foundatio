@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import torch
 from anc_rule_probe import build_model, logits
@@ -10,9 +11,11 @@ from torch import nn
 from torch.nn import functional as F
 
 from agi_ai.active_exploration import score_experiments
+from agi_ai.anc_mixer import ANCMixer
 from agi_ai.explicit_kv_memory_v5_2 import ExplicitKVMemorySequenceModel
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
+from agi_ai.genesis import Genesis
 from agi_ai.world_model import GridWorld, WorldSpec
 
 TRAIN = ((1, 0), (0, 1), (1, 1))
@@ -28,9 +31,13 @@ class Collective(nn.Module):
                 self.cores[name] = FoundationModel()
             elif name == "b":
                 self.cores[name] = FoundationMemoryModel()
-            elif name != "c":
+            elif name == "mixer":
+                config = SimpleNamespace(hidden_size=32, n_heads=4, linear_bias=False, anc_chunk_size=0)
+                self.cores[name] = nn.Sequential(nn.Embedding(256, 32), ANCMixer(config), nn.Linear(32, 256))
+            elif name not in ("c", "genesis"):
                 self.cores[name] = build_model(name)[0]
         self.kv = ExplicitKVMemorySequenceModel() if "c" in names else None
+        self.genesis = Genesis() if "genesis" in names else None
         self.mix = nn.Parameter(torch.zeros(len(names)))
         self.examples = []
 
@@ -43,8 +50,36 @@ class Collective(nn.Module):
         pred = self.kv.decode_teacher_forced(initial, torch.cat((eos, labels), 1))
         return F.cross_entropy(pred.flatten(0, 1), torch.cat((labels, eos), 1).flatten())
 
+    def genesis_scores(self, ids):
+        # Queries end in x,y> and replay notes end in x,y.
+        batch = len(ids)
+        query = ids[:, -4:-1] if ids[0, -1] == ord(">") else ids[:, -3:]
+        actions = ids.new_tensor(list(b"UDLR"))
+        offsets = ids.new_tensor([[0, -1], [0, 1], [-1, 0], [1, 0]])
+        keys = torch.cat([k[:, :3] for k, _ in self.examples] + [query[:0]])
+        values = torch.cat([v for _, v in self.examples] + [ids[:0, :1]])
+        history = keys.expand(batch, -1, -1)
+        positions = torch.cat((history, query[:, None]), 1)
+        length = positions.size(1)
+        xy = positions[:, :, ::2] - ord("0")
+        features = torch.cat((xy[:, None].expand(-1, 4, -1, -1),
+                              offsets[None, :, None].expand(batch, -1, length, -1)), -1)
+        # Hide every duplicate of the current key, including its training label.
+        seen = (positions != query[:, None]).any(-1)
+        labels = F.pad((values == actions).T.float(), (0, 1))
+        predictions, _ = self.genesis(
+            features.float().reshape(-1, length, 4),
+            labels.expand(batch, -1, -1).reshape(-1, length, 1),
+            seen[:, None].expand(-1, 4, -1).reshape(-1, length, 1),
+        )
+        scores = predictions.new_zeros(batch, 256)
+        scores[:, actions] = predictions[:, -1].reshape(batch, 4)
+        return scores[:, None].expand(-1, ids.size(1), -1)
+
     def forward(self, ids):
         outputs = [logits(m, ids) for m in self.cores.values()]
+        if self.genesis is not None:
+            outputs.append(self.genesis_scores(ids))
         if self.kv is not None:
             bank = self.kv.empty_memory(len(ids), ids.device)
             for key, value in self.examples:
@@ -97,7 +132,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cores", nargs="+", default=["omega", "scalable", "stable", "ridge",
                                                       "a", "b", "c"],
-                        choices=["omega", "scalable", "stable", "ridge", "a", "b", "c"])
+                        choices=["omega", "scalable", "stable", "ridge", "a", "b", "c", "mixer", "genesis"])
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--steps", type=int, default=20)
     parser.add_argument("--out", type=Path, required=True)
