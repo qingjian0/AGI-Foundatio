@@ -51,7 +51,7 @@ class ANCMixer(nn.Module):
                               bias=config.linear_bias)
 
     def stream(self, x, state=None, *, chunk_size=0):
-        batch, length, width = x.shape
+        batch, length, _ = x.shape
         q, k, v, a, b, w = [
             z.reshape(batch, length, self.heads, self.dim).float()
             for z in self.qkvabw(x).chunk(6, dim=-1)
