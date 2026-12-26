@@ -1,5 +1,7 @@
 # 研究路线整合
 
+[主线外分支与逐文件清单](branch-audit.md) · 包括新增 Genesis PR #123。
+
 本次对照基准为 9e922ba246be45dc767be9908f75f50f222fae77。[只读盘点](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51714853244)对齐了 115 个 PR 的 head。25 个合入 main，17 个合入其他分支，57 个开放，16 个关闭未合并。状态按盘点时记录。
 
 从仓库根目录执行 `python scripts/research_routes.py 117 --files` 或 `python scripts/research_routes.py belief --files`。不带参数列出全部。索引列的是各 head 相对 main 共同祖先的变化中，与当前主线内容不同且仍存在的文件。已合入内容查原 PR。删除操作不回放。
