@@ -31,8 +31,30 @@ jobs:
               delta = git('diff','--no-renames','--name-only',base,ref).splitlines()
               data['prs'][n] = [git('rev-parse',ref),{p:files.get(p) for p in delta}]
           json.dump(data,open('inventory.json','w'))
+          known = set(data['main'].values())
+          heads = {row[0] for row in data['prs'].values()}
+          indexed = {p['head_sha'] for p in json.load(open('research/pr-index.json'))}
+          branches = {}
+          for ref in git('for-each-ref','--format=%(refname)','refs/remotes/origin').splitlines():
+              name = ref.split('/',3)[-1]
+              if name in ('HEAD','main'):
+                  continue
+              sha = git('rev-parse',ref)
+              base = git('merge-base','HEAD',ref)
+              if base == sha or sha in indexed:
+                  continue
+              files = tree(ref)
+              paths = git('diff','--no-renames','--name-only',base,ref).splitlines()
+              changes = {p:files.get(p) for p in paths}
+              novel = {p:v for p,v in changes.items() if v and v not in known}
+              branches[name] = dict(sha=sha,base=base,live_pr=sha in heads,
+                  changes=changes,novel=novel,subject=git('log','-1','--format=%s',sha),
+                  pr_ancestor=any(subprocess.run(['git','merge-base','--is-ancestor',sha,h],check=False).returncode==0 for h in heads))
+          json.dump(dict(head=git('rev-parse','HEAD'),tree=git('rev-parse','HEAD^{tree}'),branches=branches),open('branches.json','w'))
           PY
       - uses: actions/upload-artifact@v4
         with:
           name: inventory
-          path: inventory.json
+          path: |
+            inventory.json
+            branches.json
