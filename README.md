@@ -1,5 +1,9 @@
 # AGI-Foundatio
 
+[仓库导航](docs/REPOSITORY-INDEX.md) · [模型规模与训练计划](docs/dual-scale-training-plan.md) · [研究路线图](docs/research/AGI-RESEARCH-MAP.md) · [证据矩阵](docs/research/UAGI-OMEGA-EVIDENCE-MATRIX.md) · [合并记录](research/README.md)
+
+这些历史资料保留各阶段的设计和测量结果。主线继续允许替换架构、模型和评估方法。
+
 ## 主线运行
 
 在 `main` 开发。模型和机制由同一个训练入口组合，无需切换研究分支。使用 Python 3.11，安装适合设备的 PyTorch 和 NumPy，在仓库根目录执行以下命令。输出路径必须是新路径。

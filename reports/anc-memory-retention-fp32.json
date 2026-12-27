@@ -1,0 +1,284 @@
+{
+  "schema": "anc-paired-prefix-retention-v1",
+  "weight_source": "random_initialization",
+  "torch_version": "2.6.0+cpu",
+  "device": "cpu",
+  "dtype": "float32",
+  "prefix_tokens": 64,
+  "runs": [
+    {
+      "seed": 17,
+      "parameters": 7552,
+      "curve": [
+        {
+          "distance": 16,
+          "recurrent_linf_by_layer": [
+            1.5184283256530762e-05,
+            0.012454980984330177
+          ],
+          "fast_linf_by_layer": [
+            0.04338650405406952,
+            0.05035293847322464
+          ],
+          "slow_linf_by_layer": [
+            0.07181611657142639,
+            0.08901555836200714
+          ],
+          "last_logit_linf": 0.0025019198656082153,
+          "reset_control_linf": 0.0
+        },
+        {
+          "distance": 64,
+          "recurrent_linf_by_layer": [
+            0.0,
+            0.004157125949859619
+          ],
+          "fast_linf_by_layer": [
+            0.00027605146169662476,
+            0.005325347185134888
+          ],
+          "slow_linf_by_layer": [
+            0.04433136433362961,
+            0.05668972432613373
+          ],
+          "last_logit_linf": 0.0017579756677150726,
+          "reset_control_linf": 0.0
+        },
+        {
+          "distance": 256,
+          "recurrent_linf_by_layer": [
+            0.0,
+            0.000537678599357605
+          ],
+          "fast_linf_by_layer": [
+            0.0,
+            0.0006647296249866486
+          ],
+          "slow_linf_by_layer": [
+            0.006436787545681,
+            0.00907076895236969
+          ],
+          "last_logit_linf": 0.0002075880765914917,
+          "reset_control_linf": 0.0
+        },
+        {
+          "distance": 1024,
+          "recurrent_linf_by_layer": [
+            0.0,
+            2.5331974029541016e-07
+          ],
+          "fast_linf_by_layer": [
+            0.0,
+            2.905726432800293e-07
+          ],
+          "slow_linf_by_layer": [
+            2.86102294921875e-06,
+            5.662441253662109e-06
+          ],
+          "last_logit_linf": 1.1641532182693481e-07,
+          "reset_control_linf": 0.0
+        },
+        {
+          "distance": 4096,
+          "recurrent_linf_by_layer": [
+            0.0,
+            0.0
+          ],
+          "fast_linf_by_layer": [
+            0.0,
+            0.0
+          ],
+          "slow_linf_by_layer": [
+            0.0,
+            0.0
+          ],
+          "last_logit_linf": 0.0,
+          "reset_control_linf": 0.0
+        }
+      ]
+    },
+    {
+      "seed": 29,
+      "parameters": 7552,
+      "curve": [
+        {
+          "distance": 16,
+          "recurrent_linf_by_layer": [
+            2.1338462829589844e-05,
+            0.01941812038421631
+          ],
+          "fast_linf_by_layer": [
+            0.1102476567029953,
+            0.10271133482456207
+          ],
+          "slow_linf_by_layer": [
+            0.17650574445724487,
+            0.12046712636947632
+          ],
+          "last_logit_linf": 0.010326877236366272,
+          "reset_control_linf": 0.0
+        },
+        {
+          "distance": 64,
+          "recurrent_linf_by_layer": [
+            0.0,
+            0.012493341229856014
+          ],
+          "fast_linf_by_layer": [
+            0.0007015019655227661,
+            0.00863058865070343
+          ],
+          "slow_linf_by_layer": [
+            0.10895532369613647,
+            0.07779787480831146
+          ],
+          "last_logit_linf": 0.0022161751985549927,
+          "reset_control_linf": 0.0
+        },
+        {
+          "distance": 256,
+          "recurrent_linf_by_layer": [
+            0.0,
+            0.0006312727928161621
+          ],
+          "fast_linf_by_layer": [
+            0.0,
+            0.0009288191795349121
+          ],
+          "slow_linf_by_layer": [
+            0.015820002183318138,
+            0.012798458337783813
+          ],
+          "last_logit_linf": 0.00016923993825912476,
+          "reset_control_linf": 0.0
+        },
+        {
+          "distance": 1024,
+          "recurrent_linf_by_layer": [
+            0.0,
+            5.513429641723633e-07
+          ],
+          "fast_linf_by_layer": [
+            0.0,
+            3.8743019104003906e-07
+          ],
+          "slow_linf_by_layer": [
+            7.056631147861481e-06,
+            8.732080459594727e-06
+          ],
+          "last_logit_linf": 1.7881393432617188e-07,
+          "reset_control_linf": 0.0
+        },
+        {
+          "distance": 4096,
+          "recurrent_linf_by_layer": [
+            0.0,
+            0.0
+          ],
+          "fast_linf_by_layer": [
+            0.0,
+            0.0
+          ],
+          "slow_linf_by_layer": [
+            0.0,
+            0.0
+          ],
+          "last_logit_linf": 0.0,
+          "reset_control_linf": 0.0
+        }
+      ]
+    },
+    {
+      "seed": 53,
+      "parameters": 7552,
+      "curve": [
+        {
+          "distance": 16,
+          "recurrent_linf_by_layer": [
+            1.430511474609375e-06,
+            0.028128623962402344
+          ],
+          "fast_linf_by_layer": [
+            0.04952247440814972,
+            0.10756959021091461
+          ],
+          "slow_linf_by_layer": [
+            0.06979063153266907,
+            0.059649690985679626
+          ],
+          "last_logit_linf": 0.00609806552529335,
+          "reset_control_linf": 0.0
+        },
+        {
+          "distance": 64,
+          "recurrent_linf_by_layer": [
+            0.0,
+            0.00199812650680542
+          ],
+          "fast_linf_by_layer": [
+            0.000315055251121521,
+            0.004030853509902954
+          ],
+          "slow_linf_by_layer": [
+            0.04308114945888519,
+            0.038757726550102234
+          ],
+          "last_logit_linf": 0.0007980018854141235,
+          "reset_control_linf": 0.0
+        },
+        {
+          "distance": 256,
+          "recurrent_linf_by_layer": [
+            0.0,
+            0.00032216310501098633
+          ],
+          "fast_linf_by_layer": [
+            0.0,
+            0.0004582405090332031
+          ],
+          "slow_linf_by_layer": [
+            0.0062552690505981445,
+            0.006443902850151062
+          ],
+          "last_logit_linf": 0.00021063536405563354,
+          "reset_control_linf": 0.0
+        },
+        {
+          "distance": 1024,
+          "recurrent_linf_by_layer": [
+            0.0,
+            2.682209014892578e-07
+          ],
+          "fast_linf_by_layer": [
+            0.0,
+            2.086162567138672e-07
+          ],
+          "slow_linf_by_layer": [
+            2.86102294921875e-06,
+            4.410743713378906e-06
+          ],
+          "last_logit_linf": 6.705522537231445e-08,
+          "reset_control_linf": 0.0
+        },
+        {
+          "distance": 4096,
+          "recurrent_linf_by_layer": [
+            0.0,
+            0.0
+          ],
+          "fast_linf_by_layer": [
+            0.0,
+            0.0
+          ],
+          "slow_linf_by_layer": [
+            0.0,
+            0.0
+          ],
+          "last_logit_linf": 0.0,
+          "reset_control_linf": 0.0
+        }
+      ]
+    }
+  ],
+  "interpretation": "Identical random suffix; numerical signal is not semantic recall."
+}

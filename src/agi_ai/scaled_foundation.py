@@ -1,4 +1,9 @@
-"""Capacity-matched dense recurrent control for UAGI-024."""
+"""Capacity-scaled dense recurrent byte model for UAGI-022.
+
+This prototype preserves the baseline's tied byte embedding and low-rank
+recurrent factors while making width, rank, and recurrent depth explicit.
+It is a research scaling control, not a claim of improved capability.
+"""
 from __future__ import annotations
 
 from typing import Any
@@ -14,7 +19,16 @@ M_PARAMETER_BUDGET = 1_296_000
 
 
 class ScaledRecurrentModel(nn.Module):
-    """Dense M-tier control with tied byte embeddings and stacked low-rank layers."""
+    """Stacked low-rank recurrent transformations with a tied byte table.
+
+    For each byte, its embedding is added to the recurrent state. The state
+    then passes through a fixed number of residual low-rank transformations.
+    The same embedding table is used for input lookup and output projection.
+
+    Trainable parameter equation:
+        P = vocab_size * hidden_size
+            + recurrent_layers * 2 * hidden_size * recurrent_rank
+    """
 
     def __init__(
         self,
@@ -24,12 +38,13 @@ class ScaledRecurrentModel(nn.Module):
         expected_parameter_budget: int | None = M_PARAMETER_BUDGET,
     ) -> None:
         super().__init__()
-        if min(hidden_size, recurrent_rank, recurrent_layers) < 1:
-            raise ValueError("all dimensions must be positive")
+        if hidden_size < 1 or recurrent_rank < 1 or recurrent_layers < 1:
+            raise ValueError("hidden_size, recurrent_rank, and recurrent_layers must be positive")
         self.hidden_size = hidden_size
         self.recurrent_rank = recurrent_rank
         self.recurrent_layers = recurrent_layers
         self.expected_parameter_budget = expected_parameter_budget
+
         self.embedding = nn.Embedding(VOCAB_SIZE, hidden_size)
         self.recurrent_down = nn.ParameterList(
             [nn.Parameter(torch.empty(recurrent_rank, hidden_size)) for _ in range(recurrent_layers)]
@@ -37,28 +52,45 @@ class ScaledRecurrentModel(nn.Module):
         self.recurrent_up = nn.ParameterList(
             [nn.Parameter(torch.empty(hidden_size, recurrent_rank)) for _ in range(recurrent_layers)]
         )
+        self.reset_parameters()
+
+        actual = self.count_parameters()
+        if expected_parameter_budget is not None and actual != expected_parameter_budget:
+            raise RuntimeError(
+                f"Scaled model parameter budget mismatch: {actual} != "
+                f"{expected_parameter_budget}"
+            )
+
+    def reset_parameters(self) -> None:
         nn.init.normal_(self.embedding.weight, mean=0.0, std=0.02)
         for down, up in zip(self.recurrent_down, self.recurrent_up, strict=True):
             nn.init.xavier_uniform_(down)
             nn.init.xavier_uniform_(up)
-        actual = self.count_parameters()
-        if expected_parameter_budget is not None and actual != expected_parameter_budget:
-            raise RuntimeError(f"dense parameter budget mismatch: {actual} != {expected_parameter_budget}")
 
     def count_parameters(self) -> int:
-        seen: set[int] = set()
-        return sum(
-            parameter.numel()
-            for parameter in self.parameters()
-            if parameter.requires_grad and id(parameter) not in seen and not seen.add(id(parameter))
-        )
+        return sum(parameter.numel() for parameter in self.parameters() if parameter.requires_grad)
 
     def parameter_manifest(self) -> dict[str, Any]:
+        rows = [
+            {
+                "id": name,
+                "shape": list(parameter.shape),
+                "numel": parameter.numel(),
+                "trainable": parameter.requires_grad,
+            }
+            for name, parameter in self.named_parameters()
+        ]
         return {
+            "budget": self.expected_parameter_budget,
+            "trainable_scalars": self.count_parameters(),
             "total_trainable_scalars": self.count_parameters(),
+            "parameters": rows,
+            "vocab_size": VOCAB_SIZE,
             "hidden_size": self.hidden_size,
             "recurrent_rank": self.recurrent_rank,
             "recurrent_layers": self.recurrent_layers,
+            "tied_input_output_embedding": True,
+            "external_pretrained_components": False,
         }
 
     def forward(self, input_ids: Tensor, state: Tensor | None = None) -> tuple[Tensor, Tensor]:
@@ -80,3 +112,16 @@ class ScaledRecurrentModel(nn.Module):
         if not outputs:
             return self.embedding.weight.new_empty((batch_size, 0, VOCAB_SIZE)), state
         return torch.stack(outputs, dim=1), state
+
+    @staticmethod
+    def encode(text: str) -> list[int]:
+        return list(text.encode("utf-8"))
+
+    @staticmethod
+    def decode(byte_ids: list[int]) -> str:
+        return bytes(byte_ids).decode("utf-8", errors="replace")
+
+
+def build_m_scale_model() -> ScaledRecurrentModel:
+    """Instantiate the exact 1,296,000-parameter dense M-tier prototype."""
+    return ScaledRecurrentModel()
