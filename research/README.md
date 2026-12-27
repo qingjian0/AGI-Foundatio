@@ -2,7 +2,20 @@
 
 [主线外分支与逐文件清单](branch-audit.md) · 包括新增 Genesis PR #123。
 
-## 2026-12-27 主线合并
+## 2026-12-27 第二轮整合
+
+本轮开始时开放的 32 个 PR 的固定提交已全部进入 main。GitHub 查询剩余开放 PR 为 0。原目标为实验分支的 PR 在核实祖先关系后关闭。未删除远程分支。旧版工作流保留快照，未全部启用。
+
+[逐提交盘点](https://github.com/qingjian0/AGI-Foundatio/actions/runs/52073591937)覆盖 154 个不同提交头，97 个已在主线历史中，未匹配文件版本 0，无法读取的提交头 0。其余历史版本含已归档内容。文件覆盖不等于训练或评测通过。
+
+|入口|用途|
+|---|---|
+|[任务训练](../scripts/train_task_model.py)|保留 ANC、A/B、A-Expanded，支持因果任务、记忆消融和 UTF-8 逐字节诊断|
+|[架构搜索](../scripts/generate_architecture_candidates.py)|默认保留参数匹配清单。传入 `--output portfolio.json` 生成 100 个设计，另有 V2、B4 和 Top-30 测试|
+|[Candidate C](../scripts/run_profiled_kv_overwrite_v5_1.py)|按写入类型分组的随机实验，与[原有签名切分](../scripts/run_explicit_kv_overwrite_v5_1.py)分开复现|
+|[云端检查](../notebooks/byte_family_gpu.ipynb)|合成字节的单步测量。正式数据仍须审批和来源校验|
+
+## 2026-12-27 第一轮主线合并
 
 本轮逐个比对提交和文件，并用 Git 试合并区分无变化、会产生变化和冲突。开放 PR 从 57 个降至 32 个。其中 14 个由 GitHub 标为已合并，11 个原目标为旧分支，在确认对应提交已进入 main 后关闭。未删除远程分支。索引中的 `merged` 表示 GitHub 对原目标分支的记录，`in_main_history` 则表示固定的提交已进入 main 的历史。旧快照仍可用于复现。
 

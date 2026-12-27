@@ -234,8 +234,8 @@
   "title": "Research: AGI-100M from-scratch language model v1",
   "base": "main",
   "head_sha": "b734caeb0397b88b4895c748f249f8cc986a99c1",
-  "merged": false,
-  "state": "open",
+  "merged": true,
+  "state": "closed",
   "in_main_history": true
  },
  {
@@ -397,7 +397,7 @@
   "base": "research/agi-100m-from-scratch-v1",
   "head_sha": "730b81981c6b930ef07a5698807582178d59ba07",
   "merged": false,
-  "state": "open",
+  "state": "closed",
   "in_main_history": true
  },
  {
@@ -406,7 +406,7 @@
   "base": "research/agi-100m-from-scratch-v1",
   "head_sha": "9cf6b78652065104a1da66cf417a5de964862248",
   "merged": false,
-  "state": "open",
+  "state": "closed",
   "in_main_history": true
  },
  {
