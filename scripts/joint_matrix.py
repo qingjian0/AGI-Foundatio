@@ -19,7 +19,7 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     launcher = Path(__file__).with_name("research_routes.py")
-    cores = "omega scalable stable ridge a b c".split()
+    cores = ["omega", "scalable", "stable", "ridge", "a", "b", "c"]
     started = time.monotonic()
 
     def run(tag, seed, *opts):
