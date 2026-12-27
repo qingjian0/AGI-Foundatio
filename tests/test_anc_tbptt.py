@@ -1,4 +1,5 @@
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -6,7 +7,8 @@ from pathlib import Path
 import torch
 
 from agi_ai.anc_scalable import ScalableANC
-from agi_ai.anc_tbptt import document_chunks, train_document, evaluate_document
+from agi_ai.anc_tbptt import document_chunks, evaluate_document, train_document
+
 
 def test_streaming_contract():
     torch.manual_seed(17)
@@ -34,8 +36,6 @@ def test_joint_document_pass(tmp_path):
     doc.write_bytes(b"abcde12345")
     out = tmp_path / "joint"
     script = Path(__file__).resolve().parents[1] / "scripts" / "unified_learning.py"
-    import os
-
     env = dict(os.environ)
     env["PYTHONPATH"] = str(script.parents[1] / "src")
     run = subprocess.run(
