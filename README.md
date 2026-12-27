@@ -10,6 +10,10 @@ python scripts/research_routes.py --joint --record run.json --args --seed 17 --p
 
 默认一起训练四个 ANC 核心、Foundation A/B、Candidate C。共同使用可学习的融合权重、验证过的示范、表格世界模型和回放记忆。Candidate C 额外学习动作和结束符。UAGI 信息增益按历史移动排除不可能的单墙位置，在同访问次数动作中优先获取信息。规则和搜索器不参与反向传播。
 
+用 `--add-cores mixer genesis dense sparse` 在默认组合上增加四个核心，也可用 `--cores dense sparse` 单独训练稠密与稀疏模型。两种参数都放在 `--args` 后。模型构建逻辑见[统一注册表](src/agi_ai/joint_cores.py)。KV 记忆在单次反向传播的两个损失之间共享，评估时每个回合独立重建。
+
+[认知任务数据生成器](scripts/materialize_cognitive_dataset.py) 使用六类任务的训练、开发、测试和分布外四个分区。旧版 `build_suite` 保持五类任务和原有划分。四种认知训练适配器共用模型工厂。使用 `--profile` 可选记录矩阵运算量。在[组合世界实验](scripts/run_compositional_world_experiment.py)中，默认要求所有候选规则一致，添加 `--prefer-simple` 可比较偏向简单规则的版本。
+
 继续训练时用新的记录和输出路径，在 --args 后追加 `--resume runs/17/joint.pt`。恢复模型、经验、优化器和随机状态，再学习一轮同样的训练地图。用 --passive 关闭信息增益，--advisor 可选本地聊天权重。
 
 [统一运行及产物](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51812932945) · [代码](scripts/unified_learning.py) · [历史 PR 与设计来源](research/README.md)

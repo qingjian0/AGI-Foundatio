@@ -113,7 +113,7 @@ def _benchmark_budget(
     median, output, samples = _median_time(
         run_once, device=x.device, warmup=warmup, repeats=repeats,
     )
-    state, accepted = output
+    state, _ = output
     timed_updates = update_counts[-repeats:]
     timed_acceptances = acceptance_flags[-repeats:]
     accepted_all = len(timed_acceptances) == repeats and all(timed_acceptances)

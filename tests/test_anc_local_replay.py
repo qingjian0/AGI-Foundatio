@@ -6,7 +6,8 @@ import pytest
 torch = pytest.importorskip("torch")
 
 
-def test_local_training_resume(tmp_path, monkeypatch):
+@pytest.mark.parametrize("family", ["integral", "stable", "affine", "base", "scalable"])
+def test_local_training_resume(tmp_path, monkeypatch, family):
     from scripts.train_anc_local import main
 
     corpus = tmp_path / "corpus.txt"
@@ -17,7 +18,7 @@ def test_local_training_resume(tmp_path, monkeypatch):
     def run(path, steps, resume=False):
         args = ["train_anc_local", "--text", str(corpus), "--checkpoint", str(path),
                 "--steps", str(steps), "--length", "8", "--batch", "2",
-                "--checkpoint-every", "1", "--architecture", "integral"]
+                "--checkpoint-every", "1", "--architecture", family]
         if resume:
             args.append("--resume")
         monkeypatch.setattr(sys, "argv", args)

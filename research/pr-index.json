@@ -28,8 +28,9 @@
   "title": "Add UAGI identifiability and active experiment research",
   "base": "main",
   "head_sha": "e84f9a06d8501c8aaf294654420847059fdec903",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 5,
@@ -92,8 +93,9 @@
   "title": "UAGI-023: add exact-budget sparse expert recurrent prototype",
   "base": "main",
   "head_sha": "be87155384ac9a730cabc4df06e92b1c715ce191",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 13,
@@ -101,7 +103,8 @@
   "base": "research/uagi-023-sparse-expert-prototype",
   "head_sha": "f42aed1c6decd120191cc1177915d0e948daab0f",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 14,
@@ -109,7 +112,8 @@
   "base": "research/uagi-024-dense-sparse-comparison",
   "head_sha": "c6363448ca5c79838fab3a8b95679b6ef4125c05",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 15,
@@ -124,16 +128,18 @@
   "title": "Research: UAGI-019 continual world-model learning prototype",
   "base": "main",
   "head_sha": "007fb48f1c2f5b19a1ac8666143b41a9029f9858",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 17,
   "title": "Research: UAGI-020 compositional continual world models",
   "base": "main",
   "head_sha": "75a8228b970425d5110023963ce9857554320bed",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 18,
@@ -141,7 +147,8 @@
   "base": "research/uagi-025-cognitive-evaluation",
   "head_sha": "ec8f75b56cb0aca24be5f262d16ea5792455d26c",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 19,
@@ -149,7 +156,8 @@
   "base": "research/uagi-026-world-model-prototype",
   "head_sha": "43decc1068fdcbede29cd41a7b43acb2bb584e3f",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 20,
@@ -157,7 +165,8 @@
   "base": "research/uagi-020-compositional-world-model",
   "head_sha": "195f6dfbb9dd14120f37832486a90f5dd8067669",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 21,
@@ -165,7 +174,8 @@
   "base": "research/uagi-027-observation-belief-state",
   "head_sha": "e601c2bcc171787e45ed7c534635487c8ca0004e",
   "merged": false,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 22,
@@ -173,7 +183,8 @@
   "base": "research/uagi-027-observation-belief-state",
   "head_sha": "d69d9c2d3ac7f4713ba44c394de4891e61b6a741",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 23,
@@ -181,7 +192,8 @@
   "base": "research/uagi-027-observation-belief-state",
   "head_sha": "42a534461919f0bc31b65fea09b6a0c84a67598d",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 24,
@@ -189,7 +201,8 @@
   "base": "research/uagi-028-explicit-belief-filter",
   "head_sha": "7f92a3806d32e52391fa4fc12a2ba216014adf6f",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 25,
@@ -197,7 +210,8 @@
   "base": "research/uagi-028a-observable-quotient",
   "head_sha": "027845cb59d307af58bdd3f21c22aa74afd78c7d",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 29,
@@ -220,16 +234,18 @@
   "title": "Add cross-model UAGI-025 dataset parity audit",
   "base": "main",
   "head_sha": "a9371ddd7e2fac63c621a22696aa7bf37605fdab",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 32,
   "title": "feat: add bounded-concurrency GitHub batch executor",
   "base": "main",
   "head_sha": "af772566580327175f488109459f5c468b95e14a",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 33,
@@ -349,7 +365,8 @@
   "base": "main",
   "head_sha": "a57444f2065013ba2b2f058123ce04cb86eac0d9",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 48,
@@ -380,8 +397,9 @@
   "title": "Document the research branch dependencies and verified 100M evidence",
   "base": "main",
   "head_sha": "5e675bb6dbafb1022b466ecbf495a6757766cf8a",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 52,
@@ -389,7 +407,8 @@
   "base": "research/agi-10m-1000-architecture-v2",
   "head_sha": "eb62f329fd4cf5a6011207b788d62d96546899b2",
   "merged": false,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 53,
@@ -397,15 +416,17 @@
   "base": "research/agi-10m-1000-architecture-v2",
   "head_sha": "21c4b450d9d5df7173125b547f1779d468ad56b8",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 54,
   "title": "docs: add unbounded AGI-native research plan",
   "base": "main",
   "head_sha": "750b54651fd5e33ee3572ffdb9565a2545dc6ec3",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 55,
@@ -429,7 +450,8 @@
   "base": "research/agi-10m-1000-architecture-v2",
   "head_sha": "4349f509a285fdfa4647264980f31b08d32b15e6",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 58,
@@ -445,7 +467,8 @@
   "base": "feat/agi100m-resumable-training-v1",
   "head_sha": "cb71e6c446ee6b296ac464ca6bf05dd3282c84be",
   "merged": false,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 60,
@@ -453,7 +476,8 @@
   "base": "feat/agi100m-resumable-training-v1",
   "head_sha": "72586a4736901b4d601d7666db591285ceea1171",
   "merged": false,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 61,
@@ -477,7 +501,8 @@
   "base": "integration/anc-omega-byte-eval-v1",
   "head_sha": "5d497315c5fb0ab382adefe08b5faca572734e1a",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 64,
@@ -485,7 +510,8 @@
   "base": "integration/anc-omega-byte-eval-v1",
   "head_sha": "3253f01c7c3e5aaba990089c4197f9e4e5dae0ad",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 65,
@@ -493,7 +519,8 @@
   "base": "integration/anc-omega-byte-eval-v1",
   "head_sha": "dcf4084e7bd6f1fe0a6c891ee8974a929868b076",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 67,
@@ -501,7 +528,8 @@
   "base": "integration/anc-omega-byte-eval-v1",
   "head_sha": "3a4fd9e86da944d80488d9a50259e0ffcafa8365",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 68,
@@ -509,7 +537,8 @@
   "base": "integration/anc-omega-byte-eval-v1",
   "head_sha": "dcf4084e7bd6f1fe0a6c891ee8974a929868b076",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 69,
@@ -541,7 +570,8 @@
   "base": "main",
   "head_sha": "687dfe7b0278c219366fa75f941ebac43a10e746",
   "merged": false,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 73,
@@ -557,7 +587,8 @@
   "base": "main",
   "head_sha": "fc1ddbe2ed534c0cb007c1e544f6fefccf8cd5c8",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 76,
@@ -565,7 +596,8 @@
   "base": "main",
   "head_sha": "7fed051fc611ea517aecad06aef4382f647658d4",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 77,
@@ -573,7 +605,8 @@
   "base": "main",
   "head_sha": "41df177f8d59ad0723e024c25b71e62975bfb5d0",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 78,
@@ -581,7 +614,8 @@
   "base": "main",
   "head_sha": "2dc4c2d7098e5fe93e0e3373e4c44507eeac2a91",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 79,
@@ -589,7 +623,8 @@
   "base": "main",
   "head_sha": "4a2afe8c0851fc418d2ea42715e311e9cec095bc",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 80,
@@ -597,23 +632,26 @@
   "base": "main",
   "head_sha": "75642fa2d59f2d9262e8945819e0b02af6a06bf8",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 81,
   "title": "[ANC] Sweep Newton iteration budgets and count affine scans",
   "base": "main",
   "head_sha": "faebe73151cb3b5c9572811114e3be62740d9c6a",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 82,
   "title": "Evaluate residual-checked overlap for ANC grouped recurrence",
   "base": "main",
   "head_sha": "7a383e8db99faac9b1fa415ec8a17aebb9f15967",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 83,
@@ -621,7 +659,8 @@
   "base": "main",
   "head_sha": "49c1298512049aa5b511ec57e9a6871f1d0e2833",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 84,
@@ -629,7 +668,8 @@
   "base": "main",
   "head_sha": "92abe5045b5fe62d8ab0decec7999b968affad91",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 85,
@@ -637,7 +677,8 @@
   "base": "main",
   "head_sha": "e7aa92ac69f2810fe1eec638bd48932bc236ffc6",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 86,
@@ -645,23 +686,26 @@
   "base": "main",
   "head_sha": "c3c5584811759d38d895c05c79d2e9d6f9597a0d",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 87,
   "title": "ANC: commit-bound regression evidence and fail-closed stage gate",
   "base": "main",
   "head_sha": "cf17898a9a1c7939f504b9e2cce4051e4a9545f2",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 88,
   "title": "ANC: resident packed INT4 IVF and matched million-key CPU benchmark",
   "base": "main",
   "head_sha": "25a6789ce990a1fc7ce09930ae3075e1af96c4cb",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 89,
@@ -685,7 +729,8 @@
   "base": "main",
   "head_sha": "49068b43d443377cc274ac7d01d8858560b2425c",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 92,
@@ -693,7 +738,8 @@
   "base": "main",
   "head_sha": "ab4196374b059ee9a1d7e4ed66b64d34b90c3d43",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 93,
@@ -701,7 +747,8 @@
   "base": "main",
   "head_sha": "bf97bd573adf8d0d4c9e340186ae5f7b4c1b83d6",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 94,
@@ -709,7 +756,8 @@
   "base": "main",
   "head_sha": "a4f211afadddc6c10983c895180f3128816e0dc5",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 95,
@@ -717,7 +765,8 @@
   "base": "main",
   "head_sha": "6b61ce1ae15e1d8e076d15c5c5bcaea2cf671fbf",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 96,
@@ -725,7 +774,8 @@
   "base": "main",
   "head_sha": "596b6299f18f44449ac22d275b4d22617b1ff3b7",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 97,
@@ -733,7 +783,8 @@
   "base": "main",
   "head_sha": "7e0e7fb95a791af30a059cffc5101690db2eef68",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 98,
@@ -741,23 +792,26 @@
   "base": "main",
   "head_sha": "28f03346e03006d0de7a6b9e64860047ededefd9",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 99,
   "title": "ANC local corpus training with deterministic batch replay",
   "base": "main",
   "head_sha": "6fbf934f42a5771540f3f2fc410a948ec78fdc0c",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 100,
   "title": "ANC: full slot-retention and stochastic checkpoint replay contracts",
   "base": "main",
   "head_sha": "70dc4093979cb62696684932fef0b0d6173ea5f5",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 101,
@@ -773,7 +827,8 @@
   "base": "main",
   "head_sha": "eeada68421ef820a48ab0e699e4e6f4ea0975991",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 103,
@@ -925,6 +980,7 @@
   "base": "main",
   "head_sha": "a266b0c22057218e07bea124ccf8dcf7061ad16b",
   "merged": true,
-  "state": "closed"
+  "state": "closed",
+  "in_main_history": true
  }
 ]

@@ -111,6 +111,8 @@ def main():
         if args.run:
             launch(pr, args, matches)
         status = "merged" if pr["merged"] else pr["state"]
+        if pr.get("in_main_history"):
+            status += "+main-history"
         print(number, status, pr["base"], pr["head_sha"], pr["title"])
         if args.files:
             for path in matches:
