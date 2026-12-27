@@ -47,8 +47,9 @@
   "title": "docs: preserve AGI-Foundatio conversation context",
   "base": "main",
   "head_sha": "a6db9a385c44f95a74038b7ca5ddedafc1788181",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 7,
@@ -398,7 +399,8 @@
   "base": "research/agi-10m-1000-architecture-v2",
   "head_sha": "4fdb12e04e508c721271818e44442e19e80188c9",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 51,
@@ -442,7 +444,7 @@
   "base": "research/single-native-model-capability-contract-v1",
   "head_sha": "56459e9cac687c43647ed3ee67a28b6e1ff99c3b",
   "merged": false,
-  "state": "open",
+  "state": "closed",
   "in_main_history": true
  },
  {
@@ -451,7 +453,8 @@
   "base": "feat/agi100m-evidence-bound-release-v1",
   "head_sha": "9a7152bca9276850c1ea21ba7729887d6352d9a5",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 57,
@@ -722,7 +725,7 @@
   "base": "research/anc-torch-adjoint-contract-v1",
   "head_sha": "b4988d7d315ee65f5f6a653ea4c5db0631528194",
   "merged": false,
-  "state": "open",
+  "state": "closed",
   "in_main_history": true
  },
  {
@@ -959,7 +962,8 @@
   "base": "integration/anc-unified-20261222",
   "head_sha": "7ed9af2ded972b0bdd3763e32280e5e466c09440",
   "merged": false,
-  "state": "open"
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 118,

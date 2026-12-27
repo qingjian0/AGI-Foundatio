@@ -45,7 +45,7 @@ class CorpusProvenanceTests(unittest.TestCase):
 
     def test_preparation_binds_every_review_document(self):
         source = {
-            "source_id": "fixture-source",
+            "source_id": "fineweb_edu_en",
             "dataset_id": "example/fixture-only",
             "revision": "1" * 40,
             "config": "default",
@@ -82,7 +82,7 @@ class CorpusProvenanceTests(unittest.TestCase):
             },
             "categories": [{
                 "category": "fixture", "share_pct": 100, "target_bytes": 64,
-                "allocations": [{"source_id": "fixture-source", "target_bytes": 64}],
+                "allocations": [{"source_id": "fineweb_edu_en", "target_bytes": 64}],
             }],
         })
         approvals = self.write("approvals.json", {"approved_sources": [{
@@ -99,8 +99,9 @@ class CorpusProvenanceTests(unittest.TestCase):
         })
         inbox = self.root / "inbox"
         inbox.mkdir()
-        (inbox / "fixture-source.jsonl").write_text(json.dumps({
-            "source_id": "fixture-source", "document_id": "synthetic-fixture",
+        (inbox / "fineweb_edu_en.jsonl").write_text(json.dumps({
+            "source_id": "fineweb_edu_en", "document_id": "synthetic-fixture",
+            "url": "https://example.org/synthetic-fixture",
             "text": "合成训练测试数据 " * 20,
         }) + "\n", encoding="utf-8")
         output = self.root / "toy-corpus.bin"
