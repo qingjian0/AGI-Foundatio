@@ -108,6 +108,8 @@ def main():
                 missing.add(oid)
                 if args.list_unmatched:
                     print("UNMATCHED", row["sha"], mode, oid, json.dumps(path))
+    print("PR_ANCESTORS", sorted(int(name[1:]) for t in tips if t["status"] == "ancestor"
+                                 for name in t["refs"] if name.startswith("#")))
     print("COVERAGE", len(tips), "tips", len(missing), "unmatched blobs",
           sum(t["status"] == "unavailable" for t in tips), "unavailable",
           sum(t["status"] == "ancestor" for t in tips), "ancestors")

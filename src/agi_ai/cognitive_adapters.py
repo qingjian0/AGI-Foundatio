@@ -7,9 +7,8 @@ from typing import Any
 import torch
 from torch import Tensor, nn
 
-from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
-from agi_ai.scaled_foundation import ScaledRecurrentModel
+from agi_ai.joint_cores import byte_core
 from agi_ai.sparse_expert_foundation import SparseExpertFoundation
 
 
@@ -119,19 +118,19 @@ class StatefulCognitiveAdapter(nn.Module):
 
 class CandidateAAdapter(StatefulCognitiveAdapter):
     def __init__(self) -> None:
-        super().__init__(FoundationModel())
+        super().__init__(byte_core("a"))
 
 
 class CandidateBAdapter(StatefulCognitiveAdapter):
     def __init__(self) -> None:
-        super().__init__(FoundationMemoryModel())
+        super().__init__(byte_core("b"))
 
 
 class DenseMAdapter(StatefulCognitiveAdapter):
     def __init__(self) -> None:
-        super().__init__(ScaledRecurrentModel())
+        super().__init__(byte_core("dense"))
 
 
 class SparseMAdapter(StatefulCognitiveAdapter):
     def __init__(self) -> None:
-        super().__init__(SparseExpertFoundation())
+        super().__init__(byte_core("sparse"))

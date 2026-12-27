@@ -175,3 +175,12 @@ def paired_retrieval(seed: int) -> tuple[list[TaskExample], list[TaskExample]]:
                 prompt = prefix + " <QUERY> retrieve " + key + " <ANSWER>"
                 splits[side].append(_example("paired_retrieval", split, prompt, value, key=key))
     return splits[0], splits[1]
+
+
+def build_partitioned_suite(
+    seed: int = 0, examples_per_task: int = 128,
+) -> dict[str, list[TaskExample]]:
+    """Build the six-family UAGI-025 splits while preserving the legacy build_suite API."""
+    from agi_ai.partitioned_benchmark import build_partitioned_suite as partition
+
+    return partition(seed, examples_per_task)
