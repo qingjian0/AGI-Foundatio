@@ -12,6 +12,7 @@ from torch.nn import functional as F
 
 from agi_ai.active_exploration import score_experiments
 from agi_ai.anc_mixer import ANCMixer
+from agi_ai.anc_tbptt import train_document
 from agi_ai.explicit_kv_memory_v5_2 import ExplicitKVMemorySequenceModel
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
@@ -140,7 +141,15 @@ def main():
     parser.add_argument("--advisor", type=Path, help="Optional local chat model")
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--passive", action="store_true")
+    parser.add_argument("--pretrain-document", type=Path, help="One raw byte document for ScalableANC")
+    parser.add_argument("--chunk-length", type=int, default=64)
     args = parser.parse_args()
+    if args.pretrain_document is not None:
+        if "scalable" not in args.cores or args.chunk_length < 1 or args.resume:
+            parser.error("document pretraining requires scalable, positive chunk length and a fresh run")
+        document = bytearray(args.pretrain_document.read_bytes())
+        if len(document) < 2:
+            parser.error("document needs at least two bytes")
     if len(set(args.cores)) != len(args.cores) or args.steps < 1:
         parser.error("use unique cores and positive steps")
     args.out.mkdir(parents=True, exist_ok=False)
@@ -148,6 +157,10 @@ def main():
     torch.manual_seed(args.seed)
     system = Collective(args.cores)
     optimizer = torch.optim.AdamW(system.parameters(), lr=0.001)
+    if args.pretrain_document is not None:
+        data = torch.frombuffer(document, dtype=torch.uint8).long()[None]
+        stats = train_document(system.cores["scalable"], optimizer, data, args.chunk_length)
+        print("PRETRAIN", json.dumps(stats), flush=True)
     rounds = 0
     if args.resume:
         saved = torch.load(args.resume, weights_only=True, map_location="cpu")
