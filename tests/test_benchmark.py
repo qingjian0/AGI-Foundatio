@@ -154,3 +154,35 @@ def test_causal_suite_is_opt_in_and_disjoint() -> None:
     splits = build_suite_with_validation(seed=17, examples_per_task=9, include_causal=True)
     assert all(len(split) == 54 for split in splits)
     validate_suite(item for split in splits for item in split)
+
+
+def test_delayed_retrieval_v2_has_matched_disjoint_random_key_and_value_ids() -> None:
+    from agi_ai.benchmark import delayed_retrieval_v2
+
+    train = delayed_retrieval_v2(seed=17, count=128, split="train")
+    ood = delayed_retrieval_v2(seed=1017, count=128, split="ood")
+    train_keys = {item.metadata["key"] for item in train}
+    ood_keys = {item.metadata["key"] for item in ood}
+    train_values = {item.target for item in train}
+    ood_values = {item.target for item in ood}
+    assert train_keys.isdisjoint(ood_keys)
+    assert train_values.isdisjoint(ood_values)
+    assert all(len(key) == 5 for key in train_keys | ood_keys)
+    assert all(len(item.prompt.encode("utf-8")) <= 128 for item in train + ood)
+    assert all(item.prompt.endswith("<ANSWER>") for item in train + ood)
+
+
+def test_build_suite_v2_is_deterministic_balanced_and_context_safe() -> None:
+    from agi_ai.benchmark import build_suite_v2
+
+    train_a, ood_a = build_suite_v2(seed=17, examples_per_task=128)
+    train_b, ood_b = build_suite_v2(seed=17, examples_per_task=128)
+    assert train_a == train_b
+    assert ood_a == ood_b
+    assert len(train_a) == len(ood_a) == 640
+    assert {item.task for item in train_a} == {
+        "delayed_retrieval", "compositional_rules", "causal_intervention",
+        "grid_planning", "selective_unknown",
+    }
+    delayed = [item for item in train_a + ood_a if item.task == "delayed_retrieval"]
+    assert max(len(item.prompt.encode("utf-8")) for item in delayed) <= 128
