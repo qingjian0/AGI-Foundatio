@@ -7,12 +7,11 @@ import random
 import torch
 from torch.nn import functional as F
 
-from agi_ai.anc_omega import ANCOmegaModel
+from agi_ai import joint_cores
 
-SPEC = {"family": "anc_omega", "parameter_target": 21504, "parameter_tolerance_pct": 0,
-            "factors": {"hidden_width": 32, "group_dim": 8, "feed_forward_width": 64,
-                         "depth": 2, "context": 32, "contraction_bound": 0.9,
-                         "recurrent_update": "grouped_tanh_exact", "position": "recurrent_order"}}
+SPEC = joint_cores.SPEC
+build_model = joint_cores.build_model
+logits = joint_cores.logits
 
 
 def data(middles, mask=False):
@@ -26,23 +25,6 @@ def data(middles, mask=False):
     return (torch.tensor([list(t.encode()) for t, _, _ in rows]),
             torch.tensor([y for _, y, _ in rows]),
             torch.tensor([hard for _, _, hard in rows]))
-
-
-def build_model(family):
-    if family == "omega":
-        return ANCOmegaModel(SPEC, activation_checkpoint_chunk_size=None), SPEC
-    if family == "ridge":
-        from agi_ai.anc_adaptive_ridge_model import AdaptiveRidgeANC as Core
-    else:
-        from agi_ai.anc_scalable import ScalableANC as Core
-    kwargs = {"width": 32, "layers": 2, "group_dim": 8,
-                  "memory_dim": 0 if family == "scalable" else 8}
-    return Core(**kwargs), {"family": family, "kwargs": kwargs}
-
-
-def logits(model, inputs):
-    output = model(inputs)
-    return output[0] if isinstance(output, tuple) else output
 
 
 def experiment(seed, family="omega"):
@@ -81,7 +63,7 @@ def experiment(seed, family="omega"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--family", choices=["omega", "scalable", "stable", "ridge"], default="omega")
+    parser.add_argument("--family", choices=joint_cores.ANC_FAMILIES, default="omega")
     args = parser.parse_args()
     torch.set_num_threads(1)
     for seed in (17, 29, 43):

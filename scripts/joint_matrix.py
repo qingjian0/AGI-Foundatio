@@ -19,7 +19,6 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     launcher = Path(__file__).with_name("research_routes.py")
-    cores = ["omega", "scalable", "stable", "ridge", "a", "b", "c"]
     started = time.monotonic()
 
     def run(tag, seed, *opts):
@@ -49,7 +48,7 @@ def main():
         for extra in (["mixer"], ["genesis"], ["mixer", "genesis"]):
             for seed in (17, 29, 43):
                 name = "-".join([*extra, str(seed)])
-                jobs[name] = pool.submit(run, name, seed, "--cores", *cores, *extra)
+                jobs[name] = pool.submit(run, name, seed, "--add-cores", *extra)
         results = {name: job.result() for name, job in jobs.items()}
     elapsed = time.monotonic() - started
     print("MATRIX", len(results), "runs", args.workers, "workers", round(elapsed, 2), "seconds")

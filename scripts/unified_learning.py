@@ -2,22 +2,22 @@
 import argparse
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import torch
-from anc_rule_probe import build_model, logits
-from anc_world_loop import episode, tokens
 from torch import nn
 from torch.nn import functional as F
 
 from agi_ai.active_exploration import score_experiments
-from agi_ai.anc_mixer import ANCMixer
 from agi_ai.anc_tbptt import train_document
 from agi_ai.explicit_kv_memory_v5_2 import ExplicitKVMemorySequenceModel
-from agi_ai.foundation import FoundationModel
-from agi_ai.foundation_memory import FoundationMemoryModel
 from agi_ai.genesis import Genesis
+from agi_ai.joint_cores import ALL_CORES, DEFAULT_CORES, byte_core, logits
 from agi_ai.world_model import GridWorld, WorldSpec
+
+if __package__:
+    from .anc_world_loop import episode, tokens
+else:
+    from anc_world_loop import episode, tokens
 
 TRAIN = ((1, 0), (0, 1), (1, 1))
 TRANSFER = ((2, 1), (1, 2), (0, 2), (2, 0))
@@ -26,26 +26,25 @@ TRANSFER = ((2, 1), (1, 2), (0, 2), (2, 0))
 class Collective(nn.Module):
     def __init__(self, names):
         super().__init__()
-        self.cores = nn.ModuleDict()
-        for name in names:
-            if name == "a":
-                self.cores[name] = FoundationModel()
-            elif name == "b":
-                self.cores[name] = FoundationMemoryModel()
-            elif name == "mixer":
-                config = SimpleNamespace(hidden_size=32, n_heads=4, linear_bias=False, anc_chunk_size=0)
-                self.cores[name] = nn.Sequential(nn.Embedding(256, 32), ANCMixer(config), nn.Linear(32, 256))
-            elif name not in ("c", "genesis"):
-                self.cores[name] = build_model(name)[0]
+        if not names or len(names) != len(set(names)):
+            raise ValueError("expected distinct core names")
+        self.cores = nn.ModuleDict({
+            name: byte_core(name) for name in names if name not in ("c", "genesis")
+        })
         self.kv = ExplicitKVMemorySequenceModel() if "c" in names else None
         self.genesis = Genesis() if "genesis" in names else None
         self.mix = nn.Parameter(torch.zeros(len(names)))
         self.examples = []
 
-    def sequence_loss(self, inputs, labels):
+    def memory_bank(self, inputs):
         bank = self.kv.empty_memory(len(inputs), inputs.device)
         for key, value in self.examples:
             bank = self.kv.write(bank, key.expand(len(inputs), -1), value.expand(len(inputs), -1))
+        return bank
+
+    def sequence_loss(self, inputs, labels, bank=None):
+        if bank is None:
+            bank = self.memory_bank(inputs)
         initial, _ = self.kv.retrieve(bank, inputs)
         eos = torch.zeros_like(labels)
         pred = self.kv.decode_teacher_forced(initial, torch.cat((eos, labels), 1))
@@ -77,17 +76,37 @@ class Collective(nn.Module):
         scores[:, actions] = predictions[:, -1].reshape(batch, 4)
         return scores[:, None].expand(-1, ids.size(1), -1)
 
-    def forward(self, ids):
+    def forward(self, ids, bank=None):
         outputs = [logits(m, ids) for m in self.cores.values()]
         if self.genesis is not None:
             outputs.append(self.genesis_scores(ids))
         if self.kv is not None:
-            bank = self.kv.empty_memory(len(ids), ids.device)
-            for key, value in self.examples:
-                bank = self.kv.write(bank, key.expand(len(ids), -1), value.expand(len(ids), -1))
+            if bank is None:
+                bank = self.memory_bank(ids)
             scores, _ = self.kv.read(bank, ids[:, -4:])
             outputs.append(scores[:, None].expand(-1, ids.size(1), -1))
         return (torch.stack(outputs) * self.mix.softmax(0)[:, None, None, None]).sum(0)
+
+    def joint_loss(self, inputs, labels):
+        # Reuse one differentiable bank for both losses within this step only.
+        bank = self.memory_bank(inputs) if self.kv is not None else None
+        loss = F.cross_entropy(self(inputs, bank)[:, -1], labels.flatten())
+        if bank is not None:
+            loss = loss + 0.1 * self.sequence_loss(inputs, labels, bank)
+        return loss
+
+    @torch.inference_mode()
+    def play_episode(self, mode, wall, **options):
+        self.eval()
+        bank = None
+
+        def predict(ids):
+            nonlocal bank
+            if self.kv is not None and bank is None:
+                bank = self.memory_bank(ids)
+            return self(ids, bank)
+
+        return episode([predict], mode, wall, 96, **options)
 
 
 def experience(row):
@@ -131,9 +150,9 @@ def information_policy(state, actions, trace):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cores", nargs="+", default=["omega", "scalable", "stable", "ridge",
-                                                      "a", "b", "c"],
-                        choices=["omega", "scalable", "stable", "ridge", "a", "b", "c", "mixer", "genesis"])
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--cores", nargs="+", choices=ALL_CORES)
+    selection.add_argument("--add-cores", nargs="+", choices=ALL_CORES)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--steps", type=int, default=20)
     parser.add_argument("--out", type=Path, required=True)
@@ -144,6 +163,8 @@ def main():
     parser.add_argument("--pretrain-document", type=Path, help="One raw byte document for ScalableANC")
     parser.add_argument("--chunk-length", type=int, default=64)
     args = parser.parse_args()
+    if args.cores is None:
+        args.cores = [*DEFAULT_CORES, *(args.add_cores or [])]
     if args.pretrain_document is not None:
         if "scalable" not in args.cores or args.chunk_length < 1 or args.resume:
             parser.error("document pretraining requires scalable, positive chunk length and a fresh run")
@@ -188,7 +209,7 @@ def main():
         advisor = advise
     with (args.out / "episodes.jsonl").open("x") as log:
         def play(wall, mode, phase):
-            row = episode([system.eval()], mode, wall, 96, adaptive=mode == "replay",
+            row = system.play_episode(mode, wall, adaptive=mode == "replay",
                           packed=args.packed, advisor=advisor)
             row["phase"] = phase
             print(json.dumps(row), file=log, flush=True)
@@ -200,12 +221,11 @@ def main():
                 raise RuntimeError("unverified trajectory")
             system.examples.extend(experience(row))
             x, y = zip(*system.examples, strict=True)
+            inputs, labels = torch.cat(x), torch.cat(y)
             system.train()
             for _ in range(args.steps):
                 optimizer.zero_grad(set_to_none=True)
-                loss = F.cross_entropy(system(torch.cat(x))[:, -1], torch.cat(y).flatten())
-                if system.kv is not None:
-                    loss = loss + 0.1 * system.sequence_loss(torch.cat(x), torch.cat(y))
+                loss = system.joint_loss(inputs, labels)
                 loss.backward()
                 nn.utils.clip_grad_norm_(system.parameters(), 1.0, error_if_nonfinite=True)
                 optimizer.step()

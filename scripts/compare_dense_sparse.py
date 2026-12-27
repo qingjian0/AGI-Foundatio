@@ -17,13 +17,7 @@ from typing import Any
 import torch
 from torch import nn
 
-from agi_ai.scaled_foundation import ScaledRecurrentModel
-from agi_ai.sparse_expert_foundation import SparseExpertFoundation
-
-MODEL_FACTORIES = {
-    "dense": ScaledRecurrentModel,
-    "sparse": SparseExpertFoundation,
-}
+from agi_ai.joint_cores import MATCHED_FACTORIES as MODEL_FACTORIES
 
 
 def _parameter_count(model: nn.Module) -> int:

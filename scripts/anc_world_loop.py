@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 
 import torch
-from anc_rule_probe import build_model, logits
 
 from agi_ai.active_exploration import CUSUM
 from agi_ai.anc_evidence_bank import ANCEvidenceBank
 from agi_ai.belief_state import build_gridworld_belief_filter
+from agi_ai.joint_cores import ANC_FAMILIES, build_model, logits
 from agi_ai.world_model import ACTIONS, GridWorld, TabularWorldModel, WorldSpec
 
 
@@ -97,7 +97,7 @@ def main():
         ckpt = torch.load(path, map_location="cpu", weights_only=True)
         spec = ckpt["spec"]
         family = "omega" if spec["family"] == "anc_omega" else spec["family"]
-        if family not in ("omega", "scalable", "stable", "ridge"):
+        if family not in ANC_FAMILIES:
             parser.error(f"unsupported family {family}")
         model, expected = build_model(family)
         if expected != spec:
@@ -109,12 +109,12 @@ def main():
         group[family] = model.eval()
     if not groups:
         parser.error("missing ANC checkpoints")
-    if args.require_all and (set(groups) != {17, 29, 43} or any(len(g) != 4 for g in groups.values())):
+    if args.require_all and (set(groups) != {17, 29, 43} or any(len(g) != len(ANC_FAMILIES) for g in groups.values())):
         parser.error("expected four families for each of seeds 17, 29, 43")
     with args.out.open("x", encoding="utf-8") as out:
         for seed, group in groups.items():
             variants = [(key, [value]) for key, value in group.items()]
-            if len(group) == 4:
+            if len(group) == len(ANC_FAMILIES):
                 variants.append(("ensemble", list(group.values())))
             for family, models in variants:
                 for mode in ("plain", "direct", "replay"):
