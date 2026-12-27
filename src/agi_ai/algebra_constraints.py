@@ -7,9 +7,9 @@ known. Partial closure may remain incomplete; inconsistency is rejected.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from itertools import chain, product
-from collections.abc import Mapping
 
 Key = tuple[str, int, int]
 
@@ -108,7 +108,7 @@ def verify_algebra_certificate(
     table = _validate(n, observed)
     for step in certificate:
         if not isinstance(step, AlgebraStep):
-            raise ValueError("invalid certificate step")
+            raise TypeError("invalid certificate step")
         sides = _sides(table, n, step.rule, step.operator, step.operands)
         if sides is None or (step.target, step.witness) not in (sides, sides[::-1]):
             raise ValueError("certificate rule premises or conclusion invalid")
@@ -129,9 +129,9 @@ def verify_algebra_certificate(
     )
     for rule, op, args in rules:
         sides = _sides(table, n, rule, op, args)
-        if sides is not None and all(key in table for key in sides):
-            if table[sides[0]] != table[sides[1]]:
-                raise ValueError("certificate contains an inconsistent grounded equation")
+        if (sides is not None and all(key in table for key in sides)
+                and table[sides[0]] != table[sides[1]]):
+            raise ValueError("certificate contains an inconsistent grounded equation")
     return table
 
 
