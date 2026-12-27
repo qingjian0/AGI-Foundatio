@@ -1,4 +1,7 @@
 import math
+import subprocess
+import sys
+from pathlib import Path
 
 import torch
 
@@ -24,3 +27,21 @@ def test_streaming_contract():
         assert math.isfinite(result["nats"])
         assert not torch.equal(before, model.embed.weight)
         assert all(torch.isfinite(p).all() for p in model.parameters())
+
+
+def test_joint_document_pass(tmp_path):
+    doc = tmp_path / "sample.txt"
+    doc.write_bytes(b"abcde12345")
+    out = tmp_path / "joint"
+    script = Path(__file__).resolve().parents[1] / "scripts" / "unified_learning.py"
+    import os
+
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(script.parents[1] / "src")
+    run = subprocess.run(
+        [sys.executable, str(script), "--cores", "scalable", "--steps", "1",
+         "--pretrain-document", str(doc), "--chunk-length", "4", "--out", str(out)],
+        env=env, capture_output=True, text=True, check=True,
+    )
+    assert '"tokens": 9, "steps": 3' in run.stdout
+    assert (out / "joint.pt").is_file()
