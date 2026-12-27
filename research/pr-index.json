@@ -20,8 +20,9 @@
   "title": "Add cognitive experiments and exact-budget A-Expanded V0",
   "base": "main",
   "head_sha": "47a1b0011ec577949c6ef4c9ccceb5ab30282683",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 4,
@@ -37,8 +38,9 @@
   "title": "Consolidate the general AGI research program and evidence map",
   "base": "main",
   "head_sha": "fcfa3ceaf718c9f858b14564de74cdb1b364ee68",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 6,
@@ -53,8 +55,9 @@
   "title": "Preserve 129.6K A Core and derive 129.6M A-Expanded model",
   "base": "main",
   "head_sha": "2400890a01ce4ced17c65e6c62e760f88838c54c",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 8,
@@ -69,8 +72,9 @@
   "title": "Add UAGI-006–023 exploration, causal research, and capability evaluation",
   "base": "main",
   "head_sha": "af2b82d06bb8a88c2c26140a87a34ae978769b02",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 10,
@@ -85,8 +89,9 @@
   "title": "UAGI-022: add exact-budget 1.296M recurrent prototype",
   "base": "main",
   "head_sha": "11e6fc1a771f1c5a12c46a9a2aa86a6767e862f6",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 12,
@@ -120,8 +125,9 @@
   "title": "Research: Hugging Face backbone benchmark v1",
   "base": "main",
   "head_sha": "5ef075931edcf4a38e14b06b6f35ffdf948682d9",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 16,
@@ -218,8 +224,9 @@
   "title": "Lock UAGI-Ω research charter and execution gates",
   "base": "main",
   "head_sha": "c143431f1f97d806eddb66f8110ab66c7d0df54e",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 30,
@@ -332,8 +339,9 @@
   "title": "Research: reproducible concurrency benchmark harness",
   "base": "main",
   "head_sha": "ac6d1d7ba2ca4e67c836b678e5c62669b9163048",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 44,
@@ -434,7 +442,8 @@
   "base": "research/single-native-model-capability-contract-v1",
   "head_sha": "56459e9cac687c43647ed3ee67a28b6e1ff99c3b",
   "merged": false,
-  "state": "open"
+  "state": "open",
+  "in_main_history": true
  },
  {
   "number": 56,
@@ -713,15 +722,17 @@
   "base": "research/anc-torch-adjoint-contract-v1",
   "head_sha": "b4988d7d315ee65f5f6a653ea4c5db0631528194",
   "merged": false,
-  "state": "open"
+  "state": "open",
+  "in_main_history": true
  },
  {
   "number": 90,
   "title": "ANC Ω-MAX: converge validated training, evidence and retrieval components",
   "base": "main",
   "head_sha": "aae3b7dc0c517a173ff02288377388746071814c",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 91,
@@ -963,8 +974,9 @@
   "title": "docs: reset project framing and add repository navigation",
   "base": "main",
   "head_sha": "b877a61ffe75e41b144cc16bb3688d1a5aa2cce8",
-  "merged": false,
-  "state": "open"
+  "merged": true,
+  "state": "closed",
+  "in_main_history": true
  },
  {
   "number": 120,

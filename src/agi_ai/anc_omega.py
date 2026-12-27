@@ -173,7 +173,7 @@ def _prefix(a, b):
 
 
 @torch.no_grad()
-def newton_states(x, w, h0, budget=5):
+def newton_states(x, w, h0, budget=5, *, local_certificate=False):
     """Bound state error by residual/(1-rho) in real arithmetic only.
 
     Per-chunk first-order training approximation. Dense Jacobians require
@@ -184,15 +184,22 @@ def newton_states(x, w, h0, budget=5):
     with torch.autocast(device_type=x.device.type, enabled=False):
         dtype = _state_dtype(h0.dtype)
         x, w = x.to(dtype), w.to(dtype)
-        rho = w.abs().sum(-1).amax()
+        row = w.abs().sum(-1)
+        rho = row.amax()
         tolerance = 1e-11 if dtype == torch.float64 else 1e-5
         h = torch.tanh(x)
         for iteration in range(budget + 1):
             prev = torch.cat((h0[:, None], h[:, :-1]), 1)
-            f = torch.tanh(x + torch.einsum("gij,btgj->btgi", w, prev))
+            z = x + torch.einsum("gij,btgj->btgi", w, prev)
+            f = torch.tanh(z)
             residual = f - h
             if bool((rho < 1) & (residual.abs().amax() <= tolerance * (1 - rho))):
                 return h, True
+            if local_certificate:
+                from .anc_local_state_bounds import _state_geometry
+                bound = _state_geometry(x, w, h0, h, geometry=(prev, z, row, residual.abs().amax(-1)))[0]
+                if bool(torch.isfinite(bound).all() & (bound.amax() <= tolerance)):
+                    return h, True
             if iteration < budget:
                 jac = (1 - f.square()).unsqueeze(-1) * w
                 delta = _prefix(jac.transpose(0, 1), residual.transpose(0, 1).unsqueeze(-1))
@@ -202,16 +209,17 @@ def newton_states(x, w, h0, budget=5):
 
 class _TreeAdjoint(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, x, w, h0, newton, serial_backward):
-        h, _ = newton_states(x, w, h0) if newton else grouped_tanh_scan(x, w, h0)
+    def forward(ctx, x, w, h0, newton, serial_backward, certified):
+        h, _ = newton_states(x, w, h0, local_certificate=certified) if newton else grouped_tanh_scan(x, w, h0)
         ctx.serial_backward = serial_backward
-        ctx.save_for_backward(h, w, h0)
+        ctx.certified = certified
+        ctx.save_for_backward(h, w, h0, x if certified else None)
         return h
 
     @staticmethod
     @torch.autograd.function.once_differentiable
     def backward(ctx, grad):
-        h, w, h0 = ctx.saved_tensors
+        h, w, h0, x = ctx.saved_tensors
         with torch.autocast(device_type=h.device.type, enabled=False):
             # dx[t] = D[t] (grad[t] + W.T dx[t+1]); shared W across B,T.
             wt = w.to(h.dtype).transpose(-1, -2)
@@ -229,17 +237,29 @@ class _TreeAdjoint(torch.autograd.Function):
                 d = (1 - h.square()).transpose(0, 1).flip(0).unsqueeze(-1)
                 b = d * grad.transpose(0, 1).flip(0).unsqueeze(-1)
                 dx = _prefix(d * wt, b).squeeze(-1).flip(0).transpose(0, 1)
+            if ctx.certified:
+                from .anc_local_state_bounds import local_bidirectional_bounds
+                tol = 1e-11 if h.dtype == torch.float64 else 1e-5
+                bounds = local_bidirectional_bounds(x.to(h.dtype), w.to(h.dtype), h0.to(h.dtype), h, grad.to(h.dtype), dx)
+                if not bool(torch.stack([torch.isfinite(v).all() & (v.amax() <= tol) for v in bounds]).all()):
+                    h, _ = grouped_tanh_scan(x, w, h0)
+                    carry = torch.zeros_like(h[:, 0])
+                    rows = []
+                    for state, upstream in zip(reversed(h.unbind(1)), reversed(grad.unbind(1)), strict=True):
+                        carry = (1-state.square()) * (upstream + torch.einsum("gij,bgj->bgi", wt, carry))
+                        rows.append(carry)
+                    dx = torch.stack(rows[::-1], 1)
             prev = torch.cat((h0.to(h.dtype)[:, None], h[:, :-1]), dim=1)
             dw = torch.einsum("btgi,btgj->gij", dx, prev)
             dh0 = torch.einsum("gij,bgj->bgi", wt, dx[:, 0])
-            return dx, dw, dh0, None, None
+            return dx, dw, dh0, None, None, None
 
 
-def tree_adjoint_scan(x, w, h0, *, newton=False, serial_backward=False):
+def tree_adjoint_scan(x, w, h0, *, newton=False, serial_backward=False, certified=False):
     """Serial or bounded Newton forward with a first-order recurrent VJP."""
     if x.size(1) == 0:
         return grouped_tanh_scan(x, w, h0)
-    h = _TreeAdjoint.apply(x, w, h0, newton, serial_backward)
+    h = _TreeAdjoint.apply(x, w, h0, newton, serial_backward, certified)
     return h, h[:, -1]
 
 
@@ -263,6 +283,7 @@ class _ANCOmegaBlock(nn.Module):
         self.tree_adjoint = False
         self.newton = False
         self.serial_backward = False
+        self.certified_adjoint = False
         d, f, p = config.hidden_width, config.feed_forward_width, config.group_dim
         self.recurrent_norm = _RMSNorm(d)
         self.input_projection = nn.Linear(d, d)
@@ -290,6 +311,7 @@ class _ANCOmegaBlock(nn.Module):
         if self.tree_adjoint:
             h, state = tree_adjoint_scan(
                 x, w, state, newton=self.newton, serial_backward=self.serial_backward,
+                certified=self.certified_adjoint,
             )
         else:
             h, state = grouped_tanh_scan(x, w, state)
@@ -327,12 +349,13 @@ class ANCOmegaModel(nn.Module):
         if self.count_parameters() != anc_omega_parameter_count(self.config):
             raise RuntimeError("ANC-Omega instantiated parameters disagree with the formula")
 
-    def use_tree_adjoint(self, enabled=True, *, newton=False, serial_backward=False):
+    def use_tree_adjoint(self, enabled=True, *, newton=False, serial_backward=False, certified=False):
         """Select the experimental first-order VJP before forward."""
         for block in self.blocks:
             block.tree_adjoint = enabled
             block.newton = enabled and newton
             block.serial_backward = enabled and serial_backward
+            block.certified_adjoint = enabled and certified
         return self
 
     def count_parameters(self) -> int:

@@ -45,14 +45,14 @@ def test_export_normalization_preserves_required_source_metadata_and_score() -> 
         "id": "edu-1",
         "text": "A useful educational document.",
         "metadata": {
-            "url": "https://example.invalid/edu",
+            "url": "https://docs.python.org/edu",
             "score": 4.5,
             "language": "eng",
         },
     }, source)
     assert normalized is not None
     assert normalized["document_id"] == "edu-1"
-    assert normalized["url"] == "https://example.invalid/edu"
+    assert normalized["url"] == "https://docs.python.org/edu"
     assert normalized["score"] == 4.5
     assert normalized["source_metadata"]["score"] == 4.5
 
@@ -130,9 +130,9 @@ def test_prepare_corpus_requires_approval_and_writes_exact_bytes(tmp_path: Path)
     inbox.mkdir()
     long_text = "简体中文语料测试。" * 80
     records = [
-        {"source_id": source_id, "document_id": "1", "text": long_text},
-        {"source_id": source_id, "document_id": "2", "text": long_text + "第二条。"},
-        {"source_id": source_id, "document_id": "3", "text": "重复。" * 40},
+        {"source_id": source_id, "document_id": "1", "text": long_text, "url": "https://docs.python.org/source" },
+        {"source_id": source_id, "document_id": "2", "text": long_text + "第二条。", "url": "https://docs.python.org/source" },
+        {"source_id": source_id, "document_id": "3", "text": "重复。" * 40, "url": "https://docs.python.org/source" },
     ]
     (inbox / f"{source_id}.jsonl").write_text(
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in records),
@@ -184,6 +184,7 @@ def test_prepare_corpus_rejects_unapproved_or_unlicensed_source(tmp_path: Path) 
     (inbox / f"{source_id}.jsonl").write_text(
         json.dumps({
             "source_id": source_id, "document_id": "x", "text": "source code record " * 20,
+            "url": "https://github.com/example/repo",
             "license": "unknown",
         }) + "\n",
         encoding="utf-8",
@@ -228,12 +229,13 @@ def test_prepare_corpus_deduplicates_exact_text_globally(tmp_path: Path) -> None
     inbox.mkdir()
     repeated = "same normalized document " + ("x" * 100)
     rows = [
-        {"source_id": source_id, "document_id": "dup-1", "text": repeated},
-        {"source_id": source_id, "document_id": "dup-2", "text": repeated},
+        {"source_id": source_id, "document_id": "dup-1", "text": repeated, "url": "https://docs.python.org/source" },
+        {"source_id": source_id, "document_id": "dup-2", "text": repeated, "url": "https://docs.python.org/source" },
     ]
     rows.extend({
         "source_id": source_id,
         "document_id": str(index),
+            "url": "https://docs.python.org/source",
         "text": f"unique record {index} " + ("z" * 100),
     } for index in range(20))
     (inbox / f"{source_id}.jsonl").write_text(

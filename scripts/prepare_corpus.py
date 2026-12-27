@@ -22,11 +22,13 @@ from urllib.parse import urlsplit
 
 try:
     from scripts.corpus_provenance import read_json_document
+    from scripts.corpus_url_policy import load_url_policy, validate_record_url
     from scripts.validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, validate_plan
     from scripts.validate_source_review_decisions import PACKET as SOURCE_REVIEW_PACKET
     from scripts.validate_source_review_decisions import validate_packet
 except ModuleNotFoundError:
     from corpus_provenance import read_json_document
+    from corpus_url_policy import load_url_policy, validate_record_url
     from validate_corpus_plan import APPROVALS, MIXTURE, REGISTRY, validate_plan
     from validate_source_review_decisions import PACKET as SOURCE_REVIEW_PACKET
     from validate_source_review_decisions import validate_packet
@@ -252,6 +254,7 @@ def prepare_corpus(
     block_bytes: int = 64 * 1024,
     review_packet_path: Path | None = None,
 ) -> dict[str, Any]:
+    url_policy, url_policy_sha256 = load_url_policy()
     registry, registry_digest = read_json_document(registry_path)
     mixture, mixture_digest = read_json_document(mixture_path)
     approvals, approvals_digest = read_json_document(approvals_path)
@@ -334,6 +337,7 @@ def prepare_corpus(
                 rows_seen = 0
                 rows_accepted = 0
                 rows_rejected = 0
+                rows_url_rejected = 0
                 rows_duplicate = 0
                 with input_path.open("rb") as raw_handle:
                     for raw_chunk in iter(lambda: raw_handle.read(8 * 1024 * 1024), b""):
@@ -356,6 +360,13 @@ def prepare_corpus(
                         encoded = normalized.encode("utf-8")
                         if len(encoded) < int(mixture["data_policy"]["minimum_record_bytes"]):
                             rows_rejected += 1
+                            rejected_count += 1
+                            continue
+
+                        url_ok, _url_reason, _url_host = validate_record_url(source_id, row, url_policy)
+                        if not url_ok:
+                            rows_rejected += 1
+                            rows_url_rejected += 1
                             rejected_count += 1
                             continue
 
@@ -409,7 +420,7 @@ def prepare_corpus(
                 if written != quota:
                     raise RuntimeError(
                         f"{source_id} quota underfilled: wrote {written:,} / {quota:,} bytes; "
-                        f"accepted rows={rows_accepted}, rejected={rows_rejected}"
+                        f"accepted rows={rows_accepted}, rejected={rows_rejected}, url_rejected={rows_url_rejected}"
                     )
                 source_stats[source_id] = {
                     "category": allocations[source_id]["category"],
@@ -418,6 +429,7 @@ def prepare_corpus(
                     "rows_seen": rows_seen,
                     "rows_accepted": rows_accepted,
                     "rows_rejected": rows_rejected,
+                    "rows_url_rejected": rows_url_rejected,
                     "rows_duplicate": rows_duplicate,
                     "input_sha256": input_hashes[source_id],
                     "dataset_id": source["dataset_id"],
@@ -457,6 +469,8 @@ def prepare_corpus(
         "sha256": final_digest.hexdigest(),
         "mixture_version": mixture["schema_version"],
         "source_registry_version": registry["schema_version"],
+        "source_url_policy_version": url_policy["policy_version"],
+        "source_url_policy_sha256": url_policy_sha256,
         "split_policy": mixture["data_policy"]["global_split"],
         "deduplication": mixture["data_policy"]["deduplication"],
         "source_approvals": sorted(

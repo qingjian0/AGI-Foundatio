@@ -52,6 +52,7 @@ def profile_optimizer_step(
     *,
     sequence_length: int,
     threads: int,
+    device: str = "cpu",
     plan_path: Path = DEFAULT_PLAN,
     learning_rate: float = 3e-4,
     weight_decay: float = 0.1,
@@ -63,6 +64,17 @@ def profile_optimizer_step(
         raise ValueError("threads must be positive")
     if learning_rate <= 0 or weight_decay < 0:
         raise ValueError("learning_rate must be positive and weight_decay non-negative")
+
+    if device not in ("cpu", "cuda"):
+        raise ValueError("device must be cpu or cuda")
+    if device == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA requested but unavailable. Select a GPU runtime.")
+
+    def timestamp() -> float:
+        # Wait for work on all streams before reading the host clock.
+        if device == "cuda":
+            torch.cuda.synchronize()
+        return time.perf_counter()
 
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
     specification = next(
@@ -89,10 +101,12 @@ def profile_optimizer_step(
 
     torch.set_num_threads(threads)
     torch.manual_seed(17)
+    if device == "cuda":
+        torch.cuda.reset_peak_memory_stats()
     rss_before_model = peak_rss_bytes()
-    initialization_started = time.perf_counter()
-    model = FACTORIES[family](candidate).to(device="cpu")
-    initialization_seconds = time.perf_counter() - initialization_started
+    initialization_started = timestamp()
+    model = FACTORIES[family](candidate).to(device=device)
+    initialization_seconds = timestamp() - initialization_started
 
     parameters = [
         parameter for parameter in model.parameters() if parameter.requires_grad
@@ -111,7 +125,7 @@ def profile_optimizer_step(
 
     token_ids = (
         torch.arange(sequence_length + 1, dtype=torch.long).unsqueeze(0) + 17
-    ).remainder(256)
+    ).remainder(256).to(device)
     inputs = token_ids[:, :-1]
     targets = token_ids[:, 1:]
     optimizer = torch.optim.AdamW(
@@ -123,9 +137,9 @@ def profile_optimizer_step(
     )
     optimizer.zero_grad(set_to_none=True)
 
-    forward_started = time.perf_counter()
+    forward_started = timestamp()
     logits = model(inputs)
-    forward_seconds = time.perf_counter() - forward_started
+    forward_seconds = timestamp() - forward_started
     if not isinstance(logits, torch.Tensor):
         raise TypeError("family model must return a logits tensor")
     if tuple(logits.shape) != (1, sequence_length, 256):
@@ -137,9 +151,9 @@ def profile_optimizer_step(
     if not bool(torch.isfinite(loss)):
         raise FloatingPointError("model produced a non-finite next-byte loss")
 
-    backward_started = time.perf_counter()
+    backward_started = timestamp()
     loss.backward()
-    backward_seconds = time.perf_counter() - backward_started
+    backward_seconds = timestamp() - backward_started
 
     missing_gradients = sum(parameter.grad is None for parameter in parameters)
     nonfinite_gradients = sum(
@@ -162,9 +176,10 @@ def profile_optimizer_step(
 
     probe_before = float(model.embedding.weight[17, 0].detach())
     peak_rss_before_optimizer_step = peak_rss_bytes()
-    optimizer_started = time.perf_counter()
+    optimizer_started = timestamp()
     optimizer.step()
-    optimizer_step_seconds = time.perf_counter() - optimizer_started
+    optimizer_step_seconds = timestamp() - optimizer_started
+    update_wall_seconds = timestamp() - forward_started
     probe_after = float(model.embedding.weight[17, 0].detach())
     parameter_probe_changed = probe_before != probe_after
     if not parameter_probe_changed:
@@ -194,7 +209,24 @@ def profile_optimizer_step(
         "status": "passed",
         "candidate_id": candidate_id,
         "family": family,
-        "device": "cpu",
+        "device": device,
+        "device_name": torch.cuda.get_device_name() if device == "cuda" else "cpu",
+        "cuda_version": torch.version.cuda if device == "cuda" else None,
+        "peak_cuda_allocated_bytes": (
+            torch.cuda.max_memory_allocated() if device == "cuda" else None
+        ),
+        "peak_cuda_reserved_bytes": (
+            torch.cuda.max_memory_reserved() if device == "cuda" else None
+        ),
+        "seed": 17,
+        "precision": str(parameters[0].dtype),
+        "tokenizer": plan["shared_training_contract"]["tokenizer"],
+        "update_wall_seconds": update_wall_seconds,
+        "target_bytes_per_second": sequence_length / update_wall_seconds,
+        "timing_scope": (
+            "First forward through first AdamW step including loss and pre-step checks. "
+            "Excludes model setup and post-step checks. GPU memory includes setup and checks."
+        ),
         "torch_version": torch.__version__,
         "threads": threads,
         "batch_size": 1,
@@ -237,6 +269,7 @@ def profile_optimizer_step(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate-id", required=True)
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--sequence-length", type=int, default=2048)
     parser.add_argument("--threads", type=int, default=1)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
@@ -249,6 +282,7 @@ def main() -> None:
         args.candidate_id,
         sequence_length=args.sequence_length,
         threads=args.threads,
+        device=args.device,
         plan_path=args.plan,
         learning_rate=args.learning_rate,
         weight_decay=args.weight_decay,

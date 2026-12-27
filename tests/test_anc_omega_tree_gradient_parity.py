@@ -28,11 +28,12 @@ def _candidate() -> dict:
     }
 
 
+@pytest.mark.parametrize("certified", [False, True])
 @pytest.mark.parametrize("length", [1, 7, 17, 65])
 @pytest.mark.parametrize("newton", [False, True])
 @pytest.mark.parametrize("serial_backward", [False, True])
 def test_full_model_tree_vjp_matches_serial_with_nonuniform_upstream(
-    length: int, newton: bool, serial_backward: bool, monkeypatch: pytest.MonkeyPatch,
+    length: int, newton: bool, serial_backward: bool, certified: bool, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Compare all parameter gradients under token-varying CE and state losses."""
     torch.set_num_threads(1)
@@ -41,7 +42,7 @@ def test_full_model_tree_vjp_matches_serial_with_nonuniform_upstream(
         _candidate(), activation_checkpoint_chunk_size=None,
     ).double()
     parallel = copy.deepcopy(serial).use_tree_adjoint(
-        True, newton=newton, serial_backward=serial_backward,
+        True, newton=newton, serial_backward=serial_backward, certified=certified,
     )
     tokens = torch.randint(0, 256, (2, length))
     targets = torch.randint(0, 256, (2, length))
@@ -130,3 +131,50 @@ def test_serial_adjoint_input_weight_and_initial_gradients(length, dtype, newton
             assert got is None
         else:
             torch.testing.assert_close(got, want, rtol=2e-5, atol=2e-6)
+
+
+@pytest.mark.parametrize("seed", [17, 29, 43])
+def test_certified_optimizer_96_steps(seed):
+    torch.set_num_threads(1)
+    torch.manual_seed(seed)
+    reference = ANCOmegaModel(_candidate(), activation_checkpoint_chunk_size=None).double()
+    candidate = copy.deepcopy(reference).use_tree_adjoint(
+        True, newton=True, certified=True)
+    optimizers = [torch.optim.AdamW(m.parameters(), lr=1e-3) for m in (reference,candidate)]
+    for step in range(96):
+        tokens = torch.randint(0,256,(2,7))
+        targets = torch.randint(0,256,(2,7))
+        losses = []
+        for model, optimizer in zip((reference,candidate),optimizers, strict=True):
+            optimizer.zero_grad(set_to_none=True)
+            logits = model(tokens)
+            loss = F.cross_entropy(logits.reshape(-1,256),targets.flatten())
+            loss.backward()
+            optimizer.step()
+            losses.append(loss.detach())
+        torch.testing.assert_close(losses[0],losses[1],rtol=0,atol=1e-9)
+        for a,b in zip(reference.parameters(),candidate.parameters(),strict=True):
+            torch.testing.assert_close(a,b,rtol=0,atol=1e-9)
+
+
+@pytest.mark.parametrize("seed", [17,29,43])
+@pytest.mark.parametrize("length", [7,33])
+def test_unified_native_memory_certified(seed,length):
+    from agi_ai.anc_scalable import ScalableANC
+    torch.manual_seed(seed)
+    baseline = ScalableANC(16,2,4,4).double()
+    candidate = copy.deepcopy(baseline).use_certified_adjoint().use_memory_backend("chunked",4)
+    tokens = torch.randint(0,256,(2,length))
+    targets = torch.randint(0,256,(2,length))
+    expected,_ = baseline(tokens)
+    actual,_ = candidate(tokens)
+    torch.testing.assert_close(actual,expected,rtol=0,atol=1e-9)
+    for logits in (expected,actual):
+        F.cross_entropy(logits.reshape(-1,256),targets.flatten()).backward()
+    for a,b in zip(baseline.parameters(),candidate.parameters(),strict=True):
+        assert a.grad is not None and b.grad is not None
+        torch.testing.assert_close(a.grad,b.grad,rtol=0,atol=1e-9)
+    with torch.no_grad():
+        first,state = candidate(tokens[:,:3])
+        second,_ = candidate(tokens[:,3:],state)
+        torch.testing.assert_close(torch.cat((first,second),1),actual,rtol=0,atol=1e-9)

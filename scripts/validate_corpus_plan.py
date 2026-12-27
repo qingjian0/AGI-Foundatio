@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -59,7 +60,17 @@ def validate_plan(
     if len(approved_map) != len(approved_rows):
         errors.append("approval source_id values must be unique and non-empty")
 
+    source_counts = Counter(
+        row["source_id"] for row in approved_rows
+        if isinstance(row, dict) and row.get("source_id")
+    )
+    approval_ids = Counter(
+        row["approval_id"].strip() for row in approved_map.values()
+        if isinstance(row.get("approval_id"), str)
+    )
     pending_approvals: list[str] = []
+    invalid_approvals: list[str] = []
+    review_queue: list[dict[str, Any]] = []
     used_sources: list[str] = []
 
     for category in categories:
@@ -100,6 +111,7 @@ def validate_plan(
                     f"{source_id} ({source.get('access_status')})"
                 )
             if source_id not in approved_map:
+                review_status = "missing"
                 pending_approvals.append(source_id)
             else:
                 approval = approved_map[source_id]
@@ -107,13 +119,40 @@ def validate_plan(
                     "approval_id", "reviewer", "reviewed_at",
                     "license_basis", "permitted_use",
                 )
-                missing = [field for field in required_fields if not approval.get(field)]
+                missing = [
+                    field for field in required_fields
+                    if not isinstance(approval.get(field), str) or not approval[field].strip()
+                ]
+                duplicate = (
+                    "approval_id" not in missing
+                    and approval_ids[approval["approval_id"].strip()] > 1
+                )
+                if duplicate:
+                    errors.append(f"approval_id must be unique for {source_id}")
                 if missing:
                     errors.append(
                         f"approval for {source_id} missing fields: {', '.join(missing)}"
                     )
                 if approval.get("decision") != "approved":
                     errors.append(f"approval decision for {source_id} is not approved")
+                if (
+                    missing or duplicate or source_counts[source_id] != 1
+                    or approval.get("decision") != "approved"
+                ):
+                    invalid_approvals.append(source_id)
+                    review_status = "invalid"
+                else:
+                    review_status = "approved"
+            if review_status != "approved":
+                review_queue.append({
+                    "source_id": source_id,
+                    "dataset_id": source.get("dataset_id"),
+                    "revision": revision,
+                    "category": name,
+                    "target_bytes": quota,
+                    "license_status": source.get("license_status"),
+                    "approval_status": review_status,
+                })
         if allocation_sum != expected_bytes:
             errors.append(
                 f"{name} allocation bytes {allocation_sum} != category target {expected_bytes}"
@@ -136,6 +175,9 @@ def validate_plan(
         errors.append(f"category total {category_sum} != target_units {target_total}")
     if abs(share_sum - 100.0) > 1e-9:
         errors.append(f"category shares sum to {share_sum}, expected 100")
+    inactive = sorted(set(approved_map) - seen_allocations)
+    if strict_approved and inactive:
+        errors.append("approvals for inactive sources: " + ", ".join(inactive))
     if strict_approved and pending_approvals:
         errors.append(
             "source approval missing for: " + ", ".join(sorted(pending_approvals))
@@ -147,7 +189,10 @@ def validate_plan(
         "unit": mixture.get("unit"),
         "source_registry_count": len(sources),
         "used_source_count": len(used_sources),
-        "approved_source_count": len(used_sources) - len(pending_approvals),
+        "approved_source_count": len(used_sources) - len(review_queue),
+        "invalid_source_approvals": sorted(invalid_approvals),
+        "inactive_source_approvals": inactive,
+        "review_queue": sorted(review_queue, key=lambda row: -row["target_bytes"]),
         "pending_source_approval_count": len(pending_approvals),
         "pending_source_approvals": sorted(pending_approvals),
         "categories": category_results,

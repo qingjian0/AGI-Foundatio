@@ -19,7 +19,6 @@ from agi_ai.expanded import AExpandedModel
 from agi_ai.foundation import FoundationModel
 from agi_ai.foundation_memory import FoundationMemoryModel
 
-
 try:
     from anc_tree_lm import ANCTaskAdapter
 except ModuleNotFoundError:
