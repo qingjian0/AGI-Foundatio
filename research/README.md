@@ -2,7 +2,21 @@
 
 [主线外分支与逐文件清单](branch-audit.md) · 包括新增 Genesis PR #123。
 
-## 2026-12-27 更新
+## 2026-12-27 主线合并
+
+本轮逐个比对提交和文件，并用 Git 试合并区分无变化、会产生变化和冲突。开放 PR 从 57 个降至 32 个。其中 14 个由 GitHub 标为已合并，11 个原目标为旧分支，在确认对应提交已进入 main 后关闭。未删除远程分支。索引中的 `merged` 表示 GitHub 对原目标分支的记录，`in_main_history` 则表示固定的提交已进入 main 的历史。旧快照仍可用于复现。
+
+|提交|主线变更|
+|---|---|
+|[079981d](https://github.com/qingjian0/AGI-Foundatio/commit/079981d1828933d0ae3e1ee4e606f01ff9ff2281)|恢复可识别性、持续世界、稀疏专家和稠密对照测试，合并内容已一致的提交头|
+|[90ab58b](https://github.com/qingjian0/AGI-Foundatio/commit/90ab58b851c12c6899d409518ca54159e2bdf007)|共享模型工厂，稠密和稀疏核心可加入联合学习，同一步的两个损失共用可微记忆|
+|[1fb9023](https://github.com/qingjian0/AGI-Foundatio/commit/1fb9023838448a8b9a7249934cd349f7a505a5ca)|修复六类认知任务数据生成，保留五类任务接口，接入信念更新和组合世界测试|
+|[3dea275](https://github.com/qingjian0/AGI-Foundatio/commit/3dea2759ae6c8e0dd6b7da461e4e2ce4b8f68970)|可选计算量统计、简单规则偏好、终点吸收状态、Newton 迭代预算对照|
+|[81f8bd5](https://github.com/qingjian0/AGI-Foundatio/commit/81f8bd53204c55473073b36044664ae45424dab6)|修复 ANC 本地训练的稳定记忆参数，恢复写入保留与随机采样续训检查|
+
+[联合回归](https://github.com/qingjian0/AGI-Foundatio/actions/runs/52042854898)的 14 组实验共 42 条迁移汇总与[合并前](https://github.com/qingjian0/AGI-Foundatio/actions/runs/52041973277)一致。11 核附加检查仅使用种子 17 和每轮两步训练，不能用于判断哪种架构更优。新增归档包含 #90 的两个历史版本和旧 CI 配置，快照目录共 450 个文件版本。
+
+## 前次盘点
 
 #123 已合入，索引共 116 个 PR。旧表状态保留作历史记录。新增[逐提交快照目录](branch-index.json)，收录 [f7841a6 盘点](https://github.com/qingjian0/AGI-Foundatio/actions/runs/52037487042) 的 446 个不同文件版本，覆盖 60 个提交头的 932 条来源记录。合并重复段落后另存了 #73 的旧版文档，共 447 个版本。快照保留原始内容，旧工作流不自动执行。#72 的分支已不在普通抓取范围，单独核对后保留原有训练脚本、工作流和报告，将重复的学习率小结合并为一份。
 

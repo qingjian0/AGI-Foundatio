@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/unified-learning.yml', 'scripts/unified_learning.py', 'src/agi_ai/anc_mixer.py', 'src/agi_ai/genesis.py', 'scripts/route_coverage.py', 'scripts/joint_matrix.py', 'src/agi_ai/joint_cores.py', 'scripts/anc_world_loop.py', 'research/branch-snapshots/**', 'scripts/genesis_pilot.py']
+    paths: ['.github/workflows/unified-learning.yml', 'scripts/unified_learning.py', 'src/agi_ai/anc_mixer.py', 'src/agi_ai/genesis.py', 'scripts/route_coverage.py', 'scripts/joint_matrix.py', 'src/agi_ai/joint_cores.py', 'scripts/anc_world_loop.py', 'research/branch-snapshots/**', 'research/pr-index.json', 'research/branch-index.json', 'scripts/genesis_pilot.py']
 permissions:
   contents: read
 jobs:

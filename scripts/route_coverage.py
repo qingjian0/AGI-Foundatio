@@ -110,7 +110,12 @@ def main():
                     print("UNMATCHED", row["sha"], mode, oid, json.dumps(path))
     pinned = json.loads(Path("research/pr-index.json").read_text(encoding="utf-8"))
     ancestors = {t["sha"] for t in tips if t["status"] == "ancestor"}
-    print("PR_ANCESTORS", sorted(p["number"] for p in pinned if p["head_sha"] in ancestors))
+    integrated = sorted(p["number"] for p in pinned if p["head_sha"] in ancestors)
+    print("PR_ANCESTORS", integrated)
+    stale = [p["number"] for p in pinned if p.get("in_main_history")
+             and p["head_sha"] not in ancestors]
+    if stale:
+        raise ValueError(f"Recorded PR tips missing from main history: {stale}")
     print("COVERAGE", len(tips), "tips", len(missing), "unmatched blobs",
           sum(t["status"] == "unavailable" for t in tips), "unavailable",
           sum(t["status"] == "ancestor" for t in tips), "ancestors")
