@@ -3,10 +3,23 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/unified-learning.yml', 'scripts/unified_learning.py', 'src/agi_ai/anc_mixer.py', 'src/agi_ai/genesis.py']
+    paths: ['.github/workflows/unified-learning.yml', 'scripts/unified_learning.py', 'src/agi_ai/anc_mixer.py', 'src/agi_ai/genesis.py', 'scripts/route_coverage.py', 'research/branch-snapshots/**', 'scripts/genesis_pilot.py']
 permissions:
   contents: read
 jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python scripts/route_coverage.py coverage.json --list-unmatched
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.json
   joint:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -39,6 +52,7 @@ jobs:
       - run: pip install numpy
       - run: |
           python scripts/research_routes.py --inventory runs/prs.json
+          python scripts/research_routes.py 123 --record runs/genesis-check.json --run scripts/genesis_pilot.py --args --steps 2 > runs/genesis-results.json
           for seed in 17 29 43
           do
             python scripts/research_routes.py --joint --record "runs/$seed.json" --args --seed "$seed" --packed --out "runs/$seed"

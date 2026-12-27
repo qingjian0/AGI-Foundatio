@@ -16,7 +16,9 @@ python scripts/research_routes.py --joint --record run.json --args --seed 17 --p
 
 三种子各四张地图，三组均复走成功 12/12。固定顺序共 384 步，联合决策 92 步，增加回放和遇阻控制后 93 步。种子 17 关闭信息增益的直接决策只用 21 步，开启后 27 步。该机制尚无稳定改善证据。任务仅覆盖小型单墙环境。开源顾问未参与本轮。
 
-`python scripts/research_routes.py --inventory coverage.json` 可导出 115 个 PR 的路径、快照和缺项。路径齐全不代表每个分支都参与了训练。仓库中的历史脚本、对照和说明保留供复现。
+`python scripts/research_routes.py --inventory coverage.json` 可导出 116 个 PR 的路径、快照和缺项。路径齐全不代表每个分支都参与了训练。仓库中的历史脚本、对照和说明保留供复现。
+
+新选项见[分支审计](research/branch-audit.md)。Genesis 独立实验可用 `python scripts/research_routes.py 123 --run scripts/genesis_pilot.py --record pilot.json --args --steps 2` 做快速检查。完整克隆中执行 `python scripts/route_coverage.py coverage.json` 可比对本地 origin 分支与固定 PR 提交，分别记录祖先、同路径一致、其他位置、快照、缺项及删除。
 
 <details>
 <summary>历史实验、旧命令与设计记录</summary>

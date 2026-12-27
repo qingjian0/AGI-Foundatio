@@ -1,0 +1,88 @@
+"""Read-only coverage of branch and PR tips against the current Git tree."""
+import argparse
+import json
+import subprocess
+from collections import defaultdict
+from pathlib import Path
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args]).decode("utf-8", "surrogateescape")
+
+
+def inventory():
+    if git("rev-parse", "--is-shallow-repository").strip() != "false":
+        raise ValueError("fetch full history before auditing branches")
+    head = git("rev-parse", "HEAD").strip()
+    live = {}
+    archived = set()
+    for entry in git("ls-tree", "-rz", head).split("\0")[:-1]:
+        meta, path = entry.split("\t", 1)
+        mode, _, oid = meta.split()
+        if path.startswith(("research/pr-snapshots/", "research/branch-snapshots/")):
+            archived.add(oid)
+        else:
+            live[path] = (mode, oid)
+    active = {oid for _, oid in live.values()}
+    tips = defaultdict(list)
+    for row in git("for-each-ref", "--format=%(objectname) %(refname:strip=3)",
+                   "refs/remotes/origin").splitlines():
+        sha, name = row.split(" ", 1)
+        if name not in {"HEAD", "main"}:
+            tips[sha].append(name)
+    for pr in json.loads(Path("research/pr-index.json").read_text(encoding="utf-8")):
+        tips[pr["head_sha"]].append(f"#{pr['number']}")
+    report = []
+    for sha, names in sorted(tips.items()):
+        row = {"sha": sha, "refs": names, "files": []}
+        report.append(row)
+        try:
+            base = git("merge-base", head, sha).strip()
+        except subprocess.CalledProcessError:
+            row["status"] = "unavailable"
+            continue
+        if base == sha:
+            row["status"] = "ancestor"
+            continue
+        row["status"] = "diverged"
+        delta = git("diff", "--raw", "--no-abbrev", "--no-renames", "-z", base, sha).split("\0")
+        for i in range(0, len(delta) - 1, 2):
+            _, mode, _, oid, change = delta[i].split()
+            path = delta[i + 1]
+            if change == "D":
+                status = "deletion"
+            elif live.get(path) == (mode, oid):
+                status = "exact"
+            elif oid in active:
+                status = "other_path_or_mode"
+            elif oid in archived:
+                status = "snapshot"
+            else:
+                status = "unmatched"
+            row["files"].append([path, mode, oid, status])
+    return {"head": head, "tips": report}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--list-unmatched", action="store_true")
+    args = parser.parse_args()
+    data = inventory()
+    with args.output.open("x", encoding="utf-8") as stream:
+        json.dump(data, stream, indent=1)
+    tips = data["tips"]
+    missing = set()
+    for row in tips:
+        for path, mode, oid, status in row["files"]:
+            if status == "unmatched":
+                missing.add(oid)
+                if args.list_unmatched:
+                    print("UNMATCHED", row["sha"], mode, oid, json.dumps(path))
+    print("COVERAGE", len(tips), "tips", len(missing), "unmatched blobs",
+          sum(t["status"] == "unavailable" for t in tips), "unavailable",
+          sum(t["status"] == "ancestor" for t in tips), "ancestors")
+
+
+if __name__ == "__main__":
+    main()

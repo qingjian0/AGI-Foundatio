@@ -918,5 +918,13 @@
   "head_sha": "a249538017a11e4d22af17c6b8d5e56dd3a1aaec",
   "merged": true,
   "state": "closed"
+ },
+ {
+  "number": 123,
+  "title": "Genesis: native cognition specification and trainable evidence-state pilot",
+  "base": "main",
+  "head_sha": "a266b0c22057218e07bea124ccf8dcf7061ad16b",
+  "merged": true,
+  "state": "closed"
  }
 ]
