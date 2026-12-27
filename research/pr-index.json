@@ -270,7 +270,7 @@
   "base": "research/architecture-search-100",
   "head_sha": "603bb6ed008e6cb44b3cda30822355d737641875",
   "merged": false,
-  "state": "open",
+  "state": "closed",
   "in_main_history": true
  },
  {
@@ -279,7 +279,7 @@
   "base": "research/architecture-search-v2-100",
   "head_sha": "95d4f45fe1d8c6ad76389c529cc7c5285b0e4b62",
   "merged": false,
-  "state": "open",
+  "state": "closed",
   "in_main_history": true
  },
  {
@@ -288,7 +288,7 @@
   "base": "research/fact-segmented-retrieval-v1",
   "head_sha": "4c103d8267bb00552d012601796ff23381154bd0",
   "merged": false,
-  "state": "open",
+  "state": "closed",
   "in_main_history": true
  },
  {
@@ -297,7 +297,7 @@
   "base": "research/fact-segmented-retrieval-b4",
   "head_sha": "6890d701fe9cc75fccbfb33a8527215064aa5691",
   "merged": false,
-  "state": "open",
+  "state": "closed",
   "in_main_history": true
  },
  {
@@ -314,7 +314,7 @@
   "base": "research/architecture-search-v2-100",
   "head_sha": "177f8a27a7a8b5307e401291d7baaa44be569413",
   "merged": false,
-  "state": "open",
+  "state": "closed",
   "in_main_history": true
  },
  {
@@ -364,7 +364,7 @@
   "base": "research/architecture-search-v2-100",
   "head_sha": "40f1c201d1995c343d2b7a522772587e6900998e",
   "merged": false,
-  "state": "open",
+  "state": "closed",
   "in_main_history": true
  },
  {
@@ -373,7 +373,7 @@
   "base": "research/architecture-search-v2-100",
   "head_sha": "9c04841ec03a56a1d4f7919ddf5f085bf7145485",
   "merged": false,
-  "state": "open",
+  "state": "closed",
   "in_main_history": true
  },
  {
