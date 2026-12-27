@@ -131,8 +131,10 @@ def test_batched_generation_and_target_nll_match_single_example_paths() -> None:
 
 
 def test_model_state_digest_is_stable_and_sensitive_to_weights() -> None:
-    from scripts.run_top30_retrieval_matrix_v2 import _model_state_sha256
+    import torch
+    from torch import nn
 
+    from scripts.run_top30_retrieval_matrix_v2 import _model_state_sha256
     torch.manual_seed(19)
     model = nn.Linear(4, 3)
     first = _model_state_sha256(model)
@@ -144,6 +146,7 @@ def test_model_state_digest_is_stable_and_sensitive_to_weights() -> None:
 
 def test_deterministic_algorithms_are_enabled() -> None:
     import torch
+
     from scripts.run_top30_retrieval_matrix_v2 import _configure_determinism
     _configure_determinism()
     assert torch.are_deterministic_algorithms_enabled()

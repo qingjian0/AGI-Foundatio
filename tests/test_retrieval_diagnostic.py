@@ -1,7 +1,12 @@
 from __future__ import annotations
 
-import pytest
-from scripts.run_retrieval_diagnostic import FACT_COUNTS, POSITIONS, VALUE_LENGTHS, build_retrieval_examples
+from scripts.run_retrieval_diagnostic import (
+    FACT_COUNTS,
+    POSITIONS,
+    VALUE_LENGTHS,
+    build_retrieval_examples,
+)
+
 
 def test_factor_grid_is_complete_and_balanced() -> None:
     train = build_retrieval_examples(17, "train", 2)
@@ -22,7 +27,7 @@ def test_target_fact_is_at_declared_position_and_prompt_fits_128_bytes() -> None
             assert facts[index].split("=", 1)[0] == row.metadata["target_key"]
             assert f";Q={row.metadata['target_key']} " in row.prompt
             assert row.target.startswith(f"P{index:X}V")
-            assert len(row.prompt.encode()) <= 128
+            assert len(row.prompt.encode("utf-8")) <= 128
 
 def test_factor_levels_are_explicit() -> None:
     assert FACT_COUNTS == (4, 8, 12)

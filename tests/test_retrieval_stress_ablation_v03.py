@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import pytest
-import torch
 
-from scripts.run_retrieval_stress_ablation_v03 import (
-    RetrievalHeads, add_unknown, run,
-)
 from scripts.architecture_retrieval_stress_v03 import build_suite, parse_prompt
+from scripts.run_retrieval_stress_ablation_v03 import (
+    RetrievalHeads,
+    add_unknown,
+    run,
+)
 
 
 def test_unknown_augmentation_uses_multichar_absent_keys():

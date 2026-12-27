@@ -1,9 +1,7 @@
-from __future__ import annotations
-
-import pytest
-
 from scripts.retrieval_benchmark_contract import (
-    parse_prompt, symbolic_lookup, run_contract,
+    parse_prompt,
+    run_contract,
+    symbolic_lookup,
 )
 from scripts.run_retrieval_diagnostic import build_retrieval_examples
 

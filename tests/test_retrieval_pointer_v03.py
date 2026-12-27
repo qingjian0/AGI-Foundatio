@@ -2,11 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-import torch
-
 from scripts.retrieval_pointer_v03 import (
-    append_unknown_query,
     absent_key_for_prompt,
+    append_unknown_query,
     format_prediction,
     parse_facts_and_query,
     parse_prediction_v03,
@@ -20,13 +18,13 @@ def test_multichar_key_and_32nd_fact_pointer_position():
     parsed, query, _ = parse_facts_and_query(prompt)
     start, length = target_source_span(prompt, query, target_index=31)
     assert len(parsed) == 32
-    assert prompt.encode()[start:start + length].decode() == "v31"
+    assert prompt.encode("utf-8")[start:start + length].decode() == "v31"
 
 
 def test_duplicate_values_are_disambiguated_by_target_key():
     prompt = "F:K000=repeat;K001=repeat;K002=東京;Q=K001 <A>"
     start, length = target_source_span(prompt, "K001", target_index=1)
-    assert prompt.encode()[start:start + length] == b"repeat"
+    assert prompt.encode("utf-8")[start:start + length] == b"repeat"
     with pytest.raises(ValueError, match="query key"):
         target_source_span(prompt, "K000", target_index=0)
 
@@ -34,7 +32,7 @@ def test_duplicate_values_are_disambiguated_by_target_key():
 def test_utf8_offsets_are_byte_offsets_not_character_offsets():
     prompt = "FACTS[K000=猫42;K001=東京] QUERY[K001] <A>"
     start, length = target_source_span(prompt, "K001", target_index=1)
-    assert prompt.encode()[start:start + length].decode("utf-8") == "東京"
+    assert prompt.encode("utf-8")[start:start + length].decode("utf-8") == "東京"
     assert length == len("東京".encode())
 
 
