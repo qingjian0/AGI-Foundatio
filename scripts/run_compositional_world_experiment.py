@@ -28,7 +28,7 @@ def _transition(state: agi_ai.compositional_world.WorldState) -> agi_ai.composit
     return agi_ai.compositional_world.WorldState.from_mapping(values)
 
 
-def run_seed(seed: int, train_fraction: float = 0.75) -> dict[str, typing.Any]:
+def run_seed(seed: int, train_fraction: float = 0.75, *, prefer_simple: bool = False) -> dict[str, typing.Any]:
     if not 0.0 < train_fraction < 1.0:
         raise ValueError("train_fraction must be between zero and one")
     states = [_state(bits) for bits in itertools.product((False, True), repeat=len(VARIABLES))]
@@ -36,7 +36,7 @@ def run_seed(seed: int, train_fraction: float = 0.75) -> dict[str, typing.Any]:
     split = int(len(states) * train_fraction)
     train_states, test_states = states[:split], states[split:]
 
-    learner = agi_ai.compositional_learner.OnlineMechanismLearner(VARIABLES)
+    learner = agi_ai.compositional_learner.OnlineMechanismLearner(VARIABLES, prefer_simple=prefer_simple)
     for before in train_states:
         learner.observe(before, "open_door", _transition(before))
 
@@ -67,15 +67,16 @@ def run_seed(seed: int, train_fraction: float = 0.75) -> dict[str, typing.Any]:
     }
 
 
-def run_experiment(seeds: list[int], train_fraction: float = 0.75) -> dict[str, typing.Any]:
+def run_experiment(seeds: list[int], train_fraction: float = 0.75, *, prefer_simple: bool = False) -> dict[str, typing.Any]:
     if not seeds:
         raise ValueError("at least one seed is required")
-    results = [run_seed(seed, train_fraction) for seed in seeds]
+    results = [run_seed(seed, train_fraction, prefer_simple=prefer_simple) for seed in seeds]
     return {
         "experiment": "uagi-020-held-out-compositional-mechanism-v1",
         "variables": list(VARIABLES),
         "mechanism": "door_open := door_open OR (key_owned AND at_door)",
         "train_fraction": train_fraction,
+        "prefer_simple": prefer_simple,
         "seeds": seeds,
         "mean_coverage": statistics.mean(item["coverage"] for item in results),
         "mean_unconditional_exact_match": statistics.mean(
@@ -98,12 +99,13 @@ def main() -> None:
     parser.add_argument("--seed-start", type=int, default=17)
     parser.add_argument("--train-fraction", type=float, default=0.75)
     parser.add_argument("--output", type=pathlib.Path, default=pathlib.Path("uagi-020-compositional.json"))
+    parser.add_argument("--prefer-simple", action="store_true")
     args = parser.parse_args()
     if args.seeds < 1:
         raise SystemExit("--seeds must be positive")
     result = run_experiment(
         list(range(args.seed_start, args.seed_start + args.seeds)),
-        args.train_fraction,
+        args.train_fraction, prefer_simple=args.prefer_simple,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2), encoding="utf-8")

@@ -45,10 +45,11 @@ jobs:
           python scripts/benchmark_anc_newton_forward.py \
             --device cpu --threads 1 --seed 20261220 \
             --sequence-lengths 128,512,2048 --warmup 1 --repeats 3 \
-            --newton-budget 5 --output reports/anc-newton-forward-throughput-v1.json
+            --newton-budget 5 --newton-budgets 1,2,3 \
+            --output reports/anc-newton-budget-sweep-v1.json
       - uses: actions/upload-artifact@v4
         with:
-          name: anc-newton-forward-throughput-v1
-          path: reports/anc-newton-forward-throughput-v1.json
+          name: anc-newton-budget-sweep-v1
+          path: reports/anc-newton-budget-sweep-v1.json
           if-no-files-found: error
           retention-days: 30

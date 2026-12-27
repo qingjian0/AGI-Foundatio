@@ -140,6 +140,17 @@ class GridWorld:
     def step(self, state: WorldState, action: str) -> Transition:
         if action not in _ACTION_DELTA:
             raise ValueError(f"unsupported action: {action}")
+        # Terminal states are absorbing: once the goal is reached, later calls
+        # cannot move the agent out of the goal or advance the world phase.
+        if state.position == self.spec.goal_position:
+            return Transition(
+                previous=state,
+                action=action,
+                next_state=state,
+                observation=self.observe(state),
+                reward=0.0,
+                done=True,
+            )
         if not self.spec.in_bounds(state.position):
             raise ValueError("state position is outside the world")
         dx, dy = _ACTION_DELTA[action]

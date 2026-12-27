@@ -1,6 +1,8 @@
 # UAGI-020 — Compositional, Causal, Continual World Models
 
-Status: deterministic simulator and conservative version-space learner implemented; CI validation pending. No confirmatory multi-seed empirical results yet.
+Use `--prefer-simple` for the MDL experiment. The default retains strict consensus. Both reject unseen triggers.
+
+Status: deterministic simulator, MDL-biased version-space learner, and 20-seed experiment implemented. The original strict-consensus learner had zero coverage; the MDL persistence-prior revision now achieves 97.5% mean coverage and 97.5% unconditional exact match on the current synthetic finite-state task. Broader baselines and rule-family stress tests remain outstanding.
 
 ## Research conclusion
 
@@ -127,12 +129,12 @@ Passing this benchmark demonstrates specific system-identification, transfer, ad
 
 ## Executable implementation update
 
-The initial implementation now includes:
+The implementation now includes:
 
 - `src/agi_ai/compositional_world.py`: immutable Boolean world state, reusable local mechanisms, simultaneous effect application, separate agent actions and exogenous events, and explicit conflict detection.
 - `src/agi_ai/compositional_learner.py`: a finite version-space learner over conjunctive Boolean preconditions. It receives only observed before/trigger/after triples, keeps trigger-specific hypotheses, and abstains unless all surviving hypotheses agree on every state variable.
 - `tests/test_compositional_world.py` and `tests/test_compositional_learner.py`: transition, counterfactual, event separation, trigger separation, schema validation, and conservative prediction tests.
 
-The learner's hypothesis space grows exponentially with the number of Boolean state variables (approximately (3^{n-1}) precondition patterns per output, times two effects, plus a no-op hypothesis). It is therefore a small-world identification baseline, not a scalable general-purpose model. The next experiment should report hypothesis-space size and abstention rate as state dimensionality increases.
+The learner's hypothesis space grows exponentially with the number of Boolean state variables (approximately (3^{n-1}) precondition patterns per output, times two effects, plus an explicit no-op hypothesis). Prediction now applies a minimum-description-length preference: persistence has zero complexity, while a learned mechanism costs one unit plus its precondition literals. Equally preferred hypotheses must still agree or the learner abstains. This inductive bias must be tested against false-persistence and hidden-rule controls; it is not a scalable general-purpose model.
 
-CI status is tracked by the branch workflow; passing tests establish implementation correctness only. No held-out composition accuracy, multi-seed transfer, or planning improvement result is claimed yet.
+Initial strict-consensus experiment (seeds 17–36, 24 train / 8 held-out states per seed) had mean coverage 0.0 and unconditional exact match 0.0, against a no-change baseline of 0.88125. After adding an explicit persistence hypothesis and minimum-description-length preference, the same 20-seed CI experiment completed with mean coverage 0.975, unconditional exact match 0.975, and no-change baseline accuracy 0.88125. Abstentions count as incorrect in unconditional exact match. This is evidence of held-out generalization within this finite synthetic rule family, not evidence of broad world-model competence. Next required checks: exact-state lookup with a no-change fallback, matched monolithic baseline, false-persistence controls, multiple rule families, counterfactual action tests, and environment drift. The report was emitted in CI logs and archived as artifact `uagi-020-compositional-20-seed`.

@@ -43,14 +43,16 @@ def test_learner_identifies_local_action_mechanism_and_generalizes() -> None:
     assert prediction.get("power_on") is True
 
 
-def test_learner_keeps_ambiguous_prediction_abstained() -> None:
-    learner = OnlineMechanismLearner(("x", "y"))
+def test_learner_prefers_explicit_persistence_until_evidence_requires_change() -> None:
+    learner = OnlineMechanismLearner(("x", "y"), prefer_simple=True)
     before = state(x=False, y=False)
     after = state(x=False, y=False)
     learner.observe(before, "wait", after)
 
     query = state(x=True, y=False)
-    assert learner.predict(query, "wait") is None
+    prediction = learner.predict(query, "wait")
+    assert prediction is not None
+    assert prediction.get("y") is False
 
 
 def test_learner_separates_triggers() -> None:
@@ -81,3 +83,38 @@ def test_learner_rejects_mismatched_state_schema() -> None:
         assert "schema" in str(exc)
     else:
         raise AssertionError("mismatched schemas must be rejected")
+
+
+def test_learner_can_learn_false_effect_instead_of_overfitting_persistence() -> None:
+    learner = OnlineMechanismLearner(("alarm_on", "door_open", "key_owned"), prefer_simple=True)
+    samples = [
+        (
+            state(alarm_on=True, door_open=True, key_owned=False),
+            state(alarm_on=True, door_open=False, key_owned=False),
+        ),
+        (
+            state(alarm_on=False, door_open=True, key_owned=False),
+            state(alarm_on=False, door_open=True, key_owned=False),
+        ),
+        (
+            state(alarm_on=True, door_open=False, key_owned=True),
+            state(alarm_on=True, door_open=False, key_owned=True),
+        ),
+    ]
+    for before, after in samples:
+        learner.observe(before, "alarm_event", after)
+
+    query = state(alarm_on=True, door_open=True, key_owned=True)
+    prediction = learner.predict(query, "alarm_event")
+    assert prediction is not None
+    assert prediction.get("door_open") is False
+
+
+def test_learner_keeps_ambiguous_prediction_abstained() -> None:
+    learner = OnlineMechanismLearner(("x", "y"))
+    before = state(x=False, y=False)
+    after = state(x=False, y=False)
+    learner.observe(before, "wait", after)
+
+    query = state(x=True, y=False)
+    assert learner.predict(query, "wait") is None
