@@ -37,12 +37,16 @@ class FoundationMemoryModel(nn.Module):
         self,
         memory_capacity: int = MEMORY_CAPACITY,
         recurrent_gain: float = 1.0,
+        memory_read_mode: str = "learned",
     ) -> None:
         super().__init__()
         if not math.isfinite(recurrent_gain) or not 0.0 <= recurrent_gain <= 1.0:
             raise ValueError("recurrent_gain must be finite and in [0, 1]")
         if memory_capacity < 1:
             raise ValueError("memory_capacity must be positive")
+        if memory_read_mode not in {"learned", "disabled", "shuffled_values"}:
+            raise ValueError("memory_read_mode must be learned, disabled, or shuffled_values")
+        self.memory_read_mode = memory_read_mode
         self.memory_capacity = memory_capacity
         self.recurrent_gain = float(recurrent_gain)
         self.embedding = nn.Embedding(MEMORY_VOCAB_SIZE, MEMORY_HIDDEN_SIZE)
@@ -82,17 +86,21 @@ class FoundationMemoryModel(nn.Module):
             "tied_input_output_embedding": True,
             "external_pretrained_components": False,
             "memory_capacity": self.memory_capacity,
+            "memory_read_mode": self.memory_read_mode,
             "recurrent_gain": self.recurrent_gain,
         }
 
     def _read_memory(self, state: Tensor, memory: Tensor) -> Tensor:
-        if memory.shape[1] == 0:
+        if memory.shape[1] == 0 or self.memory_read_mode == "disabled":
             return torch.zeros_like(state)
         query = state @ self.query.t()
         keys = memory @ self.key.t()
         scores = torch.einsum("bd,bmd->bm", query, keys) / math.sqrt(MEMORY_KEY_SIZE)
         weights = torch.softmax(scores, dim=-1)
-        return torch.einsum("bm,bmh->bh", weights, memory)
+        values = memory
+        if self.memory_read_mode == "shuffled_values" and memory.shape[1] > 1:
+            values = memory.roll(shifts=1, dims=1)
+        return torch.einsum("bm,bmh->bh", weights, values)
 
     def forward(
         self,

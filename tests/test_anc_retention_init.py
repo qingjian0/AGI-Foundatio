@@ -5,6 +5,7 @@ import torch
 
 from agi_ai.anc_stable_memory import StableMemory
 
+
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_retention_init(seed):
     torch.manual_seed(seed)

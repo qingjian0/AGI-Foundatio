@@ -3,6 +3,7 @@ import torch
 
 from agi_ai.anc_chunked_memory import chunked_memory_scan
 
+
 @pytest.mark.parametrize("block", [1, 4, 16])
 def test_zero_decay(block):
     torch.manual_seed(42)

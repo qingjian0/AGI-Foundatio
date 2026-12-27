@@ -5,6 +5,7 @@ import torch
 
 from agi_ai.anc_scalable import ScalableANC
 
+
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_chunked_training_step(seed):
     torch.manual_seed(seed)

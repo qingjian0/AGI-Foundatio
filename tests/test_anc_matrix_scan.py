@@ -3,6 +3,7 @@ import torch
 
 from agi_ai.anc_matrix_scan import matrix_prefix
 
+
 @pytest.mark.parametrize("seed",[17,29,43])
 @pytest.mark.parametrize("length",[1,2,3,17,64,129,1025,4097])
 def test_matrix_prefix(seed,length):

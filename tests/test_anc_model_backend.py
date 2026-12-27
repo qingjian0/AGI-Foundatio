@@ -5,6 +5,7 @@ import torch
 
 from agi_ai.anc_scalable import ScalableANC
 
+
 @pytest.mark.parametrize("backend", ["affine", "chunked"])
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_model_backend(backend, seed):

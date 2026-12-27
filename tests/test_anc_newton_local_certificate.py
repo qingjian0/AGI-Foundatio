@@ -3,6 +3,7 @@ import torch
 
 from agi_ai.anc_omega import grouped_tanh_scan, newton_states, tree_adjoint_scan
 
+
 @pytest.mark.parametrize("seed", [17, 29, 43])
 def test_saturated_noncontractive_local_acceptance(seed):
     rng = torch.Generator().manual_seed(seed)

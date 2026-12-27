@@ -3,6 +3,7 @@ import torch
 
 from agi_ai.anc_rls_memory import rls_scan
 
+
 @pytest.mark.parametrize("seed",[17,29,43])
 @pytest.mark.parametrize("length",[1,17,65])
 def test_rls_exact(seed,length):

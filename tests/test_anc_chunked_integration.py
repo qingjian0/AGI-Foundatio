@@ -5,6 +5,7 @@ import torch
 
 from agi_ai.anc_stable_memory import StableMemory
 
+
 @pytest.mark.parametrize("seed", [0, 1, 2])
 @pytest.mark.parametrize("length", [7, 33, 65])
 def test_chunked_integration(seed, length):

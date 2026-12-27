@@ -37,12 +37,12 @@ def test_stable_lm_training_and_streaming():
 
 
 def test_readout_projection_once():
-    from scripts.anc_tree_lm import LM, IntegralCIMLM, AffineControlLM, StableMemoryLM
+    from scripts.anc_tree_lm import LM, AffineControlLM, IntegralCIMLM, StableMemoryLM
 
     for cls in (LM, IntegralCIMLM, AffineControlLM, StableMemoryLM):
         model = cls().double()
         calls = []
-        hook = model.head.register_forward_hook(lambda *args: calls.append(1))
+        hook = model.head.register_forward_hook(lambda *args, calls=calls: calls.append(1))
         try:
             for length in (0, 1, 12):
                 calls.clear()

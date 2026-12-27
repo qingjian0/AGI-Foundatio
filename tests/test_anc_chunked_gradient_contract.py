@@ -3,6 +3,7 @@ import torch
 
 from agi_ai.anc_chunked_memory import chunked_memory_scan
 
+
 def serial(k,q,d,w,b,s):
     out=[]
     for i in range(k.shape[1]):

@@ -29,6 +29,25 @@ def _encode(text: str, device: torch.device) -> Tensor:
     return torch.tensor(list(text.encode("utf-8")), dtype=torch.long, device=device)
 
 
+def example_loss_components(
+    model: nn.Module, example: TaskExample, device: torch.device
+) -> tuple[Tensor, Tensor]:
+    """Return answer-byte loss and stop-byte loss as separate scalars."""
+    target = _encode(example.target, device)
+    prompt = _encode(example.prompt, device)
+    if prompt.numel() == 0 or target.numel() == 0:
+        raise ValueError("prompt and target must be non-empty")
+    inputs = torch.cat((prompt, target)).unsqueeze(0)
+    logits = model(inputs)[0]
+    start = prompt.numel() - 1
+    target_logits = logits[0, start : start + target.numel()]
+    stop_logits = logits[0, start + target.numel() : start + target.numel() + 1]
+    target_loss = nn.functional.cross_entropy(target_logits, target)
+    stop_target = torch.tensor([10], dtype=torch.long, device=device)
+    stop_loss = nn.functional.cross_entropy(stop_logits, stop_target)
+    return target_loss, stop_loss
+
+
 def example_loss(model: nn.Module, example: TaskExample, device: torch.device) -> Tensor:
     """Teacher-force target bytes; score target only, never the supplied prompt."""
     target = _encode(example.target + "\n", device)
@@ -92,6 +111,10 @@ def evaluate(
     generated_lengths: dict[str, list[int]] = defaultdict(list)
     stopped: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     samples: dict[str, list[dict[str, str]]] = defaultdict(list)
+    position_totals: dict[int, list[int]] = defaultdict(lambda: [0, 0])
+    teacher_forced_exact = 0
+    target_byte_count = 0
+    target_byte_correct = 0
     for example in examples:
         prediction, stopped_by_newline = _generate_with_status(
             model, example.prompt, device, max_new_bytes
@@ -115,6 +138,23 @@ def evaluate(
                 "expected": example.target,
                 "predicted": prediction,
             })
+        prompt = _encode(example.prompt, device)
+        target = _encode(example.target + "\n", device)
+        inputs = torch.cat((prompt, target[:-1])).unsqueeze(0)
+        logits = model(inputs)[0]
+        target_logits = logits[0, prompt.numel() - 1 : prompt.numel() + target.numel() - 1]
+        predicted = target_logits[: len(expected_bytes)].argmax(dim=-1)
+        expected = target[: len(expected_bytes)]
+        matches = predicted.eq(expected)
+        byte_correct = int(matches.sum().item())
+        byte_count = len(expected_bytes)
+        target_byte_correct += byte_correct
+        target_byte_count += byte_count
+        teacher_forced_exact += int(byte_correct == byte_count)
+        for position, match in enumerate(matches.tolist()):
+            position_totals[position][1] += 1
+            position_totals[position][0] += int(match)
+
     per_task = {
         task: {
             "correct": correct,
@@ -138,6 +178,20 @@ def evaluate(
         "correct": correct,
         "total": total,
         "per_task": per_task,
+        "teacher_forced": {
+            "exact_match": teacher_forced_exact / total if total else 0.0,
+            "byte_accuracy": target_byte_correct / target_byte_count if target_byte_count else 0.0,
+            "correct_bytes": target_byte_correct,
+            "total_bytes": target_byte_count,
+            "per_position": {
+                str(position): {
+                    "correct": values[0],
+                    "total": values[1],
+                    "accuracy": values[0] / values[1],
+                }
+                for position, values in sorted(position_totals.items())
+            },
+        },
     }
 
 
@@ -155,6 +209,43 @@ def _edit_similarity(expected: str, actual: str) -> float:
         previous = current
     denominator = max(len(expected), len(actual), 1)
     return 1.0 - previous[-1] / denominator
+
+
+def select_task_examples(
+    train_examples: list[TaskExample],
+    ood_examples: list[TaskExample],
+    task: str | None,
+) -> tuple[list[TaskExample], list[TaskExample]]:
+    """Select one task family while preserving its original train/OOD split."""
+    if task is None:
+        return train_examples, ood_examples
+    train = [item for item in train_examples if item.task == task]
+    ood = [item for item in ood_examples if item.task == task]
+    if not train or not ood:
+        raise ValueError(f"task has no examples in both splits: {task}")
+    return train, ood
+
+
+def limit_examples_per_task(examples: list[TaskExample], limit: int) -> list[TaskExample]:
+    """Keep a deterministic prefix of each task family for nested data-size curves."""
+    if limit < 1:
+        raise ValueError("per-task example limit must be positive")
+    counts: dict[str, int] = defaultdict(int)
+    selected = []
+    for item in examples:
+        if counts[item.task] < limit:
+            selected.append(item)
+            counts[item.task] += 1
+    return selected
+
+
+def checkpoint_payload(model: nn.Module, args: argparse.Namespace) -> dict[str, object]:
+    """Build a weights_only-compatible checkpoint with primitive config values."""
+    config = {
+        key: str(value) if isinstance(value, Path) else value
+        for key, value in vars(args).items()
+    }
+    return {"model": model.state_dict(), "config": config}
 
 
 def parse_args() -> argparse.Namespace:
@@ -175,6 +266,8 @@ def parse_args() -> argparse.Namespace:
         "--retrieval-distractors", type=int, default=8,
         help="Number of irrelevant facts in delayed-retrieval prompts.",
     )
+    parser.add_argument("--memory-read-mode", choices=("learned", "disabled", "shuffled_values"),
+                        default="learned")
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument(
@@ -196,6 +289,8 @@ def main() -> None:
     args = parse_args()
     if min(args.steps, args.batch_size, args.examples_per_task, args.max_new_bytes) < 1:
         raise SystemExit("steps, batch-size, examples-per-task, and max-new-bytes must be positive")
+    if args.candidate != "b" and args.memory_read_mode != "learned":
+        raise SystemExit("memory read ablations require candidate b")
     if args.retrieval_distractors < 0:
         raise SystemExit("retrieval-distractors must be non-negative")
     random.seed(args.seed)
@@ -218,6 +313,7 @@ def main() -> None:
     elif args.candidate == "b":
         model = FoundationMemoryModel(
             memory_capacity=args.memory_capacity,
+            memory_read_mode=args.memory_read_mode,
             recurrent_gain=args.recurrent_gain,
         )
     elif args.candidate == "a-expanded":
@@ -259,6 +355,7 @@ def main() -> None:
         "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
         "recurrent_gain": args.recurrent_gain,
         "memory_capacity": getattr(model, "memory_capacity", None),
+        "memory_read_mode": getattr(model, "memory_read_mode", None),
         "retrieval_distractors": args.retrieval_distractors,
         "train_examples": len(train_examples),
         "validation_examples": len(validation_examples),
@@ -271,7 +368,7 @@ def main() -> None:
     }
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"model": model.state_dict(), "config": vars(args)}, args.checkpoint)
+    torch.save(checkpoint_payload(model, args), args.checkpoint)
     args.report.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({"checkpoint": str(args.checkpoint), "report": str(args.report), "ood_exact_match": ood_metrics["exact_match"]}), flush=True)
 

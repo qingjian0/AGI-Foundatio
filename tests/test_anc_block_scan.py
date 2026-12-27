@@ -3,6 +3,7 @@ import torch
 
 from agi_ai.anc_block_scan import block_upper
 
+
 @pytest.mark.parametrize("seed",[17,29,43])
 @pytest.mark.parametrize("length",[1,17,129,1025])
 @pytest.mark.parametrize("block",[1,2,4,8])

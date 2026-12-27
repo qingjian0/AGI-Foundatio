@@ -6,6 +6,7 @@ import torch
 from agi_ai.anc_scalable import ScalableANC
 from scripts.anc_native_recall import shared_query_logits
 
+
 @pytest.mark.parametrize("seed", [17,29,43])
 @pytest.mark.parametrize("q", [2,4,16])
 @pytest.mark.parametrize("memory", [0,4])

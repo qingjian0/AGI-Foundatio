@@ -5,6 +5,7 @@ import torch
 
 from agi_ai.anc_stable_memory import StableMemory, stable_memory_step
 
+
 @pytest.mark.parametrize("seed", [17, 29, 53])
 @pytest.mark.parametrize("key_dim", [4, 16, 32])
 def test_homogeneous_contraction(seed, key_dim):

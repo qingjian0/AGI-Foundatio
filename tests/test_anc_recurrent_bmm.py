@@ -5,6 +5,7 @@ import torch
 
 from agi_ai.anc_scalable import ANCBlock
 
+
 @pytest.mark.parametrize("batch,length", [(1,1),(3,17),(2,65)])
 def test_recurrent_reference(batch,length):
     torch.manual_seed(17)
