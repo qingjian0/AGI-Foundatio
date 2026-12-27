@@ -20,6 +20,8 @@ python scripts/research_routes.py --joint --record run.json --args --seed 17 --p
 
 新选项见[分支审计](research/branch-audit.md)。Genesis 独立实验可用 `python scripts/research_routes.py 123 --run scripts/genesis_pilot.py --record pilot.json --args --steps 2` 做快速检查。完整克隆中执行 `python scripts/route_coverage.py coverage.json` 可比对本地 origin 分支与固定 PR 提交，分别记录祖先、同路径一致、其他位置、快照、缺项及删除。
 
+批量复现实验用 `python scripts/joint_matrix.py runs/matrix --workers 2`，使用空输出目录。14 组实验使用独立进程和日志，种子 17 完成后才启动续训。结果写入 `matrix.json`。内存紧张时可用 `--workers 1`。检索[历史文件版本](research/README.md)用 `python scripts/research_routes.py --snapshots tbptt --files`。
+
 <details>
 <summary>历史实验、旧命令与设计记录</summary>
 

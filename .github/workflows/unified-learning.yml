@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/unified-learning.yml', 'scripts/unified_learning.py', 'src/agi_ai/anc_mixer.py', 'src/agi_ai/genesis.py', 'scripts/route_coverage.py', 'research/branch-snapshots/**', 'scripts/genesis_pilot.py']
+    paths: ['.github/workflows/unified-learning.yml', 'scripts/unified_learning.py', 'src/agi_ai/anc_mixer.py', 'src/agi_ai/genesis.py', 'scripts/route_coverage.py', 'scripts/joint_matrix.py', 'research/branch-snapshots/**', 'scripts/genesis_pilot.py']
 permissions:
   contents: read
 jobs:
@@ -69,21 +69,7 @@ jobs:
           import json
           print('TOKENIZER', json.load(open('runs/tokenizer.json'))['experiments']['reversible_v1']['fixture'])
           PY
-          for seed in 17 29 43
-          do
-            python scripts/research_routes.py --joint --record "runs/$seed.json" --args --seed "$seed" --packed --out "runs/$seed"
-          done
-          python scripts/research_routes.py --joint --record runs/resume.json --args --seed 17 --packed --resume runs/17/joint.pt --out runs/resume
-          python scripts/research_routes.py --joint --record runs/passive.json --args --seed 17 --packed --passive --out runs/passive
-          for extra in mixer genesis "mixer genesis"
-          do
-            for seed in 17 29 43
-            do
-              tag="${extra// /-}-$seed"
-              echo "CORE_RUN $tag"
-              python scripts/research_routes.py --joint --record "runs/$tag.json" --args --seed "$seed" --packed --cores omega scalable stable ridge a b c $extra --out "runs/$tag"
-            done
-          done
+          python scripts/joint_matrix.py runs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
