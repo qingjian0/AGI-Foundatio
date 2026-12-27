@@ -14,6 +14,7 @@ def inventory():
     if git("rev-parse", "--is-shallow-repository").strip() != "false":
         raise ValueError("fetch full history before auditing branches")
     head = git("rev-parse", "HEAD").strip()
+    tree = git("rev-parse", "HEAD^{tree}").strip()
     live = {}
     archived = {}
     for entry in git("ls-tree", "-rz", head).split("\0")[:-1]:
@@ -57,6 +58,17 @@ def inventory():
             row["status"] = "ancestor"
             continue
         row["status"] = "diverged"
+        # Compute the merge without moving any refs or touching the checkout.
+        trial = subprocess.run(["git", "merge-tree", "--write-tree", head, sha],
+                               stdout=subprocess.PIPE, check=False)
+        if trial.returncode not in (0, 1):
+            trial.check_returncode()
+        if trial.returncode:
+            row["merge"] = "conflict"
+        elif trial.stdout.splitlines()[0].decode() == tree:
+            row["merge"] = "unchanged"
+        else:
+            row["merge"] = "changes"
         delta = git("diff", "--raw", "--no-abbrev", "--no-renames", "-z", base, sha).split("\0")
         for i in range(0, len(delta) - 1, 2):
             _, mode, _, oid, change = delta[i].split()
@@ -86,6 +98,11 @@ def main():
     tips = data["tips"]
     missing = set()
     for row in tips:
+        if "merge" in row:
+            counts = {}
+            for _, _, _, status in row["files"]:
+                counts[status] = counts.get(status, 0) + 1
+            print("TIP", row["sha"], row["merge"], json.dumps(counts), json.dumps(row["refs"]))
         for path, mode, oid, status in row["files"]:
             if status == "unmatched":
                 missing.add(oid)
