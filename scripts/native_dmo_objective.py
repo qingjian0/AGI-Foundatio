@@ -29,7 +29,7 @@ def smoke():
             x = torch.randn(8, d, 32, dtype=torch.float64, requires_grad=True)
             h = torch.randn(8, d-1, dtype=x.dtype, requires_grad=True)
             y = torch.randint(32, (8,))
-            loss, nll, depth = objective(x, h, y)
+            loss, nll, _depth = objective(x, h, y)
             g = h.sigmoid()
             p = torch.cat([torch.ones(8, 1, dtype=x.dtype), (1-g).cumprod(-1)], -1)
             w = p * torch.cat([g, torch.ones(8, 1, dtype=x.dtype)], -1)

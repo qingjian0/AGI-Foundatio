@@ -24,14 +24,14 @@ def validate(report):
         require(sorted(step['execution_order']) == sorted(times), 'execution order')
         for key, limit in limits.items():
             require(0 <= step[key] <= limit, key)
-        for key in times:
+        for key, samples in times.items():
             row = step['backends'][key]
             t = row['seconds']
             require(math.isfinite(t) and t > 0, 'duration')
             require(math.isfinite(row['loss_nats']), 'loss')
             require(math.isclose(row['byte_tokens_per_second'], n/t, rel_tol=1e-6), 'throughput')
             if i > 1:
-                times[key].append(t)
+                samples.append(t)
         a, s = (step['backends'][k]['loss_nats'] for k in times)
         require(math.isclose(abs(a-s), step['abs_loss_difference_nats'], abs_tol=1e-10), 'loss difference')
     speedup = statistics.median(times['autograd'])/statistics.median(times['serial_adjoint'])
