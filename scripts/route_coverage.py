@@ -87,12 +87,38 @@ def inventory():
     return {"head": head, "tips": report}
 
 
+def review_paths(data, pinned):
+    """Group unresolved PR versions by path and blob, preserving every source."""
+    by_sha = defaultdict(list)
+    for pr in pinned:
+        if pr["state"] == "open":
+            by_sha[pr["head_sha"]].append(pr["number"])
+    current = {}
+    for entry in git("ls-tree", "-rz", data["head"]).split("\0")[:-1]:
+        meta, path = entry.split("\t", 1)
+        current[path] = meta.split()[-1]
+    grouped = defaultdict(list)
+    for row in data["tips"]:
+        if not by_sha.get(row["sha"]):
+            continue
+        for path, mode, oid, status in row["files"]:
+            if status != "exact":
+                grouped[path, mode, oid, status].extend(by_sha[row["sha"]])
+    return [[path, mode, oid, current.get(path), status, sorted(ids)]
+            for (path, mode, oid, status), ids in sorted(grouped.items())]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--list-unmatched", action="store_true")
     args = parser.parse_args()
     data = inventory()
+    pinned = json.loads(Path("research/pr-index.json").read_text(encoding="utf-8"))
+    data["review"] = review_paths(data, pinned)
+    if args.list_unmatched:
+        for item in data["review"]:
+            print("REVIEW", json.dumps(item, separators=(",", ":")))
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(data, stream, indent=1)
     tips = data["tips"]
@@ -108,7 +134,6 @@ def main():
                 missing.add(oid)
                 if args.list_unmatched:
                     print("UNMATCHED", row["sha"], mode, oid, json.dumps(path))
-    pinned = json.loads(Path("research/pr-index.json").read_text(encoding="utf-8"))
     ancestors = {t["sha"] for t in tips if t["status"] == "ancestor"}
     integrated = sorted(p["number"] for p in pinned if p["head_sha"] in ancestors)
     print("PR_ANCESTORS", integrated)
