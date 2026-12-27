@@ -27,6 +27,20 @@
 python scripts/research_routes.py --joint --record nine.json --args --seed 17 --packed --cores omega scalable stable ridge a b c mixer genesis --out nine
 ```
 
+## 2026-12-27 · 其余三个源码模块
+
+- [分块训练](../src/agi_ai/anc_tbptt.py) 来源 ae68760。启用时先对 ScalableANC 做一次原始字节的下一字节预测，再用同一优化器进入联合训练。文档整体读入内存，分块限制反向传播长度。每个文档重置状态，块间保留状态并截断梯度。续训时不能重新指定预训练文档。
+- [代数约束](../src/agi_ai/algebra_constraints.py) 来源 a00e80e。支持有限运算表推导、证书复核和可微损失。独立调用，不计入网格任务的模型成绩。
+- [可逆转义](../src/agi_ai/reversible_codec.py) 来源 880726f。仅用于文本转义与还原，未更改默认字节格式。测试覆盖特殊符号和无效转义，尚未验证完整 SentencePiece 流程。
+
+在仓库根目录使用 README 作为示例文档，指定未使用的输出路径。
+
+```bash
+python scripts/research_routes.py --joint --record stream.json --args --cores scalable --pretrain-document README.md --chunk-length 64 --out stream
+```
+
+原盘点的五个源码模块已有主线实现。历史训练脚本、工作流、数据与分支提交记录仍需单独核对。
+
 ## 优先审查
 
 |源码|研究用途|接入前需要核实|
