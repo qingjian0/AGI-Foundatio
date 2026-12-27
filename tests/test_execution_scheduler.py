@@ -3,7 +3,12 @@ from __future__ import annotations
 import pytest
 
 from agi_ai.execution.scheduler import (
-    AdaptiveScheduler, RetryPolicy, Task, TaskGraph, plan_git_batch, run_with_retry,
+    AdaptiveScheduler,
+    RetryPolicy,
+    Task,
+    TaskGraph,
+    plan_git_batch,
+    run_with_retry,
 )
 
 

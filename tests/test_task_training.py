@@ -6,6 +6,7 @@ from agi_ai.benchmark import TaskExample
 from agi_ai.foundation import FoundationModel
 from scripts.train_task_model import (
     ANCTaskAdapter,
+    _edit_similarity,
     evaluate,
     example_loss,
     generate,
@@ -128,3 +129,25 @@ def test_paired_retrieval_disjoint_maps():
                 seen.update(facts.values())
                 for item in (a, b):
                     assert facts[item.prompt.split()[-2]] == item.target
+
+
+def test_edit_similarity_distinguishes_partial_and_exact_answers() -> None:
+    assert _edit_similarity("blue", "blue") == 1.0
+    assert 0.0 < _edit_similarity("blue", "bl") < 1.0
+    assert _edit_similarity("blue", "red") == 0.0
+
+
+def test_evaluation_exposes_generation_failure_modes() -> None:
+    model = FoundationModel()
+    examples = [
+        TaskExample("one", "ood", "<ANSWER>", "x", {}),
+        TaskExample("one", "ood", "<ANSWER>", "y", {}),
+    ]
+    result = evaluate(model, examples, torch.device("cpu"), max_new_bytes=2)
+    task = result["per_task"]["one"]
+    assert "mean_edit_similarity" in task
+    assert "first_byte_accuracy" in task
+    assert "mean_generated_bytes" in task
+    assert "newline_stop_rate" in task
+    assert len(task["samples"]) == 2
+    assert set(task["samples"][0]) == {"prompt", "expected", "predicted"}

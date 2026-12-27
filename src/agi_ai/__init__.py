@@ -9,8 +9,10 @@ from importlib import import_module
 from typing import Any
 
 __all__ = [
+    "COGNITIVE_PARAMETER_BUDGET",
     "MEMORY_PARAMETER_BUDGET",
     "PARAMETER_BUDGET",
+    "ACognitiveCore",
     "FoundationMemoryModel",
     "FoundationModel",
 ]
@@ -22,5 +24,8 @@ def __getattr__(name: str) -> Any:
         return getattr(module, name)
     if name in {"MEMORY_PARAMETER_BUDGET", "FoundationMemoryModel"}:
         module = import_module(".foundation_memory", __name__)
+        return getattr(module, name)
+    if name in {"COGNITIVE_PARAMETER_BUDGET", "ACognitiveCore"}:
+        module = import_module(".cognitive_core", __name__)
         return getattr(module, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
