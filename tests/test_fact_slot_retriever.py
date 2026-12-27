@@ -35,17 +35,17 @@ def test_encoder_requires_nonempty_fact_keys() -> None:
 
 
 def test_pointer_copy_uses_selected_slot_not_value_search() -> None:
-    source = "K1=same;K2=same;K3=東京".encode("utf-8")
+    source = "K1=same;K2=same;K3=東京".encode()
     first = source.index(b"same")
     second = source.index(b"same", first + 1)
-    unicode_start = source.index("東京".encode("utf-8"))
+    unicode_start = source.index("東京".encode())
     spans = [
         (first, first + len(b"same")),
         (second, second + len(b"same")),
-        (unicode_start, unicode_start + len("東京".encode("utf-8"))),
+        (unicode_start, unicode_start + len("東京".encode())),
     ]
     assert copy_value_span(source, spans, 1) == b"same"
-    assert copy_value_span(source, spans, 2) == "東京".encode("utf-8")
+    assert copy_value_span(source, spans, 2) == "東京".encode()
     assert copy_value_span(source, spans, -1) is None
 
 

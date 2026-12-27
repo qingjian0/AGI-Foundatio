@@ -31,10 +31,10 @@ def test_parser_tracks_utf8_value_spans_and_answer_marker() -> None:
     assert parsed.fact_keys == ("k1", "k2")
     assert parsed.query_key == "k2"
     assert [parsed.source[start:end] for start, end in parsed.value_spans] == [
-        b"abc", "東京".encode("utf-8")
+        b"abc", "東京".encode()
     ]
     assert parsed.answer_position == parsed.source.index(b"<A>")
-    assert parsed.value_token_ids[1] == tuple("東京".encode("utf-8"))
+    assert parsed.value_token_ids[1] == tuple("東京".encode())
 
 def test_parser_tracks_alternate_format_byte_spans() -> None:
     prompt = "FACTS[k1=abc;k2=東京] QUERY[k2] <A>"
@@ -42,7 +42,7 @@ def test_parser_tracks_alternate_format_byte_spans() -> None:
     assert parsed.fact_keys == ("k1", "k2")
     assert parsed.query_key == "k2"
     assert [parsed.source[start:end] for start, end in parsed.value_spans] == [
-        b"abc", "東京".encode("utf-8")
+        b"abc", "東京".encode()
     ]
     assert parsed.answer_position == parsed.source.index(b"<A>")
 

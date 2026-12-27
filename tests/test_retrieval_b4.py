@@ -1,16 +1,18 @@
 from __future__ import annotations
 
+import pytest
 import torch
 
 from agi_ai.retrieval_segments import parse_retrieval_prompt
 from scripts.run_retrieval_b4 import FactSegmentedHeads, _rename_keys
+from scripts.retrieval_b4 import RetrievalExample
 from agi_ai.benchmark import TaskExample
 
 
 def test_b4_heads_score_each_fact_and_route():
     prompt = "F:A=12;B=345;C=6;Q=B <A>"
     parsed = parse_retrieval_prompt(prompt)
-    hidden = torch.randn(1, len(prompt.encode("utf-8")), 16)
+    hidden = torch.randn(1, len(prompt.encode()), 16)
     heads = FactSegmentedHeads(16)
     scores, route = heads(hidden, parsed)
     assert scores.shape == (1, 3)

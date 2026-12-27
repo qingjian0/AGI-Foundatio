@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+import torch
 
 from scripts.run_retrieval_stress_ablation_v03 import (
     RetrievalHeads, add_unknown, run,

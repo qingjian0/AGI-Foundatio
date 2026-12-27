@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import torch
 
+import pytest
+
 from scripts.run_top30_fusion_training import _make_batch, _forward_loss, _candidate_model
 from scripts.generate_architecture_candidates import generate_candidates
 from scripts.top30_retrieval_dataset_v2 import build_suite
@@ -19,8 +21,8 @@ def test_training_batch_targets_and_metadata_are_aligned() -> None:
     assert batch["answerable_targets"].tolist() == [1.0, 0.0]
     assert batch["slot_targets"][0].item() >= 0
     assert batch["slot_targets"][1].item() == -1
-    assert torch.all(batch["lm_labels"][0, :len(examples[0].prompt.encode("utf-8"))] == -100)
-    assert torch.all(batch["lm_labels"][1, :len(examples[1].prompt.encode("utf-8"))] == -100)
+    assert torch.all(batch["lm_labels"][0, :len(examples[0].prompt.encode())] == -100)
+    assert torch.all(batch["lm_labels"][1, :len(examples[1].prompt.encode())] == -100)
 
 
 def test_f1_training_loss_has_finite_gradients_for_mixed_batch() -> None:

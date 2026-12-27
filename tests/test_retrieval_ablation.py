@@ -1,6 +1,10 @@
 from __future__ import annotations
+
 import pytest
 import torch
+import pytest
+import torch
+
 from scripts.run_retrieval_ablation import (
     RetrievalHeads, add_unknown_examples, decode_pointer_copy,
     select_valid_pointer_start, target_copy_positions,

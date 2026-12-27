@@ -131,9 +131,8 @@ def test_batched_generation_and_target_nll_match_single_example_paths() -> None:
 
 
 def test_model_state_digest_is_stable_and_sensitive_to_weights() -> None:
-    import torch
-    from torch import nn
     from scripts.run_top30_retrieval_matrix_v2 import _model_state_sha256
+
     torch.manual_seed(19)
     model = nn.Linear(4, 3)
     first = _model_state_sha256(model)
