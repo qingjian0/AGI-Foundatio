@@ -6,8 +6,9 @@ import unittest
 import torch
 
 from agi_ai.algebra_constraints import (
-    derive_finite_algebra, verify_algebra_certificate,
+    derive_finite_algebra,
     differentiable_algebra_losses,
+    verify_algebra_certificate,
 )
 
 
