@@ -1,0 +1,56 @@
+name: ANC standard-size pilot
+on:
+  push:
+    branches: [feat/anc-omega-unified-mixer]
+    paths: ['.github/workflows/anc-standard-pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: "2"
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install numpy==2.2.6
+      - name: Prepare disjoint repository text
+        run: |
+          python - <<'PY'
+          import torch
+          from pathlib import Path
+          from agi_ai.lm100m.model import LMConfig, expected_parameter_count
+          c = LMConfig(architecture="anc", anc_chunk_size=16, ffn_hidden_size=1280)
+          print("expected_parameters", expected_parameter_count(c))
+          torch.save(torch.tensor(list(Path("README.md").read_bytes()),dtype=torch.long),"train.pt")
+          torch.save(torch.tensor(list(Path("docs/training-harness.md").read_bytes()),dtype=torch.long),"valid.pt")
+          PY
+      - name: Train and resume standard model
+        run: |
+          args=(--architecture anc --anc-chunk-size 16 --ffn-hidden-size 1280 --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint anc-standard.pt --steps 2 --total-steps 4 --batch-size 1 --sequence-length 32 --eval-interval 2 --eval-batches 2 --device cpu)
+          python scripts/pretrain_lm100m.py "${args[@]}"
+          python scripts/pretrain_lm100m.py "${args[@]}" --resume
+      - name: Verify checkpoint and generate
+        run: |
+          python - <<'PY'
+          import torch
+          from agi_ai.lm100m.model import AGI100MLM, LMConfig
+          ck = torch.load("anc-standard.pt",map_location="cpu",weights_only=False)
+          assert ck["step"] == 4
+          m = AGI100MLM(LMConfig(architecture="anc",anc_chunk_size=16,ffn_hidden_size=1280))
+          m.load_state_dict(ck["model"])
+          assert all(torch.isfinite(p).all() for p in m.parameters())
+          print("actual_parameters",m.trainable_parameter_count())
+          m.eval()
+          x = torch.tensor([[65,78,67]])
+          with torch.no_grad():
+              for _ in range(8):
+                  x = torch.cat((x,m(x)["logits"][:,-1].argmax(-1,keepdim=True)),dim=1)
+          print("generated_ids",x.tolist())
+          PY

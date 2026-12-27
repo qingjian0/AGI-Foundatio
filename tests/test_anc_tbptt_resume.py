@@ -28,8 +28,8 @@ def test_resume():
     for c in chunks[:2]:
         s, _ = step(m, o, c, s)
     buf = io.BytesIO()
-    torch.save(dict(model=m.state_dict(), optimizer=o.state_dict(), state=s,
-                    cursor=2, rng=torch.get_rng_state()), buf)
+    torch.save({"model": m.state_dict(), "optimizer": o.state_dict(), "state": s,
+                "cursor": 2, "rng": torch.get_rng_state()}, buf)
     expected = []
     for c in chunks[2:]:
         s, loss = step(m, o, c, s)

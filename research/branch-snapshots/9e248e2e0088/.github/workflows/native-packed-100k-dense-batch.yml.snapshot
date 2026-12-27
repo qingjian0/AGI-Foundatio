@@ -1,0 +1,26 @@
+name: Native packed 100k dense batch audit
+on:
+  push:
+    branches: [research/native-packed-100k-cpu-smoke-v1]
+    paths: ['scripts/native_packed_100k_dense_batch.py', '.github/workflows/native-packed-100k-dense-batch.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5
+      - run: OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python scripts/native_packed_100k_dense_batch.py | tee dense-batch-100k.log
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-packed-100k-dense-batch-log
+          path: dense-batch-100k.log

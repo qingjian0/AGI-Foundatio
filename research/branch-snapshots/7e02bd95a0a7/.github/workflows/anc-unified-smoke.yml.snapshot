@@ -1,0 +1,206 @@
+name: ANC unified real-text smoke
+on:
+  push:
+    branches: [feat/anc-omega-unified-mixer]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: "2"
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install numpy==2.2.6
+      - name: Verify model and train on disjoint repository text
+        run: |
+          python - <<'PY'
+          import torch
+          from pathlib import Path
+          from agi_ai.lm100m.model import AGI100MLM, LMConfig, expected_parameter_count
+          for architecture in ("anc", "transformer"):
+              c = LMConfig(architecture=architecture, vocab_size=256, n_layers=2, hidden_size=32, n_heads=4, ffn_hidden_size=64)
+              m = AGI100MLM(c)
+              assert m.trainable_parameter_count() == expected_parameter_count(c)
+              x = torch.randint(256, (2, 32))
+              loss = m(x, x)["loss"]
+              loss.backward()
+              assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in m.parameters())
+              print(architecture, m.trainable_parameter_count(), loss.item())
+          torch.save(torch.tensor(list(Path("README.md").read_bytes()), dtype=torch.long), "train.pt")
+          torch.save(torch.tensor(list(Path("docs/training-harness.md").read_bytes()), dtype=torch.long), "valid.pt")
+          PY
+      - name: ANC chunk scan forward and gradient parity
+        run: |
+          python - <<'PY'
+          import torch
+          from agi_ai.lm100m.model import LMConfig
+          from agi_ai.lm100m.anc_mixer import ANCMixer
+          torch.manual_seed(17)
+          m = ANCMixer(LMConfig(hidden_size=32, n_heads=4))
+          x = torch.randn(2, 19, 32, requires_grad=True)
+          state = torch.randn(2, 4, 8, 8, requires_grad=True)
+          inputs = (x, state, *m.parameters())
+          y, s = m.stream(x, state)
+          g = torch.autograd.grad(y.square().mean()+s.square().mean(), inputs)
+          for size in (1, 4, 8, 16, 32):
+              z, t = m.stream(x, state, chunk_size=size)
+              h = torch.autograd.grad(z.square().mean()+t.square().mean(), inputs)
+              for u, v in zip((y,s,*g), (z,t,*h)):
+                  torch.testing.assert_close(u,v,atol=2e-5,rtol=2e-4)
+              print("chunk parity PASS", size)
+          PY
+      - name: Train ANC
+        run: |
+          python scripts/pretrain_lm100m.py --architecture anc --anc-chunk-size 8 --small-model --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint anc.pt --steps 4 --total-steps 8 --batch-size 2 --sequence-length 32 --eval-interval 4 --device cpu
+      - name: Resume ANC
+        run: |
+          python scripts/pretrain_lm100m.py --architecture anc --anc-chunk-size 8 --small-model --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint anc.pt --steps 4 --total-steps 8 --batch-size 2 --sequence-length 32 --eval-interval 4 --device cpu --resume
+      - name: Uninterrupted ANC control
+        run: |
+          python scripts/pretrain_lm100m.py --architecture anc --anc-chunk-size 8 --small-model --tokens train.pt --tokens-format torch --validation-tokens valid.pt --validation-tokens-format torch --checkpoint anc-full.pt --steps 8 --total-steps 8 --batch-size 2 --sequence-length 32 --eval-interval 4 --device cpu
+      - name: Verify resumed weights match uninterrupted training
+        run: |
+          python - <<'PY'
+          import torch
+          a = torch.load("anc.pt", map_location="cpu", weights_only=False)
+          b = torch.load("anc-full.pt", map_location="cpu", weights_only=False)
+          assert a["step"] == b["step"] == 8
+          assert a["model"].keys() == b["model"].keys()
+          for k in a["model"]:
+              assert torch.equal(a["model"][k], b["model"][k]), k
+          print("ANC checkpoint resume exact model parity PASS")
+          PY
+      - name: Preserve verified checkpoints
+        uses: actions/upload-artifact@v4
+        with:
+          name: anc-smoke-checkpoints
+          path: |
+            anc.pt
+            anc-full.pt
+          if-no-files-found: error
+      - name: Matched parameter real-text comparison
+        run: |
+          python - <<'PY'
+          import json, math, time, torch
+          from agi_ai.lm100m.model import AGI100MLM, LMConfig
+          torch.set_num_threads(2)
+          train = torch.load("train.pt", weights_only=True)
+          valid = torch.load("valid.pt", weights_only=True)
+          rows = []
+          def batch(data, generator):
+              i = torch.randint(len(data)-32, (4,), generator=generator)
+              return data[i[:, None]+torch.arange(32)]
+          for seed in (17, 29, 43):
+              for architecture, ffn in (("anc", 32), ("transformer", 64)):
+                  torch.manual_seed(seed)
+                  m = AGI100MLM(LMConfig(architecture=architecture, anc_chunk_size=8 if architecture=="anc" else 0, vocab_size=256, n_layers=2, hidden_size=32, n_heads=4, ffn_hidden_size=ffn))
+                  opt = torch.optim.AdamW(m.parameters(), lr=0.001)
+                  g = torch.Generator().manual_seed(seed+100)
+                  start = time.perf_counter()
+                  for _ in range(100):
+                      x = batch(train,g)
+                      opt.zero_grad()
+                      loss = m(x,x)["loss"]
+                      loss.backward()
+                      torch.nn.utils.clip_grad_norm_(m.parameters(),1)
+                      opt.step()
+                  elapsed = time.perf_counter()-start
+                  vg = torch.Generator().manual_seed(101)
+                  m.eval()
+                  with torch.no_grad():
+                      nll = sum(m(x,x)["loss"].item() for x in (batch(valid,vg) for _ in range(32)))/32
+                  row = dict(seed=seed, architecture=architecture, parameters=m.trainable_parameter_count(), tokens=12400, bpb=nll/math.log(2), seconds=elapsed)
+                  rows.append(row)
+                  print(json.dumps(row))
+          assert abs(rows[0]["parameters"]-rows[1]["parameters"])/rows[1]["parameters"] < 0.01
+          with open("anc-comparison.json","w") as f:
+              json.dump(rows,f,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anc-matched-comparison
+          path: anc-comparison.json
+          if-no-files-found: error
+
+      - name: Full model streaming parity
+        run: |
+          python - <<'PY'
+          import torch
+          from agi_ai.lm100m.model import AGI100MLM, LMConfig
+          torch.manual_seed(17)
+          for chunk in (0, 8, 16):
+              c = LMConfig(architecture="anc", anc_chunk_size=chunk, vocab_size=256, n_layers=2, hidden_size=32, n_heads=4, ffn_hidden_size=64)
+              m = AGI100MLM(c).eval()
+              x = torch.randint(256, (2, 67))
+              with torch.no_grad():
+                  ref = m(x)["logits"]
+                  for size in (1, 7, 16, 67):
+                      states = None
+                      out = []
+                      for part in x.split(size, dim=1):
+                          result = m.stream(part, states)
+                          states = result["states"]
+                          out.append(result["logits"])
+                      torch.testing.assert_close(torch.cat(out, dim=1), ref, atol=2e-5, rtol=2e-4)
+                      assert len(states) == c.n_layers
+                      assert sum(t.numel() for t in states) == 2*c.n_layers*c.n_heads*(c.hidden_size//c.n_heads)**2
+                      print("full model stream parity PASS", chunk, size)
+          PY
+
+      - name: Recurrent generation parity
+        run: |
+          python - <<'PY'
+          import torch
+          from agi_ai.lm100m.model import AGI100MLM, LMConfig
+          torch.manual_seed(29)
+          m = AGI100MLM(LMConfig(architecture="anc", anc_chunk_size=8, vocab_size=256, n_layers=2, hidden_size=32, n_heads=4, ffn_hidden_size=64)).eval()
+          x = torch.randint(256, (2, 37))
+          with torch.no_grad():
+              full = m.stream(x)
+              last = m.stream(x, last_logits_only=True)
+              torch.testing.assert_close(last["logits"], full["logits"][:, -1:], atol=2e-5, rtol=2e-4)
+              for a,b in zip(full["states"],last["states"]):
+                  torch.testing.assert_close(a,b)
+              ref = x
+              for _ in range(12):
+                  ref = torch.cat((ref,m(ref)["logits"][:, -1:].argmax(-1)),dim=1)
+              for size in (1,7,16,256):
+                  torch.testing.assert_close(m.generate_stream(x,12,prefill_chunk_size=size),ref[:,37:])
+                  print("generation parity PASS",size)
+              assert m.generate_stream(x,0).shape == (2,0)
+          PY
+
+      - name: Mixed precision recurrent state and gradient parity
+        run: |
+          python - <<'PY'
+          import torch
+          from agi_ai.lm100m.model import LMConfig
+          from agi_ai.lm100m.anc_mixer import ANCMixer
+          torch.manual_seed(43)
+          m = ANCMixer(LMConfig(hidden_size=32,n_heads=4))
+          x = torch.randn(2,19,32,requires_grad=True)
+          state = torch.randn(2,4,8,8,requires_grad=True)
+          inputs = (x,state,*m.parameters())
+          ref = None
+          for size in (0,1,4,8,16,32):
+              with torch.autocast("cpu",dtype=torch.bfloat16):
+                  y,s = m.stream(x,state,chunk_size=size)
+                  loss = y.float().square().mean()+s.square().mean()
+              grads = torch.autograd.grad(loss,inputs)
+              assert s.dtype == torch.float32
+              assert all(torch.isfinite(t).all() for t in (y,s,*grads))
+              if ref is None:
+                  ref = (y,s,*grads)
+              else:
+                  for u,v in zip(ref,(y,s,*grads)):
+                      torch.testing.assert_close(u.float(),v.float(),atol=2e-3,rtol=2e-2)
+              print("BF16 projection FP32 recurrence PASS",size)
+          PY

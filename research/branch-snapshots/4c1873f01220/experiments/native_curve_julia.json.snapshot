@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "seed": 211,
+  "seeds": [
+    211,
+    307,
+    401
+  ],
+  "steps": 48,
+  "train_context": 512,
+  "eval_context": 512,
+  "scored_suffix_pieces": 64,
+  "replace_prefix_pieces": 383,
+  "trainer_pin": "4c83a9867d6d09ac0c72a305e7b1d0e778b1dfc8",
+  "archive_sha256": "37c8e18b35e659da6ff4db74caea50ed4170cf66c6d51f97d22e436e338d7b5b",
+  "external": {
+    "repo": "JuliaLang/julia",
+    "commit": "c769e659c441ccb3f26352557cf13cfb81409b5e",
+    "path": "doc/src/manual/variables.md",
+    "git_blob_sha1": "cffc1f9bc82ef13259409bf9f086b09212088e52",
+    "license": "MIT",
+    "notice": "https://github.com/JuliaLang/julia/blob/c769e659c441ccb3f26352557cf13cfb81409b5e/LICENSE.md",
+    "piece_starts": [
+      0,
+      512,
+      1024
+    ]
+  },
+  "scope": "Fresh pinned third-party Julia Variables chapter from one project; strictly score-only; fixed three canonical windows and 64 exact targets each at 0/12/48. No outcome-based selection or tuning.",
+  "checkpoint_steps": [
+    12,
+    48
+  ],
+  "planned_total_steps": 48
+}

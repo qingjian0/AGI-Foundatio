@@ -1,0 +1,31 @@
+name: ANC streaming real-text competition
+on:
+  push:
+    branches: [research/anc-streaming-tbptt-contract-v1]
+    paths: ['.github/workflows/anc-tbptt-compete.yml', 'scripts/anc_tbptt_compete.py', 'src/agi_ai/anc_tbptt.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [17, 29, 43]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: |
+          curl --fail --retry 3 -L https://raw.githubusercontent.com/python/cpython/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7/Doc/tutorial/introduction.rst -o corpus.txt
+          sha256sum corpus.txt
+          PYTHONPATH=src python scripts/anc_tbptt_compete.py corpus.txt --seed ${{ matrix.seed }} --steps 500 --output result.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tbptt-seed-${{ matrix.seed }}
+          path: result.json*
+          if-no-files-found: error

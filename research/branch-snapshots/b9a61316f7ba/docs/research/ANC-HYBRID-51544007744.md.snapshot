@@ -1,0 +1,23 @@
+# Hybrid byte continuation
+
+[Three successful jobs](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51544007744) at babe8c7bab83e17f8db7b09f4d55300f90755c62. Six CPython tutorial chapters, 3000 updates per seed as in [curve](ANC-CURVE-51540833353.md). Equal probability blend. Mean BPB over seeds on complete 128-target windows. Classes, Lib/random.py and LICENSE all come from CPython. No independent project tested.
+
+Document|ANC|5-gram|Blend
+---|---|---|---
+eval.rst|3.2819|2.6358|2.4396
+code.txt|3.5016|3.7987|2.9990
+LICENSE.txt|4.8023|5.4659|4.3379
+
+All nine paired comparisons favor blending. Samples remain incoherent. Repeated sampling with the same seed matched displayed output after reload. From this checkout with PyTorch CPU 2.6, extract one artifact into evidence and run:
+
+```bash
+PYTHONPATH=src:. python -m scripts.anc_byte_hybrid evidence/language.pt --table evidence/counts.json.gz --prompt "Python is "
+```
+
+Omit --prompt for interactive mode. Weights and count table must come from the same run. Seven-day artifact retention. Byte samples can contain invalid UTF-8 displayed as replacement characters.
+
+Raw rows list target count and three scores in table order.
+
+```json
+[["train (17, six)",["AUDIT eval.rst 36992 3.2724792742581026 2.6459114426616854 2.4385235655951165","AUDIT code.txt 36992 3.4793478922288212 3.8009142594333927 2.9860057243346345","AUDIT LICENSE.txt 13696 4.769351898046749 5.47471033556936 4.310518963093629"]],["train (53, six)",["AUDIT eval.rst 36992 3.286401465060288 2.639099702729535 2.443127415822084","AUDIT code.txt 36992 3.5345524550879257 3.7875255383072495 3.017157585944749","AUDIT LICENSE.txt 13696 4.80024709810535 5.4335102940538995 4.343239930377553"]],["train (29, six)",["AUDIT eval.rst 36992 3.2866884413757367 2.6223211559734882 2.437013970988207","AUDIT code.txt 36992 3.490765421801957 3.8076899310370425 2.993737415140288","AUDIT LICENSE.txt 13696 4.837325294742531 5.48949227005215 4.36002031606009"]]]
+```

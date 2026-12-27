@@ -1,0 +1,126 @@
+{
+  "anc": {
+    "within": {
+      "B": {
+        "accuracy": 0.3425925925925926,
+        "accepted": 181,
+        "corrected": 118,
+        "spoiled": 0
+      },
+      "C": {
+        "accuracy": 0.45447530864197533,
+        "accepted": 396,
+        "corrected": 263,
+        "spoiled": 0
+      },
+      "D": {
+        "accuracy": 0.4097222222222222,
+        "accepted": 310,
+        "corrected": 205,
+        "spoiled": 0
+      }
+    },
+    "shift": {
+      "B": {
+        "accuracy": 0.3279320987654321,
+        "accepted": 181,
+        "corrected": 111,
+        "spoiled": 0
+      },
+      "C": {
+        "accuracy": 0.4012345679012346,
+        "accepted": 343,
+        "corrected": 206,
+        "spoiled": 0
+      },
+      "D": {
+        "accuracy": 0.37885802469135804,
+        "accepted": 291,
+        "corrected": 177,
+        "spoiled": 0
+      }
+    },
+    "train": {
+      "B": {
+        "accuracy": 0.3482804232804233,
+        "accepted": 1001,
+        "corrected": 668,
+        "spoiled": 0
+      },
+      "C": {
+        "accuracy": 0.4775132275132275,
+        "accepted": 2427,
+        "corrected": 1645,
+        "spoiled": 0
+      },
+      "D": {
+        "accuracy": 0.43756613756613755,
+        "accepted": 2003,
+        "corrected": 1343,
+        "spoiled": 0
+      }
+    }
+  },
+  "attention": {
+    "within": {
+      "B": {
+        "accuracy": 0.46141975308641975,
+        "accepted": 357,
+        "corrected": 239,
+        "spoiled": 0
+      },
+      "C": {
+        "accuracy": 0.48302469135802467,
+        "accepted": 384,
+        "corrected": 267,
+        "spoiled": 0
+      },
+      "D": {
+        "accuracy": 0.4783950617283951,
+        "accepted": 375,
+        "corrected": 261,
+        "spoiled": 0
+      }
+    },
+    "shift": {
+      "B": {
+        "accuracy": 0.42592592592592593,
+        "accepted": 307,
+        "corrected": 211,
+        "spoiled": 0
+      },
+      "C": {
+        "accuracy": 0.42052469135802467,
+        "accepted": 292,
+        "corrected": 204,
+        "spoiled": 0
+      },
+      "D": {
+        "accuracy": 0.4174382716049383,
+        "accepted": 287,
+        "corrected": 200,
+        "spoiled": 0
+      }
+    },
+    "train": {
+      "B": {
+        "accuracy": 0.5335978835978836,
+        "accepted": 2387,
+        "corrected": 1740,
+        "spoiled": 0
+      },
+      "C": {
+        "accuracy": 0.5460317460317461,
+        "accepted": 2463,
+        "corrected": 1834,
+        "spoiled": 0
+      },
+      "D": {
+        "accuracy": 0.5380952380952381,
+        "accepted": 2396,
+        "corrected": 1774,
+        "spoiled": 0
+      }
+    }
+  }
+}

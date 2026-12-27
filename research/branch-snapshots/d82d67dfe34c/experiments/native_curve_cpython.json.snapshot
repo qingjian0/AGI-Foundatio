@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "archive_sha256": "37c8e18b35e659da6ff4db74caea50ed4170cf66c6d51f97d22e436e338d7b5b",
+  "trainer_pin": "4c83a9867d6d09ac0c72a305e7b1d0e778b1dfc8",
+  "seed": 211,
+  "steps": 48,
+  "train_context": 512,
+  "eval_context": 512,
+  "replace_prefix_pieces": 383,
+  "scored_suffix_pieces": 64,
+  "donor_rule": "cyclic next frozen document first 384 canonical pieces, no candidate-dependent selection",
+  "spans": [
+    {
+      "path": "Doc/howto/functional.rst",
+      "start_byte": 0,
+      "end_byte": 8192
+    },
+    {
+      "path": "Doc/reference/expressions.rst",
+      "start_byte": 0,
+      "end_byte": 8192
+    },
+    {
+      "path": "Doc/reference/compound_stmts.rst",
+      "start_byte": 0,
+      "end_byte": 8192
+    }
+  ],
+  "scope": "Previously scored fixed panel, reused without retuning for planned 0/12/48 learning curve",
+  "correction": "Protocol correction before successful paired scoring: with input-only EOS at model index 0, replace canonical pieces 0..382 / model inputs 1..383. Final block begins at model index384. Previous CI failed null gate; no outcome-based choice.",
+  "seeds": [
+    211,
+    307,
+    401
+  ],
+  "checkpoint_steps": [
+    12,
+    48
+  ],
+  "planned_total_steps": 48
+}

@@ -1,0 +1,122 @@
+name: Native external Rust Book holdout
+on:
+  push:
+    branches: [fix/agi-p0-audit-resume-20261219]
+    paths: ['.github/workflows/native-external-rust.yml']
+permissions:
+  contents: read
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [211,307,401]
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      PILOT_SEED: ${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: cead61c4ab68d7aa294f28d4544b190739c147f6
+          path: trainer-pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install sentencepiece==0.2.1 numpy==2.2.6
+      - name: Restore both CPython-only checkouts then score Rust chapter as data
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/cpython-pinned.tar.gz"
+          text="$RUNNER_TEMP/rust-ownership.md"
+          curl --fail --silent --show-error --location --max-time 60 --output "$archive" https://codeload.github.com/python/cpython/tar.gz/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7
+          curl --fail --silent --show-error --location --max-time 60 --output "$text" https://raw.githubusercontent.com/rust-lang/book/c976903459e37407cfa6964530ea3469957b3549/src/ch04-01-what-is-ownership.md
+          mkdir reports
+          for reset in 0 128; do
+            out="$RUNNER_TEMP/native-$reset"
+            python scripts/run_native_cpython_pilot.py --reversible --paired-block-policy eager --record-step-zero --architecture-window 0 --paired-reset "$reset" --document-contained-pair --repo trainer-pinned --archive "$archive" --out "$out" --device cpu --steps 12 --seed "$PILOT_SEED"
+            for ev in 0 128; do
+              python scripts/evaluate_native_long_context.py --repo trainer-pinned --archive "$archive" --run "$out" --panel experiments/native_external_rust_panel.json --external-text "$text" --report "reports/$reset-$ev.json" --window 0 --eval-reset "$ev"
+            done
+            cp "$out/run.json" "reports/provenance-$reset.json"
+            rm -- "$out/checkpoint.pt" "$out/model-weights-fp32.pt"
+          done
+          python - <<'PY'
+          import json,statistics
+          from pathlib import Path
+          out=Path("reports")
+          x,y=[json.loads((out/f"provenance-{r}.json").read_text()) for r in (0,128)]
+          for key in ("pilot_step_zero","paired_document_index_sha256","paired_window_hashes","paired_contained_windows","splits"):
+              assert x[key]==y[key],key
+          assert len(x["paired_window_hashes"])==12
+          for positions in x["paired_contained_windows"]:
+              assert len(positions)==1
+              doc,start,left,right=positions[0]
+              assert 0<=doc<14 and left<=start<start+512<=right
+          result={}
+          for ev in (0,128):
+              a,b=[json.loads((out/f"{r}-{ev}.json").read_text()) for r in (0,128)]
+              assert [v["training_attention_reset"] for v in (a,b)]==[0,128]
+              for key in ("seed","train_steps","train_context","train_targets","eval_attention_reset","panel_sha256",
+                          "external_source","tokenizer_sha256","tokenizer_profile_sha256","fitting_splits","trainer_sha"):
+                  assert a[key]==b[key],key
+              docs=[]
+              assert a["train_targets"]==6096 and a["train_context"]==512 and a["eval_attention_reset"]==ev
+              assert not (a["sealed_test_scored"] or b["sealed_test_scored"])
+              for f,w in zip(a["documents"],b["documents"],strict=True):
+                  for key in ("document_sha256","source_git_blob","piece_start","piece_end",
+                              "true_ids_sha256","target_ids_sha256","scored_targets"):
+                      assert f[key]==w[key],key
+                  assert f["scored_targets"]==64
+                  docs.append(dict(piece_start=f["piece_start"],full=f["true_bits_per_token"],
+                                   block=w["true_bits_per_token"],target_ids_sha256=f["target_ids_sha256"]))
+              assert [d["piece_start"] for d in docs]==[0,512,1024]
+              result[ev]=dict(windows=docs,block_minus_full=statistics.mean(d["block"]-d["full"] for d in docs))
+          (out/"summary.json").write_text(json.dumps(dict(seed=a["seed"],index=x["paired_document_index_sha256"],
+                  eval_reset=result, external_source=a["external_source"], panel_sha256=a["panel_sha256"]),indent=2)+"\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-external-seed-${{ matrix.seed }}
+          path: reports/summary.json
+          if-no-files-found: error
+          retention-days: 14
+  aggregate:
+    needs: cpu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-external-seed-*
+          path: paired
+      - run: |
+          python - <<'PY'
+          import json,statistics
+          from pathlib import Path
+          seeds=(211,307,401)
+          rows=[json.loads((Path("paired")/f"native-external-seed-{s}"/"summary.json").read_text()) for s in seeds]
+          assert tuple(r["seed"] for r in rows)==seeds
+          assert all(r["external_source"]==rows[0]["external_source"] and r["panel_sha256"]==rows[0]["panel_sha256"]
+                     and r["index"]==rows[0]["index"] for r in rows)
+          out={}
+          for ev in ("0","128"):
+              assert len({tuple(d["target_ids_sha256"] for d in r["eval_reset"][ev]["windows"]) for r in rows})==1
+              out[ev]=statistics.mean(r["eval_reset"][ev]["block_minus_full"] for r in rows)
+          report=dict(rows=rows,mean_block_minus_full=out,
+                      scope="Reused three windows from one Rust Book chapter; descriptive across seeds, not independent domains")
+          print(json.dumps(report,indent=2))
+          Path("native-rust-summary.json").write_text(json.dumps(report,indent=2)+"\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-external-rust-summary
+          path: native-rust-summary.json
+          if-no-files-found: error
+          retention-days: 14

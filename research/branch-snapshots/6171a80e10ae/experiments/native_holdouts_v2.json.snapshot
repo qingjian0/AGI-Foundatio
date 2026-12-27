@@ -1,0 +1,221 @@
+{
+  "schema": "authored-v2/1",
+  "docs": [
+    {
+      "id": "trail-0",
+      "group": "trail",
+      "category": "zh",
+      "body": "石径转过山坳，雾里的木牌指向两条不同的小路。"
+    },
+    {
+      "id": "trail-1",
+      "group": "trail",
+      "category": "zh",
+      "body": "走在队尾的人把松开的鞋带重新系紧。"
+    },
+    {
+      "id": "trail-2",
+      "group": "trail",
+      "category": "en",
+      "body": "Near the summit, Rowan unrolled a map under the shelter roof."
+    },
+    {
+      "id": "trail-3",
+      "group": "trail",
+      "category": "en",
+      "body": "A loose stone blocked the narrowest part of the descent."
+    },
+    {
+      "id": "trail-4",
+      "group": "trail",
+      "category": "code",
+      "body": "def rise(heights):\n    return sum(max(0, b-a) for a,b in zip(heights, heights[1:]))\n"
+    },
+    {
+      "id": "trail-5",
+      "group": "trail",
+      "category": "code",
+      "body": "def passable(slope, limit):\n    return abs(slope) <= limit\n"
+    },
+    {
+      "id": "kitchen-0",
+      "group": "kitchen",
+      "category": "zh",
+      "body": "蒸汽渐散，碗底凝成了一圈淡黄色的糖浆。"
+    },
+    {
+      "id": "kitchen-1",
+      "group": "kitchen",
+      "category": "zh",
+      "body": "厨师把焦黑的薄片挑出，剩下的装进纸袋。"
+    },
+    {
+      "id": "kitchen-2",
+      "group": "kitchen",
+      "category": "en",
+      "body": "The dough rested beside the warm stove until its surface relaxed."
+    },
+    {
+      "id": "kitchen-3",
+      "group": "kitchen",
+      "category": "en",
+      "body": "A copper ladle hung beside three unmarked jars."
+    },
+    {
+      "id": "kitchen-4",
+      "group": "kitchen",
+      "category": "code",
+      "body": "def portions(grams, serving):\n    return divmod(grams, serving)\n"
+    },
+    {
+      "id": "kitchen-5",
+      "group": "kitchen",
+      "category": "code",
+      "body": "def missing(recipe, pantry):\n    return sorted(set(recipe) - set(pantry))\n"
+    },
+    {
+      "id": "observatory-0",
+      "group": "observatory",
+      "category": "zh",
+      "body": "记录本写着凌晨有云，北侧镜筒始终没有打开。"
+    },
+    {
+      "id": "observatory-1",
+      "group": "observatory",
+      "category": "zh",
+      "body": "天亮后，楼梯扶手上结了一层白霜。"
+    },
+    {
+      "id": "observatory-2",
+      "group": "observatory",
+      "category": "en",
+      "body": "An unlit dome stood beyond the last curve of the service road."
+    },
+    {
+      "id": "observatory-3",
+      "group": "observatory",
+      "category": "en",
+      "body": "The observer pencilled a tiny cross beside the faintest point."
+    },
+    {
+      "id": "observatory-4",
+      "group": "observatory",
+      "category": "code",
+      "body": "def visible(samples, floor):\n    return [x for x in samples if x > floor]\n"
+    },
+    {
+      "id": "observatory-5",
+      "group": "observatory",
+      "category": "code",
+      "body": "def exposure_stack(frames):\n    return sum(f for f in frames if f is not None)\n"
+    },
+    {
+      "id": "weaving-0",
+      "group": "weaving",
+      "category": "zh",
+      "body": "她松开木梭上的线头，把深蓝与浅灰重新交错。"
+    },
+    {
+      "id": "weaving-1",
+      "group": "weaving",
+      "category": "zh",
+      "body": "桌边留着半卷粗麻，纸签上没有写价格。"
+    },
+    {
+      "id": "weaving-2",
+      "group": "weaving",
+      "category": "en",
+      "body": "The apprentice folded the cloth so the repaired seam faced inward."
+    },
+    {
+      "id": "weaving-3",
+      "group": "weaving",
+      "category": "en",
+      "body": "Loose flax fibres caught on a bent nail beside the loom."
+    },
+    {
+      "id": "weaving-4",
+      "group": "weaving",
+      "category": "code",
+      "body": "def alternating(threads):\n    return all(a != b for a,b in zip(threads, threads[1:]))\n"
+    },
+    {
+      "id": "weaving-5",
+      "group": "weaving",
+      "category": "code",
+      "body": "def repeat_pattern(pattern, width):\n    return [pattern[i % len(pattern)] for i in range(width)]\n"
+    },
+    {
+      "id": "marsh-0",
+      "group": "marsh",
+      "category": "zh",
+      "body": "退水后芦苇倒向河心，浅滩露出弯曲的泥线。"
+    },
+    {
+      "id": "marsh-1",
+      "group": "marsh",
+      "category": "zh",
+      "body": "库门外的水鸟没有飞走，只往高处挪了几步。"
+    },
+    {
+      "id": "marsh-2",
+      "group": "marsh",
+      "category": "en",
+      "body": "A wooden post leaned across the reeds after the storm."
+    },
+    {
+      "id": "marsh-3",
+      "group": "marsh",
+      "category": "en",
+      "body": "Silt marked the edge of yesterday's flood on the narrow gate."
+    },
+    {
+      "id": "marsh-4",
+      "group": "marsh",
+      "category": "code",
+      "body": "def high_marks(levels, threshold):\n    return [i for i,x in enumerate(levels) if x >= threshold]\n"
+    },
+    {
+      "id": "marsh-5",
+      "group": "marsh",
+      "category": "code",
+      "body": "def rising(a, b, c):\n    return a < b < c\n"
+    },
+    {
+      "id": "archive-0",
+      "group": "archive",
+      "category": "zh",
+      "body": "档案员先摘掉回形针，再将信纸放进无酸纸袋。"
+    },
+    {
+      "id": "archive-1",
+      "group": "archive",
+      "category": "zh",
+      "body": "借阅册最末一行只写着日期，名字被墨水洇开。"
+    },
+    {
+      "id": "archive-2",
+      "group": "archive",
+      "category": "en",
+      "body": "Two postcards from an unknown town shared the same bent corner."
+    },
+    {
+      "id": "archive-3",
+      "group": "archive",
+      "category": "en",
+      "body": "The register listed four boxes, but the cupboard held only three."
+    },
+    {
+      "id": "archive-4",
+      "group": "archive",
+      "category": "code",
+      "body": "def shelve(ids):\n    return {i: pos for pos,i in enumerate(sorted(set(ids)))}\n"
+    },
+    {
+      "id": "archive-5",
+      "group": "archive",
+      "category": "code",
+      "body": "def oldest(records):\n    return min(records, key=lambda row: row['year'], default=None)\n"
+    }
+  ]
+}

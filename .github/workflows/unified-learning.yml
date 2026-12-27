@@ -49,10 +49,26 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install numpy
+      - run: pip install numpy sentencepiece==0.2.1
       - run: |
           python scripts/research_routes.py --inventory runs/prs.json
           python scripts/research_routes.py 123 --record runs/genesis-check.json --run scripts/genesis_pilot.py --args --steps 2 > runs/genesis-results.json
+          PYTHONPATH=src python scripts/anc_tbptt_compete.py README.md --steps 3 --output runs/carry.json
+          mkdir runs/text
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for split in ("train", "validation", "test"):
+              with Path(f"runs/text/{split}.jsonl").open("w", encoding="utf8") as f:
+                  for i in range(100):
+                      text = f"{split} 中文 {i}  foo\n\t▁\ue000 {i*i} abcdefghijklmnopqrstuvwxyz"
+                      print(json.dumps({"text": text, "split": split}), file=f)
+          PY
+          PYTHONPATH=src python scripts/experiment_reversible_sentencepiece.py --data runs/text --vocab-size 384 --export-candidate runs/tokenizer > runs/tokenizer.json
+          python - <<'PY'
+          import json
+          print('TOKENIZER', json.load(open('runs/tokenizer.json'))['experiments']['reversible_v1']['fixture'])
+          PY
           for seed in 17 29 43
           do
             python scripts/research_routes.py --joint --record "runs/$seed.json" --args --seed "$seed" --packed --out "runs/$seed"

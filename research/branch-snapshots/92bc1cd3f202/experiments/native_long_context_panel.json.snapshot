@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "archive_sha256": "37c8e18b35e659da6ff4db74caea50ed4170cf66c6d51f97d22e436e338d7b5b",
+  "trainer_pin": "3995a33d8e20102eb354e12d0e19a0a0690b1832",
+  "seed": 211,
+  "steps": 24,
+  "train_context": 128,
+  "eval_context": 512,
+  "replace_prefix_pieces": 384,
+  "scored_suffix_pieces": 64,
+  "donor_rule": "cyclic next frozen document first 384 canonical pieces, no candidate-dependent selection",
+  "spans": [
+    {
+      "path": "Doc/howto/functional.rst",
+      "start_byte": 0,
+      "end_byte": 8192
+    },
+    {
+      "path": "Doc/reference/expressions.rst",
+      "start_byte": 0,
+      "end_byte": 8192
+    },
+    {
+      "path": "Doc/reference/compound_stmts.rst",
+      "start_byte": 0,
+      "end_byte": 8192
+    }
+  ]
+}

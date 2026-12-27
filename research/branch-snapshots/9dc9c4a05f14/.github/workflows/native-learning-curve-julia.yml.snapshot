@@ -1,0 +1,112 @@
+name: Native continuous external Julia curve 0-12-48
+on:
+  push:
+    branches: [fix/agi-p0-audit-resume-20261219]
+    paths: ['.github/workflows/native-learning-curve-julia.yml']
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [211,307,401]
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      PILOT_SEED: ${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 4c83a9867d6d09ac0c72a305e7b1d0e778b1dfc8
+          path: trainer-pinned
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install sentencepiece==0.2.1 numpy==2.2.6
+      - name: CPython-only train 6 plus 6 plus 36 then independent pinned Julia score
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/cpython-pinned.tar.gz"
+          julia="$RUNNER_TEMP/julia-variables.md"
+          out="$RUNNER_TEMP/native-curve"
+          curl --fail --silent --show-error --location --max-time 60 --output "$archive" https://codeload.github.com/python/cpython/tar.gz/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7
+          curl --fail --silent --show-error --location --max-time 60 --output "$julia" https://raw.githubusercontent.com/JuliaLang/julia/c769e659c441ccb3f26352557cf13cfb81409b5e/doc/src/manual/variables.md
+          python scripts/run_native_cpython_pilot.py --reversible --paired-block-policy eager --record-step-zero --architecture-window 0 --paired-reset 0 --document-contained-pair --learning-curve --repo trainer-pinned --archive "$archive" --out "$out" --device cpu --steps 48 --seed "$PILOT_SEED"
+          mkdir reports
+          for step in 12 48; do
+            stage="$out"
+            if [[ "$step" == "12" ]]; then stage="$out/step12"; fi
+            for domain in julia; do
+              extra=()
+              if [[ "$domain" == "julia" ]]; then extra=(--external-text "$julia"); fi
+              python scripts/evaluate_native_long_context.py --repo trainer-pinned --archive "$archive" --run "$stage" --panel "experiments/native_curve_$domain.json" "${extra[@]}" --report "reports/$domain-$step.json" --window 0 --learning-curve-score
+            done
+            rm -- "$stage/checkpoint.pt" "$stage/model-weights-fp32.pt"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-curve-julia-seed-${{ matrix.seed }}
+          path: reports
+          if-no-files-found: error
+          retention-days: 14
+  aggregate:
+    needs: train
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-curve-julia-seed-*
+          path: paired
+      - run: |
+          python - <<'PY'
+          import math,json,statistics
+          from pathlib import Path
+          rows={}
+          for domain in ("julia",):
+              paired=[]
+              reference=None
+              for seed in (211,307,401):
+                  path=Path("paired")/f"native-curve-julia-seed-{seed}"
+                  a,b=[json.loads((path/f"{domain}-{step}.json").read_text()) for step in (12,48)]
+                  for k in ("seed","panel_sha256","trainer_initial_state_sha256","paired_document_index_sha256",
+                            "tokenizer_sha256","tokenizer_profile_sha256","fitting_splits","trainer_sha"):
+                      assert a[k]==b[k], k
+                  assert a["seed"]==seed and [a["train_steps"],b["train_steps"]]==[12,48]
+                  assert a["planned_total_steps"]==b["planned_total_steps"]==48
+                  assert [a["train_targets"],b["train_targets"]]==[6096,24384]
+                  assert a["paired_window_hashes"]==b["paired_window_hashes"][:12]
+                  assert a["paired_contained_windows"]==b["paired_contained_windows"][:12]
+                  assert len(b["paired_window_hashes"])==len(b["paired_contained_windows"])==48
+                  assert not (a["sealed_test_scored"] or b["sealed_test_scored"])
+                  spans=[]
+                  for x,y in zip(a["documents"],b["documents"],strict=True):
+                      assert all(x[k]==y[k] for k in ("path","document_sha256","true_ids_sha256","scored_targets"))
+                      assert x["zero_bits_per_token"]==y["zero_bits_per_token"] and x["scored_targets"]==64
+                      vals=[x["zero_bits_per_token"],x["true_bits_per_token"],y["true_bits_per_token"]]
+                      assert all(map(math.isfinite,vals))
+                      spans.append(dict(path=x["path"],piece_key=x.get("piece_start"),true_ids_sha256=x["true_ids_sha256"],
+                                        bpt_0=vals[0],bpt_12=vals[1],bpt_48=vals[2]))
+                  ledger=(a["panel_sha256"],a["tokenizer_sha256"],a["tokenizer_profile_sha256"],[w["true_ids_sha256"] for w in spans])
+                  if reference is None: reference=ledger
+                  assert ledger==reference
+                  paired.append(dict(seed=seed,spans=spans,**{k:statistics.mean(s[k] for s in spans) for k in ("bpt_0","bpt_12","bpt_48")}))
+              rows[domain]=dict(seeds=paired,mean={k:statistics.mean(s[k] for s in paired) for k in ("bpt_0","bpt_12","bpt_48")})
+          result=dict(domains=rows,measured_optim_steps=[0,12,48],
+                      scope="One planned 48-update schedule, actual live init and resumed snapshots; fresh externally sourced Julia chapter, not fitted; windows share one document; not architecture competition.")
+          print(json.dumps(result,indent=2))
+          Path("native-curve-julia-summary.json").write_text(json.dumps(result,indent=2)+"\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-curve-julia-summary
+          path: native-curve-julia-summary.json
+          if-no-files-found: error
+          retention-days: 14

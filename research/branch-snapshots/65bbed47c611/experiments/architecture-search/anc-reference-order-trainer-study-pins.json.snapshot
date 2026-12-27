@@ -1,0 +1,34 @@
+[
+  {
+    "file": "controlflow.rst",
+    "repo": "python/cpython",
+    "ref": "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7",
+    "path": "Doc/tutorial/controlflow.rst",
+    "blob": "fd765e58ff2485ec0b2c2d79372a2f92984d05ab",
+    "sha256": "e5da06f2db7559a6539f9a8f48f3ceaa4395f82800160f48f8c4208f4be57c27"
+  },
+  {
+    "repo": "python/cpython",
+    "ref": "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7",
+    "path": "Doc/howto/descriptor.rst",
+    "file": "fresh-python.rst",
+    "blob": "c60cd63822904459972ef4d5620c6ddd3bc07fd4",
+    "sha256": "d66320932ec074ff5772ecc4dc0489c036b3b43e274eecf5b6a3218e2402256a"
+  },
+  {
+    "repo": "JuliaLang/julia",
+    "ref": "c769e659c441ccb3f26352557cf13cfb81409b5e",
+    "path": "doc/src/manual/methods.md",
+    "file": "fresh-julia.md",
+    "blob": "d70d740f3af544113238d2af871590fbc49699a3",
+    "sha256": "bc7c07aa136129ed2054949d7094a9cefb3f398004d0d86bb7ba424e2f958e22"
+  },
+  {
+    "repo": "rust-lang/book",
+    "ref": "c976903459e37407cfa6964530ea3469957b3549",
+    "path": "src/ch10-01-syntax.md",
+    "file": "fresh-rust.md",
+    "blob": "8a13a252e0ef1e5b65c50be39afe6fd7bf977483",
+    "sha256": "c88e9d9404ce16c820b4f4f84af73f40b4eb4978020dc3a1cead90ba0ac2569a"
+  }
+]

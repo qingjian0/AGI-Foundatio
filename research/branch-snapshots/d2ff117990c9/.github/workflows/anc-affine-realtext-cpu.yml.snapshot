@@ -1,0 +1,25 @@
+name: ANC affine memory real-text CPU A-B
+on:
+  push:
+    branches: [integration/anc-omega-byte-eval-v1]
+    paths: [scripts/study_anc_affine_realtext.py, .github/workflows/anc-affine-realtext-cpu.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: |
+          set -euo pipefail
+          base=https://raw.githubusercontent.com/python/cpython/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7/Doc/tutorial
+          curl -fsS --retry 2 "$base/introduction.rst" -o "$RUNNER_TEMP/intro.rst"
+          curl -fsS --retry 2 "$base/classes.rst" -o "$RUNNER_TEMP/classes.rst"
+          PYTHONPATH=src:. python -m scripts.study_anc_affine_realtext "$RUNNER_TEMP/intro.rst" "$RUNNER_TEMP/classes.rst"

@@ -1,0 +1,74 @@
+[
+  {
+    "repo": "python/cpython",
+    "ref": "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7",
+    "path": "Doc/tutorial/introduction.rst",
+    "file": "intro.rst",
+    "blob": "054bac59c955d5a960cfffbf5046749c63059be2",
+    "sha256": "63064d9dbec912a6d0e89089b16544e5488fbdc06293be4fa8df3c64d37739f0"
+  },
+  {
+    "repo": "python/cpython",
+    "ref": "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7",
+    "path": "Doc/tutorial/modules.rst",
+    "file": "modules.rst",
+    "blob": "0316239e776a95b08d39adbcc89741f43d44b098",
+    "sha256": "b391a3d94b7dd61785cb7749ba36837735404693eed3172248f5be2101eda16b"
+  },
+  {
+    "repo": "python/cpython",
+    "ref": "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7",
+    "path": "Doc/tutorial/errors.rst",
+    "file": "errors.rst",
+    "blob": "24fa01428fd0c081581fe4e0164229edc1446deb",
+    "sha256": "c1d8deb184bce4aa005a03407d62312a774e38dd62ba73802e5e8ace030ae34e"
+  },
+  {
+    "file": "controlflow.rst",
+    "repo": "python/cpython",
+    "ref": "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7",
+    "path": "Doc/tutorial/controlflow.rst",
+    "blob": "fd765e58ff2485ec0b2c2d79372a2f92984d05ab",
+    "sha256": "e5da06f2db7559a6539f9a8f48f3ceaa4395f82800160f48f8c4208f4be57c27"
+  },
+  {
+    "file": "functional.rst",
+    "repo": "python/cpython",
+    "ref": "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7",
+    "path": "Doc/howto/functional.rst",
+    "blob": "1f0608fb0fc53f02fd8c267f3ca87c14c3a7a803",
+    "sha256": "305cd09fcfb7da6b0b4a1ed4a66a9085eb7a6677a57a3ea0c9dfe3c896795115"
+  },
+  {
+    "file": "logging.rst",
+    "repo": "python/cpython",
+    "ref": "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7",
+    "path": "Doc/howto/logging.rst",
+    "blob": "3182d5664ab6ec1d48b4742933b30e1a5f679316",
+    "sha256": "7259bee51523be4fb21db259425b9766b8fbc05a4e24b8e9475a604eb5759b00"
+  },
+  {
+    "repo": "python/cpython",
+    "ref": "60403a5409ff2c3f3b07dd2ca91a7a3e096839c7",
+    "path": "Doc/tutorial/classes.rst",
+    "file": "fresh-python.rst",
+    "blob": "492568961d8a513d25b03b0312606e825b3ba370",
+    "sha256": "fd28b82a81acda33c4997dc931ab63d5a4fea4ef65d820b579dcf2d4bf7304a4"
+  },
+  {
+    "repo": "JuliaLang/julia",
+    "ref": "c769e659c441ccb3f26352557cf13cfb81409b5e",
+    "path": "doc/src/manual/arrays.md",
+    "file": "fresh-julia.md",
+    "blob": "6bfc3bf693bc609853b458576ad03949e15e34ff",
+    "sha256": "09d0e9ce103b42f6c20b92331b4093be34c37f03cce5118070223772850e4a04"
+  },
+  {
+    "repo": "rust-lang/book",
+    "ref": "c976903459e37407cfa6964530ea3469957b3549",
+    "path": "src/ch04-03-slices.md",
+    "file": "fresh-rust.md",
+    "blob": "7f145baf1d943371c460b46996621b28418d9736",
+    "sha256": "fb0ac90f3652f4096624bc008f2a5ade603ed1d7af078281cec7a88da66e82bb"
+  }
+]

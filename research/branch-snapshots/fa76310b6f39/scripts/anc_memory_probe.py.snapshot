@@ -1,0 +1,428 @@
+"""Synthetic explicit byte slots, tied copy readout, learned delta gate."""
+import torch
+from copy import deepcopy
+from torch import nn
+from torch.nn.functional import one_hot, cross_entropy
+from anc_tree_lm import LM
+
+
+from anc_tree_vjp import Tree
+
+
+class Memory(LM):
+    def __init__(self):
+        super().__init__()
+        self.gate = nn.Linear(32, 1)
+        self.scale = nn.Parameter(torch.tensor(1.))
+        self.parallel_slots = False
+
+    def write_slots(self, k, v, slots=None):
+        beta = self.gate(self.embed(k)).sigmoid()
+        if slots is None:
+            slots = self.w.new_zeros(len(k),32,32)
+        values = one_hot(v-128,32).double()
+        if self.parallel_slots == "sparse":
+            return slot_sparse_scan(k-65,values,beta,slots)
+        if self.parallel_slots:
+            return slot_scan(k-65,values,beta,slots)
+        keys = one_hot(k-65,32).double()
+        for t in range(k.size(1)):
+            key = keys[:,t,:,None]
+            old = (key*slots).sum(1)
+            slots = slots + key*(beta[:,t]*(values[:,t]-old))[:,None,:]
+        return slots
+
+    def read_slots(self, slots, q):
+        return slots[torch.arange(q.numel(), device=q.device), q-65]
+
+    def forward(self, k, v, q, mode='on'):
+        prefix = torch.stack((k,v), dim=-1).flatten(1)
+        seq = torch.cat((prefix,q[:,None]),1).T
+        logits, direct = super().forward(seq, True)
+        if not self.training and seq.size(0) > 11:
+            all_direct = []
+            for width in (3, 7, 11):
+                state = self.w.new_zeros(len(k), 8, 4)
+                flags = []
+                for chunk in seq.split(width):
+                    x = self.embed(chunk).reshape(len(chunk), len(k), 8, 4)
+                    weights = self.w.expand(len(chunk), len(k), -1, -1, -1)
+                    y, flag = Tree.apply(x, weights, state, 9)
+                    flags.append(int(flag))
+                    state = y[-1]
+                last = self.head(state.flatten(1))
+                torch.testing.assert_close(last, logits[-1], atol=1e-9, rtol=0)
+                all_direct.extend(flags)
+            logits = last[None]
+            direct = int(all(all_direct))
+        if mode == 'off':
+            return logits[-1], direct
+        if mode == 'rotate':
+            v = v.roll(1,1)
+        slots = self.write_slots(k,v)
+        if not self.training:
+            for width in (1,3,7):
+                carried = None
+                for kc, vc in zip(k.split(width,1),v.split(width,1)):
+                    carried = self.write_slots(kc,vc,carried)
+                torch.testing.assert_close(carried,slots,atol=1e-9,rtol=0)
+        read = self.read_slots(slots,q)
+        bonus = nn.functional.pad(read,(128,96))
+        return logits[-1]+self.scale.exp()*bonus, direct
+
+
+def slot_scan(indices, values, beta, initial):
+    """Parallel affine composition of explicitly addressed slot writes."""
+    if indices.size(1) == 0:
+        return initial
+    index = indices.unsqueeze(-1)
+    factors = beta.new_ones(indices.size(0),indices.size(1),initial.size(1))
+    factors = factors.scatter(2, index, 1-beta)
+    reverse = factors.flip(1).cumprod(1).flip(1)
+    suffix = torch.cat((reverse[:, 1:], torch.ones_like(reverse[:, :1])), dim=1)
+    weight = beta * suffix.gather(2, index)
+    additions = torch.zeros_like(initial).scatter_add(
+        1, index.expand(-1,-1,values.size(-1)), weight*values
+    )
+    return initial*reverse[:, 0, :, None] + additions
+
+
+
+def slot_sparse_scan(indices, values, beta, initial):
+    """Stable sort + segmented suffix products; no batch*time*slots tensor.
+
+    No division: beta==1 (an exact overwrite) and beta==0 retain their
+    mathematical gradients. Stable ordering preserves time within each slot.
+    Accumulate at a minimum of FP32, casting only the result to state dtype.
+    """
+    if indices.size(1) == 0:
+        return initial
+    state_dtype = initial.dtype
+    work_dtype = torch.promote_types(torch.promote_types(beta.dtype, values.dtype),
+                                     initial.dtype)
+    if work_dtype in (torch.float16, torch.bfloat16):
+        work_dtype = torch.float32
+    beta, values, initial = (x.to(work_dtype) for x in (beta, values, initial))
+    order = indices.argsort(dim=1, stable=True)
+    ids = indices.gather(1, order)
+    b = beta.squeeze(-1).gather(1, order)
+    product = 1 - b
+    step = 1
+    length = ids.size(1)
+    while step < length:
+        same = ids[:, :-step] == ids[:, step:]
+        combined = product[:, :-step] * torch.where(
+            same, product[:, step:], torch.ones_like(product[:, step:]))
+        product = torch.cat((combined, product[:, -step:]), dim=1)
+        step *= 2
+    same_next = ids[:, :-1] == ids[:, 1:]
+    suffix = torch.cat((torch.where(same_next, product[:, 1:],
+                        torch.ones_like(product[:, 1:])),
+                        torch.ones_like(product[:, :1])), dim=1)
+    first = torch.cat((torch.ones_like(ids[:, :1], dtype=torch.bool),
+                       ~same_next), dim=1)
+    # Scatter exactly one product per addressed slot. Unaddressed slots = 1.
+    retained = torch.zeros_like(initial[:, :, 0]).scatter_add(
+        1, ids, torch.where(first, product, torch.zeros_like(product)))
+    touched = torch.zeros_like(retained, dtype=torch.bool).scatter(1, ids, True)
+    retention = torch.where(touched, retained, torch.ones_like(retained))
+    ordered_values = values.gather(1, order.unsqueeze(-1).expand_as(values))
+    additions = torch.zeros_like(initial).scatter_add(
+        1, ids.unsqueeze(-1).expand_as(values),
+        (b * suffix).unsqueeze(-1) * ordered_values)
+    return (retention.unsqueeze(-1) * initial + additions).to(state_dtype)
+
+
+def sparse_slot_contract(seed):
+    """Exact overwrite, empty, collisions, wide address space and gradient parity."""
+    rng = torch.Generator().manual_seed(7300 + seed)
+    for slots, length, pattern in ((8, 1, "random"), (32, 129, "random"),
+                                  (4, 257, "collision"), (512, 257, "random"),
+                                  (16, 1024, "random"), (32, 129, "interleave")):
+        idx = torch.randint(0, slots, (2, length), generator=rng)
+        if pattern == "collision":
+            idx.zero_()
+        if pattern == "interleave":
+            idx = torch.arange(length).remainder(2).expand(2, -1)
+        value = torch.randn(2, length, 4, generator=rng, dtype=torch.double)
+        beta = torch.rand(2, length, 1, generator=rng, dtype=torch.double)
+        beta[:, ::7] = 1.
+        beta[:, 1::7] = 0.
+        initial = torch.randn(2, slots, 4, generator=rng, dtype=torch.double)
+        args = [a.requires_grad_() for a in (value, beta, initial)]
+        y = slot_reference(idx, *args)
+        z = slot_sparse_scan(idx, *args)
+        torch.testing.assert_close(z, y, atol=1e-9, rtol=0)
+        cotangent = torch.randn(y.shape, generator=rng, dtype=torch.double)
+        expected = torch.autograd.grad(y, args, cotangent)
+        actual = torch.autograd.grad(z, args, cotangent)
+        for left, right in zip(expected, actual):
+            torch.testing.assert_close(left, right, atol=1e-9, rtol=0)
+        print(dict(seed=seed, sparse_slots=slots, length=length, pattern=pattern,
+                   output_error=(y-z).abs().max().item(),
+                   gradient_error=max((l-r).abs().max().item()
+                                      for l,r in zip(expected,actual))),flush=True)
+    initial = torch.randn(2, 32, 4, generator=rng, dtype=torch.double, requires_grad=True)
+    empty = slot_sparse_scan(torch.empty(2, 0, dtype=torch.long),
+                             torch.empty(2, 0, 4), torch.empty(2, 0, 1), initial)
+    assert empty is initial
+    # Compare dense/sparse forward on a wider workload, avoiding slow
+    # sequential reference here. Earlier probes establish both paths' parity.
+    from time import perf_counter
+    from statistics import median
+    with torch.no_grad():
+        for slots, length in ((32, 1024), (1024, 2048), (4096, 2048)):
+            idx = torch.randint(0, slots, (2, length), generator=rng)
+            args = (torch.randn(2, length, 4, generator=rng,dtype=torch.double),
+                    torch.rand(2, length, 1, generator=rng,dtype=torch.double),
+                    torch.zeros(2, slots, 4,dtype=torch.double))
+            y, z = slot_scan(idx, *args), slot_sparse_scan(idx, *args)
+            torch.testing.assert_close(z,y,atol=1e-9,rtol=0)
+            times = {}
+            for name,fn in (("dense",slot_scan),("sparse",slot_sparse_scan)):
+                fn(idx,*args)
+                samples = []
+                for _ in range(5):
+                    start = perf_counter()
+                    fn(idx,*args)
+                    samples.append((perf_counter()-start)*1000)
+                times[name] = median(samples)
+            print(dict(seed=seed,sparse_bench_slots=slots,length=length,
+                       milliseconds=times,speedup=times["dense"]/times["sparse"],
+                       dense_factor_elements=2*slots*length,
+                       sparse_factor_elements=2*length),flush=True)
+
+
+def slot_reference(indices, values, beta, initial):
+    keys = one_hot(indices,initial.size(1)).to(initial.dtype)
+    slots = initial
+    for t in range(indices.size(1)):
+        key = keys[:,t,:,None]
+        old = (key*slots).sum(1)
+        slots = slots + key*(beta[:,t]*(values[:,t]-old))[:,None,:]
+    return slots
+
+
+def slot_scan_contract(seed):
+    """Compare forward and all continuous input gradients; time only writes."""
+    from time import perf_counter
+    from statistics import median
+    rng = torch.Generator().manual_seed(3000+seed)
+    for length in (1,17,128):
+        index = torch.randint(0,32,(8,length),generator=rng)
+        args = [torch.randn(8,length,16,generator=rng,dtype=torch.double),
+                torch.rand(8,length,1,generator=rng,dtype=torch.double),
+                torch.randn(8,32,16,generator=rng,dtype=torch.double)]
+        args = [a.requires_grad_() for a in args]
+        y = slot_reference(index,*args)
+        z = slot_scan(index,*args)
+        torch.testing.assert_close(z,y,atol=1e-9,rtol=0)
+        cotangent = torch.randn(y.shape,generator=rng,dtype=torch.double)
+        expected = torch.autograd.grad(y,args,cotangent)
+        actual = torch.autograd.grad(z,args,cotangent)
+        for left,right in zip(expected,actual):
+            torch.testing.assert_close(left,right,atol=1e-9,rtol=0)
+        print(dict(seed=seed,slot_scan_length=length,
+                   output_error=(y-z).abs().max().item(),
+                   gradient_error=max((l-r).abs().max().item()
+                                      for l,r in zip(expected,actual))),flush=True)
+    with torch.no_grad():
+        for length in (17,128,1024):
+            index = torch.randint(0,32,(32,length),generator=rng)
+            args = (torch.randn(32,length,32,generator=rng,dtype=torch.double),
+                    torch.rand(32,length,1,generator=rng,dtype=torch.double),
+                    torch.zeros(32,32,32,dtype=torch.double))
+            times = {}
+            for name,fn in (("reference",slot_reference),("scan",slot_scan)):
+                fn(index,*args)
+                samples = []
+                for _ in range(7):
+                    start = perf_counter()
+                    fn(index,*args)
+                    samples.append((perf_counter()-start)*1000)
+                times[name] = median(samples)
+            print(dict(seed=seed,slot_benchmark_length=length,ms=times,
+                       speedup=times["reference"]/times["scan"]),flush=True)
+
+
+
+def sparse_slot_precision_contract():
+    """Counterexample: 1-beta rounds to one in half/bfloat16 before scanning."""
+    import math
+    for dtype, output_atol in ((torch.float16, 5e-4), (torch.bfloat16, 3e-3)):
+        length = 8193
+        idx = torch.zeros(1, length, dtype=torch.long)
+        beta = torch.full((1, length, 1), 1e-4, dtype=dtype)
+        values = torch.full((1, length, 1), .75, dtype=dtype)
+        initial = torch.full((1, 1, 1), .25, dtype=dtype)
+        b = beta[0,0,0].item()
+        assert (1-beta == 1).all()
+        expected = .75 + (.25-.75)*math.exp(length*math.log1p(-b))
+        actual = slot_sparse_scan(idx, values, beta, initial)
+        assert actual.dtype == dtype
+        error = abs(actual.item() - expected)
+        assert error <= output_atol, (dtype, actual.item(), expected, error)
+        # Compare every input gradient to a double sequential oracle, rounded
+        # to the respective input dtype. This checks the cast-back VJP path.
+        rng = torch.Generator().manual_seed(520)
+        idx = torch.randint(0, 8, (2, 41), generator=rng)
+        vals = torch.randn(2,41,4,generator=rng,dtype=torch.double).to(dtype)
+        gates = torch.rand(2,41,1,generator=rng,dtype=torch.double).to(dtype)
+        gates[:,::5] = 1
+        gates[:,1::5] = 0
+        state = torch.randn(2,8,4,generator=rng,dtype=torch.double).to(dtype)
+        low = [a.requires_grad_() for a in (vals,gates,state)]
+        high = [a.detach().double().requires_grad_() for a in low]
+        y = slot_sparse_scan(idx,*low)
+        ref = slot_reference(idx,*high)
+        cot = torch.randn(y.shape,generator=rng,dtype=torch.double).to(dtype)
+        gy = torch.autograd.grad(y,low,cot)
+        gr = torch.autograd.grad(ref,high,cot.double())
+        # Work is FP32 and the values are rounded to the low-precision dtype;
+        # threshold covers at most ordinary low-precision rounding, not a
+        # relaxation of the existing FP64 tests.
+        eps = torch.finfo(dtype).eps
+        for got,want in zip(gy,gr):
+            torch.testing.assert_close(got.double(),want,atol=eps,rtol=eps)
+        torch.testing.assert_close(y.double(),ref,atol=eps,rtol=eps)
+        print(dict(slot_precision=str(dtype), length=length,
+                   expected=expected, actual=actual.item(), error=error,
+                   max_gradient_error=max((a.double()-b).abs().max().item()
+                                          for a,b in zip(gy,gr))),flush=True)
+
+
+def draw(r,b,n):
+    # All values distinct. The overwritten key is followed by two distractors.
+    keys = torch.rand(b,32,generator=r).argsort(1)[:,:n]+65
+    values = torch.rand(b,32,generator=r).argsort(1)[:,:n+1]+128
+    k = torch.cat((keys[:,:-2],keys[:,:1],keys[:,-2:]),1)
+    return k,values,keys[:,0],keys[:,1]
+
+
+def run(seed):
+    slot_scan_contract(seed)
+    sparse_slot_contract(seed)
+    torch.manual_seed(seed)
+    reference = Memory().double()
+    m = deepcopy(reference)
+    m.parallel_slots = "sparse"
+    opt_ref = torch.optim.AdamW(reference.parameters(),lr=.03)
+    opt = torch.optim.AdamW(m.parameters(),lr=.03)
+    rng = torch.Generator().manual_seed(seed)
+    direct = 0
+    peaks = dict(logits=0.,grad=0.,weight=0.,loss=0.)
+    for i in range(80):
+        k,v,q,u = draw(rng,32,4)
+        keep = torch.rand(32,generator=rng)<.5
+        query = torch.where(keep,u,q)
+        target = torch.where(keep,v[:,1],v[:,-3])
+        pred_ref,ok_ref = reference(k,v,query)
+        pred,ok = m(k,v,query)
+        assert ok == ok_ref
+        direct += ok
+        torch.testing.assert_close(pred,pred_ref,atol=1e-9,rtol=0)
+        peaks["logits"] = max(peaks["logits"],(pred-pred_ref).abs().max().item())
+        loss_ref = cross_entropy(pred_ref,target)
+        loss = cross_entropy(pred,target)
+        torch.testing.assert_close(loss,loss_ref,atol=1e-9,rtol=0)
+        peaks["loss"] = max(peaks["loss"],abs(loss.item()-loss_ref.item()))
+        opt_ref.zero_grad()
+        opt.zero_grad()
+        loss_ref.backward()
+        loss.backward()
+        for left,right in zip(reference.parameters(),m.parameters()):
+            assert (left.grad is None) == (right.grad is None)
+            if left.grad is not None:
+                torch.testing.assert_close(left.grad,right.grad,atol=1e-9,rtol=0)
+                peaks["grad"] = max(peaks["grad"],(left.grad-right.grad).abs().max().item())
+        for model in (reference,m):
+            torch.nn.utils.clip_grad_norm_(model.parameters(),1.,error_if_nonfinite=True)
+        opt_ref.step()
+        opt.step()
+        for left,right in zip(reference.parameters(),m.parameters()):
+            torch.testing.assert_close(left,right,atol=1e-9,rtol=0)
+            peaks["weight"] = max(peaks["weight"],(left-right).abs().max().item())
+    print(dict(seed=seed,slot_paired_steps=80,peak_errors=peaks),flush=True)
+    reference.eval()
+    m.eval()
+    with torch.no_grad():
+        # Nonorthogonal write geometry: matched correction, minimum historical interference.
+        gr = torch.Generator().manual_seed(seed+2000)
+        keys = torch.nn.functional.normalize(torch.randn(32,16,8,generator=gr,dtype=torch.double),dim=-1)
+        hist, query = keys[:,:-1], keys[:,-1]
+        cov = hist.transpose(1,2) @ hist + .1*torch.eye(8,dtype=torch.double)
+        u = torch.linalg.solve(cov,query.unsqueeze(-1)).squeeze(-1)
+        u = u / (u*query).sum(-1,keepdim=True)
+        torch.testing.assert_close((u*query).sum(-1),torch.ones(32,dtype=torch.double),atol=1e-9,rtol=0)
+        base = (hist @ query.unsqueeze(-1)).square().sum((1,2)) + .1*query.square().sum(-1)
+        cost = (hist @ u.unsqueeze(-1)).square().sum((1,2)) + .1*u.square().sum(-1)
+        assert (cost <= base+1e-9).all()
+        print(dict(seed=seed,geometry_cases=32,baseline_cost=base.mean().item(),preconditioned_cost=cost.mean().item()),flush=True)
+        # Independent pointer chains: values encode the next key index.
+        chain_rng = torch.Generator().manual_seed(seed+1000)
+        for hops in (2,4,8,16):
+            for _ in range(8):
+                path = torch.rand(32,32,generator=chain_rng).argsort(1)[:,:hops+1]
+                k, v = path[:,:-1]+65, path[:,1:]+128
+                order = torch.rand(k.shape,generator=chain_rng).argsort(1)
+                k, v = k.gather(1,order), v.gather(1,order)
+                slots = None
+                for kc,vc in zip(k.split(3,1),v.split(3,1)):
+                    slots = m.write_slots(kc,vc,slots)
+                q = path[:,0]+65
+                for h in range(hops):
+                    q = m.read_slots(slots,q).argmax(-1)+65
+                    assert (q == path[:,h+1]+65).all()
+            print(dict(seed=seed,hops=hops,chains=256,all_steps_correct=True),flush=True)
+        for n, shuffled in ((4,False),(16,False),(4,True),(16,True)):
+            r = torch.Generator().manual_seed(907+n)
+            totals = torch.zeros(6,dtype=torch.long)
+            accepted = 0
+            for _ in range(8):
+                k,v,q,u = draw(r,32,n)
+                rows = torch.arange(len(q))
+                if shuffled:
+                    order = torch.rand(k.shape, generator=r).argsort(1)
+                    k = k.gather(1, order)
+                    v = v.gather(1, order)
+                match = k == q[:,None]
+                assert (match.sum(1)==2).all()
+                first = match.long().argmax(1)
+                last = n - match.flip(1).long().argmax(1)
+                old, new = v[rows,first], v[rows,last]
+                kept = v[rows,(k==u[:,None]).long().argmax(1)]
+                swap = v.clone()
+                swap[rows,first], swap[rows,last] = new, old
+                def predict(vals,query,mode='on'):
+                    nonlocal accepted
+                    logits,ok = m(k,vals,query,mode)
+                    expected,ok_ref = reference(k,vals,query,mode)
+                    assert ok == ok_ref
+                    torch.testing.assert_close(logits,expected,atol=1e-9,rtol=0)
+                    assert torch.isfinite(logits).all()
+                    accepted += ok
+                    return logits.argmax(-1)
+                # Query a carried state without replaying the original prefix.
+                carried = None
+                for kc, vc in zip(k.split(3,1),v.split(3,1)):
+                    carried = m.write_slots(kc,vc,carried)
+                assert (m.read_slots(carried,q).argmax(-1)+128 == new).all()
+                assert (m.read_slots(carried,u).argmax(-1)+128 == kept).all()
+                p = predict(v,q)
+                hit = p==new
+                totals += torch.stack([hit,p==old,hit & (predict(swap,q)==old),
+                    predict(v,u)==kept,predict(v,q,'off')==new,
+                    predict(v,q,'rotate')==new]).sum(1)
+            print(dict(seed=seed,shuffled=shuffled,keys=n,maps=256,train_direct=direct,all_chunks_direct=accepted,
+                       counts=dict(zip(('new','stale','both_orders','retain','off','rotate'),
+                                       totals.tolist()))),flush=True)
+            assert direct == 80 and accepted == 40
+            assert totals[:4].tolist() == [256,0,256,256]
+            assert totals[4] <= 25 and totals[5] == 0
+
+
+if __name__ == '__main__':
+    torch.set_num_threads(1)
+    sparse_slot_precision_contract()
+    for seed in (17,29,43):
+        run(seed)

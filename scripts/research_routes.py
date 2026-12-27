@@ -45,6 +45,7 @@ def main():
     parser.add_argument("query", nargs="?", default="")
     parser.add_argument("--files", action="store_true")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--snapshots", action="store_true", help="Find archived branch versions")
     mode.add_argument("--joint", action="store_true", help="Launch the integrated learning system")
     mode.add_argument("--inventory", type=Path, help="Export per-PR integration coverage")
     mode.add_argument("--checkout", type=Path, help="Restore a pinned PR in a separate worktree")
@@ -61,6 +62,21 @@ def main():
             parser.error("--joint needs --record")
         args.run = "scripts/unified_learning.py"
         launch({"number": None, "head_sha": git("rev-parse", "HEAD")}, args, [args.run])
+    if args.snapshots:
+        index = json.loads((root / "branch-index.json").read_text(encoding="utf-8"))
+        names = {sha[:12]: name for sha, name in index["tips"].items()}
+        count = 0
+        for oid, stored, sources in index["objects"]:
+            for path, tips in sources.items():
+                labels = [f"{names[t]}@{t}" for t in tips]
+                if args.query.lower() in " ".join([oid, path, *labels]).lower():
+                    print(path, *labels)
+                    if args.files:
+                        print(f"  research/branch-snapshots/{oid[:12]}/{stored}.snapshot")
+                    count += 1
+        if not count:
+            parser.error("no matching snapshot")
+        return
     found = False
     paths = []
     for part in sorted(root.glob("pr-paths-*.json")):

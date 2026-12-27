@@ -1,0 +1,52 @@
+name: Native script-aware byte BPE
+on:
+  push:
+    branches: [research/native-script-bytebpe-v1]
+    paths:
+      - ".github/workflows/native-script-bytebpe.yml"
+      - "scripts/compare_native_script_bytebpe.py"
+permissions:
+  contents: read
+concurrency:
+  group: native-script-bytebpe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scientific-cpu-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned trainer
+        uses: actions/checkout@v4
+        with:
+          path: trainer-pinned
+          ref: 094ac0ca35f7de3f34455aac6ce00539da8f90af
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install sentencepiece==0.2.1 tokenizers==0.22.1
+      - name: Check authored V2 isolation and tokenizer fertility
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --max-time 60 \
+            --output "$RUNNER_TEMP/cpython-pinned.tar.gz" \
+            https://codeload.github.com/python/cpython/tar.gz/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7
+          python scripts/audit_native_holdouts_v2.py --repo trainer-pinned \
+            --archive "$RUNNER_TEMP/cpython-pinned.tar.gz" --fixture experiments/native_holdouts_v2.json \
+            --fit-extra experiments/tokenizer_fit_extra_zh.json --report "$RUNNER_TEMP/reference-sp.json"
+          python scripts/compare_native_script_bytebpe.py --archive "$RUNNER_TEMP/cpython-pinned.tar.gz" \
+            --fixture experiments/native_holdouts_v2.json --extra experiments/tokenizer_fit_extra_zh.json \
+            --reference "$RUNNER_TEMP/reference-sp.json" --report "$RUNNER_TEMP/script-bytebpe.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-script-bytebpe-comparison
+          path: |
+            ${{ runner.temp }}/reference-sp.json
+            ${{ runner.temp }}/script-bytebpe.json
+          if-no-files-found: error
+          retention-days: 14

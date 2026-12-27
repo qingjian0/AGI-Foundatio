@@ -1,0 +1,100 @@
+name: Independent preregistered real-text paired native evaluation
+on:
+  push:
+    branches: [fix/agi-p0-audit-resume-20261219]
+    paths: ['.github/workflows/native-independent-realtext.yml']
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [211, 307, 401]
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      PILOT_SEED: ${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: trainer-pinned
+          ref: 3683a8760a859428a3a592da89d5c2d1dc4135ec
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install sentencepiece==0.2.1 numpy==2.2.6
+      - name: Paired score from hashed model initialization and actual resumed training
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/cpython-pinned.tar.gz"
+          curl --fail --silent --show-error --location --max-time 60 --output "$archive" https://codeload.github.com/python/cpython/tar.gz/60403a5409ff2c3f3b07dd2ca91a7a3e096839c7
+          python scripts/run_native_cpython_pilot.py --reversible --paired-block-policy eager --record-step-zero --repo trainer-pinned --archive "$archive" --out "$RUNNER_TEMP/native-independent" --device cpu --steps 24 --seed "$PILOT_SEED"
+          python scripts/evaluate_native_realtext.py --repo trainer-pinned --archive "$archive" --training-output "$RUNNER_TEMP/native-independent" --report "$RUNNER_TEMP/native-independent/eval.json" --paired-block-policy eager --score-step-zero --preregistered-panel experiments/native_independent_realtext_panel.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-independent-${{ matrix.seed }}
+          path: ${{ runner.temp }}/native-independent/eval.json
+          if-no-files-found: error
+          retention-days: 14
+  aggregate:
+    needs: train
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-independent-*
+          path: reports
+      - name: Check ledger and report per-doc/seed paired comparisons
+        run: |
+          python - <<'PY'
+          import hashlib,json,math,statistics
+          from pathlib import Path
+          panel_path=Path("experiments/native_independent_realtext_panel.json")
+          manifest=json.loads(panel_path.read_text())
+          h=hashlib.sha256(panel_path.read_bytes()).hexdigest()
+          rows=[]
+          ref=None
+          for seed in manifest["seeds"]:
+              r=json.loads((Path("reports")/f"native-independent-{seed}"/"eval.json").read_text())
+              assert r["parameter" if "parameter" in r else "parameters"] == 97632000
+              assert r["seed"] == seed and r["trainer_sha"] == manifest["trainer_pin"]
+              assert r["steps"] == manifest["steps"] and r["training_targets"] == 3048
+              assert r["panel_manifest_sha256"] == h and not r["sealed_test_scored"]
+              assert r["generation"] is None
+              key=[r[k] for k in ("scored_span_ledger_sha256","tokenizer_sha256",
+                                   "tokenizer_profile_sha256","training_splits","source_archive_sha256")]
+              if ref is None: ref=key
+              assert key==ref
+              base=r["pilot_step_zero"]
+              assert base["steps"] == 0 and base["seed"] == seed and len(base["state_tensor_sha256"]) == 64
+              spans=[]
+              for spec,a,b in zip(manifest["spans"],base["eval_documents"],r["eval_documents"],strict=True):
+                  assert all(a[k]==b[k]==spec[k] for k in ("path","start_byte","end_byte"))
+                  assert a["excerpt_sha256"]==b["excerpt_sha256"] and a["bytes"]==b["bytes"]==1536
+                  x,y=a["bits_per_byte"],b["bits_per_byte"]
+                  assert math.isfinite(x) and math.isfinite(y)
+                  spans.append(dict(path=a["path"],before=x,after=y,delta=y-x))
+              before,after=base["eval_combined_bits_per_byte"],r["eval_combined_bits_per_byte"]
+              rows.append(dict(seed=seed,before=before,after=after,delta=after-before,documents=spans))
+          report=dict(paired_seeds=rows,mean_delta=statistics.mean(x["delta"] for x in rows),
+                      panel_manifest_sha256=h,scope="same three held-out CPython documents reused across all seeds; descriptive paired agreement, not a significance test or architecture competition")
+          print(json.dumps(report,indent=2))
+          Path("native-independent-summary.json").write_text(json.dumps(report,indent=2)+"\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-independent-summary
+          path: native-independent-summary.json
+          if-no-files-found: error
+          retention-days: 14

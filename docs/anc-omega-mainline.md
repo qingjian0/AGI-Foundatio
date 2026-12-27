@@ -112,9 +112,11 @@ The formal 99,807,776-parameter ANC candidate is still not pretrained. Full-size
 
 ## External learning-rate pilot (2026-12-20)
 
-A three-seed matched CPU study on the full 99,807,776-parameter ANC model compared AdamW learning rates 3e-4 and 3e-5 for 16 updates at sequence length 32 (512 processed byte tokens per arm). Mean development BPB moved from 8.4755 initially to 5.8511 at 3e-4 and 5.7589 at 3e-5. Mean independent holdout BPB moved from 8.4432 to 6.0044 and 5.4310 respectively; 3e-5 improved holdout on all three seeds. This supports testing a smaller initial learning rate in a larger sweep, not locking a production schedule. Full protocol: `docs/research/ANC-100M-EXTERNAL-LR-PILOT-2026-12-20.md`.
-
-
-## External learning-rate pilot (2026-12-20)
-
-A three-seed matched CPU study on the full 99,807,776-parameter ANC model compared AdamW learning rates 3e-4 and 3e-5 for 16 updates at sequence length 32 (512 processed byte tokens per arm). Mean development BPB moved from 8.4755 initially to 5.8511 at 3e-4 and 5.7589 at 3e-5. Mean independent holdout BPB moved from 8.4432 to 6.0044 and 5.4310 respectively; 3e-5 improved holdout on all three seeds. This supports testing a smaller initial learning rate in a larger sweep, not locking a production schedule. Full protocol: `docs/research/ANC-100M-EXTERNAL-LR-PILOT-2026-12-20.md`.
+Three seeds compared AdamW at 3e-4 and 3e-5 on the 99,807,776-parameter ANC
+model. Both arms used the same initialization and data windows within each
+seed. After 16 updates of 32 byte tokens each, mean development BPB fell
+from 8.4755 to 5.8511 and 5.7589 respectively. Independent holdout BPB fell
+from 8.4432 to 6.0044 and 5.4310. The lower rate improved holdout across
+all three seeds and reduced first-step degradation. With only 512 tokens
+per arm this supports a larger sweep. See the
+[protocol and seed results](research/ANC-100M-EXTERNAL-LR-PILOT-2026-12-20.md).

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "scope": "CPython v3.13.0 document-disjoint within one project; no domain independence, no architecture comparator",
+  "archive_sha256": "37c8e18b35e659da6ff4db74caea50ed4170cf66c6d51f97d22e436e338d7b5b",
+  "trainer_pin": "3683a8760a859428a3a592da89d5c2d1dc4135ec",
+  "seeds": [
+    211,
+    307,
+    401
+  ],
+  "steps": 24,
+  "sequence_length": 128,
+  "spans": [
+    {
+      "path": "Doc/reference/lexical_analysis.rst",
+      "start_byte": 0,
+      "end_byte": 1536
+    },
+    {
+      "path": "Doc/howto/descriptor.rst",
+      "start_byte": 0,
+      "end_byte": 1536
+    },
+    {
+      "path": "Doc/reference/executionmodel.rst",
+      "start_byte": 0,
+      "end_byte": 1536
+    }
+  ],
+  "rule": "Predefined absolute UTF-8 spans with no scoring-based adjustment; report once per document/seed; pool descriptive, not significance"
+}

@@ -1,0 +1,15 @@
+# ANC native reference-order CPU adjoint (study, 2026-12-24)
+Base 1919478ea1e26ab224b6196ca721df6f437df3a1, 99,807,776 parameters, 4 layers, group size16, fixed EMA unchanged. Random initialization, 2 CPU threads, PyTorch 2.6.0+cpu, BF16 autocast with FP32 recurrent carry, weights, AdamW; activation remat 256. Source windows pinned, heldout windows excluded by exact 32-byte overlap. No formal pretraining, no GPU measurements. Sequential arms on same cloud CPU allocation; timings are not hardware-independent.
+## Mechanism
+The original eager recurrence computes h_t=tanh(x_t+W h_(t-1)). Reverse recurrence d_t=tanh_backward(g_t+W^T d_(t+1),h_t). Keep the forward reference operation order and use native tanh_backward, batched matrix products corresponding to the original einsum, and reverse-time per-step weight gradient accumulation. This removes eager per-step autograd graph without altering first-order floating-point evaluation order in tested CPU shapes. In contrast, earlier C++ accumulation and a whole-time weight VJP changed roundoff, amplified by AdamW near zero gradients. No claim of bitwise equality for untested PyTorch versions/hardware. No second-order differentiation, no CUDA fallback.
+## Actual measurements
+| Study | Native serial bytes/s | Candidate bytes/s | Gain | Peak RSS serial / candidate GiB |
+|---|---:|---:|---:|---:|
+| seed2087, 4096 context, 2 steps each |176.943|229.612|29.766%|3.1789 / 3.2338|
+| seed3621, 8192 context, 1 step each |206.039|232.640|12.911%|3.3806 / 3.6270|
+At 4096 and 8192, all 47 gradient tensors at each compared update, all 47 final weight tensors, 47 first moments, 47 second moments, step counters and RNG were bitwise equal. Heldout BPB delta zero. At 4096 the alternative C++ kernel was 280.225 B/s (+58.37%), but relative final weight error 3.9927e-5 exceeded the unchanged 1e-5 gate; reject it for fresh initialization.
+Candidate peak RSS grew 1.727% and 7.286%; this is a throughput improvement, not memory reduction.
+38 randomized nonzero-state scan fixtures (FP32/FP64 + BF16 input autocast) exact forward, state and all first-order VJPs; chunked/empty contract test, integrated mixed precision complete-model optimizer test, eight existing original repository tree-gradient tests passed. Step1 actual full candidate checkpoint restored in separate process using integrated backend; step2 matched 47 model, 141 optimizer tensors, 47 gradient tensors, RNG, loss and heldout BPB exactly.
+Total 9 actual full-model updates (6 at 4096 + 1 replay at 4096 + 2 at8192), 45,056 processed target bytes including matched/replayed data. Actual source weights not distributed, only hashes/results. Study data limited technical English, not formal approved 2B corpus.
+## Verdict
+Both independent random-init tests passed unchanged numerical and efficiency gates. Integrate as opt-in candidate only: use_reference_order_adjoint(), manifest backend reference_order_cpu_vjp; default torch_serial unchanged. Next validate longer multi-update runs and CPU versions/hardware, check memory/throughput tradeoff and actual GPU resource independently. No GPU speedup claimed. No new parameters.

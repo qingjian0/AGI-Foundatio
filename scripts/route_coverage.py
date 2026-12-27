@@ -15,15 +15,27 @@ def inventory():
         raise ValueError("fetch full history before auditing branches")
     head = git("rev-parse", "HEAD").strip()
     live = {}
-    archived = set()
+    archived = {}
     for entry in git("ls-tree", "-rz", head).split("\0")[:-1]:
         meta, path = entry.split("\t", 1)
         mode, _, oid = meta.split()
         if path.startswith(("research/pr-snapshots/", "research/branch-snapshots/")):
-            archived.add(oid)
+            archived[path] = oid
         else:
             live[path] = (mode, oid)
     active = {oid for _, oid in live.values()}
+    index = json.loads(Path("research/branch-index.json").read_text(encoding="utf-8"))
+    names = {sha[:12] for sha in index["tips"]}
+    if len(names) != len(index["tips"]):
+        raise ValueError("ambiguous tip identifiers")
+    for oid, stored, sources in index["objects"]:
+        snapshot = Path(f"research/branch-snapshots/{oid[:12]}/{stored}.snapshot")
+        if archived.get(str(snapshot)) != oid or not snapshot.is_file():
+            raise ValueError(f"missing archived object: {snapshot}")
+        if any(t not in names for refs in sources.values() for t in refs):
+            raise ValueError(f"unknown source: {snapshot}")
+    print("SNAPSHOTS", len(index["objects"]))
+    stored_ids = set(archived.values())
     tips = defaultdict(list)
     for row in git("for-each-ref", "--format=%(objectname) %(refname:strip=3)",
                    "refs/remotes/origin").splitlines():
@@ -55,7 +67,7 @@ def inventory():
                 status = "exact"
             elif oid in active:
                 status = "other_path_or_mode"
-            elif oid in archived:
+            elif oid in stored_ids:
                 status = "snapshot"
             else:
                 status = "unmatched"

@@ -2,6 +2,23 @@
 
 [主线外分支与逐文件清单](branch-audit.md) · 包括新增 Genesis PR #123。
 
+## 2026-12-27 更新
+
+#123 已合入，索引共 116 个 PR。旧表状态保留作历史记录。新增[逐提交快照目录](branch-index.json)，收录 [f7841a6 盘点](https://github.com/qingjian0/AGI-Foundatio/actions/runs/52037487042) 的 446 个不同文件版本，覆盖 60 个提交头的 932 条来源记录。快照保留原始内容，旧工作流不自动执行。#72 的分支已不在普通抓取范围，单独核对后保留原有训练脚本、工作流和报告，将重复的学习率小结合并为一份。
+
+```bash
+python scripts/research_routes.py --snapshots tbptt --files
+python scripts/research_routes.py --snapshots native_algebra_study --files
+python scripts/research_routes.py 123 --files
+PYTHONPATH=src python scripts/anc_tbptt_compete.py README.md --steps 3 --output carry.json
+```
+
+[分块训练对照](../scripts/anc_tbptt_compete.py) 比较跨块保留与重置状态。独立的[分词实验](../scripts/experiment_reversible_sentencepiece.py) 需安装 sentencepiece，使用 `--data` 指定含 train、validation、test 三个 JSONL 文件的目录，每行包含 text 和 split。仅在训练集拟合，支持 `--export-candidate` 导出模型与配置。主训练仍使用字节。
+
+[覆盖脚本](../scripts/route_coverage.py) 需要完整 Git 历史，按本地 origin 引用及索引中的固定提交计算。已进入祖先的历史不逐文件比较。其余版本按内容比对，删除单列，快照不代表已经在训练时启用。
+
+## 原始盘点
+
 本次对照基准为 9e922ba246be45dc767be9908f75f50f222fae77。[只读盘点](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51714853244)对齐了 115 个 PR 的 head。25 个合入 main，17 个合入其他分支，57 个开放，16 个关闭未合并。状态按盘点时记录。
 
 从仓库根目录执行 `python scripts/research_routes.py 117 --files` 或 `python scripts/research_routes.py belief --files`。不带参数列出全部。索引列的是各 head 相对 main 共同祖先的变化中，与当前主线内容不同且仍存在的文件。已合入内容查原 PR。删除操作不回放。

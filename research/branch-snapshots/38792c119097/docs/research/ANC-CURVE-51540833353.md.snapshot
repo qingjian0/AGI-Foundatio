@@ -1,0 +1,17 @@
+# Matched byte learning curves
+
+[Run](https://github.com/qingjian0/AGI-Foundatio/actions/runs/51540833353) at d1ef20f4ae07482d02b8bf17270707a8421082f9. Same six CPython chapters as [mix](ANC-MIX-51538332806.md), seeds 17,29,53. Each step has 128 targets. Count model sees identical sampled windows including duplicates, resets context at each window and interpolates orders 0–4 using (count + 8 * lower probability)/(total + 8), starting uniform. Equal arithmetic probability blend before scoring. BPB on full 128-target windows, reset per window. Data exposure matched, memory and compute not matched.
+
+Step|Classes ANC|5-gram|Blend|Stdlib ANC|5-gram|Blend
+---|---|---|---|---|---|---
+1000|3.6517|2.6500|2.6034|3.8653|3.2526|2.9615
+2000|3.4218|2.6141|2.4897|3.6447|3.2688|2.8637
+3000|3.2819|2.6358|2.4396|3.4985|3.3270|2.8153
+
+Neural BPB improves but remains above the baseline. The blend leads on both chapters. Reused development chapters and shared formatting limit generalization. Samples from the neural checkpoint remain incoherent. Blend evaluated only, count tables not packaged. Next validate on a new domain before shipping a hybrid decoder.
+
+Raw arrays ordered ANC, count, blend.
+
+```json
+[{"job":"train (29, six)","data":[{"step":1000,"entries":58820,"classes":[3.640815421591629,2.665841762105296,2.601919678447039],"stdlib":[3.861589677915377,3.2489559986583765,2.9647204845791952]},{"step":2000,"entries":72482,"classes":[3.426487079334048,2.608128738572834,2.483940505806892],"stdlib":[3.644822599338799,3.2626078619635366,2.857304254694323]},{"step":3000,"entries":77653,"classes":[3.2866884674619183,2.6223211559734882,2.4370139659205003],"stdlib":[3.5102485030791972,3.326647193525396,2.819260241280112]}]},{"job":"train (53, six)","data":[{"step":1000,"entries":60236,"classes":[3.6421172474052366,2.634567353115959,2.5991614120005972],"stdlib":[3.8426559167890297,3.2203552655122394,2.9439529137230225]},{"step":2000,"entries":73204,"classes":[3.428196601083391,2.6111312428724593,2.490540034553541],"stdlib":[3.6199964417191355,3.2573752376577456,2.854634840336852]},{"step":3000,"entries":77888,"classes":[3.2864014821455845,2.639099702729535,2.443127416920477],"stdlib":[3.464641219668827,3.3306487357480936,2.803217204463178]}]},{"job":"train (17, six)","data":[{"step":1000,"entries":58625,"classes":[3.6721438012126093,2.6496962601628473,2.6090198456707823],"stdlib":[3.891661976011055,3.2885905829043685,2.975776858345006]},{"step":2000,"entries":72231,"classes":[3.4107539489897514,2.622913447770909,2.494651998881759],"stdlib":[3.669176374092653,3.2864331963324593,2.8791441958442503]},{"step":3000,"entries":77590,"classes":[3.2724792746102103,2.6459114426616854,2.438523563461904],"stdlib":[3.520576347182915,3.3237384903315315,2.8234934699447156]}]}]
+```
