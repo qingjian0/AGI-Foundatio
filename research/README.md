@@ -2,6 +2,20 @@
 
 [主线外分支与逐文件清单](branch-audit.md) · 包括新增 Genesis PR #123。
 
+## 可选的扫描实验与训练检查
+
+本轮接入 5 个此前仅有快照的脚本。#8 的 3 个文件已与主线一致，本轮同时纳入该提交的历史。下列命令从仓库根目录执行。
+
+|命令|检查内容|
+|---|---|
+|`python scripts/anc_projective_scan.py`|使用 NumPy 比较串行递推和前缀扫描，覆盖 5 个种子、5 种长度和两种精度|
+|`python scripts/anc_mobius_probe.py`|共用前缀乘积，检查含负系数的 15 组 Möbius 递推|
+|`python scripts/anc_projective_autograd.py`|使用 PyTorch 比较状态、矩阵梯度和初始状态梯度|
+|`python scripts/native_dmo_objective.py`|检查逐词元的计算深度混合目标、概率归一化与梯度|
+|`python scripts/anc_training_gate.py report.json`|核对 autograd 和 serial_adjoint 的逐步误差、计时和吞吐量。要求至少 5 步，首步预热，报告中的加速比按后续步骤耗时中位数计算|
+
+扫描实验使用合成输入。分式变换要求分母非零。误差和耗时检查不能用于推断模型在真实语料上的能力。
+
 ## 2026-12-27 第二轮整合
 
 本轮开始时开放的 32 个 PR 的固定提交已全部进入 main。GitHub 查询剩余开放 PR 为 0。原目标为实验分支的 PR 在核实祖先关系后关闭。未删除远程分支。旧版工作流保留快照，未全部启用。
