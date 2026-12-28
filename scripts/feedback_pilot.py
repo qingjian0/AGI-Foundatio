@@ -3,6 +3,7 @@ import argparse
 import importlib
 import itertools
 import json
+import math
 import operator
 import re
 import time
@@ -217,16 +218,56 @@ def run(task, index, generate, *, render=prompt, diagnose=feedback, score=grade,
     return row
 
 
+def paired_difference(rows, scores, control):
+    """Pointwise 95% Hoeffding bounds assuming independent template groups.
+
+    Variants of one template may be arbitrarily dependent. The target is
+    the task-weighted mean for this design, not generalization to new tasks.
+    """
+    groups = {}
+    wins = losses = 0
+    for row, score in zip(rows, scores, strict=True):
+        key = tuple(row["task"][:2])
+        groups[key] = groups.get(key, 0) + 1
+        wins += score[2] and not score[control]
+        losses += score[control] and not score[2]
+    n = len(rows)
+    delta = 100 * (wins - losses) / n
+    radius = 100 * math.sqrt(2 * math.log(40) * sum((k / n) ** 2 for k in groups.values()))
+    return {
+        "wins": wins, "losses": losses, "delta_pp": delta,
+        "templates": len(groups),
+        "hoeffding_95_pp": [max(-100, delta - radius), min(100, delta + radius)],
+    }
+
+
 def summarize(rows):
     scores = [tuple(r[a]["result"] == "pass" for a in "ABC") for r in rows]
+    n = len(scores)
+    if not n:
+        return {"n": 0}
     counts = dict(zip("ABC", map(sum, zip(*scores, strict=True)), strict=True))
+    right = counts["A"]
+    wrong = n - right
     transitions = {}
     for i, arm in enumerate("BC", 1):
-        transitions[arm] = {"fixed": sum(not s[0] and s[i] for s in scores),
-                                "broken": sum(s[0] and not s[i] for s in scores)}
-    return {"transitions": transitions, "n": len(rows), "correct": counts, "only_B": sum(b and not c for _, b, c in scores),
-                "only_C": sum(c and not b for _, b, c in scores),
-                "delta_pp": 100*(counts["C"]-counts["B"])/len(rows)}
+        fixed = sum(not s[0] and s[i] for s in scores)
+        broken = sum(s[0] and not s[i] for s in scores)
+        transitions[arm] = {
+            "fixed": fixed, "broken": broken,
+            "correction_rate": fixed / wrong if wrong else None,
+            "regression_rate": broken / right if right else None,
+        }
+    comparisons = {f"C_vs_{arm}": paired_difference(rows, scores, i)
+                   for i, arm in enumerate("AB")}
+    return {
+        "transitions": transitions, "n": n, "correct": counts,
+        "accuracy": {arm: count / n for arm, count in counts.items()},
+        "paired": comparisons,
+        "only_B": comparisons["C_vs_B"]["losses"],
+        "only_C": comparisons["C_vs_B"]["wins"],
+        "delta_pp": comparisons["C_vs_B"]["delta_pp"],
+    }
 
 
 def main():
@@ -265,6 +306,8 @@ def main():
             stream.flush()
             rows.append(row)
     print(mode)
+    primary = [r for r in rows if not (args.calibration and tuple(r["task"][:2]) == ("math", "easy"))]
+    print("overall", summarize(primary))
     for domain in sorted(seen):
         subset = [r for r in rows if r["task"][0] == domain]
         if args.calibration and domain == "math":
