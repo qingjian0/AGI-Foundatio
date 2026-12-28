@@ -1,0 +1,45 @@
+name: Paired grid controls
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/joint_controls.py', '.github/workflows/paired-grid.yml']
+permissions:
+  contents: read
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install numpy==2.2.6
+      - run: PYTHONPATH=src python scripts/joint_controls.py controls
+      - name: Publish paired totals
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          data = json.loads(Path('controls/summary.json').read_text())['seeds']
+          rows = Path('controls/episodes.jsonl').read_text().splitlines()
+          if len(rows) != 192:
+              raise ValueError('incomplete episode log')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as report:
+              print('|Arm|Verified before|Verified after|Steps before|Steps after|', file=report)
+              print('|---|---:|---:|---:|---:|', file=report)
+              for arm in data['17']:
+                  totals = [sum(seed[arm][key][i] for seed in data.values())
+                            for key in ('verified', 'total_steps') for i in (0, 1)]
+                  print(arm, *totals, sep=' | ')
+                  print('|', arm, *totals, '', sep='|', file=report)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-grid
+          path: controls/
