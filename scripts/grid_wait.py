@@ -25,29 +25,23 @@ def play(order, n, gate, phase, switch, wait):
     learned = TabularWorldModel()
     blocked = set()
     moves = []
-    probes = set()
-    pending = None
+    probes = 0
+    waited = set()
     for step in range(3*n*n):
         if switch and step == 3:
             goal = (n-1, 0)
-            pending = None
             world = GridWorld(WorldSpec(n, n, walls, goal_position=goal, moving_obstacle_path=moving))
         pos = state.position
         key = (pos, state.phase)
         ranked = order[goal][pos]
         actions = tuple(a for a in ranked if (key, a) not in blocked)
-        preferred = ranked[0]
-        if pending is not None:
-            action = pending
-            pending = None
-        elif (wait and (key, preferred) in blocked
-              and ((pos, 1-state.phase), preferred) not in blocked
-              and (pos, preferred) not in probes):
-            probes.add((pos, preferred))
-            action = "WAIT"
-            pending = preferred
-        else:
-            action = learned.choose_exploration_action(state, actions or ("WAIT",))
+        # Explore waiting once per position and phase, after untried moves.
+        if wait and key not in waited and actions:
+            actions = (*actions, "WAIT")
+        action = learned.choose_exploration_action(state, actions or ("WAIT",))
+        if action == "WAIT" and actions:
+            waited.add(key)
+            probes += 1
         tr = world.step(state, action)
         learned.update(tr)
         if tr.next_state.position == pos and action != "WAIT":
@@ -57,7 +51,7 @@ def play(order, n, gate, phase, switch, wait):
         if tr.done:
             break
     return dict(n=n, gate=gate, phase=phase, switch=switch, wait=wait,
-                probes=len(probes), moves=moves, ok=state.position == goal)
+                probes=probes, moves=moves, ok=state.position == goal)
 
 
 def evaluate(model, arm, seed):
