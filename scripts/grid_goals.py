@@ -4,10 +4,9 @@ import time
 from pathlib import Path
 
 import torch
-
 from grid_shift import CELLS, layouts
 from grid_targets import play, targets
-from joint_controls import Collective, DEFAULT_CORES, isolate
+from joint_controls import DEFAULT_CORES, Collective, isolate
 
 MOVES = {"UP": (0, -1), "DOWN": (0, 1), "LEFT": (-1, 0), "RIGHT": (1, 0)}
 

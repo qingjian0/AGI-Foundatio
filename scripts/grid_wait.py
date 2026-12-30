@@ -6,12 +6,12 @@ from itertools import product
 from pathlib import Path
 
 import torch
-
-from agi_ai.world_model import GridWorld, TabularWorldModel, WorldSpec
 from grid_ablation import relative
 from grid_gate import table
 from grid_goals import greedy
-from joint_controls import Collective, DEFAULT_CORES, isolate
+from joint_controls import DEFAULT_CORES, Collective, isolate
+
+from agi_ai.world_model import GridWorld, TabularWorldModel, WorldSpec
 
 
 def play(order, n, gate, phase, switch, wait):
@@ -50,8 +50,8 @@ def play(order, n, gate, phase, switch, wait):
         state = tr.next_state
         if tr.done:
             break
-    return dict(n=n, gate=gate, phase=phase, switch=switch, wait=wait,
-                probes=probes, moves=moves, ok=state.position == goal)
+    return {"n": n, "gate": gate, "phase": phase, "switch": switch, "wait": wait,
+                "probes": probes, "moves": moves, "ok": state.position == goal}
 
 
 def evaluate(model, arm, seed):

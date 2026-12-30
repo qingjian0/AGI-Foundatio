@@ -1,18 +1,18 @@
 """Online optimistic shortest paths with observed destination/phase blocks."""
-from collections import deque
 import json
 import sys
 import time
+from collections import deque
 from itertools import product
 from pathlib import Path
 
 import torch
-
-from agi_ai.world_model import GridWorld, WorldSpec
 from grid_ablation import relative
 from grid_gate import table
 from grid_goals import MOVES, greedy
-from joint_controls import Collective, DEFAULT_CORES, isolate
+from joint_controls import DEFAULT_CORES, Collective, isolate
+
+from agi_ai.world_model import GridWorld, WorldSpec
 
 
 def plan(start, tick, goal, n, order, blocked, wait):
@@ -67,9 +67,9 @@ def play(order, n, gate, phase, switch, wait):
         if tr.done:
             break
     ok = state.position == goal
-    return dict(n=n, gate=gate, phase=phase, switch=switch, wait=wait,
-                waits=moves.count("WAIT"), exhausted=exhausted, collisions=len(blocked),
-                cost=len(moves) if ok else 3*n*n, moves=moves, ok=ok)
+    return {"n": n, "gate": gate, "phase": phase, "switch": switch, "wait": wait,
+                "waits": moves.count("WAIT"), "exhausted": exhausted, "collisions": len(blocked),
+                "cost": len(moves) if ok else 3*n*n, "moves": moves, "ok": ok}
 
 
 def evaluate(model, arm, seed):

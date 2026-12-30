@@ -6,10 +6,10 @@ from itertools import combinations, product
 from pathlib import Path
 
 import torch
+from anc_world_loop import tokens
+from joint_controls import DEFAULT_CORES, TRAIN, Collective, episode, experience, isolate
 
 from agi_ai.world_model import ACTIONS, GridWorld, TabularWorldModel, WorldSpec
-from anc_world_loop import tokens
-from joint_controls import Collective, DEFAULT_CORES, TRAIN, episode, experience, isolate
 
 GOAL = (3, 3)
 CELLS = list(product(range(4), repeat=2))
@@ -91,9 +91,9 @@ def main():
                 start_eval = time.process_time()
                 table = rankings(model)
                 rows = [play(table, walls) for walls in maps]
-                results.append(dict(seed=seed, arm=arm, phase=phase, updates=updates,
-                                    train_cpu=elapsed, eval_cpu=time.process_time()-start_eval,
-                                    episodes=rows))
+                results.append({"seed": seed, "arm": arm, "phase": phase, "updates": updates,
+                                    "train_cpu": elapsed, "eval_cpu": time.process_time()-start_eval,
+                                    "episodes": rows})
     Path("shift.json").write_text(json.dumps(results), encoding="utf-8")
     for arm in ("ridge", "a", "b", "joint"):
         for phase in ("before", "after"):

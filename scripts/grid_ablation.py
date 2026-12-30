@@ -5,12 +5,12 @@ import time
 from pathlib import Path
 
 import torch
-
-from agi_ai.world_model import GridWorld, TabularWorldModel, WorldSpec
 from grid_goals import MOVES, encode, greedy
 from grid_shift import CELLS, layouts
 from grid_targets import targets
-from joint_controls import Collective, DEFAULT_CORES, isolate
+from joint_controls import DEFAULT_CORES, Collective, isolate
+
+from agi_ai.world_model import GridWorld, TabularWorldModel, WorldSpec
 
 
 def relative(pos, goal):

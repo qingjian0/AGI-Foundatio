@@ -4,10 +4,10 @@ import time
 from pathlib import Path
 
 import torch
+from grid_shift import BUDGET, CELLS, GOAL, layouts, rankings
+from joint_controls import DEFAULT_CORES, TRAIN, Collective, episode, experience, isolate
 
 from agi_ai.world_model import GridWorld, TabularWorldModel, WorldSpec
-from grid_shift import BUDGET, CELLS, GOAL, layouts, rankings
-from joint_controls import Collective, DEFAULT_CORES, TRAIN, episode, experience, isolate
 
 
 def targets(walls):
@@ -48,8 +48,8 @@ def main():
     for name, order in (("right", ("RIGHT", "DOWN", "LEFT", "UP")),
                         ("down", ("DOWN", "RIGHT", "UP", "LEFT"))):
         table = dict.fromkeys(CELLS, order)
-        results.append(dict(arm=name, phase="rule", seed=None,
-                            episodes=[play(table, w, g) for w, g in cases]))
+        results.append({"arm": name, "phase": "rule", "seed": None,
+                            "episodes": [play(table, w, g) for w, g in cases]})
     for seed in (101, 211, 307):
         torch.manual_seed(seed)
         initial = Collective(DEFAULT_CORES)
@@ -74,9 +74,9 @@ def main():
                 start_eval = time.process_time()
                 table = rankings(model)
                 rows = [play(table, w, g) for w, g in cases]
-                results.append(dict(seed=seed, arm=arm, phase=phase, updates=updates,
-                                    train_cpu=elapsed, eval_cpu=time.process_time()-start_eval,
-                                    episodes=rows))
+                results.append({"seed": seed, "arm": arm, "phase": phase, "updates": updates,
+                                    "train_cpu": elapsed, "eval_cpu": time.process_time()-start_eval,
+                                    "episodes": rows})
     Path("targets.json").write_text(json.dumps(results), encoding="utf-8")
     for run in results:
         for fixed in (True, False):
